@@ -55,6 +55,7 @@ export component StepSlider inherits Rectangle {
         background: root.enabled ? Theme.primary : Theme.outline;
     }
     for i in root.count: Text {
+        overflow: elide;
         x: root.pad + (Dir.rtl ? 1 - i / max(root.count - 1, 1) : i / max(root.count - 1, 1)) * root.span - 10px;
         y: 26px;
         width: 20px;

@@ -58,6 +58,7 @@ component PageChip inherits Rectangle {
         background: #FFFFFF.with-alpha(ta.pressed ? 0.10 : ta.has-hover ? 0.08 : 0);
     }
     t := Text {
+        overflow: elide;
         text: root.text;
         color: #FFFFFF;
         font-family: Theme.font;
@@ -266,6 +267,7 @@ export component PdfPage inherits Rectangle {
             }
         }
         Text {
+            overflow: elide;
             text: PdfUi.error;
             color: #FFFFFF;
             font-family: Theme.font;
@@ -334,6 +336,7 @@ export component PdfPage inherits Rectangle {
                 clicked => { PdfUi.zoom(-1); }
             }
             if PdfUi.count > 0: Text {
+                overflow: elide;
                 text: PdfUi.zoom-label;
                 min-width: 52px;
                 color: #FFFFFFCC;
@@ -365,6 +368,7 @@ export component PdfPage inherits Rectangle {
                     background: #FFFFFF.with-alpha(fit-ta.pressed ? 0.10 : fit-ta.has-hover ? 0.08 : 0);
                 }
                 fit-text := Text {
+                    overflow: elide;
                     text: Tr.pdfFitWidth;
                     color: PdfUi.fit ? Theme.primary : #FFFFFF;
                     font-family: Theme.font;

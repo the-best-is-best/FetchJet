@@ -32,6 +32,7 @@ export component ChoiceChip inherits Rectangle {
         clicked => { root.clicked(); }
     }
     text := Text {
+        overflow: elide;
         text: root.label;
         color: root.selected ? Theme.primary : Theme.on-surface;
         font-family: Theme.font;
@@ -68,6 +69,7 @@ export component SmallChip inherits Rectangle {
         clicked => { root.clicked(); }
     }
     text := Text {
+        overflow: elide;
         text: root.label;
         color: Theme.on-surface;
         font-family: Theme.font;

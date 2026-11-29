@@ -117,6 +117,7 @@ component ChoiceOverlay inherits Rectangle {
                             border-radius: 6px;
                             background: root.badge-fill;
                             badge := Text {
+                                overflow: elide;
                                 text: root.data.badge;
                                 color: root.badge-ink;
                                 font-family: Theme.font;
@@ -156,6 +157,7 @@ component ChoiceOverlay inherits Rectangle {
                         padding-top: index == 0 ? 0px : 8px;
                         spacing: 4px;
                         Text {
+                            overflow: elide;
                             row: 0;
                             col: Dir.rtl ? 1 : 0;
                             text: line.label;
@@ -188,6 +190,7 @@ component ChoiceOverlay inherits Rectangle {
             }
             Gap { }
             Text {
+                overflow: elide;
                 text: root.data.question;
                 color: Theme.on-surface;
                 font-family: Theme.font;
@@ -210,6 +213,7 @@ component ChoiceOverlay inherits Rectangle {
                     toggled(on) => { Act.choiceCheck(root.data.kind, on); }
                 }
                 Text {
+                    overflow: elide;
                     text: root.data.checkLabel;
                     color: Theme.on-surface;
                     font-family: Theme.font;
@@ -337,6 +341,7 @@ component TimeColumn inherits Rectangle {
         clicked => { Act.clipPickerStep(root.field, false); }
     }
     Text {
+        overflow: elide;
         y: 156px;
         width: parent.width;
         height: 16px;
@@ -467,6 +472,7 @@ export component ClipPickerDialog inherits Rectangle {
                         }
                     }
                     Text {
+                        overflow: elide;
                         text: Core.clipPicker.summary;
                         color: Theme.primary;
                         font-family: Theme.font;
@@ -489,6 +495,7 @@ export component ClipPickerDialog inherits Rectangle {
                     padding-top: 6px;
                     padding-bottom: 6px;
                     Text {
+                        overflow: elide;
                         text: "⚠ " + Core.clipPicker.error;
                         color: Theme.on-error-container;
                         font-family: Theme.font;

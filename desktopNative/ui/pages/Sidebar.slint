@@ -45,6 +45,7 @@ component NavItem inherits Rectangle {
                 border-radius: 10px;
                 background: root.selected ? Theme.primary : Theme.on-surface.with-alpha(0.07);
                 badge := Text {
+                    overflow: elide;
                     text: root.count;
                     color: root.selected ? Theme.on-primary : Theme.on-surface-variant;
                     font-family: Theme.font;
@@ -125,7 +126,7 @@ export component Sidebar inherits Rectangle {
                 y: 0;
                 width: parent.width - 10px;
                 text: Tr.homeSidebarTypeHeader;
-                line: 16px;
+                line: 18px;
                 font-size: 11px;
                 font-weight: 700;
                 color: Theme.on-surface-variant;

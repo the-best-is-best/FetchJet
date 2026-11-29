@@ -49,7 +49,7 @@ component DeviceRow inherits VerticalLayout {
             y: 8px;
             width: parent.width - 12px;
             text: root.data.header;
-            line: 16px;
+            line: 18px;
             font-size: 11px;
             font-weight: 500;
             color: Theme.on-surface-variant;
@@ -96,7 +96,7 @@ component DeviceRow inherits VerticalLayout {
             }
             if root.data.platform != "": T {
                 text: root.data.platform;
-                line: 16px;
+                line: 18px;
                 tracking: 0.4px;
                 font-size: 12px;
                 color: Theme.on-surface-variant;
@@ -110,6 +110,7 @@ component DeviceRow inherits VerticalLayout {
                 border-radius: 10px;
                 background: Theme.primary.with-alpha(0.16);
                 badge := Text {
+                    overflow: elide;
                     text: Tr.sysDevicePairedLabel;
                     color: Theme.primary;
                     font-family: Theme.font;
@@ -164,6 +165,7 @@ component ModeRow inherits Rectangle {
             alignment: center;
             spacing: 0px;
             Text {
+                overflow: elide;
                 min-height: 20px;
                 text: root.title;
                 color: Theme.on-surface;
@@ -175,6 +177,7 @@ component ModeRow inherits Rectangle {
                 wrap: word-wrap;
             }
             Text {
+                overflow: elide;
                 min-height: 16px;
                 text: root.detail;
                 color: Theme.on-surface-variant;
@@ -255,6 +258,7 @@ component ConfirmLine inherits Rectangle {
                 max-height: 44px;
             }
             if root.detail != "": Text {
+                overflow: elide;
                 text: root.detail;
                 color: Theme.on-surface-variant;
                 font-family: Theme.font;
@@ -472,7 +476,7 @@ export component DeviceSheet inherits Overlay {
                                 x: 14px;
                                 width: parent.width - 28px;
                                 text: Tr.sysDeviceNoMatch;
-                                line: 16px;
+                                line: 18px;
                                 tracking: 0.4px;
                                 font-size: 12px;
                                 color: Theme.on-surface-variant;
@@ -580,6 +584,7 @@ export component DeviceSheet inherits Overlay {
             }
             if Core.deviceSheet.state == DeviceSendCode.sending || Core.deviceSheet.state == DeviceSendCode.failed
                 || Core.deviceSheet.state == DeviceSendCode.done: Text {
+                overflow: elide;
                 text: Core.deviceSheet.stateText;
                 color: Core.deviceSheet.state == DeviceSendCode.failed ? Theme.error
                     : Core.deviceSheet.state == DeviceSendCode.done ? Theme.primary : Theme.on-surface-variant;
@@ -663,6 +668,7 @@ export component PairingDialog inherits Overlay {
                 }
             }
             if root.named: Text {
+                overflow: elide;
                 text: Core.devicePairing.fileName;
                 color: Theme.on-surface;
                 font-family: Theme.font;
@@ -672,6 +678,7 @@ export component PairingDialog inherits Overlay {
                 wrap: word-wrap;
             }
             if Core.devicePairing.state == PairingCode.offer && Core.devicePairing.fileSize != "": Text {
+                overflow: elide;
                 text: Core.devicePairing.fileSize;
                 color: Theme.on-surface-variant;
                 font-family: Theme.font;
@@ -680,6 +687,7 @@ export component PairingDialog inherits Overlay {
                 horizontal-alignment: center;
             }
             Text {
+                overflow: elide;
                 text: Core.devicePairing.text;
                 color: Core.devicePairing.state == PairingCode.failed || Core.devicePairing.state == PairingCode.receive-failed ? Theme.error : Theme.on-surface-variant;
                 font-family: Theme.font;
@@ -693,6 +701,7 @@ export component PairingDialog inherits Overlay {
                 indeterminate: Core.devicePairing.indeterminate;
             }
             if Core.devicePairing.state == PairingCode.receiving && Core.devicePairing.percent != "": Text {
+                overflow: elide;
                 text: Core.devicePairing.percent;
                 color: Theme.on-surface-variant;
                 font-family: Theme.font;
@@ -701,6 +710,7 @@ export component PairingDialog inherits Overlay {
                 horizontal-alignment: center;
             }
             if Core.devicePairing.state == PairingCode.confirm: Text {
+                overflow: elide;
                 text: Core.devicePairing.code;
                 color: Theme.primary;
                 font-family: Theme.font;
@@ -710,6 +720,7 @@ export component PairingDialog inherits Overlay {
                 horizontal-alignment: center;
             }
             if Core.devicePairing.state == PairingCode.confirm: Text {
+                overflow: elide;
                 text: Core.devicePairing.peer;
                 color: Theme.on-surface-variant;
                 font-family: Theme.font;

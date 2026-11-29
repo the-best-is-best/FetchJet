@@ -46,7 +46,8 @@ struct AddField: View {
                     TextField(placeholder, text: $text)
                 }
             }
-            .environment(\.layoutDirection, ltr ? .leftToRight : layoutDirection)
+            .multilineTextAlignment(layoutDirection == .rightToLeft ? .trailing : .leading)
+            .environment(\.layoutDirection, .leftToRight)
             .onChange(of: focusTrigger) { _, _ in focused = true }
             .font(FJTheme.font.callout)
             .foregroundStyle(FJTheme.color.onSurface)

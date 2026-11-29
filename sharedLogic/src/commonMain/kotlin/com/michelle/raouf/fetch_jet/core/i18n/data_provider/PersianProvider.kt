@@ -338,8 +338,8 @@ object PersianProvider : AppLocalization {
     override val addDialogTitle = "افزودن دانلود جدید"
     override val addDialogSubtitle = "برای شروع دانلود لینک را وارد کنید"
     override val addLinkLabel = "لینک"
-    override val addImportTxt = "وارد کردن .txt"
-    override val openTorrentFile = "باز کردن فایل .torrent"
+    override val addImportTxt = "وارد کردن \u200E.txt"
+    override val openTorrentFile = "باز کردن فایل \u200E.torrent"
     override val urlPlaceholder = "لینک‌ها یا magnet را اینجا بچسبانید"
     override val addPaste = "چسباندن"
     override val addDownloadEngine = "موتور دانلود"
@@ -796,8 +796,8 @@ object PersianProvider : AppLocalization {
     override val firefoxFromStoreHint = "از Firefox Add-ons · خودش به‌روز می‌شود"
     override val extAddToFirefox = "افزودن به Firefox"
     override val chromeZipHint =
-        "در Chrome Web Store نیست: فایل .zip را در حالت توسعه‌دهنده نصب کنید (مراحل در صفحه). خودش به‌روز نمی‌شود."
-    override val getTheZip = "دریافت .zip"
+        "در Chrome Web Store نیست: فایل \u200E.zip را در حالت توسعه‌دهنده نصب کنید (مراحل در صفحه). خودش به‌روز نمی‌شود."
+    override val getTheZip = "دریافت \u200E.zip"
     override val firefoxAndroidHint =
         "این را در Firefox همین گوشی باز کنید. لینک‌هایی که می‌فرستید مستقیم به این برنامه می‌آیند."
     override val keepReadyForBrowser = "آماده نگه داشتن برای مرورگر"
@@ -877,11 +877,11 @@ object PersianProvider : AppLocalization {
     override val installHintApk =
         "فایل APK را دانلود و باز کنید تا به‌روزرسانی روی همین نسخه نصب شود."
     override val installHintIpa =
-        "فایل .ipa را دانلود کنید و مثل نصب FetchJet، با AltStore / Sideloadly نصبش کنید."
+        "فایل \u200E.ipa را دانلود کنید و مثل نصب FetchJet، با AltStore / Sideloadly نصبش کنید."
     override val installHintDmg =
-        "فایل .dmg را دانلود و باز کنید و FetchJet را به Applications بکشید (جایگزین نسخه قدیمی)."
+        "فایل \u200E.dmg را دانلود و باز کنید و FetchJet را به Applications بکشید (جایگزین نسخه قدیمی)."
     override val installHintDeb =
-        "فایل .deb را دانلود و نصب کنید (دوبار کلیک، یا sudo apt install ./file.deb)."
+        "فایل \u200E.deb را دانلود و نصب کنید (دوبار کلیک، یا sudo apt install ./file.deb)."
     override val installHintOther = "نسخه جدید را دانلود کنید و روی همین نسخه نصبش کنید."
 
     override val startupGroup = "اجرای خودکار"
@@ -1336,7 +1336,7 @@ object PersianProvider : AppLocalization {
     override val sysDeviceReceiveFailed = "دریافت ناموفق بود"
     override val mainSetupTitle = "FetchJet را دانلودر اصلی خود کنید"
     override val mainSetupText = "یک لمس هر چیزی را که این دستگاه اجازه می‌دهد تنظیم می‌کند:"
-    override val mainSetupTorrents = "باز کردن فایل‌های .torrent و لینک‌های magnet با FetchJet"
+    override val mainSetupTorrents = "باز کردن فایل‌های \u200E.torrent و لینک‌های magnet با FetchJet"
     override val mainSetupClipboard = "زیر نظر گرفتن کلیپ‌بورد برای لینک‌ها"
     override val mainSetupStartup = "اجرای FetchJet هنگام ورود"
     override val mainSetupKeepReady = "آماده نگه داشتن FetchJet برای مرورگر"
@@ -1345,10 +1345,10 @@ object PersianProvider : AppLocalization {
     override val mainSetupAccept = "دانلودر من شود"
     override val mainSetupGroup = "دانلودر اصلی"
     override val defaultAppRowTitle = "برنامهٔ پیش‌فرض تورنت"
-    override val defaultAppIsDefault = "FetchJet فایل‌های .torrent و لینک‌های magnet را باز می‌کند"
-    override val defaultAppNotDefault = "برنامهٔ دیگری فایل‌های .torrent یا لینک‌های magnet را باز می‌کند"
+    override val defaultAppIsDefault = "FetchJet فایل‌های \u200E.torrent و لینک‌های magnet را باز می‌کند"
+    override val defaultAppNotDefault = "برنامهٔ دیگری فایل‌های \u200E.torrent یا لینک‌های magnet را باز می‌کند"
     override val defaultAppMakeDefault = "پیش‌فرض کن"
-    override val defaultAppSystemPageHint = "تنظیمات سیستم باز می‌شود: آنجا FetchJet را برای .torrent و magnet انتخاب کنید."
+    override val defaultAppSystemPageHint = "تنظیمات سیستم باز می‌شود: آنجا FetchJet را برای \u200E.torrent و magnet انتخاب کنید."
     override val mainSetupExtensionRow = "افزونهٔ مرورگر"
     override val mainSetupExtensionConnected = "یک مرورگر از قبل دانلودها را به FetchJet می‌فرستد"
     override val mainSetupExtensionMissing = "هنوز هیچ مرورگری افزونه را ندارد"

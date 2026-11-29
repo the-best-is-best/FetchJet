@@ -84,6 +84,7 @@ component InspectError inherits Rectangle {
             size: 4px;
         }
         Text {
+            overflow: elide;
             text: Core.addMedia.error;
             color: Theme.on-surface-variant;
             font-family: Theme.font;
@@ -141,6 +142,7 @@ component EngineMissing inherits Rectangle {
             size: 2px;
         }
         Text {
+            overflow: elide;
             text: Core.addMedia.engineStatus;
             color: #FEE2E2;
             font-family: Theme.font;
@@ -343,6 +345,7 @@ export component OptionCard inherits Rectangle {
             size: 4px;
         }
         for line in root.lines: Text {
+            overflow: elide;
             text: "• " + line;
             color: Theme.on-surface-variant;
             font-family: Theme.font;
@@ -419,6 +422,7 @@ export component SubtitlesCard inherits SectionCard {
                         border-radius: 4px;
                         background: Theme.surface-variant.with-alpha(0.7);
                         auto := Text {
+                            overflow: elide;
                             text: Tr.subtitlesAuto;
                             color: Theme.on-surface-variant;
                             font-family: Theme.font;
@@ -577,7 +581,7 @@ component ClipCard inherits SectionCard {
                     }
                     T {
                         text: Core.addMedia.clipFullRange;
-                        line: 16px;
+                        line: 18px;
                         font-size: 11px;
                         font-weight: 600;
                         color: Theme.primary;
@@ -635,6 +639,7 @@ component ClipCard inherits SectionCard {
                         }
                     }
                     Text {
+                        overflow: elide;
                         row: 0;
                         col: Dir.rtl ? 0 : 1;
                         text: Core.addMedia.clipError;
@@ -888,6 +893,7 @@ component PlaylistCard inherits SectionCard {
                             border-radius: 6px;
                             background: #38BDF8.with-alpha(0.15);
                             file-tag := Text {
+                                overflow: elide;
                                 text: entry.tag;
                                 color: #38BDF8;
                                 font-family: Theme.font;
@@ -986,6 +992,7 @@ component FormatChip inherits Rectangle {
         border-color: root.selected ? Theme.primary : Theme.outline-variant.with-alpha(0.6);
         background: root.selected ? Theme.primary : Theme.surface-variant.with-alpha(0.5);
         text := Text {
+            overflow: elide;
             text: root.label;
             color: root.selected ? Theme.on-primary : Theme.on-surface;
             font-family: Theme.font;

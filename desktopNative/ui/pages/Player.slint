@@ -249,6 +249,7 @@ component Autoplay inherits Rectangle {
             checked: PlayerUi.autoplay;
         }
         Text {
+            overflow: elide;
             text: Tr.playerAutoplay;
             color: #FFFFFFE6;
             font-family: Theme.font;
@@ -416,6 +417,7 @@ component RowTag inherits Rectangle {
     border-radius: 10px;
     background: Theme.primary.with-alpha(0.16);
     tag := Text {
+        overflow: elide;
         text: root.video ? Tr.linkTagVideo : Tr.linkTagAudio;
         color: Theme.primary;
         font-family: Theme.font;
@@ -477,6 +479,7 @@ component ListSheet inherits Rectangle {
                     spacing: 12px;
                     cross-axis-alignment: center;
                     Text {
+                        overflow: elide;
                         width: 28px;
                         text: i + 1;
                         color: row.active ? Theme.primary : Theme.on-surface-variant;
@@ -743,6 +746,7 @@ component TrimTime inherits Rectangle {
     in property <TextHorizontalAlignment> align;
     callback clicked();
     Text {
+        overflow: elide;
         y: 0px;
         width: parent.width;
         height: 16px;
@@ -754,6 +758,7 @@ component TrimTime inherits Rectangle {
         vertical-alignment: center;
     }
     Text {
+        overflow: elide;
         y: 16px;
         width: parent.width;
         height: 22px;
@@ -1122,6 +1127,7 @@ export component PlayerPage inherits Rectangle {
                 }
             }
             Text {
+                overflow: elide;
                 text: PlayerUi.opening-percent > 0 ? Tr.hiddenOpening + "  " + PlayerUi.opening-percent + "%" : Tr.hiddenOpening;
                 color: #FFFFFF;
                 font-family: Theme.font;
@@ -1301,6 +1307,7 @@ export component PlayerPage inherits Rectangle {
                 }
             }
             if PlayerUi.trim: Text {
+                overflow: elide;
                 text: PlayerUi.trim-audio ? Tr.audioCutTitle : Tr.videoCutTitle;
                 color: Theme.primary;
                 font-family: Theme.font;
@@ -1318,6 +1325,7 @@ export component PlayerPage inherits Rectangle {
                 height: 60px;
             }
             if PlayerUi.count > 1: Text {
+                overflow: elide;
                 text: (PlayerUi.index + 1) + "/" + PlayerUi.count;
                 color: #FFFFFFCC;
                 font-family: Theme.font;
@@ -1389,6 +1397,7 @@ export component PlayerPage inherits Rectangle {
             width: parent.width - 32px;
             height: 16px;
             Text {
+                overflow: elide;
                 x: 0px;
                 width: parent.width / 2;
                 height: parent.height;
@@ -1400,6 +1409,7 @@ export component PlayerPage inherits Rectangle {
                 vertical-alignment: center;
             }
             Text {
+                overflow: elide;
                 x: parent.width / 2;
                 width: parent.width / 2;
                 height: parent.height;
@@ -1473,6 +1483,7 @@ export component PlayerPage inherits Rectangle {
                     border-radius: 16px;
                     background: root.speed-open ? #FFFFFF26 : transparent;
                     Text {
+                        overflow: elide;
                         text: PlayerUi.speed-label;
                         color: #FFFFFF;
                         font-family: Theme.font;
@@ -1518,6 +1529,7 @@ export component PlayerPage inherits Rectangle {
                             }
                         }
                         Text {
+                            overflow: elide;
                             text: label;
                             color: label == PlayerUi.speed-label ? Theme.primary : Theme.on-surface;
                             font-family: Theme.font;
@@ -1541,6 +1553,7 @@ export component PlayerPage inherits Rectangle {
             Speaker { }
             Volume { }
             Text {
+                overflow: elide;
                 width: 42px;
                 text: Math.round(PlayerUi.muted ? 0 : PlayerUi.volume) + "%";
                 color: #FFFFFFE6;

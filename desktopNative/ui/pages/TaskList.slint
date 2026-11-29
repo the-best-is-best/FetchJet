@@ -64,7 +64,7 @@ component ToolsBanner inherits Rectangle {
             y: 10px;
             width: parent.width - 28px;
             text: root.text;
-            line: 16px;
+            line: 18px;
             tracking: 0.4px;
             font-size: 12px;
             font-weight: 600;
@@ -95,7 +95,7 @@ component WhenDoneBanner inherits Rectangle {
             cross-axis-alignment: center;
             T {
                 text: Core.chrome.whenDoneBannerText;
-                line: 16px;
+                line: 18px;
                 tracking: 0.4px;
                 font-size: 12px;
                 font-weight: 600;
@@ -442,7 +442,7 @@ component ColumnsHeader inherits Rectangle {
         }
         T {
             text: Tr.homeColumnName;
-            line: 16px;
+            line: 18px;
             font-size: 11px;
             font-weight: 700;
             color: Theme.on-surface-variant;
@@ -451,7 +451,7 @@ component ColumnsHeader inherits Rectangle {
         T {
             width: 76px;
             text: Tr.homeColumnSize;
-            line: 16px;
+            line: 18px;
             font-size: 11px;
             font-weight: 700;
             color: Theme.on-surface-variant;
@@ -459,7 +459,7 @@ component ColumnsHeader inherits Rectangle {
         T {
             width: 140px;
             text: Tr.homeColumnProgress;
-            line: 16px;
+            line: 18px;
             font-size: 11px;
             font-weight: 700;
             color: Theme.on-surface-variant;
@@ -467,7 +467,7 @@ component ColumnsHeader inherits Rectangle {
         T {
             width: 84px;
             text: Tr.homeColumnSpeed;
-            line: 16px;
+            line: 18px;
             font-size: 11px;
             font-weight: 700;
             color: Theme.on-surface-variant;
@@ -475,7 +475,7 @@ component ColumnsHeader inherits Rectangle {
         T {
             width: 64px;
             text: Tr.homeColumnLeft;
-            line: 16px;
+            line: 18px;
             font-size: 11px;
             font-weight: 700;
             color: Theme.on-surface-variant;
@@ -502,6 +502,7 @@ component EmptyState inherits Rectangle {
             height: 12px;
         }
         Text {
+            overflow: elide;
             height: 24px;
             text: Core.chrome.emptyTitle;
             color: Theme.on-surface-variant;
@@ -513,6 +514,7 @@ component EmptyState inherits Rectangle {
             vertical-alignment: center;
         }
         Text {
+            overflow: elide;
             height: 16px;
             text: Core.chrome.emptyHint;
             color: Theme.on-surface-variant.with-alpha(0.7);

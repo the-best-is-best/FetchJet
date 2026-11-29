@@ -65,6 +65,7 @@ export component OptionsMenu inherits PopupWindow {
                         vertical-alignment: center;
                     }
                     Text {
+                        overflow: elide;
                         text: option.label;
                         color: Theme.on-surface;
                         font-family: Theme.font;
@@ -134,6 +135,7 @@ export component PickMenu inherits PopupWindow {
     measure := VerticalLayout {
         visible: false;
         for option in root.options: Text {
+            overflow: elide;
             text: option;
             font-family: Theme.font;
             font-size: root.font-size;
@@ -238,12 +240,14 @@ export component RowMenuPopup inherits PopupWindow {
         visible: false;
         for item in root.items: VerticalLayout {
             Text {
+                overflow: elide;
                 text: item.label;
                 font-family: Theme.font;
                 font-size: 14px;
                 font-weight: 500;
             }
             Text {
+                overflow: elide;
                 text: item.header;
                 font-family: Theme.font;
                 font-size: 11px;

@@ -46,6 +46,7 @@ export component FilledButton inherits Rectangle {
             vertical-alignment: center;
         }
         Text {
+            overflow: elide;
             text: root.text;
             color: root.enabled ? root.ink : Theme.on-surface-variant.with-alpha(0.38);
             font-family: Theme.font;
@@ -118,6 +119,7 @@ export component OutlinedButton inherits Rectangle {
             vertical-alignment: center;
         }
         Text {
+            overflow: elide;
             text: root.text;
             color: root.enabled ? root.ink : root.ink.with-alpha(0.38);
             font-family: Theme.font;
@@ -187,6 +189,7 @@ export component TextButton inherits Rectangle {
             vertical-alignment: center;
         }
         Text {
+            overflow: elide;
             text: root.text;
             color: root.enabled ? root.ink : Theme.on-surface-variant.with-alpha(0.38);
             font-family: Theme.font;

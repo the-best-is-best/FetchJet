@@ -35,7 +35,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -67,6 +66,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
@@ -152,38 +152,38 @@ internal fun FetchJetTextField(
     val interaction = remember { MutableInteractionSource() }
     FieldFrame(label, error, enabled, interaction, shape, modifier) { style, cursor, focused ->
         val fieldModifier = if (focusRequester != null) Modifier.fillMaxWidth().focusRequester(focusRequester) else Modifier.fillMaxWidth()
-        val field = @Composable {
-            BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                enabled = enabled,
-                singleLine = singleLine,
-                maxLines = maxLines,
-                textStyle = textStyle.merge(style),
-                cursorBrush = cursor,
-                keyboardOptions = keyboardOptions,
-                keyboardActions = keyboardActions,
-                interactionSource = interaction,
-                modifier = fieldModifier,
-                decorationBox = { inner ->
-                    FieldBody(
-                        value.text.isEmpty(),
-                        placeholder,
-                        leading,
-                        trailing,
-                        singleLine,
-                        height,
-                        false,
-                        focused,
-                        textStyle,
-                        inner
-                    )
-                }
-            )
-        }
-        if (ltr) {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { field() }
-        } else field()
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        val direction = if (ltr) TextStyle(
+            textDirection = TextDirection.Ltr,
+            textAlign = if (rtl) TextAlign.Right else TextAlign.Left
+        ) else TextStyle.Default
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            enabled = enabled,
+            singleLine = singleLine,
+            maxLines = maxLines,
+            textStyle = textStyle.merge(style).merge(direction),
+            cursorBrush = cursor,
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+            interactionSource = interaction,
+            modifier = fieldModifier,
+            decorationBox = { inner ->
+                FieldBody(
+                    value.text.isEmpty(),
+                    placeholder,
+                    leading,
+                    trailing,
+                    singleLine,
+                    height,
+                    false,
+                    focused,
+                    textStyle,
+                    inner
+                )
+            }
+        )
     }
 }
 

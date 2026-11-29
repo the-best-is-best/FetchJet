@@ -11,6 +11,7 @@ export component HBox inherits FlexboxLayout {
 }
 
 export component T inherits Text {
+    overflow: elide;
     in property <length> line: 24px;
     in property <length> tracking: 0.5px;
     height: root.line;

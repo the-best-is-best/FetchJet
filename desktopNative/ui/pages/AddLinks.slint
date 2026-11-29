@@ -118,6 +118,7 @@ component LinkRow inherits VerticalLayout {
             border-radius: 6px;
             background: root.tag-ink.with-alpha(0.15);
             word := Text {
+                overflow: elide;
                 text: root.data.tag;
                 color: root.tag-ink;
                 font-family: Theme.font;
@@ -219,6 +220,7 @@ component LinkRow inherits VerticalLayout {
         padding-right: 12px;
         padding-bottom: 10px;
         Text {
+            overflow: elide;
             min-height: 24px;
             text: root.data.lineText;
             color: Theme.error;
@@ -272,6 +274,7 @@ component GrabRow inherits Rectangle {
         border-radius: 6px;
         background: root.tag-ink.with-alpha(0.15);
         word := Text {
+            overflow: elide;
             text: root.data.tag;
             color: root.tag-ink;
             font-family: Theme.font;
@@ -325,6 +328,7 @@ component GrabGroupChip inherits Rectangle {
         clicked => { Act.toggleGrabGroup(root.data.folder, !root.data.selected); }
     }
     label := Text {
+        overflow: elide;
         text: root.data.label;
         color: root.data.selected ? Theme.primary : Theme.on-surface-variant;
         font-family: Theme.font;
@@ -345,6 +349,7 @@ export component GrabNote inherits VerticalLayout {
     padding-top: 2px;
     padding-bottom: 2px;
     Text {
+        overflow: elide;
         text: Core.add.grabNote;
         color: Theme.on-surface-variant;
         font-family: Theme.font;

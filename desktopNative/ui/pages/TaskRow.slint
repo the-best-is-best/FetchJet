@@ -19,6 +19,7 @@ component KindSquare inherits Rectangle {
     border-radius: root.size == 40px ? 10px : 8px;
     background: Theme.on-surface.with-alpha(0.06);
     Text {
+        overflow: elide;
         text: root.tag;
         color: Theme.tag-color(root.tag-color);
         font-family: Theme.font;
@@ -48,6 +49,7 @@ component PriorityChip inherits Rectangle {
         border-width: 1px;
         border-color: root.tone.with-alpha(0.4);
         text := Text {
+            overflow: elide;
             text: root.label;
             color: root.tone;
             font-family: Theme.font;
@@ -192,6 +194,7 @@ component SectionHeader inherits Rectangle {
             border-radius: 10px;
             background: root.tone.with-alpha(0.15);
             count := Text {
+                overflow: elide;
                 text: root.data.headerCount;
                 color: root.tone;
                 font-family: Theme.font;

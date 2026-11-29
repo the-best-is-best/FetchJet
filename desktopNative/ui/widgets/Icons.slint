@@ -20,6 +20,7 @@ export component EmojiIcon inherits Rectangle {
         source: root.picture;
     }
     if !root.drawn: Text {
+        overflow: elide;
         text: root.glyph;
         color: root.ink;
         font-family: "Segoe UI Emoji";

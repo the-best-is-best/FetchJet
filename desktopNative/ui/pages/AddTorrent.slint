@@ -69,6 +69,7 @@ component FileRow inherits Rectangle {
             clicked => { root.cycled(); }
         }
         word := Text {
+            overflow: elide;
             text: root.data.priorityLabel;
             color: root.flag;
             font-family: Theme.font;
@@ -215,6 +216,7 @@ export component TorrentSection inherits VerticalLayout {
                 height: 4px;
             }
             Text {
+                overflow: elide;
                 text: Core.addTorrent.error;
                 color: Theme.on-surface-variant;
                 font-family: Theme.font;

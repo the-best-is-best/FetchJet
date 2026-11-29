@@ -35,6 +35,7 @@ component DetailChip inherits Rectangle {
             }
         }
         Text {
+            overflow: elide;
             text: root.chip.text;
             color: root.tone;
             font-family: Theme.font;
@@ -58,7 +59,7 @@ component DetailStat inherits VerticalLayout {
     preferred-width: 0px;
     T {
         text: root.label;
-        line: 16px;
+        line: 18px;
         font-size: 11px;
         font-weight: 500;
         color: Theme.on-surface-variant;
@@ -116,6 +117,7 @@ component ConnectionCard inherits Rectangle {
             border-radius: 5px;
             background: root.tint.with-alpha(0.18);
             badge := Text {
+                overflow: elide;
                 text: root.data.label;
                 color: root.tint;
                 font-family: Theme.font;
@@ -210,7 +212,7 @@ component PiecesBar inherits VerticalLayout {
         cross-axis-alignment: center;
         T {
             text: Tr.homePiecesLabel;
-            line: 16px;
+            line: 18px;
             font-size: 11px;
             font-weight: 500;
             color: Theme.on-surface-variant;
@@ -229,6 +231,7 @@ component PiecesBar inherits VerticalLayout {
         height: 6px;
     }
     if Core.details.piecesSummary != "": Text {
+        overflow: elide;
         text: Core.details.piecesSummary;
         color: Theme.on-surface-variant;
         font-family: Theme.font;
@@ -294,7 +297,7 @@ component FileRow inherits Rectangle {
             behind: Theme.surface;
             ink: root.data.selected ? Theme.on-surface : Theme.on-surface-variant.with-alpha(0.5);
             font-size: 12px;
-            line: 16px;
+            line: 18px;
             tracking: 0.4px;
         }
         Rectangle {
@@ -309,6 +312,7 @@ component FileRow inherits Rectangle {
                 clicked => { Act.cycleDetailFilePriority(root.data.index); }
             }
             label := Text {
+                overflow: elide;
                 text: root.data.priorityLabel;
                 color: root.tone;
                 font-family: Theme.font;
@@ -330,7 +334,7 @@ component FileRow inherits Rectangle {
         }
         T {
             text: root.data.sizeText;
-            line: 16px;
+            line: 18px;
             font-size: 11px;
             font-weight: 500;
             color: Theme.on-surface-variant;
@@ -359,12 +363,12 @@ component TrackerRow inherits Rectangle {
             text: root.data.name;
             behind: Theme.surface;
             font-size: 12px;
-            line: 16px;
+            line: 18px;
             tracking: 0.4px;
         }
         T {
             text: root.data.stateLabel;
-            line: 16px;
+            line: 18px;
             font-size: 11px;
             font-weight: 600;
             color: root.tone;
@@ -400,12 +404,12 @@ component PeerRow inherits Rectangle {
             behind: Theme.surface;
             font-size: 12px;
             font-weight: 600;
-            line: 16px;
+            line: 18px;
             tracking: 0.4px;
         }
         T {
             text: root.data.percent;
-            line: 16px;
+            line: 18px;
             font-size: 11px;
             font-weight: 700;
             color: root.data.seed ? Theme.status-completed : Theme.on-surface.with-alpha(0.85);
@@ -423,19 +427,19 @@ component PeerRow inherits Rectangle {
             behind: Theme.surface;
             ink: Theme.on-surface-variant;
             font-size: 11px;
-            line: 16px;
+            line: 18px;
             tracking: 0.4px;
         }
         T {
             text: root.data.down;
-            line: 16px;
+            line: 18px;
             font-size: 11px;
             font-weight: 500;
             color: Theme.primary;
         }
         T {
             text: root.data.up;
-            line: 16px;
+            line: 18px;
             font-size: 11px;
             font-weight: 500;
             color: Theme.on-surface-variant;
@@ -444,7 +448,7 @@ component PeerRow inherits Rectangle {
 }
 
 component TorrentSectionLabel inherits T {
-    line: 16px;
+    line: 18px;
     font-size: 11px;
     font-weight: 500;
     color: Theme.on-surface-variant;
@@ -548,6 +552,7 @@ component TorrentReady inherits VerticalLayout {
         height: 4px;
     }
     if Core.torrentDetails.trackerError != "": Text {
+        overflow: elide;
         text: Core.torrentDetails.trackerError;
         color: Theme.error;
         font-family: Theme.font;
@@ -659,6 +664,7 @@ component TorrentSection inherits VerticalLayout {
         color: Theme.on-surface-variant;
     }
     if !Core.torrentDetails.loading && !Core.torrentDetails.supported: Text {
+        overflow: elide;
         text: Tr.torrentDetailsUnsupported;
         color: Theme.on-surface-variant;
         font-family: Theme.font;
@@ -738,6 +744,7 @@ component DetailsBody inherits VerticalLayout {
     spacing: 0px;
     alignment: start;
     Text {
+        overflow: elide;
         text: Core.details.name;
         color: Theme.on-surface;
         font-family: Core.details.nameHan ? "Microsoft YaHei UI" : Theme.font;
@@ -780,7 +787,7 @@ component DetailsBody inherits VerticalLayout {
             }
             T {
                 text: Core.details.filesTitle + (root.show-files ? " ▲" : " ▼");
-                line: 16px;
+                line: 18px;
                 tracking: 0.4px;
                 font-size: 12px;
                 font-weight: 700;
@@ -818,6 +825,7 @@ component DetailsBody inherits VerticalLayout {
             Rectangle {
                 height: 30px;
                 Text {
+                    overflow: elide;
                     x: Dir.rtl ? parent.width - self.width : 0;
                     y: (parent.height - self.height) / 2 - 3px;
                     width: self.preferred-width;
@@ -833,7 +841,7 @@ component DetailsBody inherits VerticalLayout {
                     y: 8px;
                     width: self.preferred-width;
                     text: Core.details.statusWord;
-                    line: 16px;
+                    line: 18px;
                     font-size: 12px;
                     font-weight: 500;
                     color: Theme.on-surface-variant;
@@ -864,7 +872,7 @@ component DetailsBody inherits VerticalLayout {
                         }
                         T {
                             text: Core.details.stepLine;
-                            line: 16px;
+                            line: 18px;
                             font-size: 11px;
                             font-weight: 700;
                             color: Theme.on-primary-container;
@@ -900,7 +908,7 @@ component DetailsBody inherits VerticalLayout {
                 }
                 T {
                     text: Core.details.postLabel;
-                    line: 16px;
+                    line: 18px;
                     font-size: 11px;
                     font-weight: 600;
                     color: Theme.tertiary;
@@ -909,7 +917,7 @@ component DetailsBody inherits VerticalLayout {
                 }
                 T {
                     text: Core.details.postRight;
-                    line: 16px;
+                    line: 18px;
                     font-size: 11px;
                     font-weight: 500;
                     color: Theme.on-surface-variant;
@@ -972,6 +980,7 @@ component DetailsBody inherits VerticalLayout {
         height: 6px;
     }
     if Core.details.error != "": Text {
+        overflow: elide;
         text: "⚠ " + Core.details.error;
         color: Theme.error;
         font-family: Theme.font;
@@ -990,7 +999,7 @@ component DetailsBody inherits VerticalLayout {
     }
     T {
         text: Tr.detailsSavedTo;
-        line: 16px;
+        line: 18px;
         font-size: 11px;
         font-weight: 500;
         color: Theme.on-surface-variant;
@@ -1020,7 +1029,7 @@ component DetailsBody inherits VerticalLayout {
             cross-axis-alignment: center;
             T {
                 text: link.label;
-                line: 16px;
+                line: 18px;
                 font-size: 11px;
                 font-weight: 500;
                 color: Theme.on-surface-variant;
@@ -1038,6 +1047,7 @@ component DetailsBody inherits VerticalLayout {
                     clicked => { Act.copyText(link.url); }
                 }
                 copy := Text {
+                    overflow: elide;
                     text: Tr.copy;
                     color: Theme.primary;
                     font-family: Theme.font;
@@ -1083,7 +1093,7 @@ component DetailsBody inherits VerticalLayout {
         }
         T {
             text: Core.details.checksumText;
-            line: 16px;
+            line: 18px;
             tracking: 0.4px;
             font-size: 12px;
             font-weight: 500;
@@ -1104,7 +1114,7 @@ component DetailsBody inherits VerticalLayout {
         }
         T {
             text: Core.details.scanText;
-            line: 16px;
+            line: 18px;
             tracking: 0.4px;
             font-size: 12px;
             font-weight: 500;
@@ -1198,7 +1208,7 @@ export component DetailsPane inherits Rectangle {
             }
             T {
                 text: Tr.detailsHeaderDetails;
-                line: 16px;
+                line: 18px;
                 tracking: 0.8px;
                 font-size: 12px;
                 font-weight: 700;

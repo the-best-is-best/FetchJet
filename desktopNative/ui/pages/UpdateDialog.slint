@@ -87,6 +87,7 @@ export component UpdateDialog inherits Rectangle {
                     VerticalLayout {
                         padding: 12px;
                         notes := Text {
+                            overflow: elide;
                             text: Core.updateDialog.notes;
                             color: Theme.on-surface-variant;
                             font-family: Theme.font;
@@ -102,6 +103,7 @@ export component UpdateDialog inherits Rectangle {
                 height: 12px;
             }
             if Core.updateDialog.status != "": Text {
+                overflow: elide;
                 text: Core.updateDialog.status;
                 color: Theme.on-surface-variant;
                 font-family: Theme.font;
@@ -121,6 +123,7 @@ export component UpdateDialog inherits Rectangle {
                 height: 8px;
             }
             if Core.updateDialog.error != "": Text {
+                overflow: elide;
                 text: Core.updateDialog.error;
                 color: Theme.error;
                 font-family: Theme.font;

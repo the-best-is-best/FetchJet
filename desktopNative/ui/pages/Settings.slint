@@ -48,6 +48,7 @@ component SetButton inherits Rectangle {
             }
         }
         Text {
+            overflow: elide;
             text: root.data.label;
             color: root.ink;
             font-family: Theme.font;
@@ -84,6 +85,7 @@ component StatusLabel inherits Rectangle {
         background: root.ink;
     }
     label := Text {
+        overflow: elide;
         x: Dir.rtl ? 0 : 14px;
         height: 24px;
         text: root.text;
@@ -125,6 +127,7 @@ component Segmented inherits Rectangle {
                 clicked => { root.picked(seg.i); }
             }
             label := Text {
+                overflow: elide;
                 text: root.options[seg.i];
                 color: !seg.selected ? (root.units ? Theme.on-surface-variant : Theme.on-surface)
                     : root.units ? Theme.on-primary-container : Theme.on-primary;
@@ -158,6 +161,7 @@ component FilterChips inherits Rectangle {
         for option in root.options: Rectangle {
             width: probe.preferred-width + 32px;
             probe := Text {
+                overflow: elide;
                 text: option;
                 font-family: Theme.font;
                 font-size: root.small ? 12px : 14px;
@@ -188,6 +192,7 @@ component FilterChips inherits Rectangle {
                     clicked => { root.picked(cell.i); }
                 }
                 label := Text {
+                    overflow: elide;
                     text: root.options[cell.i];
                     color: cell.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
                     font-family: Theme.font;
@@ -258,6 +263,7 @@ component Field inherits VerticalLayout {
                     clicked => { Act.settingClick(root.data.toggleId); }
                 }
                 word := Text {
+                    overflow: elide;
                     text: root.data.toggle;
                     color: Theme.primary;
                     font-family: Theme.font;
@@ -319,6 +325,7 @@ component TitleRow inherits Rectangle {
             alignment: center;
             spacing: 2px;
             Text {
+                overflow: elide;
                 min-height: 20px;
                 text: root.data.title;
                 color: Theme.on-surface.with-alpha(root.fade);
@@ -333,6 +340,7 @@ component TitleRow inherits Rectangle {
             if root.data.subtitle != "": Rectangle {
                 height: max(16px, hint.preferred-height);
                 hint := Text {
+                    overflow: elide;
                     width: parent.width;
                     height: parent.height;
                     text: (root.data.subtitleEmoji != "" ? "  " : "") + root.data.subtitle;
@@ -382,6 +390,7 @@ component MenuRow inherits TitleRow {
                 clicked => { menu.show(); }
             }
             word := Text {
+                overflow: elide;
                 x: Dir.rtl ? 12px + arrow.preferred-width + 8px : 12px;
                 width: self.preferred-width;
                 text: root.data.side;
@@ -445,6 +454,7 @@ component WrapChips inherits HorizontalLayout {
             clicked => { root.picked(cell.i); }
         }
         label := Text {
+            overflow: elide;
             text: root.options[cell.i];
             color: cell.selected ? Theme.on-primary : Theme.on-surface-variant;
             font-family: Theme.font;
@@ -516,6 +526,7 @@ component SiteBars inherits VerticalLayout {
         HorizontalLayout {
             spacing: 12px;
             if Dir.rtl: Text {
+                overflow: elide;
                 text: bar.value;
                 color: Theme.on-surface-variant;
                 font-family: Theme.font;
@@ -528,6 +539,7 @@ component SiteBars inherits VerticalLayout {
                 border-radius: 11px;
                 background: i == 0 ? Theme.primary.with-alpha(0.18) : Theme.surface-variant;
                 Text {
+                    overflow: elide;
                     text: i + 1;
                     color: i == 0 ? Theme.primary : Theme.on-surface-variant;
                     font-family: Theme.font;
@@ -549,6 +561,7 @@ component SiteBars inherits VerticalLayout {
                 horizontal-stretch: 1;
             }
             if !Dir.rtl: Text {
+                overflow: elide;
                 text: bar.value;
                 color: Theme.on-surface-variant;
                 font-family: Theme.font;
@@ -601,6 +614,7 @@ component CalendarDayCell inherits Rectangle {
             pressed: ta.pressed;
         }
         Text {
+            overflow: elide;
             text: root.day.label;
             color: root.day.edge ? Theme.on-primary : root.day.inRange ? Theme.primary : Theme.on-surface;
             font-family: Theme.font;
@@ -664,6 +678,7 @@ component MonthCalendar inherits VerticalLayout {
                 VerticalLayout {
                     alignment: center;
                     Text {
+                        overflow: elide;
                         text: root.data.title;
                         color: Theme.on-surface;
                         font-family: Theme.font;
@@ -672,6 +687,7 @@ component MonthCalendar inherits VerticalLayout {
                         horizontal-alignment: center;
                     }
                     Text {
+                        overflow: elide;
                         text: root.data.subtitle;
                         color: Theme.primary;
                         font-family: Theme.font;
@@ -688,6 +704,7 @@ component MonthCalendar inherits VerticalLayout {
             heads := Rectangle {
                 height: 24px;
                 for name[c] in root.data.options: Text {
+                    overflow: elide;
                     x: (Dir.rtl ? 6 - c : c) * heads.width / 7;
                     width: heads.width / 7;
                     text: name;
@@ -794,6 +811,7 @@ component RowView inherits VerticalLayout {
                 if root.data.side != "": Rectangle {
                     width: side.preferred-width;
                     side := Text {
+                        overflow: elide;
                         text: Dir.rtl && root.data.side == "↗" ? "↖" : Dir.rtl && root.data.side == "›" ? "‹" : root.data.side;
                         color: Theme.tone(root.data.sideTone);
                         font-family: Theme.font;
@@ -906,6 +924,7 @@ component RowView inherits VerticalLayout {
                 padding-top: root.data.top * 1px;
                 padding-bottom: root.data.bottom * 1px;
                 Text {
+                    overflow: elide;
                     min-height: root.data.large ? 20px : 16px;
                     text: root.data.title;
                     color: Theme.tone(root.data.tone);
@@ -970,6 +989,7 @@ component RowView inherits VerticalLayout {
                         overflow: elide;
                     }
                     amount := Text {
+                        overflow: elide;
                         x: Dir.rtl ? 0 : parent.width - self.preferred-width;
                         width: self.preferred-width;
                         text: root.data.side;
@@ -1056,6 +1076,7 @@ component RowView inherits VerticalLayout {
         padding-left: 4px;
         padding-right: 4px;
         Text {
+            overflow: elide;
             text: root.data.footer;
             color: Theme.on-surface-variant;
             font-family: Theme.font;
@@ -1128,6 +1149,7 @@ component NavItem inherits Rectangle {
         }
     }
     if root.chevron: Text {
+        overflow: elide;
         x: Dir.rtl ? 10px : parent.width - 10px - self.width;
         width: 14px;
         text: Dir.rtl ? "‹" : "›";
@@ -1159,6 +1181,7 @@ component BackButton inherits Rectangle {
             clicked => { root.clicked(); }
         }
         arrow := Text {
+            overflow: elide;
             x: Dir.rtl ? parent.width - 6px - self.preferred-width : 6px;
             width: self.preferred-width;
             text: Dir.rtl ? "→" : "←";
@@ -1168,6 +1191,7 @@ component BackButton inherits Rectangle {
             vertical-alignment: center;
         }
         word := Text {
+            overflow: elide;
             x: Dir.rtl ? 6px : 6px + arrow.preferred-width + 8px;
             width: self.preferred-width;
             text: root.label;
@@ -1234,6 +1258,7 @@ component NavList inherits Rectangle {
                 padding-top: root.narrow ? 8px : 12px;
                 padding-bottom: 8px;
                 Text {
+                    overflow: elide;
                     text: Tr.changesSavedAutomatically;
                     color: Theme.on-surface-variant;
                     font-family: Theme.font;
@@ -1272,6 +1297,7 @@ component Page inherits Rectangle {
                         clicked => { Act.setSettingsSection(-1); }
                     }
                     arrow := Text {
+                        overflow: elide;
                         x: Dir.rtl ? parent.width - 6px - self.preferred-width : 6px;
                         width: self.preferred-width;
                         text: Dir.rtl ? "→" : "←";
@@ -1281,6 +1307,7 @@ component Page inherits Rectangle {
                         vertical-alignment: center;
                     }
                     all := Text {
+                        overflow: elide;
                         x: Dir.rtl ? 6px : 6px + arrow.preferred-width + 8px;
                         width: self.preferred-width;
                         text: Tr.settingsAllSettings;
@@ -1311,6 +1338,7 @@ component Page inherits Rectangle {
                 height: 4px;
             }
             Text {
+                overflow: elide;
                 min-height: 20px;
                 text: Core.settingsNav.blurb;
                 color: Theme.on-surface-variant;

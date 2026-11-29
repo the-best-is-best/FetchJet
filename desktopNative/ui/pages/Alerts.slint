@@ -9,6 +9,7 @@ import { Core, AlertDto, AlertKind } from "../generated/dto.slint";
 import { Act } from "../generated/actions.slint";
 
 component BodyText inherits Text {
+    overflow: elide;
     color: Theme.on-surface-variant;
     font-family: Theme.font;
     font-size: 14px;
@@ -72,6 +73,7 @@ component AlertOverlay inherits Rectangle {
             padding: 24px;
             spacing: 0px;
             Text {
+                overflow: elide;
                 text: root.data.title;
                 color: Theme.on-surface;
                 font-family: Theme.font;
