@@ -351,6 +351,45 @@ class QueueHiddenTest {
     }
 
     @Test
+    fun showingRightAfterHidingNeverLosesTheFile() = runBlocking {
+        repeat(30) { i ->
+            val name = if (i % 2 == 0) "now$i.bin" else "now$i.mp4"
+            val id = add(name).id
+            finished(id)
+            assertEquals(0, repo.hideTasks(listOf(id)).issues)
+            assertEquals(0, repo.unhideTasks(listOf(id)).issues)
+            assertTrue(File(work, name).exists(), "round $i lost $name")
+            assertContentEquals(payload, File(work, name).readBytes())
+        }
+    }
+
+    @Test
+    fun hidingRightAfterShowingReallyHidesTheFile() = runBlocking {
+        repeat(30) { i ->
+            val name = "again$i.bin"
+            val id = add(name).id
+            finished(id)
+            assertEquals(0, repo.hideTasks(listOf(id)).issues)
+            assertEquals(0, repo.unhideTasks(listOf(id)).issues)
+            assertEquals(0, repo.hideTasks(listOf(id)).issues)
+            assertFalse(File(work, name).exists(), "round $i left $name in the open")
+            assertContentEquals(payload, privateFile(id, name).readBytes())
+        }
+    }
+
+    @Test
+    fun theHiddenFolderIsKeptWhileItHoldsAFile() {
+        val dir = File(HiddenFiles.prepare(repo.pathResolver, "keep-me"))
+        val inner = File(dir, "inner").also { it.mkdirs() }
+        val file = File(inner, "x.bin").also { it.writeBytes(payload) }
+        HiddenFiles.deleteDirIfNoFiles(repo.pathResolver, "keep-me")
+        assertContentEquals(payload, file.readBytes())
+        assertTrue(file.delete())
+        HiddenFiles.deleteDirIfNoFiles(repo.pathResolver, "keep-me")
+        assertFalse(dir.exists())
+    }
+
+    @Test
     fun onlyVideoAndAudioCanBeHidden() = runBlocking {
         com.michelle.raouf.fetch_jet.feature.hidden.HiddenMedia.mediaOnly = true
         val zip = add("z.zip").id
@@ -432,7 +471,7 @@ class QueueHiddenTest {
         assertFalse(File(work, "bad.mp4").exists())
         assertTrue(work.listFiles()!!.none { it.name.endsWith(".fjpart") })
         assertTrue(HiddenStore.hasEncrypted(id))
-        assertEquals(true, task(id)?.hidden)
+        waitFor("still hidden") { task(id)?.hidden == true }
     }
 
     @Test

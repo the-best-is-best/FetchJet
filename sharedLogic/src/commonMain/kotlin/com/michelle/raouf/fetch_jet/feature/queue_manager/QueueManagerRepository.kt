@@ -97,7 +97,7 @@ class QueueManagerRepository(
         speedLimitProvider = { taskId -> getEffectiveDownloadLimit(taskId) }
     )
 
-    private fun getAllCurrentTasks(): List<DownloadTask> {
+    internal fun getAllCurrentTasks(): List<DownloadTask> {
         val httpTasks = httpEngine.getAllTasksFlow().value.values
         val torrentTasks = torrentEngine.getAllTasksFlow().value.values
         val mediaTasks = mediaEngine.getAllTasksFlow().value.values
@@ -1185,7 +1185,7 @@ class QueueManagerRepository(
             forgetHidden(taskId)
             return Result.success(Unit)
         }
-        val task = allTasksFlow.value.find { it.id == taskId }
+        val task = latestTask(taskId)
             ?.let { if (!it.hidden && HiddenStore.state.value.hides(it)) it.copy(hidden = true) else it }
             ?: return Result.failure(Exception("Task not found"))
         when (task.engineType) {

@@ -34,6 +34,12 @@ internal class MovedFiles(val result: HiddenMove, val fileName: String)
 
 private fun HiddenMove.leftBehind() = this == HiddenMove.COPIED_SOURCE_KEPT || this == HiddenMove.FAILED
 
+internal fun QueueManagerRepository.latestTask(taskId: String): DownloadTask? {
+    val shown = allTasksFlow.value.find { it.id == taskId }
+    val stored = pendingTasks.value[taskId] ?: getAllCurrentTasks().find { it.id == taskId } ?: return shown
+    return stored.copy(hidden = shown?.hidden ?: stored.hidden)
+}
+
 internal fun QueueManagerRepository.shouldStartHidden(task: DownloadTask, destDir: String, asked: Boolean): Boolean {
     val state = HiddenStore.state.value
     if (!state.hasLock) return false
@@ -191,8 +197,8 @@ private suspend fun QueueManagerRepository.hideOne(task: DownloadTask): HiddenMo
 suspend fun QueueManagerRepository.hideTasks(ids: Collection<String>): HiddenMoveReport {
     if (!HiddenStore.hasLock()) return HiddenMoveReport()
     val wanted = ids.toSet()
-    val chosen = allTasksFlow.value.filter {
-        it.id in wanted && !(it.hidden && HiddenFiles.isPrivate(pathResolver, it.destinationPath))
+    val chosen = allTasksFlow.value.filter { it.id in wanted }.mapNotNull { latestTask(it.id) }.filterNot {
+        it.hidden && HiddenFiles.isPrivate(pathResolver, it.destinationPath)
     }
     val targets = chosen.filter { !HiddenMedia.mediaOnly || HiddenMedia.mayBeMedia(it) }
     val skipped = chosen.size - targets.size
@@ -212,7 +218,7 @@ suspend fun QueueManagerRepository.hideTasks(ids: Collection<String>): HiddenMov
         return hideLock.withLock {
             var report = HiddenMoveReport(skipped = skipped)
             for (task in targets) {
-                val current = allTasksFlow.value.find { it.id == task.id }
+                val current = latestTask(task.id)
                 if (current == null) HiddenStore.drop(listOf(task.id))
                 var result = when {
                     current == null || task.id !in HiddenStore.state.value.ids -> HiddenMove.NOTHING_TO_MOVE
@@ -226,7 +232,7 @@ suspend fun QueueManagerRepository.hideTasks(ids: Collection<String>): HiddenMov
                     }
                 }
                 if (result == HiddenMove.FAILED &&
-                    allTasksFlow.value.find { it.id == task.id }?.let { HiddenFiles.isPrivate(pathResolver, it.destinationPath) } == true
+                    latestTask(task.id)?.let { HiddenFiles.isPrivate(pathResolver, it.destinationPath) } == true
                 ) result = HiddenMove.MOVED
                 if (result == HiddenMove.FAILED) HiddenStore.unhide(listOf(task.copy(playlistId = "")))
                 report = report.with(result)
@@ -262,14 +268,13 @@ suspend fun QueueManagerRepository.unhideTasks(ids: Collection<String>): HiddenM
         HiddenWork.begin(leaving.size)
         remaining = leaving.size
         for (old in leaving) {
-            val current = allTasksFlow.value.find { it.id == old.id }
-            if (current == null) {
+            val task = latestTask(old.id)
+            if (task == null) {
                 gone.add(old)
                 remaining--
                 HiddenWork.step()
                 continue
             }
-            val task = current.copy(destinationPath = old.destinationPath)
             val result = if (HiddenFiles.isPrivate(pathResolver, task.destinationPath)) {
                 try {
                     relocateTask(task, HiddenStore.originOf(task.id) ?: pathResolver.getDownloadsDirectory())
@@ -290,7 +295,7 @@ suspend fun QueueManagerRepository.unhideTasks(ids: Collection<String>): HiddenM
         HiddenWork.leaving.update { it - leavingIds }
         HiddenWork.owned.update { it - leavingIds }
     }
-    shown.forEach { HiddenFiles.deleteDirFor(pathResolver, it.id) }
+    shown.forEach { HiddenFiles.deleteDirIfNoFiles(pathResolver, it.id) }
     report
 }
 
@@ -308,7 +313,8 @@ internal fun QueueManagerRepository.finishHiddenRemoval(task: DownloadTask, dele
             AppFileSystem.createDirectories(origin.toPath())
         } catch (_: Exception) {
         }
-        keepDir = moveTaskFiles(task, privateDir, origin, true).result == HiddenMove.FAILED
+        keepDir = moveTaskFiles(task, privateDir, origin, true).result == HiddenMove.FAILED ||
+                HiddenFiles.holdsFiles(pathResolver, task.id)
     }
     HiddenStore.drop(listOf(task.id), keepKeys = keepDir)
     if (!keepDir) HiddenFiles.deleteDirFor(pathResolver, task.id)
@@ -334,7 +340,7 @@ private fun QueueManagerRepository.pendingEncryption(tasks: List<DownloadTask>):
 
 private fun QueueManagerRepository.encryptFinished(tasks: List<DownloadTask>) {
     for (old in tasks) {
-        val task = allTasksFlow.value.find { it.id == old.id && it.hidden && it.status == DownloadStatus.COMPLETED } ?: continue
+        val task = latestTask(old.id)?.takeIf { it.hidden && it.status == DownloadStatus.COMPLETED } ?: continue
         HiddenMedia.triedIds.update { it + task.id }
         val plain = "${task.destinationPath.trimEnd('/', '\\')}/${task.fileName}".toPath()
         if (AppFileSystem.metadataOrNull(plain)?.isRegularFile != true) continue
@@ -363,7 +369,7 @@ internal fun QueueManagerRepository.observeHiddenTasks() {
                 hideLock.withLock {
                     for (old in stray) {
                         tried.add(old.id)
-                        val task = allTasksFlow.value.find { it.id == old.id && it.hidden && HiddenStore.state.value.hides(it) } ?: continue
+                        val task = latestTask(old.id)?.takeIf { it.hidden && HiddenStore.state.value.hides(it) } ?: continue
                         if (HiddenFiles.isPrivate(pathResolver, task.destinationPath)) continue
                         if (HiddenStore.originOf(task.id) == null) HiddenStore.setOrigin(task.id, task.destinationPath)
                         try {
@@ -376,7 +382,7 @@ internal fun QueueManagerRepository.observeHiddenTasks() {
                     for (old in finished) {
                         val wrong = finishWatch.value[old.id] ?: continue
                         finishWatch.update { it - old.id }
-                        val task = allTasksFlow.value.find { it.id == old.id } ?: continue
+                        val task = latestTask(old.id) ?: continue
                         reconcileFinished(task, wrong)
                     }
                     if (encrypt.isNotEmpty()) encryptFinished(pendingEncryption(allTasksFlow.value))

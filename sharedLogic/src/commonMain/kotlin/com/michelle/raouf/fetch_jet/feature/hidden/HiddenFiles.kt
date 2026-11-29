@@ -46,6 +46,24 @@ object HiddenFiles {
         }
     }
 
+    fun holdsFiles(pathResolver: PathResolver, taskId: String): Boolean =
+        holdsFiles(dirFor(pathResolver, taskId).toPath())
+
+    private fun holdsFiles(path: Path): Boolean = try {
+        val meta = AppFileSystem.metadataOrNull(path)
+        when {
+            meta == null -> false
+            meta.isDirectory -> AppFileSystem.list(path).any { holdsFiles(it) }
+            else -> true
+        }
+    } catch (_: Exception) {
+        true
+    }
+
+    fun deleteDirIfNoFiles(pathResolver: PathResolver, taskId: String) {
+        if (!holdsFiles(pathResolver, taskId)) deleteDirFor(pathResolver, taskId)
+    }
+
     fun move(from: Path, to: Path): HiddenMove {
         if (!AppFileSystem.exists(from)) return HiddenMove.NOTHING_TO_MOVE
         return try {
