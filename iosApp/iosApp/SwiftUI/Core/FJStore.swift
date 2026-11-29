@@ -131,6 +131,10 @@ final class FJStore: ObservableObject {
             }
             return
         }
+        if DashboardMissingFilesKt.isSavedFileMissing(task: task) {
+            missingFileTaskId = task.id
+            return
+        }
         if PdfReader.shared.canRead(task: task), !PdfMode.shared.isOff() {
             let path = PdfReader.shared.pathOf(task: task)
             if FileManager.default.fileExists(atPath: path) {

@@ -239,6 +239,10 @@ sealed interface UiAction {
     data object DetailsExtract : UiAction
 
     @Serializable
+    @SerialName("AudioCompressSetFit")
+    data object AudioCompressSetFit : UiAction
+
+    @Serializable
     @SerialName("AudioCompressSetMode")
     data class AudioCompressSetMode(val simple: Boolean = false) : UiAction
 

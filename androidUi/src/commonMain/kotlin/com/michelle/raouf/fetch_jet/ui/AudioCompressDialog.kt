@@ -55,6 +55,7 @@ import com.michelle.raouf.fetch_jet.feature.audio_compress.AudioCompressMode
 import com.michelle.raouf.fetch_jet.feature.audio_compress.AudioCompressSettings
 import com.michelle.raouf.fetch_jet.presentation.dashboard.AudioCompressUi
 import com.michelle.raouf.fetch_jet.presentation.dashboard.DashboardUiEvent
+import com.michelle.raouf.fetch_jet.presentation.dashboard.fitStatus
 import com.michelle.raouf.fetch_jet.utils.formatBytes
 import com.tbib.kmp_localization.LocalizationManager
 import kotlin.math.roundToInt
@@ -98,7 +99,7 @@ fun AudioCompressDialog(page: AudioCompressUi, onEvent: (DashboardUiEvent) -> Un
                         )
                     }
                     SizeCard(page)
-                    if (!page.nothingToGain) ModeSwitch(settings.mode, !page.running) { change(settings.copy(mode = it)) }
+                    if (!page.nothingToGain) ModeSwitch(settings.mode, !page.running, page.canFit) { change(settings.copy(mode = it)) }
                     if (page.nothingToGain) {
                         Text(s.audioCompressNothing, color = muted, fontSize = 13.sp)
                     } else if (settings.mode == AudioCompressMode.SIMPLE) {
@@ -152,6 +153,22 @@ fun AudioCompressDialog(page: AudioCompressUi, onEvent: (DashboardUiEvent) -> Un
                                     modifier = Modifier.weight(1f)
                                 )
                             }
+                        }
+                    } else if (settings.mode == AudioCompressMode.FIT) {
+                        if (page.formats.size > 1) PickField(
+                            s.audioCompressFormat,
+                            page.format,
+                            page.formats,
+                            !page.running,
+                            Modifier.fillMaxWidth()
+                        ) { change(settings.copy(format = page.formats[it])) }
+                        page.fitStatus()?.let {
+                            Text(
+                                it,
+                                color = if (page.fitProblem != null) colors.error else colors.onSurface,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
                     } else {
                         val rates = page.bitrateChoices.ifEmpty { AudioCompress.BITRATES }
@@ -276,7 +293,7 @@ fun AudioCompressDialog(page: AudioCompressUi, onEvent: (DashboardUiEvent) -> Un
                         ) { Text(s.cancel, color = colors.onSurface) }
                         Button(
                             onClick = { onEvent(DashboardUiEvent.OnAudioCompressStartClicked) },
-                            enabled = !page.running && !page.reading && !page.nothingToGain,
+                            enabled = page.canStart,
                             shape = RoundedCornerShape(11.dp),
                             contentPadding = PaddingValues(horizontal = 22.dp),
                             modifier = if (wide) Modifier.height(42.dp)
@@ -366,6 +383,7 @@ private fun SizeCard(page: AudioCompressUi) {
 private fun ModeSwitch(
     mode: AudioCompressMode,
     enabled: Boolean,
+    canFit: Boolean,
     onPick: (AudioCompressMode) -> Unit
 ) {
     val s = LocalizationManager.Strings
@@ -377,9 +395,10 @@ private fun ModeSwitch(
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        listOf(
+        listOfNotNull(
             AudioCompressMode.SIMPLE to s.audioCompressSimple,
-            AudioCompressMode.ADVANCED to s.audioCompressAdvanced
+            AudioCompressMode.ADVANCED to s.audioCompressAdvanced,
+            (AudioCompressMode.FIT to "\u2068${AudioCompress.FIT_MEGABYTES} MB\u2069").takeIf { canFit }
         ).forEach { (value, label) ->
             val selected = mode == value
             val half = RoundedCornerShape(9.dp)

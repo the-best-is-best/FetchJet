@@ -769,6 +769,11 @@ inline AudioCompressDto parse_AudioCompressDto(const fj::Json &j) {
     d.merge = parse_VideoMergeDto(fj::child(j, "merge"));
     d.canDeleteOriginal = fj::flag(j, "canDeleteOriginal");
     d.deleteOriginal = fj::flag(j, "deleteOriginal");
+    d.fit = fj::flag(j, "fit");
+    d.canFit = fj::flag(j, "canFit");
+    d.fitLabel = fj::text(j, "fitLabel");
+    d.fitStatus = fj::text(j, "fitStatus");
+    d.fitBlocked = fj::flag(j, "fitBlocked");
     return d;
 }
 
@@ -2303,6 +2308,15 @@ inline void apply_tr(const Tr &tr, const fj::Json &j) {
     tr.set_audioCompressHigherQuality(next());
     tr.set_audioCompressSmallerFile(next());
     tr.set_audioCompressNothing(next());
+    tr.set_audioFitFormatCant(next());
+    tr.set_audioFitNoLength(next());
+    tr.set_audioFitTooLong(next());
+    tr.set_audioQualityLabel(next());
+    tr.set_audioQualityExcellent(next());
+    tr.set_audioQualityVeryGood(next());
+    tr.set_audioQualityGood(next());
+    tr.set_audioQualityFair(next());
+    tr.set_audioQualityWeak(next());
     tr.set_videoCutTitle(next());
     tr.set_videoCutByTime(next());
     tr.set_videoCutByTimeHint(next());
@@ -2568,6 +2582,7 @@ template <class Send> void bind_actions(const Act &act, Send send) {
     act.on_detailsShare([send]() { fj::ActionWriter w("DetailsShare"); send(w.finish()); });
     act.on_detailsCompress([send]() { fj::ActionWriter w("DetailsCompress"); send(w.finish()); });
     act.on_detailsExtract([send]() { fj::ActionWriter w("DetailsExtract"); send(w.finish()); });
+    act.on_audioCompressSetFit([send]() { fj::ActionWriter w("AudioCompressSetFit"); send(w.finish()); });
     act.on_audioCompressSetMode([send](bool simple) { fj::ActionWriter w("AudioCompressSetMode"); w.add("simple", simple); send(w.finish()); });
     act.on_audioCompressSetLevel([send](int level) { fj::ActionWriter w("AudioCompressSetLevel"); w.add("level", level); send(w.finish()); });
     act.on_audioCompressSetBitrate([send](int value) { fj::ActionWriter w("AudioCompressSetBitrate"); w.add("value", value); send(w.finish()); });

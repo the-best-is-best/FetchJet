@@ -75,6 +75,10 @@ internal fun openDownloadedFile(fullPath: String, taskId: String) {
     val all = com.michelle.raouf.fetch_jet.feature.queue_manager.QueueManagerRepository.getInstance()
         .allTasksFlow.value
     val task = all.firstOrNull { it.id == taskId }
+    if (task != null && com.michelle.raouf.fetch_jet.presentation.dashboard.isSavedFileMissing(task)) {
+        missingFileTaskId.value = taskId
+        return
+    }
     if (task != null && com.michelle.raouf.fetch_jet.feature.media_player.MediaPlayback.canPlay(task) &&
         !com.michelle.raouf.fetch_jet.feature.media_player.PlayerMode.isOff()
     ) {

@@ -255,6 +255,7 @@ struct TaskRowView: View {
     var body: some View {
         let tag = TaskUi.kindTag(task)
         let selected = store.selectedTaskId == task.id
+        let missing = store.state.missingFiles.contains(task.id)
         let accent = FJTheme.color.primary
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 0) {
@@ -273,9 +274,9 @@ struct TaskRowView: View {
                         .foregroundStyle(FJTheme.color.onSurface)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                    Text(TaskUi.stateLine(task, store))
+                    Text(missing ? DashboardMissingFilesKt.missingFileLine() : TaskUi.stateLine(task, store))
                         .font(.fj(12))
-                        .foregroundStyle(task.status == .error ? FJTheme.color.error : FJTheme.color.onSurfaceVariant)
+                        .foregroundStyle(missing || task.status == .error ? FJTheme.color.error : FJTheme.color.onSurfaceVariant)
                         .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

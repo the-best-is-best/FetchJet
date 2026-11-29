@@ -1,8 +1,11 @@
 package com.michelle.raouf.fetch_jet.presentation.dashboard
 
 import com.michelle.raouf.fetch_jet.feature.audio_compress.AudioCompress
+import com.michelle.raouf.fetch_jet.feature.audio_compress.AudioCompressMode
 import com.michelle.raouf.fetch_jet.feature.audio_compress.AudioCompressSettings
 import com.michelle.raouf.fetch_jet.feature.audio_compress.AudioCopiesStore
+import com.michelle.raouf.fetch_jet.feature.audio_compress.AudioFitProblem
+import com.michelle.raouf.fetch_jet.feature.audio_compress.AudioQuality
 import com.michelle.raouf.fetch_jet.domain.model.DownloadTask
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
 import com.tbib.kmp_localization.LocalizationManager
@@ -67,10 +70,32 @@ private fun AudioCompressUi.withEstimate(): AudioCompressUi {
         level = settings.level.coerceIn(minOf(firstLevel, last), last),
         bitrateKbps = if (rates.isEmpty() || settings.bitrateKbps in rates) settings.bitrateKbps else rates.last()
     )
-    return copy(
-        settings = fitted,
-        estimatedBytes = AudioCompress.estimateBytes(durationMs, AudioCompress.encodeFor(fitted), format)
+    val next = copy(settings = fitted)
+    return next.copy(
+        estimatedBytes = if (next.fitProblem != null) 0L
+        else AudioCompress.estimateBytes(durationMs, next.encode, next.format)
     )
+}
+
+fun AudioCompressUi.fitStatus(): String? {
+    if (!fitting || reading) return null
+    val s = LocalizationManager.Strings
+    return when (fitProblem) {
+        AudioFitProblem.FORMAT -> "\u2068${format.uppercase()}\u2069: ${s.audioFitFormatCant}"
+        AudioFitProblem.NO_LENGTH -> s.audioFitNoLength
+        AudioFitProblem.TOO_LONG -> s.audioFitTooLong
+        null -> {
+            val bitrate = encode.bitrateKbps
+            val quality = when (AudioCompress.qualityOf(bitrate)) {
+                AudioQuality.EXCELLENT -> s.audioQualityExcellent
+                AudioQuality.VERY_GOOD -> s.audioQualityVeryGood
+                AudioQuality.GOOD -> s.audioQualityGood
+                AudioQuality.FAIR -> s.audioQualityFair
+                AudioQuality.WEAK -> s.audioQualityWeak
+            }
+            "${s.audioQualityLabel}: $quality · \u2068$bitrate kbps\u2069"
+        }
+    }
 }
 
 private fun DashboardViewModel.audioTask(taskId: String): DownloadTask? =
@@ -88,7 +113,8 @@ private fun DashboardViewModel.openAudioCompress(taskId: String) {
                 originalBytes = bytes ?: 0L,
                 reading = bytes != null,
                 failed = bytes == null,
-                settings = lastAudioSettings,
+                settings = if (lastAudioSettings.mode == AudioCompressMode.FIT && !AudioCompress.canFit(bytes ?: 0L))
+                    lastAudioSettings.copy(mode = AudioCompressMode.SIMPLE) else lastAudioSettings,
                 copies = AudioCopiesStore.copies(taskId),
                 canDeleteOriginal = derivedCount(taskId) == 0
             )
@@ -107,10 +133,10 @@ private fun DashboardViewModel.openAudioCompress(taskId: String) {
 
 private fun DashboardViewModel.startAudioCompress() {
     val page = _uiState.value.audioCompress ?: return
-    if (page.running || page.reading || page.originalBytes <= 0L || page.nothingToGain) return
+    if (!page.canStart || page.originalBytes <= 0L) return
     val task = audioTask(page.taskId) ?: return
     val source = AudioCompress.sourcePath(task)
-    val encode = AudioCompress.encodeFor(page.settings)
+    val encode = page.encode
     val output = AudioCompress.freePath(
         task.destinationPath.trimEnd('/', '\\'), AudioCompress.outputName(task.fileName, encode, page.format)
     )

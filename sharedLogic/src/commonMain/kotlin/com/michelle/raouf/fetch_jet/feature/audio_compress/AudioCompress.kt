@@ -16,7 +16,11 @@ import kotlinx.coroutines.launch
 import okio.Path
 import okio.Path.Companion.toPath
 
-enum class AudioCompressMode { SIMPLE, ADVANCED }
+enum class AudioCompressMode { SIMPLE, ADVANCED, FIT }
+
+enum class AudioFitProblem { FORMAT, NO_LENGTH, TOO_LONG }
+
+enum class AudioQuality { EXCELLENT, VERY_GOOD, GOOD, FAIR, WEAK }
 
 data class AudioCompressSettings(
     val mode: AudioCompressMode = AudioCompressMode.SIMPLE,
@@ -34,6 +38,8 @@ data class CompressedCopy(val path: String, val name: String, val bytes: Long)
 object AudioCompress {
     const val DEFAULT_LEVEL = 3
     const val OUTPUT_EXTENSION = "m4a"
+    const val FIT_MEGABYTES = 15
+    const val FIT_BYTES = FIT_MEGABYTES * 1024L * 1024L
 
     val FORMATS: List<String> = listOf("m4a", "mp3", "opus", "ogg", "flac", "wav")
 
@@ -92,6 +98,7 @@ object AudioCompress {
     )
 
     val BITRATES: List<Int> = listOf(16, 24, 32, 48, 64, 96, 128, 160, 192, 256)
+    private val MP3_BITRATES: List<Int> = listOf(16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256)
     val SAMPLE_RATES: List<Int> = listOf(0, 48000, 44100, 32000, 24000, 22050, 16000)
     val CHANNELS: List<Int> = listOf(0, 1, 2)
 
@@ -126,6 +133,37 @@ object AudioCompress {
             else -> 0
         }
         return chosen.copy(sampleRate = fitting)
+    }
+
+    fun fitEncode(durationMs: Long, format: String): AudioEncode? {
+        if (durationMs <= 0L || format in LOSSLESS) return null
+        val most = ((FIT_BYTES * 95L / 100L - 4096L) * 8L / durationMs).coerceAtMost(BITRATES.last().toLong()).toInt()
+        val bitrate = (if (format == "mp3") MP3_BITRATES.lastOrNull { it <= most } else most) ?: return null
+        if (bitrate < BITRATES.first()) return null
+        return encodeFor(
+            AudioCompressSettings(
+                mode = AudioCompressMode.ADVANCED,
+                bitrateKbps = bitrate,
+                channels = if (bitrate <= 32) 1 else 0
+            )
+        )
+    }
+
+    fun canFit(originalBytes: Long): Boolean = originalBytes > FIT_BYTES
+
+    fun fitProblem(durationMs: Long, format: String): AudioFitProblem? = when {
+        format in LOSSLESS -> AudioFitProblem.FORMAT
+        durationMs <= 0L -> AudioFitProblem.NO_LENGTH
+        fitEncode(durationMs, format) == null -> AudioFitProblem.TOO_LONG
+        else -> null
+    }
+
+    fun qualityOf(bitrateKbps: Int): AudioQuality = when {
+        bitrateKbps >= 128 -> AudioQuality.EXCELLENT
+        bitrateKbps >= 96 -> AudioQuality.VERY_GOOD
+        bitrateKbps >= 64 -> AudioQuality.GOOD
+        bitrateKbps >= 48 -> AudioQuality.FAIR
+        else -> AudioQuality.WEAK
     }
 
     fun estimateBytes(durationMs: Long, encode: AudioEncode, format: String = OUTPUT_EXTENSION): Long {

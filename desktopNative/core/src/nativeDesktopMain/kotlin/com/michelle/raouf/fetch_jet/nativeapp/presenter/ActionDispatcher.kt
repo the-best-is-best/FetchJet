@@ -13,6 +13,7 @@ import com.michelle.raouf.fetch_jet.nativeapp.dto.ListKeyCode
 import com.michelle.raouf.fetch_jet.nativeapp.dto.RowActionCode
 import com.michelle.raouf.fetch_jet.presentation.dashboard.DashboardTab
 import com.michelle.raouf.fetch_jet.presentation.dashboard.DashboardUiEvent
+import com.michelle.raouf.fetch_jet.presentation.dashboard.isSavedFileMissing
 import com.michelle.raouf.fetch_jet.presentation.dashboard.TaskSortOption
 import com.michelle.raouf.fetch_jet.presentation.dashboard.playlistIdOfRow
 import com.michelle.raouf.fetch_jet.presentation.dashboard.folderOfRow
@@ -167,6 +168,7 @@ internal fun Presenter.dispatch(action: UiAction) {
         UiAction.DetailsRemove -> local.value.selectedTaskId?.let { vm.onEvent(DashboardUiEvent.OnCancelClicked(it)) }
         UiAction.DetailsCompress -> local.value.selectedTaskId?.let { vm.onEvent(DashboardUiEvent.OnAudioCompressClicked(it)) }
         UiAction.DetailsExtract -> local.value.selectedTaskId?.let { vm.onEvent(DashboardUiEvent.OnExtractTaskClicked(it)) }
+        UiAction.AudioCompressSetFit -> audioCompressChange { it.copy(mode = AudioCompressMode.FIT) }
         is UiAction.AudioCompressSetMode -> audioCompressChange {
             it.copy(mode = if (action.simple) AudioCompressMode.SIMPLE else AudioCompressMode.ADVANCED)
         }
@@ -467,6 +469,10 @@ internal fun Presenter.openDownloadedFile(fullPath: String, taskId: String) {
         return vm.onEvent(DashboardUiEvent.OnHiddenOpenFile(taskId))
     }
     task(taskId)?.let {
+        if (isSavedFileMissing(it)) {
+            local.update { state -> state.copy(missingFileTaskId = taskId) }
+            return
+        }
         if (!headless && playTask(it)) return
         if (readPdf(it)) return
     }

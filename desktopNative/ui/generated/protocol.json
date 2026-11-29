@@ -1921,6 +1921,26 @@
    [
     "deleteOriginal",
     "Boolean"
+   ],
+   [
+    "fit",
+    "Boolean"
+   ],
+   [
+    "canFit",
+    "Boolean"
+   ],
+   [
+    "fitLabel",
+    "String"
+   ],
+   [
+    "fitStatus",
+    "String"
+   ],
+   [
+    "fitBlocked",
+    "Boolean"
    ]
   ],
   "ChipDto": [
@@ -3770,6 +3790,7 @@
   "DetailsShare": [],
   "DetailsCompress": [],
   "DetailsExtract": [],
+  "AudioCompressSetFit": [],
   "AudioCompressSetMode": [
    [
     "simple",
@@ -5326,6 +5347,15 @@
   "audioCompressHigherQuality",
   "audioCompressSmallerFile",
   "audioCompressNothing",
+  "audioFitFormatCant",
+  "audioFitNoLength",
+  "audioFitTooLong",
+  "audioQualityLabel",
+  "audioQualityExcellent",
+  "audioQualityVeryGood",
+  "audioQualityGood",
+  "audioQualityFair",
+  "audioQualityWeak",
   "videoCutTitle",
   "videoCutByTime",
   "videoCutByTimeHint",

@@ -49,6 +49,11 @@ data class AudioCompressDto(
     val merge: VideoMergeDto = VideoMergeDto(),
     val canDeleteOriginal: Boolean = false,
     val deleteOriginal: Boolean = false,
+    val fit: Boolean = false,
+    val canFit: Boolean = false,
+    val fitLabel: String = "",
+    val fitStatus: String = "",
+    val fitBlocked: Boolean = false,
 )
 
 @Serializable

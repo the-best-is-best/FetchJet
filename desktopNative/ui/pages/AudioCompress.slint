@@ -295,8 +295,13 @@ export component AudioCompressDialog inherits Rectangle {
                         }
                         Half {
                             label: Tr.audioCompressAdvanced;
-                            selected: !Core.audioCompress.simple;
+                            selected: !Core.audioCompress.simple && !Core.audioCompress.fit;
                             clicked => { Act.audioCompressSetMode(false); }
+                        }
+                        if Core.audioCompress.canFit: Half {
+                            label: Core.audioCompress.fitLabel;
+                            selected: Core.audioCompress.fit;
+                            clicked => { Act.audioCompressSetFit(); }
                         }
                     }
                 }
@@ -344,7 +349,23 @@ export component AudioCompressDialog inherits Rectangle {
                         horizontal-alignment: Dir.end;
                     }
                 }
-                if !Core.audioCompress.simple && !Core.audioCompress.nothing: HorizontalLayout {
+                if Core.audioCompress.fit && !Core.audioCompress.nothing && Core.audioCompress.formatOptions.length > 1: HorizontalLayout {
+                    PickField {
+                        label: Tr.audioCompressFormat;
+                        options: Core.audioCompress.formatOptions;
+                        pick: Core.audioCompress.formatPick;
+                        enabled: !Core.audioCompress.running;
+                        picked(i) => { Act.audioCompressSetFormat(i); }
+                    }
+                }
+                if Core.audioCompress.fit && !Core.audioCompress.nothing && Core.audioCompress.fitStatus != "": T {
+                    text: Core.audioCompress.fitStatus;
+                    line: 20px;
+                    wrap: word-wrap;
+                    font-weight: 600;
+                    color: Core.audioCompress.fitBlocked ? Theme.error : Theme.on-surface;
+                }
+                if !Core.audioCompress.simple && !Core.audioCompress.fit && !Core.audioCompress.nothing: HorizontalLayout {
                     spacing: 8px;
                     if Core.audioCompress.formatOptions.length > 1: PickField {
                         label: Tr.audioCompressFormat;

@@ -1064,6 +1064,15 @@ interface AppLocalization : LocalizationProvider {
     val audioCompressHigherQuality: String
     val audioCompressSmallerFile: String
     val audioCompressNothing: String
+    val audioFitFormatCant: String
+    val audioFitNoLength: String
+    val audioFitTooLong: String
+    val audioQualityLabel: String
+    val audioQualityExcellent: String
+    val audioQualityVeryGood: String
+    val audioQualityGood: String
+    val audioQualityFair: String
+    val audioQualityWeak: String
     val videoCutTitle: String
     val videoCutByTime: String
     val videoCutByTimeHint: String

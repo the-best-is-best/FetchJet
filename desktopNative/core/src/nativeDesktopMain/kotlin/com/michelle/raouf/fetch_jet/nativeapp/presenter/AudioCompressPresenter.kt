@@ -9,6 +9,7 @@ import com.michelle.raouf.fetch_jet.nativeapp.dto.AudioCopyDto
 import com.michelle.raouf.fetch_jet.nativeapp.dto.ChoiceDto
 import com.michelle.raouf.fetch_jet.presentation.dashboard.AudioCompressUi
 import com.michelle.raouf.fetch_jet.presentation.dashboard.DashboardUiEvent
+import com.michelle.raouf.fetch_jet.presentation.dashboard.fitStatus
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
 import com.tbib.kmp_localization.LocalizationManager
 import kotlinx.coroutines.flow.combine
@@ -68,6 +69,11 @@ private fun buildAudioCompress(page: AudioCompressUi?): AudioCompressDto {
             else -> "—"
         },
         simple = settings.mode == AudioCompressMode.SIMPLE,
+        fit = page.fitting,
+        canFit = page.canFit,
+        fitLabel = ltr(AudioCompress.FIT_MEGABYTES.toString() + " MB"),
+        fitStatus = page.fitStatus().orEmpty(),
+        fitBlocked = page.fitProblem != null,
         levels = AudioCompress.LEVELS.indices.map {
             ChoiceDto(it + 1, (it + 1).toString(), it + 1 == settings.level)
         },
@@ -79,7 +85,7 @@ private fun buildAudioCompress(page: AudioCompressUi?): AudioCompressDto {
         running = page.running,
         progress = page.progress,
         failed = page.failed,
-        canStart = !page.running && !page.reading && !nothing,
+        canStart = page.canStart,
         copies = page.copies.map { AudioCopyDto(it.path, it.name, formatBytes(it.bytes)) },
         canDeleteOriginal = page.canDeleteOriginal,
         deleteOriginal = page.deleteOriginal,

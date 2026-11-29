@@ -27,6 +27,7 @@ import com.michelle.raouf.fetch_jet.presentation.dashboard.PLAYLIST_ROW_PREFIX
 import com.michelle.raouf.fetch_jet.feature.hidden.HiddenLockType
 import com.michelle.raouf.fetch_jet.presentation.dashboard.hiddenLockTexts
 import com.michelle.raouf.fetch_jet.presentation.dashboard.hiddenOpeningText
+import com.michelle.raouf.fetch_jet.presentation.dashboard.missingFileLine
 import com.michelle.raouf.fetch_jet.presentation.dashboard.hiddenWorkingText
 import com.michelle.raouf.fetch_jet.presentation.dashboard.hiddenPageTasks
 import com.michelle.raouf.fetch_jet.presentation.dashboard.PlaylistGroup
@@ -77,6 +78,7 @@ internal data class HomeSlice(
     val openFolder: String? = null,
     val hidden: HiddenUiState = HiddenUiState(),
     val hiddenPage: List<DownloadTask>? = null,
+    val missingFiles: Set<String> = emptySet(),
 )
 
 internal data class HomeControls(
@@ -119,6 +121,7 @@ private fun DashboardUiState.homeSlice() = HomeSlice(
     openFolder = openFolder,
     hidden = hidden,
     hiddenPage = hiddenPageTasks(),
+    missingFiles = missingFiles,
 )
 
 private class CachedRow(
@@ -374,6 +377,7 @@ private fun Presenter.publishHome(slice: HomeSlice, ui: LocalUi, extra: HomeExtr
         rows.add(
             if (hiddenScreen && opening != null && opening.taskId == task.id)
                 row.copy(stateLine = hiddenOpeningText(opening.fraction), stateIsError = false)
+            else if (task.id in slice.missingFiles) row.copy(stateLine = missingFileLine(), stateIsError = true)
             else row
         )
         order.add(task.id)

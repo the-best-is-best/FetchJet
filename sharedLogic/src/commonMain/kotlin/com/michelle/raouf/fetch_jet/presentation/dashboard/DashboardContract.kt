@@ -286,6 +286,7 @@ data class DashboardUiState(
     val openFolder: String? = null,
     val torrentDetails: TorrentDetailsUi? = null,
     val audioCopyCounts: Map<String, Int> = emptyMap(),
+    val missingFiles: Set<String> = emptySet(),
     val videoClips: Map<String, List<com.michelle.raouf.fetch_jet.feature.video_cut.CutClip>> = emptyMap(),
     val audioExtracting: Set<String> = emptySet()
 ) {
@@ -492,6 +493,18 @@ data class AudioCompressUi(
     val nothingToGain: Boolean
         get() = !reading && durationMs > 0L &&
                 firstLevel > com.michelle.raouf.fetch_jet.feature.audio_compress.AudioCompress.LEVELS.size
+    val canFit: Boolean
+        get() = com.michelle.raouf.fetch_jet.feature.audio_compress.AudioCompress.canFit(originalBytes)
+    val fitting: Boolean
+        get() = settings.mode == com.michelle.raouf.fetch_jet.feature.audio_compress.AudioCompressMode.FIT
+    val fitProblem: com.michelle.raouf.fetch_jet.feature.audio_compress.AudioFitProblem?
+        get() = if (!fitting || reading) null else com.michelle.raouf.fetch_jet.feature.audio_compress.AudioCompress
+            .fitProblem(durationMs, format)
+    val encode: com.michelle.raouf.fetch_jet.feature.audio_compress.AudioEncode
+        get() = (if (fitting) com.michelle.raouf.fetch_jet.feature.audio_compress.AudioCompress.fitEncode(durationMs, format) else null)
+            ?: com.michelle.raouf.fetch_jet.feature.audio_compress.AudioCompress.encodeFor(settings)
+    val canStart: Boolean
+        get() = !running && !reading && !nothingToGain && fitProblem == null
 }
 
 data class VideoCutUi(

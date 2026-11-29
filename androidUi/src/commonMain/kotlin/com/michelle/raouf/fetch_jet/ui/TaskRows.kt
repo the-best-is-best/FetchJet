@@ -383,7 +383,8 @@ fun TaskRow(
     onPriorityChanged: (Int) -> Unit = {},
     onCompress: (() -> Unit)? = null,
     onExtract: (() -> Unit)? = null,
-    rowMenu: (@Composable () -> Unit)? = null
+    rowMenu: (@Composable () -> Unit)? = null,
+    fileMissing: Boolean = false
 ) {
     val windowInfo = androidx.compose.ui.platform.LocalWindowInfo.current
     val windowWidth = with(androidx.compose.ui.platform.LocalDensity.current) { windowInfo.containerSize.width.toDp() }
@@ -397,9 +398,10 @@ fun TaskRow(
     val container = if (selected) accent.copy(alpha = 0.09f) else MaterialTheme.colorScheme.surface
     val border = if (selected) BorderStroke(1.dp, accent.copy(alpha = 0.45f))
     else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-    val stateLine = taskStateLine(task, speedDisplayUnit)
-    val stateColor = when (task.status) {
-        DownloadStatus.ERROR -> MaterialTheme.colorScheme.error
+    val stateLine = if (fileMissing) com.michelle.raouf.fetch_jet.presentation.dashboard.missingFileLine()
+    else taskStateLine(task, speedDisplayUnit)
+    val stateColor = when {
+        fileMissing || task.status == DownloadStatus.ERROR -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 

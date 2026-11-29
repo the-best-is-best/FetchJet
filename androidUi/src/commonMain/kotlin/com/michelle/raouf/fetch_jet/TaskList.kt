@@ -642,6 +642,7 @@ internal fun TaskListArea(
                     task = task,
                     selected = task.id == selectedTaskId || task.id == cursorId,
                     speedDisplayUnit = speedDisplayUnit,
+                    fileMissing = task.id in uiState.missingFiles,
                     onClick = {
                         anchorId = task.id
                         cursorId = null

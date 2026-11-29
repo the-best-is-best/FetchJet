@@ -119,14 +119,19 @@ struct AudioCompressSheet: View {
                         .foregroundStyle(FJTheme.color.onSurfaceVariant)
                 } else {
                     Picker(s.audioCompressMode, selection: Binding(
-                        get: { simple },
-                        set: { change(mode: $0 ? .simple : .advanced) })) {
-                        Text(s.audioCompressSimple).tag(true)
-                        Text(s.audioCompressAdvanced).tag(false)
+                        get: { page.fitting ? 2 : (simple ? 0 : 1) },
+                        set: { change(mode: $0 == 2 ? .fit : ($0 == 0 ? .simple : .advanced)) })) {
+                        Text(s.audioCompressSimple).tag(0)
+                        Text(s.audioCompressAdvanced).tag(1)
+                        if page.canFit {
+                            Text("\u{2068}\(AudioCompress.shared.FIT_MEGABYTES) MB\u{2069}").tag(2)
+                        }
                     }
                     .pickerStyle(.segmented)
                     .disabled(page.running)
-                    if simple {
+                    if page.fitting {
+                        fitSection(s)
+                    } else if simple {
                         simpleSection(s)
                     } else {
                         advancedSection(s)
@@ -279,11 +284,29 @@ struct AudioCompressSheet: View {
         }
     }
 
+    private func fitSection(_ s: AppLocalization) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if page.formats.count > 1 {
+                formatField(s)
+            }
+            if let status = DashboardAudioCompressKt.fitStatus(page) {
+                Text(status)
+                    .font(Font.fj(14, .semibold))
+                    .foregroundStyle(page.fitProblem != nil ? FJTheme.color.error : FJTheme.color.onSurface)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func formatField(_ s: AppLocalization) -> some View {
+        pickField(s.audioCompressFormat, page.format, page.formats.indices.map { Int32($0) },
+                  label: { page.formats[Int($0)] }) { change(format: page.formats[Int($0)]) }
+    }
+
     private func advancedSection(_ s: AppLocalization) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if page.formats.count > 1 {
-                pickField(s.audioCompressFormat, page.format, page.formats.indices.map { Int32($0) },
-                          label: { page.formats[Int($0)] }) { change(format: page.formats[Int($0)]) }
+                formatField(s)
             }
             advancedFields(s)
         }
@@ -397,7 +420,7 @@ struct AudioCompressSheet: View {
     }
 
     private func startButton(_ s: AppLocalization) -> some View {
-        let enabled = !(page.running || page.reading || page.nothingToGain)
+        let enabled = page.canStart
         return Button {
             store.send(DashboardUiEventOnAudioCompressStartClicked.shared)
         } label: {
