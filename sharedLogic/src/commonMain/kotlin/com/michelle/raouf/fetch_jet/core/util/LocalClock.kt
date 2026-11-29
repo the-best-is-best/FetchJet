@@ -1,5 +1,8 @@
 package com.michelle.raouf.fetch_jet.core.util
 
+import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
+import com.tbib.kmp_localization.LocalizationManager
+
 /** Offset of the device's local time from UTC right now, in milliseconds (+3 h in Cairo). */
 expect fun localUtcOffsetMs(): Long
 
@@ -32,12 +35,15 @@ fun formatLocalSchedule(epochMs: Long, nowMs: Long = currentEpochMs()): String {
     // 12-hour clock, as people read it: "1:49 PM".
     val h24 = (minutesOfDay / 60).toInt()
     val h12 = if (h24 % 12 == 0) 12 else h24 % 12
-    val clock =
-        "$h12:${(minutesOfDay % 60).toString().padStart(2, '0')} ${if (h24 < 12) "AM" else "PM"}"
+    val strings = LocalizationManager.Strings
+    val clock = strings.scheduleClock(
+        "$h12:${(minutesOfDay % 60).toString().padStart(2, '0')}",
+        if (h24 < 12) strings.scheduleAm else strings.schedulePm
+    )
     val days = local.floorDiv(DAY_MS) - (nowMs + offset).floorDiv(DAY_MS)
     return when {
-        days <= 0L -> "today $clock"
-        days == 1L -> "tomorrow $clock"
-        else -> "in $days days, $clock"
+        days <= 0L -> strings.scheduleTodayAt(clock)
+        days == 1L -> strings.scheduleTomorrowAt(clock)
+        else -> strings.scheduleInDaysAt(days.toInt(), clock)
     }
 }

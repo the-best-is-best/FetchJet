@@ -470,6 +470,10 @@ interface AppLocalization : LocalizationProvider {
     val scheduleSet: String
     val scheduleSetTime: String
     fun scheduleStartsAt(time: String): String
+    fun scheduleClock(time: String, period: String): String
+    fun scheduleTodayAt(time: String): String
+    fun scheduleTomorrowAt(time: String): String
+    fun scheduleInDaysAt(days: Int, time: String): String
     val addConnectionsTitle: String
     val connectionsAuto: String
     fun connectionsAutoWithDefault(n: Int): String

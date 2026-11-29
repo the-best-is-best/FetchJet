@@ -289,7 +289,7 @@ struct AudioCompressSheet: View {
             if page.formats.count > 1 {
                 formatField(s)
             }
-            if let status = DashboardAudioCompressKt.fitStatus(page) {
+            if let status = page.fitStatus() {
                 Text(status)
                     .font(Font.fj(14, .semibold))
                     .foregroundStyle(page.fitProblem != nil ? FJTheme.color.error : FJTheme.color.onSurface)
