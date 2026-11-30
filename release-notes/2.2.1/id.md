@@ -1,0 +1,26 @@
+## Yang baru di 2.2.1
+
+**Kompres audio**
+- **Baru:** pilihan **15 MB** untuk file yang lebih besar dari 15 MB: FetchJet menghitung pengaturan agar file muat. Jika tidak bisa (karena format, durasi tak terbaca, atau audio terlalu panjang), alasannya ditampilkan.
+- **Baru:** **Kualitas suara** menunjukkan hasil yang bisa diharapkan, dari Sangat baik sampai Lemah.
+
+**Unduhan**
+- **Kualitas yang Anda pilih:** saat situs menolak file kualitas yang dipilih, FetchJet bisa mengunduh kualitas tertinggi, file yang jauh lebih besar. Kini ia mengambil kualitas yang sama atau lebih rendah. Ini berlaku jika nama format di situs memuat tinggi gambar.
+- **Video dengan suara terpisah (stream):** jika stream memisahkan suara dari gambar, FetchJet mengunduh keduanya dan menyatukannya menjadi satu video.
+- **Halaman pemutar:** jika tautan pemutar memuat alamat stream, FetchJet dapat memakainya saat halaman itu sendiri tidak memberikan video.
+- **File tidak ditemukan:** unduhan selesai yang filenya sudah tidak ada kini ditandai di daftar.
+- **Ekstensi browser:** bagian-bagian stream (tiap kualitas dan suara) tidak lagi tampil sebagai video terpisah.
+
+**Penjadwalan**
+- **Android:** tata letak kolom waktu lebih jelas.
+- **iPhone dan iPad:** **Pada jam tertentu…** memakai kolom jam dan menit dengan AM / PM, bukan pemilih waktu sistem.
+- Baris waktu mulai (hari ini, besok, beberapa hari lagi) kini memakai bahasa Anda.
+
+**Arab dan Persia**
+- **Windows, macOS, dan Linux:** ujung huruf dan titik di bawahnya tidak lagi terpotong.
+- Jenis file seperti ".torrent" mempertahankan titik di sisi yang benar.
+- Teks di kolom isian berada di kanan, sedangkan tautan dan jalur folder tetap pada urutannya.
+
+**Perbaikan**
+- **Tersembunyi:** menampilkan atau menyembunyikan lagi file tepat setelah mengubahnya bisa menghapus file. Kini file tetap aman.
+- **Android:** kolom alamat di browser dalam aplikasi kini sama dengan kolom lainnya.
