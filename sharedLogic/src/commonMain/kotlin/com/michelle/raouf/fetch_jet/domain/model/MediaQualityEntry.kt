@@ -17,8 +17,26 @@ data class MediaQualityEntry(
     /** The separate sound stream of this quality (HLS), downloaded and merged with it. */
     val audioUrl: String? = null,
     /** A Referer the download must send, when the stream was found inside a page link. */
-    val referer: String? = null
+    val referer: String? = null,
+    /** The stream (HLS) size of the same quality, for when the plain file link is refused. */
+    val streamSize: Long = 0L,
+    /** The stream playlist behind [streamSize]. */
+    val streamUrl: String? = null,
+    val streamFormatId: String? = null,
+    /** [size] was worked out from the stream's own parts. */
+    val sizeMeasured: Boolean = false
 )
+
+/** One stream of a quality; of several, the last one listed is the best, the one yt-dlp takes. */
+data class StreamEstimate(val size: Long, val url: String, val formatId: String? = null)
+
+/** The playlist whose parts tell the size of what will be downloaded, or null when the size is a file's. */
+val MediaQualityEntry.playlistToMeasure: String?
+    get() = when {
+        directUrl.contains(".m3u8", ignoreCase = true) -> directUrl
+        sizeApprox && streamSize > 0L && size == streamSize -> streamUrl
+        else -> null
+    }?.takeIf { it.startsWith("http") }
 
 val MediaQualityEntry.isAudioOnly: Boolean
     get() = qualityLabel.contains("Audio", ignoreCase = true) ||
@@ -67,11 +85,24 @@ val MediaQualityEntry.sizeMark: String get() = if (sizeIsEstimate) "~" else ""
 fun estimateStreamBytes(bitsPerSecond: Double, durationSeconds: Long): Long =
     if (bitsPerSecond > 0.0 && durationSeconds > 0L) (bitsPerSecond / 8.0 * durationSeconds).toLong() else -1L
 
-fun fillSizeEstimates(list: MutableList<MediaQualityEntry>, estimates: Map<String, Long>) {
+fun fillSizeEstimates(list: MutableList<MediaQualityEntry>, estimates: Map<String, StreamEstimate>) {
     for (i in list.indices) {
         val e = list[i]
-        if (e.size > MIN_REAL_MEDIA_BYTES) continue
         val guess = estimates[e.qualityLabel] ?: continue
-        list[i] = e.copy(size = guess, sizeApprox = true)
+        list[i] = if (e.size > MIN_REAL_MEDIA_BYTES) {
+            if (e.sizeIsEstimate) e
+            else e.copy(streamSize = guess.size, streamUrl = guess.url, streamFormatId = guess.formatId)
+        } else {
+            // A file link that does not even tell its size is likely refused: keep the stream too.
+            val stream = if (e.directUrl.contains(".m3u8", ignoreCase = true)) null else guess
+            e.copy(
+                size = guess.size, sizeApprox = true, streamSize = stream?.size ?: 0L,
+                streamUrl = stream?.url, streamFormatId = stream?.formatId
+            )
+        }
     }
 }
+
+/** A refused file link is downloaded from the stream: show that size, not the file's. */
+fun showStreamSizes(list: List<MediaQualityEntry>): List<MediaQualityEntry> =
+    list.map { if (it.streamSize > 0L) it.copy(size = it.streamSize, sizeApprox = true) else it }

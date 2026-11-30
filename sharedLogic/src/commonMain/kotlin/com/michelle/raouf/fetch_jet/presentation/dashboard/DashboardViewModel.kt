@@ -164,6 +164,7 @@ class DashboardViewModel(
         autoUpdateTools()
         observeAudioCopies()
         observeMissingFiles()
+        observeStreamSizes()
         observeVideoClips()
         observeAddFolder()
 

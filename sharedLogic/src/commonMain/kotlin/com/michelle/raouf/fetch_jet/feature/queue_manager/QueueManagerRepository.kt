@@ -797,6 +797,12 @@ class QueueManagerRepository(
         }
     }
 
+    suspend fun measuredStreamSize(
+        quality: com.michelle.raouf.fetch_jet.domain.model.MediaQualityEntry,
+        pageUrl: String,
+        requestHeaders: Map<String, String>
+    ): Long = mediaEngine.measuredStreamSize(quality, pageUrl, requestHeaders)
+
     /** The last [inspectMediaQualities] gave nothing because the video is DRM-protected. */
     val lastInspectDrm: Boolean
         get() = mediaEngine.lastInspectDrm ||

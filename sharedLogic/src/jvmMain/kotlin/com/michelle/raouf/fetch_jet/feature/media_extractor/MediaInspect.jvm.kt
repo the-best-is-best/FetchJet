@@ -184,7 +184,7 @@ actual suspend fun inspectPlatformQualities(
     val list = mutableListOf<MediaQualityEntry>()
     val seenKeys = mutableSetOf<String>()
     val keptCodec = HashMap<String, String>()
-    val hlsEstimates = HashMap<String, Long>()
+    val hlsEstimates = HashMap<String, com.michelle.raouf.fetch_jet.domain.model.StreamEstimate>()
 
     for (f in rawFormats) {
         val formatId = f["format_id"]?.toString() ?: continue
@@ -331,7 +331,7 @@ actual suspend fun inspectPlatformQualities(
                 ignoreCase = true
             ))
 
-            if (isHlsFormat && filesize > 0L) hlsEstimates.getOrPut(com.michelle.raouf.fetch_jet.domain.model.withQualityTag(label)) { filesize }
+            if (isHlsFormat && filesize > 0L) hlsEstimates[com.michelle.raouf.fetch_jet.domain.model.withQualityTag(label)] = com.michelle.raouf.fetch_jet.domain.model.StreamEstimate(filesize, directUrl, formatId)
 
             val existingIndex = list.indexOfFirst {
                 it.qualityLabel == com.michelle.raouf.fetch_jet.domain.model.withQualityTag(label) && it.format.equals(

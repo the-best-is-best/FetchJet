@@ -1,5 +1,6 @@
 package com.michelle.raouf.fetch_jet.feature.media_extractor
 
+import io.ktor.client.request.prepareGet
 import com.michelle.raouf.fetch_jet.core.filesystem.AppFileSystem
 import com.michelle.raouf.fetch_jet.core.log.AppLog
 import io.ktor.client.HttpClient
@@ -175,6 +176,62 @@ object HlsDownloader {
         segments.sumOf { it.duration }.toLong()
     } catch (_: Exception) {
         0L
+    }
+
+    private const val SIZE_SAMPLES = 32
+    private const val SIZE_SAMPLES_NEEDED = 20
+    private const val SIZE_SAMPLES_AT_ONCE = 8
+
+    /**
+     * The bytes this stream will download, from the size of parts taken all along it (nothing is
+     * downloaded: byte ranges say it, else the server is asked for one byte of a part). -1 when
+     * the server does not tell.
+     */
+    suspend fun sampledBytes(client: HttpClient, url: String, headers: Map<String, String>): Long {
+        val parts = readMedia(client, url, headers).first.filter { !it.isInit }
+        val seconds = parts.sumOf { it.duration }
+        if (parts.isEmpty() || seconds <= 0.0) return -1L
+        val ranges = parts.map { it.byteRange?.substringBefore('@')?.trim()?.toLongOrNull() }
+        if (ranges.all { it != null }) return ranges.sumOf { it ?: 0L }
+        val picked = sampleIndexes(parts.size, SIZE_SAMPLES).map { parts[it] }
+        val turns = Semaphore(SIZE_SAMPLES_AT_ONCE)
+        val known = coroutineScope {
+            picked.map { part ->
+                async { turns.withPermit { partBytes(client, part.url, headers)?.let { it to part.duration } } }
+            }.awaitAll().filterNotNull()
+        }
+        if (known.size < minOf(SIZE_SAMPLES_NEEDED, picked.size)) return -1L
+        return scaledBytes(known, seconds)
+    }
+
+    /** [count] places spread over [size] items, each in the middle of its share. */
+    fun sampleIndexes(size: Int, count: Int): List<Int> =
+        if (size <= count) (0 until size).toList()
+        else (0 until count).map { ((it + 0.5) * size / count).toInt() }
+
+    /** The bytes of [totalSeconds] at the rate of the sampled (bytes, seconds) parts. */
+    fun scaledBytes(samples: List<Pair<Long, Double>>, totalSeconds: Double): Long {
+        val sampledSeconds = samples.sumOf { it.second }
+        if (sampledSeconds <= 0.0) return -1L
+        return (samples.sumOf { it.first } / sampledSeconds * totalSeconds).toLong()
+    }
+
+    private suspend fun partBytes(client: HttpClient, url: String, headers: Map<String, String>): Long? = try {
+        client.prepareGet(url) {
+            applyHeaders(headers)
+            header(HttpHeaders.Range, "bytes=0-0")
+        }.execute { r ->
+            when (r.status.value) {
+                206 -> com.michelle.raouf.fetch_jet.domain.model
+                    .totalFromContentRange(r.headers[HttpHeaders.ContentRange])
+                200 -> r.headers[HttpHeaders.ContentLength]?.toLongOrNull()
+                else -> null
+            }?.takeIf { it > 0L }
+        }
+    } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
     }
 
     private class Segment(

@@ -19,6 +19,8 @@ import io.ktor.client.plugins.HttpRedirect
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import com.michelle.raouf.fetch_jet.domain.model.playlistToMeasure
+import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
@@ -560,6 +562,69 @@ class MediaStreamDownloader(
         }
     }
 
+    /** The size of the quality's stream from its own parts (sound included), or -1. */
+    suspend fun measuredStreamSize(
+        quality: MediaQualityEntry,
+        pageUrl: String,
+        requestHeaders: Map<String, String>
+    ): Long {
+        val playlist = quality.playlistToMeasure ?: return -1L
+        val headers = if (requestHeaders.keys.any { it.equals(HttpHeaders.Referrer, true) }) requestHeaders
+        else requestHeaders + (HttpHeaders.Referrer to (quality.referer ?: pageUrl))
+        val started = kotlin.time.TimeSource.Monotonic.markNow()
+        val bytes = kotlinx.coroutines.withTimeoutOrNull(15_000L) {
+            try {
+                val picture = HlsDownloader.sampledBytes(client, playlist, headers)
+                val sound = quality.audioUrl?.takeIf { it != playlist }
+                    ?.let { HlsDownloader.sampledBytes(client, it, headers) } ?: 0L
+                if (picture > 0L && sound >= 0L) picture + sound else -1L
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                -1L
+            }
+        } ?: -1L
+        com.michelle.raouf.fetch_jet.core.log.AppLog.d {
+            "Inspect: stream size of ${quality.formatId} (stream ${quality.streamFormatId}): " +
+                    "listed ${quality.size}, from its parts $bytes in ${started.elapsedNow().inWholeMilliseconds}ms"
+        }
+        return bytes
+    }
+
+    private suspend fun sizesOfWhatDownloads(
+        qualities: List<MediaQualityEntry>,
+        pageUrl: String,
+        requestHeaders: Map<String, String>
+    ): List<MediaQualityEntry> {
+        // One link answers for all: a site that refuses its plain files refuses each of them.
+        val file = qualities.firstOrNull { it.streamSize > 0L && it.directUrl.startsWith("http") }
+            ?: return qualities
+        val status = kotlinx.coroutines.withTimeoutOrNull(5_000L) {
+            try {
+                client.prepareGet(file.directUrl) {
+                    requestHeaders.forEach { (name, value) -> header(name, value) }
+                    if (requestHeaders.keys.none { it.equals(HttpHeaders.Referrer, true) }) {
+                        header(HttpHeaders.Referrer, pageUrl)
+                    }
+                    header(HttpHeaders.Range, "bytes=0-0")
+                }.execute { response ->
+                    val type = response.headers[HttpHeaders.ContentType]
+                    if (response.status.value < 400 && com.michelle.raouf.fetch_jet.domain.model.looksLikeNotMedia(type)) 415
+                    else response.status.value
+                }
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+        }
+        com.michelle.raouf.fetch_jet.core.log.AppLog.d {
+            "Inspect: file link of ${file.formatId} answered $status; file ${file.size} bytes, stream ~${file.streamSize} bytes"
+        }
+        return if (status != null && status >= 400) com.michelle.raouf.fetch_jet.domain.model.showStreamSizes(qualities)
+        else qualities
+    }
+
     suspend fun inspectMediaQualities(
         url: String,
         requestHeaders: Map<String, String> = emptyMap()
@@ -611,7 +676,7 @@ class MediaStreamDownloader(
             lastSubtitles = MediaSubtitleStore.last(effectiveUrl)
 
             if (platformQualities.isNotEmpty()) return withTitleAndDuration(
-                platformQualities,
+                sizesOfWhatDownloads(platformQualities, effectiveUrl, requestHeaders),
                 resolvedTitle
             )
 
