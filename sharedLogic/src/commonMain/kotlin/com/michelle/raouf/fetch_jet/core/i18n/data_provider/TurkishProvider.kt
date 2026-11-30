@@ -283,6 +283,7 @@ object TurkishProvider : AppLocalization {
     override val testLinkServerError = "Sunucuda bir sorun var"
     override val testLinkHttpError = "Sunucu bir hata ile yanıt verdi"
     override val testLinkWebPage = "Bağlantı bir dosya değil, bir web sayfası açıyor"
+    override val testLinkVideoPage = "Bu bir dosya değil, bir web sayfası. Video sayfaları için bu normaldir"
     override val testLinkRobot = "Site robot olmadığınızı kanıtlamanızı istiyor. Önce bağlantıyı tarayıcıda açın"
     override val testLinkTimeout = "Sunucu zamanında yanıt vermedi"
     override val testLinkNoConnection = "Sunucuya bağlanılamadı"

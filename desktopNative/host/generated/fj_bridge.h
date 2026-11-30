@@ -1655,6 +1655,7 @@ inline void apply_tr(const Tr &tr, const fj::Json &j) {
     tr.set_testLinkServerError(next());
     tr.set_testLinkHttpError(next());
     tr.set_testLinkWebPage(next());
+    tr.set_testLinkVideoPage(next());
     tr.set_testLinkRobot(next());
     tr.set_testLinkTimeout(next());
     tr.set_testLinkNoConnection(next());
@@ -2176,6 +2177,8 @@ inline void apply_tr(const Tr &tr, const fj::Json &j) {
     tr.set_playerModeHintShort(next());
     tr.set_playerSubtitles(next());
     tr.set_playerAutoplay(next());
+    tr.set_playerBackground(next());
+    tr.set_playerBackgroundOff(next());
     tr.set_playerVolume(next());
     tr.set_playerMute(next());
     tr.set_playerBrightness(next());

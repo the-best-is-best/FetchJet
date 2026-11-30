@@ -284,6 +284,7 @@ object JapaneseProvider : AppLocalization {
     override val testLinkServerError = "サーバーに問題があります"
     override val testLinkHttpError = "サーバーがエラーを返しました"
     override val testLinkWebPage = "このリンクはファイルではなくウェブページを開きます"
+    override val testLinkVideoPage = "これはファイルではなくウェブページです。動画ページでは正常です"
     override val testLinkRobot = "サイトがロボットでないことの確認を求めています。先にブラウザーでリンクを開いてください"
     override val testLinkTimeout = "サーバーが時間内に応答しませんでした"
     override val testLinkNoConnection = "サーバーに接続できませんでした"

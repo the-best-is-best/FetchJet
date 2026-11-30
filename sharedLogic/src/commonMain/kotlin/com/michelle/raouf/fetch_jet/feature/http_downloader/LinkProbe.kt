@@ -42,7 +42,8 @@ fun canProbeLink(url: String): Boolean {
 
 private val robotMarkers = listOf(
     "are you a robot", "not a robot", "captcha", "verify you are human", "verify you are a human",
-    "just a moment", "checking your browser", "cf-chl", "challenge-platform", "attention required"
+    "just a moment", "checking your browser", "cf-chl", "challenge-platform", "attention required",
+    "cf-turnstile", "challenges.cloudflare.com/turnstile"
 )
 
 internal fun looksLikeRobotCheck(pageText: String): Boolean {

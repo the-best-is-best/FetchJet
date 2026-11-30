@@ -284,6 +284,7 @@ object IndonesianProvider : AppLocalization {
     override val testLinkServerError = "Server bermasalah"
     override val testLinkHttpError = "Server menjawab dengan galat"
     override val testLinkWebPage = "Tautan membuka halaman web, bukan file"
+    override val testLinkVideoPage = "Ini halaman web, bukan file. Itu wajar untuk halaman video"
     override val testLinkRobot = "Situs meminta bukti bahwa Anda bukan robot. Buka tautan di browser lebih dulu"
     override val testLinkTimeout = "Server tidak menjawab tepat waktu"
     override val testLinkNoConnection = "Tidak dapat terhubung ke server"

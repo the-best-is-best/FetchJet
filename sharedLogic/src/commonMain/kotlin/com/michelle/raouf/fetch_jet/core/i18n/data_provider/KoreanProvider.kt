@@ -279,6 +279,7 @@ object KoreanProvider : AppLocalization {
     override val testLinkServerError = "서버에 문제가 있습니다"
     override val testLinkHttpError = "서버가 오류로 응답했습니다"
     override val testLinkWebPage = "링크가 파일이 아니라 웹 페이지를 엽니다"
+    override val testLinkVideoPage = "파일이 아니라 웹 페이지입니다. 동영상 페이지에서는 정상입니다"
     override val testLinkRobot = "사이트가 로봇이 아님을 확인하라고 요구합니다. 먼저 브라우저에서 링크를 여세요"
     override val testLinkTimeout = "서버가 제시간에 응답하지 않았습니다"
     override val testLinkNoConnection = "서버에 연결할 수 없습니다"

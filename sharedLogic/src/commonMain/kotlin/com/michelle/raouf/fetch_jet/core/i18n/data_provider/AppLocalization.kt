@@ -270,6 +270,7 @@ interface AppLocalization : LocalizationProvider {
     val testLinkServerError: String
     val testLinkHttpError: String
     val testLinkWebPage: String
+    val testLinkVideoPage: String
     val testLinkRobot: String
     val testLinkTimeout: String
     val testLinkNoConnection: String

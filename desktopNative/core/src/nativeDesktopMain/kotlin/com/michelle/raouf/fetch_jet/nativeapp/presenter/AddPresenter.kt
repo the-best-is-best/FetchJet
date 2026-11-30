@@ -348,7 +348,7 @@ private fun Presenter.buildAdd(s: AddSlice, ui: AddLocal): AddDto {
         testLinkShown = s.canTestLink,
         testLinkBusy = s.testLink?.testing == true,
         testLinkOk = s.testLink?.ok == true,
-        testLinkText = com.michelle.raouf.fetch_jet.presentation.dashboard.testLinkText(s.testLink, s.suggestedFileName) { formatBytes(it) },
+        testLinkText = com.michelle.raouf.fetch_jet.presentation.dashboard.testLinkText(s.testLink, s.detectedEngine, s.suggestedFileName) { formatBytes(it) },
         destination = s.destinationPath,
         destinationRev = addFields.destination.rev(s.destinationPath),
         folderRule = if (s.addFolderRuleSite.isBlank()) "" else LocalizationManager.Strings.addFolderFromRule + " " + s.addFolderRuleSite,

@@ -18,7 +18,7 @@ data class TestLinkUi(
 }
 
 fun DashboardUiState.canTestLink(): Boolean =
-    linkList.isEmpty() && detectedEngine == EngineType.HTTP_DIRECT && canProbeLink(inputUrl)
+    linkList.isEmpty() && canProbeLink(inputUrl)
 
 internal fun DashboardViewModel.testLink() {
     val state = _uiState.value
@@ -69,7 +69,7 @@ internal fun DashboardViewModel.clearTestLink() {
     _uiState.update { if (it.testLink == null) it else it.copy(testLink = null) }
 }
 
-fun testLinkText(test: TestLinkUi?, suggestedFileName: String, formatSize: (Long) -> String): String {
+fun testLinkText(test: TestLinkUi?, engine: EngineType, suggestedFileName: String, formatSize: (Long) -> String): String {
     if (test == null || test.testing) return ""
     val strings = LocalizationManager.Strings
     return when (val result = test.result) {
@@ -97,7 +97,8 @@ fun testLinkText(test: TestLinkUi?, suggestedFileName: String, formatSize: (Long
                 LinkProbeCode.LOGIN_NEEDED -> strings.testLinkLoginNeeded
                 LinkProbeCode.BUSY -> strings.testLinkServerBusy
                 LinkProbeCode.SERVER_ERROR -> strings.testLinkServerError
-                LinkProbeCode.WEB_PAGE -> strings.testLinkWebPage
+                LinkProbeCode.WEB_PAGE ->
+                    if (engine == EngineType.MEDIA_STREAM) strings.testLinkVideoPage else strings.testLinkWebPage
                 LinkProbeCode.ROBOT -> strings.testLinkRobot
                 LinkProbeCode.TIMEOUT -> strings.testLinkTimeout
                 LinkProbeCode.NO_CONNECTION -> strings.testLinkNoConnection

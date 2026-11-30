@@ -283,6 +283,7 @@ object PersianProvider : AppLocalization {
     override val testLinkServerError = "سرور مشکل دارد"
     override val testLinkHttpError = "سرور با خطا پاسخ داد"
     override val testLinkWebPage = "این لینک یک صفحهٔ وب را باز می‌کند، نه یک فایل"
+    override val testLinkVideoPage = "این یک صفحهٔ وب است، نه فایل. برای صفحهٔ ویدیو طبیعی است"
     override val testLinkRobot = "سایت می‌خواهد ثابت کنید ربات نیستید. ابتدا لینک را در مرورگر باز کنید"
     override val testLinkTimeout = "سرور به‌موقع پاسخ نداد"
     override val testLinkNoConnection = "اتصال به سرور ممکن نشد"

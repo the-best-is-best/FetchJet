@@ -105,6 +105,7 @@ internal fun UrlInputSection(
     onUrlChanged: (String) -> Unit,
     testLinkShown: Boolean = false,
     testLink: com.michelle.raouf.fetch_jet.presentation.dashboard.TestLinkUi? = null,
+    engine: EngineType = EngineType.HTTP_DIRECT,
     suggestedFileName: String = "",
     onTestLink: () -> Unit = {}
 ) {
@@ -221,6 +222,7 @@ internal fun UrlInputSection(
         val testing = testLink?.testing == true
         val resultText = com.michelle.raouf.fetch_jet.presentation.dashboard.testLinkText(
             testLink,
+            engine,
             suggestedFileName
         ) { com.michelle.raouf.fetch_jet.utils.formatBytes(it) }
         Spacer(modifier = Modifier.height(6.dp))

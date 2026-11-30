@@ -285,6 +285,7 @@ object ArabicProvider : AppLocalization {
     override val testLinkServerError = "توجد مشكلة في الخادم"
     override val testLinkHttpError = "ردّ الخادم بخطأ"
     override val testLinkWebPage = "الرابط يفتح صفحة ويب وليس ملفًا"
+    override val testLinkVideoPage = "هذه صفحة ويب وليست ملفًا. هذا طبيعي في صفحات الفيديو"
     override val testLinkRobot = "الموقع يطلب إثبات أنك لست روبوتًا. افتح الرابط في المتصفح أولًا"
     override val testLinkTimeout = "لم يردّ الخادم في الوقت المحدد"
     override val testLinkNoConnection = "تعذّر الاتصال بالخادم"

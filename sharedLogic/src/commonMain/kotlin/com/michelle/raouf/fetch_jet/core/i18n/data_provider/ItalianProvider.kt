@@ -287,6 +287,7 @@ object ItalianProvider : AppLocalization {
     override val testLinkServerError = "Il server ha un problema"
     override val testLinkHttpError = "Il server ha risposto con un errore"
     override val testLinkWebPage = "Il link apre una pagina web, non un file"
+    override val testLinkVideoPage = "È una pagina web, non un file. È normale per una pagina video"
     override val testLinkRobot = "Il sito chiede di dimostrare che non sei un robot. Apri prima il link nel browser"
     override val testLinkTimeout = "Il server non ha risposto in tempo"
     override val testLinkNoConnection = "Impossibile connettersi al server"

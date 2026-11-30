@@ -279,6 +279,7 @@ object ChineseProvider : AppLocalization {
     override val testLinkServerError = "服务器出现问题"
     override val testLinkHttpError = "服务器返回了错误"
     override val testLinkWebPage = "该链接打开的是网页，不是文件"
+    override val testLinkVideoPage = "这是网页，不是文件。视频页面出现这种情况是正常的"
     override val testLinkRobot = "网站要求验证你不是机器人。请先在浏览器中打开该链接"
     override val testLinkTimeout = "服务器未及时响应"
     override val testLinkNoConnection = "无法连接到服务器"

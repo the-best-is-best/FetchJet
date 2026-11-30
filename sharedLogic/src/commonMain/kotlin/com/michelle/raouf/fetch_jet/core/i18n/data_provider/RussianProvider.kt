@@ -285,6 +285,7 @@ object RussianProvider : AppLocalization {
     override val testLinkServerError = "На сервере возникла проблема"
     override val testLinkHttpError = "Сервер ответил ошибкой"
     override val testLinkWebPage = "Ссылка открывает веб-страницу, а не файл"
+    override val testLinkVideoPage = "Это веб-страница, а не файл. Для страницы с видео это нормально"
     override val testLinkRobot = "Сайт просит подтвердить, что вы не робот. Сначала откройте ссылку в браузере"
     override val testLinkTimeout = "Сервер не ответил вовремя"
     override val testLinkNoConnection = "Не удалось подключиться к серверу"

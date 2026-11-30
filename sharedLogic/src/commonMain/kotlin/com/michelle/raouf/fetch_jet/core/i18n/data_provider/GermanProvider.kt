@@ -287,6 +287,7 @@ object GermanProvider : AppLocalization {
     override val testLinkServerError = "Der Server hat ein Problem"
     override val testLinkHttpError = "Der Server hat mit einem Fehler geantwortet"
     override val testLinkWebPage = "Der Link öffnet eine Webseite, keine Datei"
+    override val testLinkVideoPage = "Das ist eine Webseite, keine Datei. Bei einer Videoseite ist das normal"
     override val testLinkRobot = "Die Website verlangt den Nachweis, dass du kein Roboter bist. Öffne den Link zuerst im Browser"
     override val testLinkTimeout = "Der Server hat nicht rechtzeitig geantwortet"
     override val testLinkNoConnection = "Verbindung zum Server nicht möglich"

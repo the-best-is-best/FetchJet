@@ -3,7 +3,7 @@ package com.michelle.raouf.fetch_jet.nativeapp.generated
 
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.AppLocalization
 
-internal const val TR_COUNT = 1115
+internal const val TR_COUNT = 1118
 
 internal fun trValues(s: AppLocalization): List<String> = listOf(
     s.languageName,
@@ -255,6 +255,7 @@ internal fun trValues(s: AppLocalization): List<String> = listOf(
     s.testLinkServerError,
     s.testLinkHttpError,
     s.testLinkWebPage,
+    s.testLinkVideoPage,
     s.testLinkRobot,
     s.testLinkTimeout,
     s.testLinkNoConnection,
@@ -776,6 +777,8 @@ internal fun trValues(s: AppLocalization): List<String> = listOf(
     s.playerModeHintShort,
     s.playerSubtitles,
     s.playerAutoplay,
+    s.playerBackground,
+    s.playerBackgroundOff,
     s.playerVolume,
     s.playerMute,
     s.playerBrightness,

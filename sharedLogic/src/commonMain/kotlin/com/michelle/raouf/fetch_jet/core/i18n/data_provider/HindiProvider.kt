@@ -283,6 +283,7 @@ object HindiProvider : AppLocalization {
     override val testLinkServerError = "सर्वर में समस्या है"
     override val testLinkHttpError = "सर्वर ने त्रुटि के साथ जवाब दिया"
     override val testLinkWebPage = "लिंक एक वेब पेज खोलता है, फ़ाइल नहीं"
+    override val testLinkVideoPage = "यह एक वेब पेज है, फ़ाइल नहीं। वीडियो पेज के लिए यह सामान्य है"
     override val testLinkRobot = "साइट यह साबित करने को कह रही है कि आप रोबोट नहीं हैं। पहले लिंक को ब्राउज़र में खोलें"
     override val testLinkTimeout = "सर्वर ने समय पर जवाब नहीं दिया"
     override val testLinkNoConnection = "सर्वर से कनेक्ट नहीं हो सका"

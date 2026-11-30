@@ -54,6 +54,14 @@ class LinkProbeTest {
     }
 
     @Test
+    fun turnstileWidgetIsARobotCheck() {
+        val widget = "<div class=\"cf-turnstile\" data-sitekey=\"1x00000000000000000000AA\"></div>"
+        val script = "<script src=\"https://challenges.cloudflare.com/turnstile/v0/api.js\" async defer></script>"
+        assertEquals(LinkProbeCode.ROBOT, failed(classifyHttpProbe(200, "text/html", 100L, false, pageText = widget)).code)
+        assertEquals(LinkProbeCode.ROBOT, failed(classifyHttpProbe(200, "text/html", 100L, false, pageText = script)).code)
+    }
+
+    @Test
     fun exceptionsBecomeCodes() {
         assertEquals(LinkProbeCode.TIMEOUT, probeErrorCode("Connect timeout has expired [url=http://x, connect_timeout=60000 ms]"))
         assertEquals(LinkProbeCode.TIMEOUT, probeErrorCode("Read timed out"))

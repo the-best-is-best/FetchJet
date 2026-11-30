@@ -69,6 +69,43 @@ struct AddUrlSection: View {
                 ltr: true,
                 focusTrigger: clearTick
             )
+            if store.state.canTestLink() { testLinkRow }
+        }
+    }
+
+    private var testLinkRow: some View {
+        let s = store.state
+        let testing = s.testLink?.testing == true
+        let result = DashboardTestLinkKt.testLinkText(
+            test: s.testLink,
+            engine: s.detectedEngine,
+            suggestedFileName: s.suggestedFileName,
+            formatSize: { store.host.formatBytes(bytes: $0.int64Value) }
+        )
+        return HStack(spacing: 10) {
+            Button {
+                store.send(DashboardUiEventOnTestLinkClicked.shared)
+            } label: {
+                HStack(spacing: 6) {
+                    if testing { ProgressView().controlSize(.mini) }
+                    Text(store.strings.testLinkButton)
+                        .font(.fj(12, .semibold))
+                        .lineLimit(1)
+                }
+                .foregroundStyle(FJTheme.color.primary)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(FJTheme.color.outlineVariant, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .disabled(testing)
+            if !result.isEmpty && !testing {
+                Text(result)
+                    .font(.fj(11, .medium))
+                    .foregroundStyle(s.testLink?.ok == true ? FJTheme.color.primary : FJTheme.color.error)
+                    .lineLimit(3)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
     }
 

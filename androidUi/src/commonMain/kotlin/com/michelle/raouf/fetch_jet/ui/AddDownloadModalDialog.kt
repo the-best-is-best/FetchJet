@@ -326,9 +326,10 @@ fun AddDownloadModalDialog(
                     inputUrl = inputUrl,
                     urlField = urlFieldState,
                     onUrlChanged = onUrlChanged,
-                    testLinkShown = !showsLinkList && detectedEngine == EngineType.HTTP_DIRECT &&
+                    testLinkShown = !showsLinkList &&
                             com.michelle.raouf.fetch_jet.feature.http_downloader.canProbeLink(inputUrl),
                     testLink = testLink,
+                    engine = detectedEngine,
                     suggestedFileName = suggestedFileName,
                     onTestLink = onTestLink
                 )
