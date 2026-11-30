@@ -249,6 +249,9 @@ fun winReadAt(handle: HANDLE?, offset: Long, bytes: ByteArray, start: Int = 0, c
         }
         when {
             ok -> read.value.toInt()
+            // The size says "end of file" for sure: the runtime can run code of its own between
+            // ReadFile and GetLastError, and then the error is lost.
+            winFileSize(handle).let { it >= 0 && offset >= it } -> 0
             GetLastError() == ERROR_HANDLE_EOF -> 0
             else -> -1
         }

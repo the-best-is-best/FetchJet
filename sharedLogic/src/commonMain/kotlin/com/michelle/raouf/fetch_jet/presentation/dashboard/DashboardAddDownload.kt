@@ -79,15 +79,23 @@ internal fun DashboardViewModel.addDownload(
 
     val allTasks = queueRepository.visibleTasksFlow.value
 
+    // The name typed in the dialog; the suggestion's format is added when the user left it out.
+    // A video must end in one even with no suggestion (a bare playlist link has no title).
+    val typedFileName = currentState.fileNameOverride.trim().takeIf { it.isNotBlank() }?.let { typed ->
+        val ext = currentState.suggestedFileName.substringAfterLast('.', "")
+        if (currentState.detectedEngine == EngineType.MEDIA_STREAM) {
+            val quality = currentState.inspectedMediaQualities.firstOrNull { it.isSelected }
+            com.michelle.raouf.fetch_jet.feature.media_extractor.withMediaExtension(
+                typed, ext.ifBlank { mediaExt(quality, currentState.audioConvertFormat) }
+            )
+        } else if (!typed.contains('.') && ext.isNotBlank()) "$typed.$ext" else typed
+    }
+
     // 1. Check for duplicate in queue. A name the user typed that differs from the existing
     // task's name means "download it again as a separate file", so it is not a duplicate.
     if (!skipDuplicateCheck) {
         val suggestedExt = currentState.suggestedFileName.substringAfterLast('.', "")
-        val typedFullName = currentState.fileNameOverride.trim()
-            .takeIf { it.isNotBlank() }
-            ?.let { typed ->
-                if (!typed.contains('.') && suggestedExt.isNotBlank()) "$typed.$suggestedExt" else typed
-            }
+        val typedFullName = typedFileName
         val duplicate = allTasks.find { task ->
             isSameDownload(task, url) && when {
                 typedFullName != null -> task.fileName.trim().equals(typedFullName, ignoreCase = true)
@@ -119,13 +127,7 @@ internal fun DashboardViewModel.addDownload(
 
     val selectedQuality = currentState.inspectedMediaQualities.firstOrNull { it.isSelected }
     val videoTitle = currentState.inspectedMediaTitle ?: selectedQuality?.videoTitle
-    // The name typed in the dialog wins; its extension is kept when the user left it out.
-    val typedName =
-        currentState.fileNameOverride.trim().takeIf { it.isNotBlank() }?.let { typed ->
-            val ext = currentState.suggestedFileName.substringAfterLast('.', "")
-            if (!typed.contains('.') && ext.isNotBlank()) "$typed.$ext" else typed
-        }
-    val customFileName = overrideFileName ?: typedName ?: if (!videoTitle.isNullOrBlank()) {
+    val customFileName = overrideFileName ?: typedFileName ?: if (!videoTitle.isNullOrBlank()) {
         val ext = mediaExt(selectedQuality, currentState.audioConvertFormat)
         val sanitized = queueRepository.pathResolver.sanitizeFileName(videoTitle)
         if (sanitized.endsWith(".$ext", ignoreCase = true)) sanitized else "$sanitized.$ext"

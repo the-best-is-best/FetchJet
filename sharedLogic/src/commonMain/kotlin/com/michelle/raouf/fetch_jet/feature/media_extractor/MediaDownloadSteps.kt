@@ -47,7 +47,16 @@ internal suspend fun MediaStreamDownloader.resolveMediaFileName(
         initialTask.fileName.isNotBlank() && !isInvalidExtension -> initialTask.fileName
         else -> "$mediaTitle.mp4"
     }
-    return pathResolver.sanitizeFileName(rawFileName)
+    val clean = pathResolver.sanitizeFileName(rawFileName)
+    val named = withMediaExtension(clean)
+    if (named == clean) return named
+    // The format was added here, after any "file exists" question: never take another file's name.
+    var free = named
+    var n = 1
+    while (AppFileSystem.exists("${initialTask.destinationPath}/$free".toPath())) {
+        free = "${named.substringBeforeLast('.')} (${n++}).${named.substringAfterLast('.')}"
+    }
+    return free
 }
 
 internal suspend fun MediaStreamDownloader.downloadWithOwnHls(

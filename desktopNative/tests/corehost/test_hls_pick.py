@@ -131,6 +131,18 @@ def run():
         core.check("only the 360p parts and the sound were fetched",
                    any(p.startswith("/v360_") for p in paths) and any(p.startswith("/snd_") for p in paths) and
                    not any(p.startswith("/v720_") for p in paths), paths)
+        answer = request(core, "POST", "/add", paired,
+                         dict(body, variant=base + "/v720.m3u8", review=True), timeout=60)
+        core.pump(6)
+        core.action("SetFileName", name="Ep. 3")
+        core.pump(0.5)
+        core.action("StartDownload")
+        named = core.wait_task(["COMPLETED", "ERROR"], timeout=90, file_name="Ep. 3.mp4")
+        core.check("a name typed without a format is saved as .mp4", named["status"] == "COMPLETED", named)
+        answer = request(core, "POST", "/add", paired,
+                         dict(body, variant=base + "/v360.m3u8", direct=True, fileName="bare name"), timeout=60)
+        bare = core.wait_task(["COMPLETED", "ERROR"], timeout=90, file_name="bare name.mp4")
+        core.check("so is one that comes from outside the dialog", bare["status"] == "COMPLETED", bare)
         done = os.path.join(task["destinationPath"], task["fileName"])
         info = subprocess.run([FFMPEG, "-hide_banner", "-i", done], capture_output=True, text=True).stderr
         core.check("the file is 640x360 with sound", "640x360" in info and "Audio: aac" in info, (done, info[-400:]))
