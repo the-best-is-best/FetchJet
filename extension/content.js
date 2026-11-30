@@ -56,6 +56,17 @@
     } catch (_) {}
   }
 
+  async function readPlaylist(url) {
+    const get = typeof content !== "undefined" && content.fetch ? content.fetch.bind(content) : fetch;
+    const read = async () => {
+      const res = await get(url);
+      if (!res.ok) return {};
+      const text = await res.text();
+      return text.length > 512 * 1024 ? {} : { text: String(text), url: String(res.url || url) };
+    };
+    return Promise.race([read(), new Promise(r => setTimeout(() => r({}), 8000))]).catch(() => ({}));
+  }
+
   // ---- helpers ------------------------------------------------------------
 
   function isArchiveOrgDirectoryOrDetails(url) {
@@ -1370,6 +1381,10 @@
     if (request && request.action === "fetchjetItems") {
       update(request.items);
       return false;
+    }
+    if (request && request.action === "readPlaylist") {
+      readPlaylist(request.url).then(sendResponse);
+      return true;
     }
     if (request && request.action === "openPanel") {
       const v = buttonOff() || canvaPage() ? null : biggestVideo();

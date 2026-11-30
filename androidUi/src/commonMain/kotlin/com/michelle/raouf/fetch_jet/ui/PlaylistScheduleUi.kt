@@ -1,15 +1,24 @@
 package com.michelle.raouf.fetch_jet.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -352,7 +361,6 @@ fun ScheduleStartSection(scheduleStartMs: Long, onScheduleChanged: (Long) -> Uni
                 }
         }
         Spacer(modifier = Modifier.height(8.dp))
-        // Two rows on phones: [hour : minute  AM PM] / [Set]; one row when there is room.
         val setTime: () -> Unit = {
             val h12 = hourText.toIntOrNull()?.coerceIn(1, 12) ?: 12
             val m = minuteText.toIntOrNull()?.coerceIn(0, 59) ?: 0
@@ -368,53 +376,32 @@ fun ScheduleStartSection(scheduleStartMs: Long, onScheduleChanged: (Long) -> Uni
                 onScheduleChanged(at)
             }
         }
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val compact = maxWidth < 420.dp
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    FetchJetTextField(
-                        value = hourText,
-                        onValueChange = { v -> hourText = v.filter { it.isDigit() }.take(2) },
-                        label = LocalizationManager.Strings.scheduleHourLabel,
-                        centered = true,
-                        textStyle = MaterialTheme.typography.titleMedium,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.width(if (compact) 72.dp else 80.dp)
-                    )
-                    Text(" : ", fontWeight = FontWeight.Bold)
-                    FetchJetTextField(
-                        value = minuteText,
-                        onValueChange = { v -> minuteText = v.filter { it.isDigit() }.take(2) },
-                        label = LocalizationManager.Strings.scheduleMinuteLabel,
-                        centered = true,
-                        textStyle = MaterialTheme.typography.titleMedium,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.width(if (compact) 72.dp else 80.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    ChoiceChip(LocalizationManager.Strings.scheduleAm, selected = !isPm) {
-                        isPm = false
-                    }
-                    Spacer(modifier = Modifier.width(4.dp))
-                    ChoiceChip(LocalizationManager.Strings.schedulePm, selected = isPm) {
-                        isPm = true
-                    }
-                    if (!compact) {
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Button(onClick = setTime, shape = RoundedCornerShape(10.dp)) {
-                            Text(LocalizationManager.Strings.scheduleSet, fontSize = 12.sp)
-                        }
-                    }
+        Column(modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    TimeLabel(LocalizationManager.Strings.scheduleHourLabel, Modifier.weight(1f))
+                    Spacer(modifier = Modifier.width(TIME_COLON_WIDTH))
+                    TimeLabel(LocalizationManager.Strings.scheduleMinuteLabel, Modifier.weight(1f))
+                    Spacer(modifier = Modifier.width(TIME_GAP + TIME_PERIOD_WIDTH))
                 }
-                if (compact) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Button(
-                        onClick = setTime,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.fillMaxWidth().height(40.dp)
-                    ) { Text(LocalizationManager.Strings.scheduleSetTime, fontSize = 12.sp) }
+                Spacer(modifier = Modifier.height(5.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    TimeField(hourText, Modifier.weight(1f)) { hourText = it }
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.width(TIME_COLON_WIDTH)
+                    ) { Text(":", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+                    TimeField(minuteText, Modifier.weight(1f)) { minuteText = it }
+                    Spacer(modifier = Modifier.width(TIME_GAP))
+                    AmPmSwitch(isPm) { isPm = it }
                 }
             }
+            Spacer(modifier = Modifier.height(10.dp))
+            Button(
+                onClick = setTime,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth().height(44.dp)
+            ) { Text(LocalizationManager.Strings.scheduleSetTime, fontSize = 13.sp) }
         }
         timeError?.let {
             Text(
@@ -446,6 +433,67 @@ fun ScheduleStartSection(scheduleStartMs: Long, onScheduleChanged: (Long) -> Uni
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
             )
+        }
+    }
+}
+
+private val TIME_COLON_WIDTH = 20.dp
+private val TIME_GAP = 12.dp
+private val TIME_PERIOD_WIDTH = 108.dp
+
+@Composable
+private fun TimeLabel(text: String, modifier: Modifier) {
+    Text(
+        text,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+    )
+}
+
+@Composable
+private fun TimeField(value: String, modifier: Modifier, onValueChange: (String) -> Unit) {
+    FetchJetTextField(
+        value = value,
+        onValueChange = { v -> onValueChange(v.filter { it.isDigit() }.take(2)) },
+        centered = true,
+        textStyle = MaterialTheme.typography.titleMedium,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = modifier
+    )
+}
+
+@Composable
+private fun AmPmSwitch(isPm: Boolean, onChanged: (Boolean) -> Unit) {
+    val accent = MaterialTheme.colorScheme.primary
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier = Modifier.width(TIME_PERIOD_WIDTH).height(FetchJetFieldHeight)
+            .clip(shape)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+    ) {
+        listOf(
+            false to LocalizationManager.Strings.scheduleAm,
+            true to LocalizationManager.Strings.schedulePm
+        ).forEach { (pm, label) ->
+            val selected = pm == isPm
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.weight(1f).fillMaxHeight()
+                    .background(if (selected) accent.copy(alpha = 0.18f) else Color.Transparent)
+                    .selectable(selected = selected, role = Role.RadioButton) { onChanged(pm) }
+            ) {
+                Text(
+                    label,
+                    fontSize = 13.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                    color = if (selected) accent else MaterialTheme.colorScheme.onSurface
+                )
+            }
         }
     }
 }

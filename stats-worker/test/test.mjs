@@ -287,6 +287,23 @@ test("only published GitHub versions are counted", async () => {
   }
 });
 
+test("no release list: nothing is stored and the app is told to try later", async () => {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response("rate limited", { status: 403 });
+  try {
+    const fresh = (await import("../worker.js?nolist")).default;
+    const res = await fresh.fetch(new Request("https://x.test/ping", { method: "POST", body: JSON.stringify({ id: "nolistinstall00001", version: "2.2.1", platform: "macos" }) }), { DB: env.DB });
+    assert.equal(res.status, 503);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM pings WHERE install_id = 'nolistinstall00001'").get().n, 0);
+    const known = await fresh.fetch(new Request("https://x.test/ping", { method: "POST", body: JSON.stringify({ id: "nolistinstall00002", version: "1.6.0", platform: "macos" }) }), { DB: env.DB });
+    assert.equal(known.status, 200);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM pings WHERE install_id = 'nolistinstall00002'").get().n, 1);
+    db.prepare("DELETE FROM pings WHERE install_id LIKE 'nolistinstall%'").run();
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
 async function pageHtml() {
   const res = await worker.fetch(new Request("https://x.test/dashboard"), env);
   return res.text();

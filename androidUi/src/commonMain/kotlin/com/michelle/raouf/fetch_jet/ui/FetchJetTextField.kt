@@ -73,6 +73,8 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+internal val FetchJetFieldHeight = 48.dp
+
 @Composable
 internal fun FetchJetTextField(
     value: String,
@@ -87,7 +89,7 @@ internal fun FetchJetTextField(
     enabled: Boolean = true,
     error: String? = null,
     centered: Boolean = false,
-    height: Dp = 48.dp,
+    height: Dp = FetchJetFieldHeight,
     shape: Shape = RoundedCornerShape(12.dp),
     textStyle: TextStyle = MaterialTheme.typography.bodyMedium,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
@@ -141,7 +143,7 @@ internal fun FetchJetTextField(
     maxLines: Int = if (singleLine) 1 else 4,
     enabled: Boolean = true,
     error: String? = null,
-    height: Dp = 48.dp,
+    height: Dp = FetchJetFieldHeight,
     shape: Shape = RoundedCornerShape(12.dp),
     textStyle: TextStyle = MaterialTheme.typography.bodyMedium,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,

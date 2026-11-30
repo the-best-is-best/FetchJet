@@ -135,7 +135,7 @@ actual suspend fun downloadMediaWithPlatformTool(
         if (!hasFfmpeg) {
             rawArgs.add("-f")
             if (!formatId.isNullOrBlank()) {
-                rawArgs.add("$formatId/best")
+                rawArgs.add("$formatId/${anyUpToChosen(formatId)}")
             } else {
                 rawArgs.add("best")
             }

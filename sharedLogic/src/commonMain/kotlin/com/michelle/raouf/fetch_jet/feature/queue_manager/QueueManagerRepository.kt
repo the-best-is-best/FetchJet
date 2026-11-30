@@ -986,11 +986,15 @@ class QueueManagerRepository(
         var originalMediaUrl: String? = null
         var initialTotalBytes = 0L
         var initialApproximateBytes = 0L
+        var selectedAudioUrl: String? = null
+        var neededReferer: String? = null
         if (mediaQualities.isNotEmpty()) {
             val selected =
                 mediaQualities.firstOrNull { it.isSelected } ?: mediaQualities.firstOrNull()
             if (selected != null) {
                 targetUrl = selected.directUrl
+                selectedAudioUrl = selected.audioUrl
+                neededReferer = selected.referer
                 formatId = selected.formatId
                 originalMediaUrl = selected.originalUrl ?: trimmedUrl
                 if (selected.size > 0L) {
@@ -1091,14 +1095,19 @@ class QueueManagerRepository(
             formatId = formatId,
             originalUrl = originalMediaUrl ?: pageUrl.takeIf { subtitlesFromPage && it.isNotBlank() },
             subtitlesFromPage = subtitlesFromPage && pageUrl.isNotBlank(),
-            pairedAudioUrl = pairedAudioUrl?.takeIf { it.isNotBlank() },
+            pairedAudioUrl = pairedAudioUrl?.takeIf { it.isNotBlank() } ?: selectedAudioUrl,
             clipStart = clipStart,
             clipEnd = clipEnd,
             clipByCutting = cutAfterDownload,
             approximateTotalBytes = initialApproximateBytes,
             createdAtEpochMs = nowEpochMs(),
             requestHeaders = requestHeaders.filterKeys { it.isNotBlank() }
-                .filterValues { it.isNotBlank() },
+                .filterValues { it.isNotBlank() }
+                .let { sent ->
+                    val referer = neededReferer
+                    if (referer == null || sent.keys.any { it.equals("Referer", true) }) sent
+                    else sent + ("Referer" to referer)
+                },
             scheduledAtMs = scheduledAtMs.takeIf { it > nowEpochMs() } ?: 0L,
             maxConnections = maxConnections.coerceIn(0, 32),
             expectedChecksum = expectedChecksum?.takeIf { it.isNotBlank() },

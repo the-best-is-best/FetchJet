@@ -951,6 +951,50 @@ async function sniffMedia(details) {
   all[details.tabId] = perTab;
   await sessionSet(MEDIA_KEY, all);
   pushToTab(details.tabId);
+  if (kind === "HLS") readRenditions(details.tabId, details.frameId || 0, key).catch(() => {});
+}
+
+function hlsRenditions(text, base) {
+  if (!/^\uFEFF?#EXTM3U/.test(text) || !text.includes("#EXT-X-STREAM-INF")) return [];
+  const found = new Set();
+  let variantNext = false;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    let ref = "";
+    if (line.startsWith("#EXT-X-STREAM-INF")) variantNext = true;
+    else if (line.startsWith("#EXT-X-MEDIA:") || line.startsWith("#EXT-X-I-FRAME-STREAM-INF:")) ref = (/[:,]URI="([^"]+)"/.exec(line) || [])[1] || "";
+    else if (!line.startsWith("#") && variantNext) { ref = line; variantNext = false; }
+    if (!ref) continue;
+    try {
+      const url = new URL(ref, base).href.split("#")[0];
+      if (url !== base.split("#")[0]) found.add(url);
+    } catch (_) {}
+  }
+  return [...found];
+}
+
+async function readRenditions(tabId, frameId, key) {
+  let reply = null;
+  for (let attempt = 0; attempt < 3 && !reply; attempt++) {
+    if (attempt) await new Promise(r => setTimeout(r, 1500));
+    try { reply = await api.tabs.sendMessage(tabId, { action: "readPlaylist", url: key }, { frameId }); } catch (_) {}
+  }
+  const renditions = reply && reply.text ? hlsRenditions(reply.text, reply.url || key) : [];
+  if (!renditions.length) return;
+  await serial(async () => {
+    const all = await sessionGet(MEDIA_KEY);
+    const item = (all[tabId] || {})[key];
+    if (!item) return;
+    item.renditions = renditions;
+    await sessionSet(MEDIA_KEY, all);
+  });
+  pushToTab(tabId);
+}
+
+function withoutRenditions(media) {
+  const named = new Set(media.flatMap(m => m.renditions || []));
+  return media.filter(m => !named.has(String(m.url).split("#")[0]));
 }
 
 function clearMediaForTab(tabId) {
@@ -1194,7 +1238,7 @@ async function itemsForTab(tabId) {
   const canva = await canvaForTab(tabId);
   if (canva) return canva;
   const [yt, res, mediaAll] = await Promise.all([tabState(YT_KEY, tabId), tabState(RES_KEY, tabId), sessionGet(MEDIA_KEY)]);
-  const media = Object.values(mediaAll[tabId] || {}).sort((a, b) => (b.size || 0) - (a.size || 0));
+  const media = withoutRenditions(Object.values(mediaAll[tabId] || {})).sort((a, b) => (b.size || 0) - (a.size || 0));
   const items = [];
   let pageTitle = "";
   if (APP_SLEEPS) {
@@ -2189,7 +2233,7 @@ async function sendDetectedMedia(tabId) {
     return sendBatchToFetchJet(files.map(i => ({ url: i.url, referer: i.referer, fileName: i.fileName, audioUrl: i.audioUrl || "" })), "", await tabGroupName(tabId), tabId);
   }
   const all = await sessionGet(MEDIA_KEY);
-  const items = Object.values(all[tabId] || {});
+  const items = withoutRenditions(Object.values(all[tabId] || {}));
   if (items.length === 0) { await notify(fjT("notifyNoMedia")); return { ok: false, count: 0 }; }
   return sendBatchToFetchJet(items.map(i => ({ url: i.url, referer: i.pageUrl, fileName: i.name })), "", await tabGroupName(tabId), tabId);
 }
@@ -2361,7 +2405,7 @@ api.runtime.onMessage.addListener((request, sender, sendResponse) => {
         // iOS: media URLs the page loaded, read by the content script (no webRequest there).
         if (!ON_IOS || !sender.tab || sender.tab.id == null) return { ok: false };
         for (const url of (request.urls || []).slice(0, 20)) {
-          await sniffMedia({ tabId: sender.tab.id, statusCode: 200, url, responseHeaders: [], documentUrl: sender.url || "" });
+          await sniffMedia({ tabId: sender.tab.id, frameId: sender.frameId || 0, statusCode: 200, url, responseHeaders: [], documentUrl: sender.url || "" });
         }
         return { ok: true };
       }

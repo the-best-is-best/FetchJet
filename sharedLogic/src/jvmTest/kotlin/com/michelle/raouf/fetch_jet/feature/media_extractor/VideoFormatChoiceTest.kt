@@ -16,4 +16,10 @@ class VideoFormatChoiceTest {
         assertEquals("bestvideo[height<=240][protocol^=http]+bestaudio[protocol^=http]/best[height<=240][protocol^=http]", httpsFallbackSelector(240, false))
         assertEquals("240p (Low - MP4) · SD", com.michelle.raouf.fetch_jet.domain.model.withQualityTag("240p (Low - MP4)"))
     }
+
+    @Test
+    fun refusedFormatNeverJumpsAboveTheChosenHeight() {
+        assertEquals("bestvideo[height<=480]+bestaudio/best[height<=480]/worst/best", anyUpToChosen("h264-480p"))
+        assertEquals("best", anyUpToChosen("133"))
+    }
 }

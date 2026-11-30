@@ -664,7 +664,18 @@ class MediaStreamDownloader(
             list[0] = list[0].copy(isSelected = true)
         }
 
-        if (list.isEmpty()) toolMissing?.let { throw it }
+        if (list.isEmpty()) {
+            val inside = MediaUrls.streamInside(url)
+            if (inside != null) {
+                val headers = if (requestHeaders.keys.any { it.equals("Referer", true) }) requestHeaders
+                else requestHeaders + ("Referer" to url)
+                val found = inspectMediaQualities(inside, headers)
+                if (found.isNotEmpty()) return found.map {
+                    it.copy(originalUrl = it.originalUrl ?: inside, referer = url)
+                }
+            }
+            toolMissing?.let { throw it }
+        }
         return list
     }
 

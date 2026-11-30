@@ -591,7 +591,6 @@ private fun TimeField(
         modifier = modifier,
         label = label,
         placeholder = "8:00",
-        height = 42.dp,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         trailing = {
             AmPmToggle(isPm) { next ->

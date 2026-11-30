@@ -42,7 +42,8 @@ internal suspend fun MediaStreamDownloader.inspectHlsVariants(
                     isSelected = i == 0,
                     formatId = HlsDownloader.FORMAT_ID,
                     originalUrl = v.url,
-                    durationSeconds = duration
+                    durationSeconds = duration,
+                    audioUrl = v.audioUrl
                 )
             }
         }
@@ -274,8 +275,14 @@ fun playsWiderThan(newCodec: String, keptCodec: String?): Boolean {
  */
 fun videoWithAudioSelector(formatId: String): String =
     if (com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings.videoPlaysEverywhere.value)
-        "$formatId+bestaudio[ext=m4a]/$formatId+bestaudio/$formatId/best"
-    else "$formatId+bestaudio/$formatId+bestaudio[ext=m4a]/$formatId/best"
+        "$formatId+bestaudio[ext=m4a]/$formatId+bestaudio/$formatId/${anyUpToChosen(formatId)}"
+    else "$formatId+bestaudio/$formatId+bestaudio[ext=m4a]/$formatId/${anyUpToChosen(formatId)}"
+
+/** What yt-dlp takes when the chosen format is refused: the same picture size or lower first, when the format id names it. */
+fun anyUpToChosen(formatId: String): String {
+    val h = chosenHeight(emptyList(), formatId, "")
+    return if (h > 0) "bestvideo[height<=$h]+bestaudio/best[height<=$h]/worst/best" else "best"
+}
 
 fun hlsFallbackSelector(height: Int): String =
     if (height > 0) "best[height<=$height][protocol^=m3u8]" else "best[protocol^=m3u8]"

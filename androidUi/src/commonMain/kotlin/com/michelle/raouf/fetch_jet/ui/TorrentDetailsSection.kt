@@ -185,8 +185,7 @@ private fun TorrentDetailsBody(
             onValueChange = { newTracker = it },
             modifier = Modifier.weight(1f),
             placeholder = LocalizationManager.Strings.torrentDetailsTrackerHint,
-            error = trackerError,
-            height = 42.dp
+            error = trackerError
         )
         Button(
             onClick = {

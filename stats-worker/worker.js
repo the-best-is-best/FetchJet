@@ -255,7 +255,7 @@ async function publishedVersions(env) {
 async function isPublishedVersion(env, version) {
   if (env.ALLOW_ANY_VERSION === "1") return true;
   const versions = await publishedVersions(env);
-  return !versions || versions.has(version);
+  return versions ? versions.has(version) : null;
 }
 
 function json(body, status, extra) {
@@ -282,7 +282,12 @@ async function ping(request, env) {
   if (id.length < 16 || !version || !PLATFORMS.includes(platform)) {
     return json({ error: "bad fields" }, 400);
   }
-  if (!(await isPublishedVersion(env, version))) return json({ ok: true });
+  const published = await isPublishedVersion(env, version);
+  if (published === null) {
+    const seen = await env.DB.prepare("SELECT 1 AS found FROM pings WHERE version = ? LIMIT 1").bind(version).first();
+    if (!seen) return json({ error: "try later" }, 503);
+  }
+  if (published === false) return json({ ok: true });
   const country = (request.cf && request.cf.country) || "XX";
   const day = new Date().toISOString().slice(0, 10);
   await env.DB.prepare(

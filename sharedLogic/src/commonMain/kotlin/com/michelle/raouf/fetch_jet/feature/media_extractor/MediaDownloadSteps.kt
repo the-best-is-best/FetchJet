@@ -56,49 +56,54 @@ internal suspend fun MediaStreamDownloader.downloadWithOwnHls(
     downloadSourceUrl: String,
     cacheDir: String,
     cacheTargetPath: Path
-): Boolean = HlsDownloader.download(
-    client = client,
-    playlistUrl = downloadSourceUrl,
-    headers = initialTask.requestHeaders,
-    workDir = cacheDir,
-    outputFile = cacheTargetPath.toString(),
-    parallel = initialTask.maxConnections.takeIf { it > 0 }
-        ?: com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings.connections.value.takeIf { it > 0 }
-        ?: 16,
-    isCancelled = { tasksState.value[taskId]?.status == DownloadStatus.PAUSED },
-    onPieces = { pieces, workers ->
-        updateTaskState(taskId) {
-            if (it.status == DownloadStatus.PAUSED) it
-            else it.copy(chunks = pieces, connections = workers)
-        }
-    },
-    onProgress = { fraction, got, est, speed ->
-        updateTaskState(taskId) {
-            if (it.status == DownloadStatus.PAUSED) it
-            else it.copy(
-                status = DownloadStatus.DOWNLOADING,
-                progress = fraction.coerceIn(0f, 0.99f),
-                downloadedBytes = got,
-                totalBytes = est,
-                approximateTotalBytes = est,
-                downloadSpeedBytesPerSec = if (speed > 0L) speed else it.downloadSpeedBytesPerSec,
-                currentStepText = "Downloading parts…"
+): Boolean {
+    var step = "Downloading parts…"
+    return HlsDownloader.download(
+        audioUrl = initialTask.pairedAudioUrl,
+        onStep = { step = it },
+        client = client,
+        playlistUrl = downloadSourceUrl,
+        headers = initialTask.requestHeaders,
+        workDir = cacheDir,
+        outputFile = cacheTargetPath.toString(),
+        parallel = initialTask.maxConnections.takeIf { it > 0 }
+            ?: com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings.connections.value.takeIf { it > 0 }
+            ?: 16,
+        isCancelled = { tasksState.value[taskId]?.status == DownloadStatus.PAUSED },
+        onPieces = { pieces, workers ->
+            updateTaskState(taskId) {
+                if (it.status == DownloadStatus.PAUSED) it
+                else it.copy(chunks = pieces, connections = workers)
+            }
+        },
+        onProgress = { fraction, got, est, speed ->
+            updateTaskState(taskId) {
+                if (it.status == DownloadStatus.PAUSED) it
+                else it.copy(
+                    status = DownloadStatus.DOWNLOADING,
+                    progress = fraction.coerceIn(0f, 0.99f),
+                    downloadedBytes = got,
+                    totalBytes = est,
+                    approximateTotalBytes = est,
+                    downloadSpeedBytesPerSec = if (speed > 0L) speed else it.downloadSpeedBytesPerSec,
+                    currentStepText = step
+                )
+            }
+        },
+        onPostProcess = { label, fraction ->
+            reportPostProcess(
+                taskId,
+                label,
+                fraction
             )
-        }
-    },
-    onPostProcess = { label, fraction ->
-        reportPostProcess(
-            taskId,
-            label,
-            fraction
-        )
-    },
-    clipStartSec = initialTask.clipStart?.takeIf { it.isNotBlank() }
-        ?.let { parseTimeToSecondsOrNull(it) },
-    clipEndSec = initialTask.clipEnd?.takeIf { it.isNotBlank() }
-        ?.let { parseTimeToSecondsOrNull(it) },
-    onClipOffset = { offset -> hlsClipOffsetsMs.update { it + (taskId to (offset * 1000.0).toLong()) } }
-)
+        },
+        clipStartSec = initialTask.clipStart?.takeIf { it.isNotBlank() }
+            ?.let { parseTimeToSecondsOrNull(it) },
+        clipEndSec = initialTask.clipEnd?.takeIf { it.isNotBlank() }
+            ?.let { parseTimeToSecondsOrNull(it) },
+        onClipOffset = { offset -> hlsClipOffsetsMs.update { it + (taskId to (offset * 1000.0).toLong()) } }
+    )
+}
 
 internal suspend fun MediaStreamDownloader.downloadWithYtDlp(
     taskId: String,

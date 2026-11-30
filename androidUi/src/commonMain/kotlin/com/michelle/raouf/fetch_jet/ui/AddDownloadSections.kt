@@ -515,7 +515,8 @@ internal fun AddDialogActions(
         }
         Spacer(modifier = Modifier.width(10.dp))
 
-        if (hasActiveError && !isInspectionComplete) {
+        val retryShown = hasActiveError && !isInspectionComplete
+        if (retryShown) {
             Button(
                 onClick = {
                     if (detectedEngine == EngineType.BITTORRENT) onInspectTorrent() else onInspectMedia()
@@ -533,6 +534,8 @@ internal fun AddDialogActions(
                 )
             }
         }
+
+        if (retryShown && !canStartDownload) return@Row
 
         Button(
             onClick = onAddDownload,

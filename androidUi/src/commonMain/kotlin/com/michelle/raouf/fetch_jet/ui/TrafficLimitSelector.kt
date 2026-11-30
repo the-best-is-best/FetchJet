@@ -176,7 +176,6 @@ fun TrafficLimitSelector(
                         modifier = Modifier.width(130.dp),
                         placeholder = LocalizationManager.Strings.speedLimitValue,
                         leading = { Text("⚡", fontSize = 14.sp) },
-                        height = 42.dp,
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                             keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal
                         )

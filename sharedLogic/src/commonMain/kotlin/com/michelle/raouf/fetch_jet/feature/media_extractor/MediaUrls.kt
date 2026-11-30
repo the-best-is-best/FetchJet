@@ -1,5 +1,7 @@
 package com.michelle.raouf.fetch_jet.feature.media_extractor
 
+import io.ktor.http.decodeURLQueryComponent
+
 /** Link spellings of the video sites, reduced to one canonical form. */
 object MediaUrls {
     private val ytId = Regex("""^[A-Za-z0-9_-]{11}$""")
@@ -32,6 +34,16 @@ object MediaUrls {
     /** One spelling per video for caches: YouTube → watch?v=ID, everything else trimmed as is. */
     fun canonical(url: String): String =
         youTubeVideoId(url)?.let { "https://www.youtube.com/watch?v=$it" } ?: url.trim()
+
+    /** The HLS / DASH link a player page carries in its query (?manifest=https%3A...m3u8). */
+    fun streamInside(url: String): String? =
+        url.substringAfter('?', "").split('&', '#')
+            .map { part -> part.substringAfter('=', "") }
+            .map { runCatching { it.decodeURLQueryComponent() }.getOrDefault(it) }
+            .firstOrNull {
+                (it.startsWith("https://", true) || it.startsWith("http://", true)) &&
+                        (MediaDrm.looksLikeHls(it) || MediaDrm.looksLikeDash(it))
+            }
 
     private val pageAssetExts = setOf(
         "css", "js", "mjs", "html", "htm", "php", "asp", "aspx", "json", "xml", "txt",

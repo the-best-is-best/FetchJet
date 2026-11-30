@@ -13,7 +13,11 @@ data class MediaQualityEntry(
     val originalUrl: String? = null,
     val videoTitle: String? = null,
     val durationSeconds: Long = 0L,
-    val sizeApprox: Boolean = false
+    val sizeApprox: Boolean = false,
+    /** The separate sound stream of this quality (HLS), downloaded and merged with it. */
+    val audioUrl: String? = null,
+    /** A Referer the download must send, when the stream was found inside a page link. */
+    val referer: String? = null
 )
 
 val MediaQualityEntry.isAudioOnly: Boolean

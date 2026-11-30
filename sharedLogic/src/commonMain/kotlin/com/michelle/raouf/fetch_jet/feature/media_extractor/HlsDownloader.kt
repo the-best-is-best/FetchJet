@@ -46,7 +46,8 @@ object HlsDownloader {
         val bandwidth: Long,
         val width: Int,
         val height: Int,
-        val codecs: String
+        val codecs: String,
+        val audioUrl: String? = null
     ) {
         val label: String
             get() = when {
@@ -123,6 +124,16 @@ object HlsDownloader {
         val text = fetchText(client, url, headers)
         if (!text.trimStart().startsWith("#EXTM3U")) throw Exception("Not an HLS playlist")
         val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        // Sound kept in its own playlists: URI per group, the default rendition first. A group
+        // without a URI means the sound is inside the video segments.
+        val audioGroups = lines.filter { it.startsWith("#EXT-X-MEDIA:") }.map { attrs(it) }
+            .filter { it["TYPE"] == "AUDIO" && !it["GROUP-ID"].isNullOrBlank() }
+            .groupBy { it.getValue("GROUP-ID") }
+            .mapValues { (_, renditions) ->
+                val best = renditions.firstOrNull { it["DEFAULT"] == "YES" }
+                    ?: renditions.firstOrNull { it["AUTOSELECT"] == "YES" } ?: renditions.first()
+                best["URI"]?.takeIf { it.isNotBlank() }?.let { resolve(url, it) }
+            }
         val variants = mutableListOf<Variant>()
         var i = 0
         while (i < lines.size) {
@@ -138,7 +149,8 @@ object HlsDownloader {
                             ?: 0L,
                         width = res?.getOrNull(0)?.toIntOrNull() ?: 0,
                         height = res?.getOrNull(1)?.toIntOrNull() ?: 0,
-                        codecs = a["CODECS"] ?: ""
+                        codecs = a["CODECS"] ?: "",
+                        audioUrl = a["AUDIO"]?.let { audioGroups[it] }
                     )
                 )
             }
@@ -255,12 +267,127 @@ object HlsDownloader {
     }
 
     /**
+     * Downloads [playlistUrl] into [outputFile] (.mp4). When the sound has its own playlist
+     * ([audioUrl], or the one a master playlist names) both are downloaded and merged.
+     * [onStep] names the part being downloaded.
+     */
+    suspend fun download(
+        client: HttpClient,
+        playlistUrl: String,
+        headers: Map<String, String>,
+        workDir: String,
+        outputFile: String,
+        parallel: Int = 6,
+        isCancelled: () -> Boolean = { false },
+        onProgress: (Float, Long, Long, Long) -> Unit = { _, _, _, _ -> },
+        onPieces: ((List<com.michelle.raouf.fetch_jet.domain.model.DownloadChunk>, Int) -> Unit)? = null,
+        onPostProcess: ((String, Float) -> Unit)? = null,
+        clipStartSec: Double? = null,
+        clipEndSec: Double? = null,
+        onClipOffset: (Double) -> Unit = {},
+        audioUrl: String? = null,
+        onStep: (String) -> Unit = {}
+    ): Boolean = withContext(Dispatchers.Default) {
+        var videoUrl = playlistUrl
+        var soundUrl = audioUrl?.takeIf { it.isNotBlank() }
+        if (soundUrl == null && fetchText(client, playlistUrl, headers).contains("#EXT-X-STREAM-INF")) {
+            val best = listVariants(client, playlistUrl, headers).first()
+            videoUrl = best.url
+            soundUrl = best.audioUrl
+        }
+        if (soundUrl == null || soundUrl == videoUrl) {
+            return@withContext downloadRendition(
+                client, videoUrl, headers, workDir, outputFile, parallel, isCancelled,
+                onProgress, onPieces, onPostProcess, clipStartSec, clipEndSec, onClipOffset
+            )
+        }
+
+        val fs = AppFileSystem
+        val dir = workDir.toPath() / "hls-parts"
+        fs.createDirectories(dir)
+        val videoFile = dir / "video.mp4"
+        val audioFile = dir / "audio.mp4"
+        var videoOffset = 0.0
+        var audioOffset = 0.0
+
+        // A part joined on an earlier run is kept: it only gets its final name once complete.
+        suspend fun part(
+            url: String,
+            name: String,
+            target: okio.Path,
+            offsetOf: (Double) -> Unit,
+            progress: (Float, Long, Long, Long) -> Unit
+        ): Boolean {
+            val offsetFile = dir / "$name.offset"
+            if (fs.exists(target)) {
+                if (fs.exists(offsetFile)) offsetOf(fs.read(offsetFile) { readUtf8() }.toDoubleOrNull() ?: 0.0)
+                return true
+            }
+            val joining = dir / "$name.joining.mp4"
+            val done = downloadRendition(
+                client, url, headers, (dir / name).toString(), joining.toString(), parallel,
+                isCancelled, progress, onPieces, null, clipStartSec, clipEndSec
+            ) {
+                offsetOf(it)
+                fs.write(offsetFile) { writeUtf8(it.toString()) }
+            }
+            if (done) fs.atomicMove(joining, target)
+            return done
+        }
+
+        onStep("Downloading video (1/2)")
+        var videoBytes = 0L
+        val videoDone = part(videoUrl, "video", videoFile, { videoOffset = it }) { f, got, est, speed ->
+            videoBytes = got
+            onProgress(f * VIDEO_SHARE, got, est, speed)
+        }
+        if (!videoDone) return@withContext false
+        videoBytes = fs.metadata(videoFile).size ?: videoBytes
+
+        onStep("Downloading audio (2/2)")
+        val audioDone = part(soundUrl, "audio", audioFile, { audioOffset = it }) { f, got, est, speed ->
+            onProgress(
+                VIDEO_SHARE + f * (1f - VIDEO_SHARE), videoBytes + got,
+                if (est > 0L) videoBytes + est else 0L, speed
+            )
+        }
+        if (!audioDone) return@withContext false
+
+        onPostProcess?.invoke("Merging video and audio", -1f)
+        onClipOffset(videoOffset)
+        // A clip starts each part on its own segment boundary: the sound is shifted to match.
+        val shift = audioOffset - videoOffset
+        val merged = runLocalFfmpeg(
+            buildList {
+                addAll(listOf("-y", "-hide_banner", "-loglevel", "error", "-i", videoFile.toString()))
+                if (shift != 0.0) addAll(listOf("-itsoffset", shift.toString()))
+                addAll(
+                    listOf(
+                        "-i", audioFile.toString(), "-map", "0:v:0", "-map", "1:a:0",
+                        "-c", "copy", "-movflags", "+faststart", outputFile
+                    )
+                )
+            }
+        )
+        currentCoroutineContext().ensureActive()
+        if (!merged) {
+            if (isCancelled()) return@withContext false
+            throw Exception("ffmpeg could not put the streams together")
+        }
+        try {
+            fs.deleteRecursively(dir)
+        } catch (_: Exception) {
+        }
+        true
+    }
+
+    /**
      * Downloads [playlistUrl] (a rendition or a media playlist) into [outputFile] (.mp4).
      * [workDir] keeps the segments between runs, so a paused / failed download continues where
      * it stopped. [isCancelled] is polled between segments. [onProgress](fraction, bytes so far,
      * estimated total, speed B/s).
      */
-    suspend fun download(
+    private suspend fun downloadRendition(
         client: HttpClient,
         playlistUrl: String,
         headers: Map<String, String>,
@@ -490,6 +617,8 @@ object HlsDownloader {
 
     /** Size of one virtual segment slot in the pieces map (segments have unknown byte sizes). */
     private const val UNIT = 1000L
+
+    private const val VIDEO_SHARE = 0.9f
 }
 
 /** Runs the platform's ffmpeg on local files only (no network). true = exit code 0. */

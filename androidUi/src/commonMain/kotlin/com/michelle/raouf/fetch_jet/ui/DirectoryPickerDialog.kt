@@ -277,7 +277,6 @@ fun DirectoryPickerDialog(
                                     },
                                     placeholder = LocalizationManager.Strings.dirPickerFolderName,
                                     leading = { Text("📁", fontSize = 14.sp) },
-                                    height = 44.dp,
                                     modifier = Modifier.weight(1f)
                                 )
 

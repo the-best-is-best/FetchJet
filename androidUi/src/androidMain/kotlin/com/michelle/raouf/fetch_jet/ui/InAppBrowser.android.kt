@@ -40,7 +40,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -255,18 +254,18 @@ internal actual fun InAppBrowser(startUrl: String, onClose: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    OutlinedTextField(
+                    FetchJetTextField(
                         value = address,
                         onValueChange = { address = it },
-                        singleLine = true,
-                        placeholder = { Text(s.browserAddressHint) },
+                        placeholder = s.browserAddressHint,
+                        ltr = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
                         keyboardActions = KeyboardActions(onGo = {
                             val target = browserAddressToUrl(address.text)
                             if (target.isNotEmpty()) holder[0]?.loadUrl(target)
                         }),
                         modifier = Modifier.weight(1f).onFocusChanged {
-                            if (it.isFocused) address = address.copy(selection = TextRange(0, address.text.length))
+                            if (it.hasFocus) address = address.copy(selection = TextRange(0, address.text.length))
                         }
                     )
                     TextButton(onClick = onClose) { Text(s.close) }

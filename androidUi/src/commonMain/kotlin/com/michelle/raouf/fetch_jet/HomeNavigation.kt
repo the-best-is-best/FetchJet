@@ -449,7 +449,6 @@ internal fun FjTopBar(
                         onClick = { onSearchChange("") })
                 }
             } else null,
-            height = 44.dp,
             modifier = m.focusRequester(com.michelle.raouf.fetch_jet.ui.ListShortcuts.topBarSearch)
         )
     }

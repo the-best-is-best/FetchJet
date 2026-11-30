@@ -16,12 +16,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -40,8 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -465,49 +461,33 @@ private fun TimeFieldColumn(
         IconButton(onClick = onUp, enabled = upEnabled, modifier = Modifier.size(40.dp)) {
             Text("▲", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
         }
-        Card(
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (focused) 0.9f else 0.6f)
-            ),
-            modifier = Modifier.width(80.dp).height(64.dp)
-        ) {
-            Box(modifier = Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) {
-                BasicTextField(
-                    value = text,
-                    onValueChange = { raw ->
-                        val digits = raw.filter { it.isDigit() }.take(2)
-                        val parsed = digits.toIntOrNull() ?: 0
-                        // Over the limit ("75" minutes) snaps to the limit at once, so the box
-                        // never shows a value the dialog would not apply.
-                        val n = parsed.coerceAtMost(maxValue)
-                        text = if (parsed > maxValue) n.toString() else digits
+        FetchJetTextField(
+            value = text,
+            onValueChange = { raw ->
+                val digits = raw.filter { it.isDigit() }.take(2)
+                val parsed = digits.toIntOrNull() ?: 0
+                // Over the limit ("75" minutes) snaps to the limit at once, so the box
+                // never shows a value the dialog would not apply.
+                val n = parsed.coerceAtMost(maxValue)
+                text = if (parsed > maxValue) n.toString() else digits
+                onValueChange(n)
+            },
+            centered = true,
+            textStyle = MaterialTheme.typography.titleMedium,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier
+                .width(72.dp)
+                .onFocusChanged { state ->
+                    val lost = focused && !state.hasFocus
+                    focused = state.hasFocus
+                    if (lost) {
+                        // Normalise on blur: "" -> "00", "7" -> "07", "75" -> clamp to max.
+                        val n = (text.toIntOrNull() ?: 0).coerceIn(0, maxValue)
                         onValueChange(n)
-                    },
-                    singleLine = true,
-                    textStyle = TextStyle(
-                        fontSize = 32.sp,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    ),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 6.dp)
-                        .onFocusChanged { state ->
-                            focused = state.isFocused
-                            if (!state.isFocused) {
-                                // Normalise on blur: "" -> "00", "7" -> "07", "75" -> clamp to max.
-                                val n = (text.toIntOrNull() ?: 0).coerceIn(0, maxValue)
-                                onValueChange(n)
-                                text = n.toString().padStart(2, '0')
-                            }
-                        }
-                )
-            }
-        }
+                        text = n.toString().padStart(2, '0')
+                    }
+                }
+        )
         IconButton(onClick = onDown, enabled = downEnabled, modifier = Modifier.size(40.dp)) {
             Text("▼", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
         }

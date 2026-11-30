@@ -69,7 +69,7 @@ actual suspend fun downloadMediaWithPlatformTool(
             if (isAudio) {
                 command.add("$formatId/bestaudio/best")
             } else {
-                command.add("$formatId/best")
+                command.add("$formatId/${anyUpToChosen(formatId)}")
             }
         } else {
             command.add("best")

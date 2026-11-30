@@ -490,7 +490,6 @@ internal fun TaskListArea(
                             onClick = { localSearch = "" })
                     }
                 } else null,
-                height = 44.dp,
                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
                     .focusRequester(searchFocus)
                     .onFocusChanged { searchHasFocus = it.hasFocus }
