@@ -103,7 +103,7 @@ if ($Legacy) {
         Sort-Object LastWriteTime -Descending | Select-Object -First 1
 }
 
-$extFiles = @('background.js', 'yt-core.js', 'content.js', 'popup.html', 'popup.js', 'options.html', 'options.js',
+$extFiles = @('background.js', 'yt-core.js', 'content.js', 'guard.js', 'popup.html', 'popup.js', 'options.html', 'options.js',
     'icon16.png', 'icon48.png', 'icon128.png', 'manifest.json', 'platform.js')
 $extTrees = @('i18n', '_locales')
 foreach ($f in $extFiles) { [void](Need (Join-Path $extDir $f)) }

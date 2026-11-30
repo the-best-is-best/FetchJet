@@ -584,6 +584,9 @@ object HlsDownloader {
         if (isCancelled()) return@withContext false
         publishPieces(force = true)
 
+        // Here and not as each part arrives: parts kept from an earlier run are cleaned too.
+        segments.forEachIndexed { i, s -> if (s.keyUrl == null) removeDisguise(dir / segName(i)) }
+
         // Local playlist: same tags, files instead of URLs, local key.
         val local = buildString {
             appendLine("#EXTM3U")
@@ -649,6 +652,16 @@ object HlsDownloader {
         }
         if (!joined) throw Exception("ffmpeg could not join the parts")
         true
+    }
+
+    private fun removeDisguise(part: okio.Path) {
+        val fs = AppFileSystem
+        val whole = fs.read(part) { readByteArray() }
+        val extra = disguiseLength(whole)
+        if (extra == 0) return
+        val clean = part.parent!! / (part.name + ".part")
+        fs.write(clean) { write(whole, extra, whole.size - extra) }
+        fs.atomicMove(clean, part)
     }
 
     private suspend fun fetchBytes(

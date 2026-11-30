@@ -16,6 +16,8 @@ data class ExternalDownloadRequest(
     val direct: Boolean = false,
     /** The extension's scissors button: open the Add dialog with this quality and the clip range on. */
     val openClip: Boolean = false,
+    /** The arrow beside a quality: the Add dialog opens with that quality chosen. */
+    val review: Boolean = false,
     /** [url] is a captured video-only stream and this its audio: download both, merge them. */
     val audioUrl: String = "",
     /** The videos of [url] as the extension read them (a Udemy course): listed without yt-dlp. */
@@ -26,10 +28,13 @@ data class ExternalDownloadRequest(
     /** Several links of one page ("Download all links"): the page's name, their folder. */
     val group: String = "",
     /** A Google Drive link already checked: Drive sends the file itself. */
-    val driveChecked: Boolean = false
+    val driveChecked: Boolean = false,
+    /** What else the browser sent with [url] (Authorization, a site's token). */
+    val extraHeaders: Map<String, String> = emptyMap()
 ) {
     /** Headers worth replaying on the download requests. */
     fun toRequestHeaders(): Map<String, String> = buildMap {
+        putAll(CapturedHeaders.scoped(url, extraHeaders))
         if (cookie.isNotBlank()) put("Cookie", cookie)
         if (referer.isNotBlank()) put("Referer", referer)
         if (userAgent.isNotBlank()) put("User-Agent", userAgent)

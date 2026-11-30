@@ -2,16 +2,6 @@ const api = typeof browser !== "undefined" ? browser : chrome;
 const $ = (id) => document.getElementById(id);
 const send = (msg) => api.runtime.sendMessage(msg);
 
-const DEFAULT_EXTENSIONS = [
-  "mp4", "mkv", "avi", "mov", "wmv", "flv", "webm", "m4v", "ts",
-  "mp3", "flac", "wav", "m4a", "aac", "ogg", "opus", "wma",
-  "zip", "rar", "7z", "tar", "gz", "bz2", "xz", "zst", "cab",
-  "pdf", "epub", "mobi", "djvu",
-  "exe", "msi", "msix", "dmg", "pkg", "deb", "rpm", "appimage", "iso", "img", "bin",
-  "apk", "xapk", "ipa", "jar",
-  "torrent"
-];
-
 const BOOLS = ["enabled", "captureDownloads", "limitToListed", "captureLinks", "captureMedia", "sendCookies", "notifications", "autoLaunch", "openDirectly", "autoResolve", "pagePanel"];
 
 function parseList(text, lower = true) {
@@ -107,7 +97,7 @@ document.addEventListener("DOMContentLoaded", () => {
   showExtVersion();
   load();
   $("save").addEventListener("click", save);
-  $("resetExt").addEventListener("click", () => { $("extensions").value = DEFAULT_EXTENSIONS.join(", "); });
+  $("resetExt").addEventListener("click", async () => { $("extensions").value = (await send({ action: "getDefaultExtensions" })).join(", "); });
   $("grantBtn").addEventListener("click", async () => {
     try {
       const granted = await api.permissions.request({ origins: ["<all_urls>"] });

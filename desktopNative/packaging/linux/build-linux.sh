@@ -37,7 +37,7 @@ strip --strip-unneeded "$STAGE/FetchJet" 2>/dev/null || true
 mkdir -p "$STAGE/bin"
 ln -s ../FetchJet "$STAGE/bin/FetchJet"
 
-for f in background.js yt-core.js content.js popup.html popup.js options.html options.js icon16.png icon48.png icon128.png manifest.json platform.js; do
+for f in background.js yt-core.js content.js guard.js popup.html popup.js options.html options.js icon16.png icon48.png icon128.png manifest.json platform.js; do
     need "$REPO/extension/$f"
     install -m 644 "$REPO/extension/$f" "$STAGE/extension/chromium/$f"
 done

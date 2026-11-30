@@ -88,7 +88,7 @@ def run():
                    config.get("mediaExtractor") is True and "/inspect" in config.get("endpoints", []), config)
         core.check("keys come in the order the extension knows", answer.body.startswith('{"app":"FetchJet","version":"') and
                    list(config.keys()) == ["app", "version", "bridge", "mediaExtractor", "torrent", "language", "theme", "pairing", "pairedMerge",
-                                           "coursePlaylist", "paired", "endpoints"], answer.body[:80])
+                                           "coursePlaylist", "hlsPick", "paired", "endpoints"], answer.body[:80])
         headers = {"Origin": ORIGIN, "User-Agent": EDGE, "X-FetchJet-Ext": "3.8.0"}
         core.check("system theme on a light device: light", config.get("theme") == "light", config.get("theme"))
         core.action("SystemTheme", dark=True)

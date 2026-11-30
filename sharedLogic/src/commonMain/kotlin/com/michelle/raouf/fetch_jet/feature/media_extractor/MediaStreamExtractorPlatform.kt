@@ -17,7 +17,7 @@ fun ytDlpHeaderArgs(headers: Map<String, String>, url: String = ""): List<String
     val host = url.substringAfter("://", "").substringBefore('/').lowercase()
     val youtube =
         host.endsWith("youtube.com") || host.endsWith("youtu.be") || host.endsWith("googlevideo.com")
-    headers.forEach { (k, v) ->
+    com.michelle.raouf.fetch_jet.core.network.CapturedHeaders.strip(headers).forEach { (k, v) ->
         if (youtube && k.equals("Cookie", true)) return@forEach
         if (k.isNotBlank() && v.isNotBlank() && !k.contains(':') &&
             !k.contains('\n') && !k.contains('\r') && !v.contains('\n') && !v.contains('\r')

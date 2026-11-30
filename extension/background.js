@@ -323,6 +323,7 @@ async function appFetch(path, init = {}, timeoutMs = 0) {
 
 /** The app downloads a captured video-only stream together with its audio and merges them. */
 let appMerges = false;
+let appHlsPick = false; // the app downloads the playlist quality picked here (/add "variant")
 /** The app lists a course the extension read (`playlist` in the request) without yt-dlp. */
 let appCourses = false;
 
@@ -342,6 +343,7 @@ async function fetchAppConfig() {
     if (cfg && cfg.language) rememberAppLanguage(cfg.language);
     if (cfg && cfg.theme) rememberAppTheme(cfg.theme);
     appMerges = !!(cfg && cfg.pairedMerge);
+    appHlsPick = !!(cfg && cfg.hlsPick);
     const courses = !!(cfg && cfg.coursePlaylist);
     if (courses !== appCourses) {
       appCourses = courses;
@@ -399,31 +401,130 @@ async function pageCookieFallback(url, from) {
   } catch (_) { return ""; }
 }
 
-async function cookieHeaderFor(url, from = null) {
+async function topPageOf(from) {
+  let tab = from;
+  if (typeof from === "number") { try { tab = await api.tabs.get(from); } catch (_) { return ""; } }
+  return tab && tab.windowId != null && /^https?:/i.test(tab.url || "") ? tab.url : "";
+}
+
+function inPartitionOf(cookie, topUrl) {
+  const site = cookie.partitionKey && cookie.partitionKey.topLevelSite;
+  if (!site) return true;
+  try {
+    const top = new URL(topUrl);
+    const own = new URL(site);
+    return top.protocol === own.protocol && (top.hostname === own.hostname || top.hostname.endsWith("." + own.hostname));
+  } catch (_) { return false; }
+}
+
+async function cookiesFor(url, storeId, topUrl) {
+  const query = storeId ? { url, storeId } : { url };
+  let cookies;
+  try { cookies = await api.cookies.getAll({ ...query, partitionKey: {} }); }
+  catch (_) { return api.cookies.getAll(query); }
+  return (cookies || []).filter(c => inPartitionOf(c, topUrl));
+}
+
+async function cookieHeaderFor(url, from = null, page = "") {
   const settings = await getSettings();
   if (!settings.sendCookies) return "";
   if (!api.cookies) return pageCookieFallback(url, from);
   try {
     const storeId = await cookieStoreOf(from);
     if (storeId === null) return "";
-    const cookies = await api.cookies.getAll(storeId ? { url, storeId } : { url });
+    const cookies = await cookiesFor(url, storeId, (await topPageOf(from)) || page || url);
     if (!cookies || cookies.length === 0) return pageCookieFallback(url, from);
     return cookies.map(c => `${c.name}=${c.value}`).join("; ");
   } catch (_) { return pageCookieFallback(url, from); }
 }
 
+// What the browser sent besides cookies: a login or a site's token. The app checks the same list
+// again and sends them only to the server they were sent to (CapturedHeaders.kt).
+const HEADERS_KEY = "fetchjet_request_headers";
+const HEADERS_MEMORY_MS = 30 * 60 * 1000;
+const HEADERS_MAX_URLS = 200;
+const NAMED_HEADERS = new Set(["authorization", "origin", "accept-language"]);
+const BROWSER_OWN_HEADERS = /^x-(browser|client|chrome|edge|firefox|devtools|fetchjet|forwarded)(-|$)/;
+const requestHeadersSeen = new Map(); // "<store> <url>" -> { headers, time }
+
+function keptHeaders(list) {
+  const kept = {};
+  let login = false;
+  for (const { name, value } of list || []) {
+    const lower = String(name).toLowerCase();
+    const own = lower.startsWith("x-") && !BROWSER_OWN_HEADERS.test(lower);
+    if (!value || value.length > 8192 || (!own && !NAMED_HEADERS.has(lower))) continue;
+    kept[name] = value;
+    if (own || lower === "authorization") login = true;
+  }
+  return login ? kept : null;
+}
+
+const headersKey = (store, url) => `${store || ""} ${String(url).split("#")[0]}`;
+
+async function noteRequestHeaders(details, headers) {
+  const settings = await getSettings();
+  if (!settings.enabled || !settings.sendCookies) return;
+  const store = await cookieStoreOf(details.tabId);
+  if (store === null) return;
+  const key = headersKey(store, details.url);
+  const before = requestHeadersSeen.get(key);
+  const unchanged = before && Date.now() - before.time < 60000 && JSON.stringify(before.headers) === JSON.stringify(headers);
+  if (unchanged) return;
+  const entry = { headers, time: Date.now() };
+  requestHeadersSeen.delete(key);
+  requestHeadersSeen.set(key, entry);
+  if (requestHeadersSeen.size > HEADERS_MAX_URLS) requestHeadersSeen.delete(requestHeadersSeen.keys().next().value);
+  await serial(async () => {
+    const all = await sessionGet(HEADERS_KEY);
+    delete all[key];
+    all[key] = entry;
+    const keys = Object.keys(all);
+    for (const old of keys.slice(0, Math.max(0, keys.length - HEADERS_MAX_URLS))) delete all[old];
+    await sessionSet(HEADERS_KEY, all);
+  });
+}
+
+async function capturedHeadersFor(url, from = null) {
+  const settings = await getSettings();
+  if (!settings.sendCookies) return null;
+  const store = await cookieStoreOf(from);
+  if (store === null) return null;
+  const key = headersKey(store, url);
+  const entry = requestHeadersSeen.get(key) || (await sessionGet(HEADERS_KEY))[key];
+  return entry && Date.now() - entry.time < HEADERS_MEMORY_MS ? entry.headers : null;
+}
+
+if (!ON_IOS && api.webRequest && api.webRequest.onBeforeSendHeaders) {
+  const onSend = (details) => {
+    if (!(details.tabId >= 0) || /(^|\.)(googlevideo\.com|youtube\.com)$/i.test(hostOf(details.url))) return;
+    const headers = keptHeaders(details.requestHeaders);
+    if (headers) noteRequestHeaders(details, headers).catch(() => {});
+  };
+  const filter = { urls: ["http://*/*", "https://*/*"], types: ["main_frame", "sub_frame", "xmlhttprequest", "media", "other", "object"] };
+  // Chromium shows some headers only with "extraHeaders"; Firefox refuses the word.
+  try { api.webRequest.onBeforeSendHeaders.addListener(onSend, filter, ["requestHeaders", "extraHeaders"]); }
+  catch (_) {
+    try { api.webRequest.onBeforeSendHeaders.addListener(onSend, filter, ["requestHeaders"]); } catch (_) {}
+  }
+}
+
 /** Builds the JSON the app's /add and /links endpoints accept. */
-async function buildRequest({ url, referer = "", fileName = "", formatId = "", direct = false, openClip = false, audioUrl = "", playlist = null, group = "", from = null }) {
+async function buildRequest({ url, referer = "", fileName = "", formatId = "", variant = "", direct = false, openClip = false, review = false, audioUrl = "", playlist = null, group = "", from = null }) {
   const body = {
     url,
-    cookie: await cookieHeaderFor(url, from),
+    cookie: await cookieHeaderFor(url, from, referer),
     referer: referer || "",
     userAgent: navigator.userAgent,
     fileName: fileName || ""
   };
+  const headers = await capturedHeadersFor(url, from);
+  if (headers) body.headers = headers;
   if (formatId) body.formatId = formatId; // quality chosen in the browser (yt-dlp format)
+  if (variant) body.variant = variant;    // which quality of a master playlist (one formatId for all)
   if (direct) body.direct = true;         // start now, no Add dialog
   if (openClip) body.openClip = true;     // open the Add dialog with the clip range on
+  if (review) body.review = true;         // open the Add dialog on the chosen quality
   if (audioUrl && isValidDownloadUrl(audioUrl)) body.audioUrl = audioUrl; // video-only + its audio: merged in the app
   if (playlist) body.playlist = playlist; // the videos, already read here (Udemy course)
   if (group) body.group = group.slice(0, 150); // several links of one page: their folder in the app
@@ -544,7 +645,7 @@ function isDirectOpenLink(request) {
 }
 
 function isPlainLink(request) {
-  return !request.formatId && !request.audioUrl && !request.playlist && !request.openClip && !request.direct;
+  return !request.formatId && !request.audioUrl && !request.playlist && !request.openClip && !request.review && !request.direct;
 }
 
 async function waitForApp(maxMs = 12000) {
@@ -570,10 +671,10 @@ async function notify(message, extra = {}) {
  * Main entry: hand a link to FetchJet, launching it when needed.
  * `source` is a short tag for logging ("download", "link", "menu", "popup", "media").
  */
-async function sendToFetchJet({ url, referer = "", fileName = "", formatId = "", direct = false, openClip = false, audioUrl = "", playlist = null, from = null, quiet = false }, source = "") {
+async function sendToFetchJet({ url, referer = "", fileName = "", formatId = "", variant = "", direct = false, openClip = false, review = false, audioUrl = "", playlist = null, from = null, quiet = false }, source = "") {
   if (!isValidDownloadUrl(url)) return { ok: false, reason: "unsupported url" };
   const settings = await getSettings();
-  const request = await buildRequest({ url, referer, fileName, formatId, direct, openClip, audioUrl, playlist, from });
+  const request = await buildRequest({ url, referer, fileName, formatId, variant, direct, openClip, review, audioUrl, playlist, from });
   if (ON_IOS) {
     const page = iosSessionPage(request);
     if (page) return (await openAppAt("fetchjet://browse?url=" + encodeURIComponent(page))) ? { ok: true } : { ok: false, reason: "could not open FetchJet" };
@@ -898,13 +999,41 @@ function header(headers, name) {
   return h ? String(h.value || "") : "";
 }
 
+function originOf(url) {
+  try {
+    const u = new URL(url);
+    return /^https?:$/.test(u.protocol) ? u.origin : "";
+  } catch (_) { return ""; }
+}
+
+function looksLikeMedia(details) {
+  const ctype = header(details.responseHeaders, "content-type").toLowerCase();
+  return MEDIA_EXTS.has(extensionOf(details.url)) ||
+    (!ctype.startsWith("application/octet-stream") && MEDIA_TYPES.some(t => ctype.startsWith(t)));
+}
+
+async function tabOfWorkerRequest(details) {
+  const origin = originOf(details.initiator || details.documentUrl || details.originUrl || "");
+  if (!origin) return null;
+  try {
+    const matches = (await api.tabs.query({})).filter(t => originOf(t.url || "") === origin);
+    return matches.length === 1 ? matches[0] : null;
+  } catch (_) { return null; }
+}
+
 async function sniffMedia(details) {
-  if (details.tabId == null || details.tabId < 0) return;
+  if (details.tabId == null) return;
   if (details.statusCode < 200 || details.statusCode >= 300) return;
   const settings = await getSettings();
   if (!settings.enabled || !settings.captureMedia) return;
   const url = details.url;
   if (!isValidDownloadUrl(url) || SKIP_MEDIA_HOSTS.test(hostOf(url))) return;
+  if (details.tabId < 0) {
+    if (!looksLikeMedia(details)) return;
+    const owner = await tabOfWorkerRequest(details);
+    if (!owner) return;
+    details = { ...details, tabId: owner.id, frameId: 0 };
+  }
   if ([details.initiator, details.originUrl, details.documentUrl, url].some(u => CANVA_ORIGIN.test(hostOf(u || ""))) &&
     !/^(image|text|font)\/|json|javascript|css|html/.test(header(details.responseHeaders, "content-type").toLowerCase())) {
     let tabUrl = "";
@@ -981,15 +1110,90 @@ async function readRenditions(tabId, frameId, key) {
     try { reply = await api.tabs.sendMessage(tabId, { action: "readPlaylist", url: key }, { frameId }); } catch (_) {}
   }
   const renditions = reply && reply.text ? hlsRenditions(reply.text, reply.url || key) : [];
+  const variants = reply && reply.text ? hlsVariants(reply.text, reply.url || key) : [];
   if (!renditions.length) return;
+  let ask = false;
+  if (variants.length && !ON_IOS) {
+    await fetchAppConfig().catch(() => {});
+    ask = appHlsPick && !!(await getSettings()).autoResolve;
+  }
+  const found = await changeMedia(tabId, key, (item) => {
+    item.renditions = renditions;
+    item.variants = variants;
+    item.sizing = ask;
+  });
+  if (!found) return;
+  pushToTab(tabId);
+  if (ask) await sizeVariants(tabId, key, found.pageUrl);
+}
+
+async function changeMedia(tabId, key, change) {
+  let found = null;
   await serial(async () => {
     const all = await sessionGet(MEDIA_KEY);
     const item = (all[tabId] || {})[key];
     if (!item) return;
-    item.renditions = renditions;
+    change(item);
+    found = item;
     await sessionSet(MEDIA_KEY, all);
   });
+  return found;
+}
+
+/** Each quality's size comes from the app: it measures the stream's own parts, sound included. */
+async function sizeVariants(tabId, key, referer) {
+  const sizes = new Map();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 60000);
+  try {
+    const headers = { "X-FetchJet-Referer": referer || "" };
+    const cookie = await cookieHeaderFor(key, await api.tabs.get(tabId), referer).catch(() => "");
+    if (cookie) headers["X-FetchJet-Cookie"] = cookie;
+    const res = await appFetch(`/inspect?url=${encodeURIComponent(key)}`, { signal: controller.signal, headers }, 60000);
+    const data = res.ok ? await res.json() : [];
+    for (const q of Array.isArray(data) ? data : []) if (q.size > 0 && q.directUrl) sizes.set(String(q.directUrl).split("#")[0], q.size);
+  } catch (_) {
+  } finally { clearTimeout(timer); }
+  await changeMedia(tabId, key, (item) => {
+    item.sizing = false;
+    for (const v of item.variants || []) if (sizes.has(v.url)) v.size = sizes.get(v.url);
+  });
   pushToTab(tabId);
+}
+
+/** The qualities a master playlist names (#EXT-X-STREAM-INF), best first. */
+function hlsVariants(text, base) {
+  if (!/^\uFEFF?#EXTM3U/.test(text)) return [];
+  const found = new Map();
+  let info = null;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (line.startsWith("#EXT-X-STREAM-INF:")) { info = line; continue; }
+    if (line.startsWith("#") || !info) continue;
+    const size = /[:,]RESOLUTION=(\d+)x(\d+)/.exec(info);
+    const rate = /[:,]AVERAGE-BANDWIDTH=(\d+)/.exec(info) || /[:,]BANDWIDTH=(\d+)/.exec(info);
+    try {
+      const url = new URL(line, base).href.split("#")[0];
+      if (!found.has(url)) found.set(url, { url, height: size ? Number(size[2]) : 0, bandwidth: rate ? Number(rate[1]) : 0 });
+    } catch (_) {}
+    info = null;
+  }
+  return [...found.values()].sort((a, b) => (b.height - a.height) || (b.bandwidth - a.bandwidth)).slice(0, 12);
+}
+
+function hlsQualityItems(m) {
+  const speed = (v) => (v.bandwidth >= 1e6 ? `${(v.bandwidth / 1e6).toFixed(1)} Mbps` : v.bandwidth ? `${Math.round(v.bandwidth / 1000)} kbps` : "");
+  const heights = m.variants.map(v => v.height);
+  return m.variants.map((v) => {
+    const alone = v.height && heights.indexOf(v.height) === heights.lastIndexOf(v.height);
+    const quality = v.height ? `${v.height}p` : speed(v) || "HLS";
+    const label = v.height ? (alone || !v.bandwidth ? quality : `${quality} · ${speed(v)}`) : quality;
+    return {
+      kind: "hls", label: `${label} · MP4`, sub: [v.size ? "~" + fmtBytes(v.size) : "", speed(v), "HLS"].filter(Boolean).join(" · "), quality,
+      url: m.url, variant: v.url, fileName: m.name, referer: m.pageUrl, size: v.size || 0, ext: "mp4"
+    };
+  });
 }
 
 function withoutRenditions(media) {
@@ -1277,15 +1481,16 @@ async function itemsForTab(tabId) {
     else if (res.resolveError) items.push({ label: fjT("itemPageUnavailable"), sub: res.resolveError, disabled: true });
   }
   const resolvedFound = items.some(i => i.kind === "ytdlp");
-  const resolving = !!(res && res.resolving && !yt);
   for (const m of media) {
     // when yt-dlp already found the real qualities, raw streams are noise
     if (resolvedFound && (m.kind === "HLS" || m.kind === "DASH" || m.kind === "Video")) continue;
-    // while FetchJet is still working out the page's qualities, the raw streams only confuse
-    if (resolving && (m.kind === "HLS" || m.kind === "DASH" || m.kind === "Video")) continue;
     // DASH/HLS *fragments* the player fetched (Facebook: fbcdn ".../m311/..." pieces of a few
     // hundred KB, "bytestart=" ranges) are not files anyone wants
     if (m.kind === "Video" && isStreamFragment(m)) continue;
+    if (m.kind === "HLS" && appHlsPick && !ON_IOS && m.variants && m.variants.length) {
+      items.push(...hlsQualityItems(m));
+      continue;
+    }
     // HLS/DASH: show the rendition (AVC_192 -> "192", 1080p, 720p...) read from the URL instead of
     // the playlist's hash; the size of a playlist file means nothing to the user.
     const isPl = m.kind === "HLS" || m.kind === "DASH";
@@ -1923,12 +2128,13 @@ function alreadySent(key) {
 
 async function downloadItem(item, tab) {
   const pageUrl = (tab && tab.url) || item.referer || "";
-  if (alreadySent(`${item.url}|${item.formatId || ""}|${item.openClip ? "clip" : ""}`)) return { ok: true };
+  if (alreadySent(`${item.url}|${item.formatId || ""}|${item.variant || ""}|${item.openClip ? "clip" : ""}|${item.review ? "review" : ""}`)) return { ok: true };
   // Prefer the page's own idea of what is playing (lesson title on course sites) over the tab
   // title, which is the course / site name there.
   let pageTitle = "";
   if (!item.title && tab && tab.id != null) {
-    try { const info = await api.tabs.sendMessage(tab.id, { action: "pageInfo" }); pageTitle = (info && info.title) || ""; } catch (_) {}
+    // The top frame's: a player in a frame is titled after itself ("Embed"), not after the video.
+    try { const info = await api.tabs.sendMessage(tab.id, { action: "pageInfo" }, { frameId: 0 }); pageTitle = (info && info.title) || ""; } catch (_) {}
   }
   const title = item.title || pageTitle || (tab && tab.title) || "video";
   const clean = typeof ytCleanTitle === "function" ? ytCleanTitle(title) : title;
@@ -2011,6 +2217,10 @@ async function downloadItem(item, tab) {
     }
     return r;
   }
+  if (item.kind === "hls") {
+    const fileName = `${clean}${item.quality ? " [" + item.quality + "]" : ""}.mp4`;
+    return sendToFetchJet({ url: item.url, formatId: "fjhls", variant: item.variant, fileName, referer: item.referer || pageUrl, review: !!item.review, from: tab }, "quality");
+  }
   if (item.kind === "captured") {
     const fileName = `${clean}${item.quality ? " [" + item.quality + "]" : ""}${item.videoOnly ? " (video only)" : ""}.${item.ext || "mp4"}`;
     return sendToFetchJet({ url: item.url, audioUrl: item.audioUrl || "", referer: "https://www.youtube.com/", fileName, direct: true, from: tab }, "captured");
@@ -2022,7 +2232,7 @@ async function downloadItem(item, tab) {
     // The app lists the playlist's renditions and the user picks one there: no quality in the name.
     fileName = `${clean}.mp4`;
   }
-  return sendToFetchJet({ url: item.url, audioUrl: item.audioUrl || "", referer: item.referer || pageUrl, fileName, direct: true, from: tab }, "media");
+  return sendToFetchJet({ url: item.url, audioUrl: item.audioUrl || "", referer: item.referer || pageUrl, fileName, direct: !item.review, from: tab }, "media");
 }
 
 /** YouTube tab: make sure the qualities are (being) fetched, whatever brought us here. */
@@ -2251,18 +2461,56 @@ async function resolveVideo(msg, tab) {
   const udemy = !!tab && UDEMY_COURSE_PAGE.test(msg.page || tab.url || "");
   if (tab && (udemy || (msg.frame && !msg.page))) {
     // a player in a frame: what was found for the whole page is what it plays
-    const found = (await itemsForTab(tab.id)).items.filter(i => !i.disabled);
-    if (found.length) return { items: found };
+    let all = (await itemsForTab(tab.id)).items;
+    // Asked again for the rest: wait while the page is still being read.
+    for (let i = 0; msg.full && i < 90 && (await stillResolving(tab.id)); i++) {
+      await new Promise(r => setTimeout(r, 1000));
+      all = (await itemsForTab(tab.id)).items;
+    }
+    const found = all.filter(i => !i.disabled);
+    if (found.length) return !msg.full && !udemy && (await stillResolving(tab.id)) ? { items: found, more: true } : { items: found };
     if (msg.poll || udemy) return { pending: true };
   }
   const page = msg.page || (msg.src && !msg.frame ? "" : (tab && tab.url));
   if (page && /^https?:/i.test(page)) {
-    if (!(await appCanInspect())) return items.length ? { items } : { error: fjT("errNotRunning"), notRunning: true };
+    // What the popup lists for the tab belongs to the page's own video, not to a post in a feed.
+    const own = !!tab && !!msg.main && (!!msg.frame || page.split("#")[0] === String(tab.url || "").split("#")[0]);
+    const withCaptured = async () => {
+      if (!own) return items;
+      const more = (await itemsForTab(tab.id)).items.filter(i => !i.disabled && (i.kind === "media" || i.kind === "hls" || i.kind === "captured"));
+      return [...items, ...more.filter(m => !items.some(i => i.url === m.url))];
+    };
+    if (!msg.full) {
+      const now = await withCaptured();
+      if (now.length) return { items: now, more: true };
+    }
+    if (!(await appCanInspect())) {
+      const now = await withCaptured();
+      return now.length ? { items: now } : { error: fjT("errNotRunning"), notRunning: true };
+    }
     const r = await inspectWithApp(ytVideoId(page) ? `https://www.youtube.com/watch?v=${ytVideoId(page)}` : page, tab);
-    if (r.resolved && r.resolved.options.length) items.unshift(...r.resolved.options);
-    else if (!items.length) return { error: r.resolveError || fjT("errCantGet") };
+    if (r.resolved && r.resolved.options.length) return { items: [...r.resolved.options, ...items] };
+    // No qualities from the page: what the browser caught stays, with whatever was read since.
+    const now = await withCaptured();
+    return now.length ? { items: now } : { error: r.resolveError || fjT("errCantGet") };
   }
   return items.length ? { items } : { error: fjT("errCantGet") };
+}
+
+/** A page yt-dlp cannot read opens in the app as the stream the browser caught from it. */
+async function streamInsteadOfPage(request, tab) {
+  if (!tab || !request.main || ytVideoId(request.page || tab.url || "")) return null;
+  if (!request.frame && request.page && request.page.split("#")[0] !== String(tab.url || "").split("#")[0]) return null;
+  const res = await tabState(RES_KEY, tab.id);
+  if (!res || !(res.resolveError || res.resolving)) return null;
+  const items = (await itemsForTab(tab.id)).items;
+  if (items.some(i => i.kind === "ytdlp" || i.kind === "playlist" || i.kind === "course" || i.kind === "drm")) return null;
+  return items.find(i => i.kind === "hls") || items.find(i => i.kind === "media" && i.stream) || null;
+}
+
+async function stillResolving(tabId) {
+  const [yt, res, media] = await Promise.all([tabState(YT_KEY, tabId), tabState(RES_KEY, tabId), sessionGet(MEDIA_KEY)]);
+  return !!((yt && yt.resolving) || (res && res.resolving)) || Object.values(media[tabId] || {}).some(m => m.sizing);
 }
 
 /** Popup / page button: start (or redo) the yt-dlp inspection of the tab's page. */
@@ -2322,6 +2570,19 @@ api.runtime.onMessage.addListener((request, sender, sendResponse) => {
       }
       case "hideSite":
         return hideSiteFor(sender.tab);
+      // The page button of a player in a frame is drawn by a page above it (content.js).
+      case "barUp": {
+        if (!sender.tab) return { ok: false };
+        const message = { action: "barFromChild", nonce: String(request.nonce || ""), rect: request.rect, state: request.state, from: sender.frameId || 0 };
+        api.tabs.sendMessage(sender.tab.id, message).catch(() => {});
+        return { ok: true };
+      }
+      case "barDown": {
+        if (!sender.tab || !(request.to >= 0)) return { ok: false };
+        const message = { action: "barCommand", nonce: String(request.nonce || ""), cmd: String(request.cmd || ""), spot: request.spot };
+        api.tabs.sendMessage(sender.tab.id, message, { frameId: request.to }).catch(() => {});
+        return { ok: true };
+      }
       case "sendDetectedMedia":
         return sendDetectedMedia(request.tabId);
       case "collectAndSendLinks": {
@@ -2344,6 +2605,8 @@ api.runtime.onMessage.addListener((request, sender, sendResponse) => {
       }
       case "openPageDialog": {
         if (ON_IOS) return { ok: false, reason: "unsupported url" };
+        const caught = await streamInsteadOfPage(request, sender.tab || null);
+        if (caught) return downloadItem({ ...caught, review: true }, sender.tab);
         let page = request.page || (sender.tab && sender.tab.url) || "";
         try { if (!/^https?:$/.test(new URL(page).protocol)) page = ""; } catch (_) { page = ""; }
         if (!page) return { ok: false, reason: "unsupported url" };
@@ -2359,6 +2622,8 @@ api.runtime.onMessage.addListener((request, sender, sendResponse) => {
       }
       case "getSettings":
         return getSettings();
+      case "getDefaultExtensions":
+        return DEFAULT_EXTENSIONS;
       case "saveSettings":
         return saveSettings(request.settings || {});
       case "getItems": {

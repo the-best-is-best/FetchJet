@@ -131,6 +131,11 @@
 
   // ---- click interception -------------------------------------------------
 
+  window.addEventListener("click", (event) => {
+    if (!settings.enabled || !event.isTrusted || event.button !== 0 || !holdKeyPressed(event)) return;
+    try { api.runtime.sendMessage({ action: "holdBypass" }).catch(() => {}); } catch (_) {}
+  }, true);
+
   // Taken after the page's own click code has run (bubble phase, nothing stopped): a site whose
   // click code makes the link work (sets a cookie, builds the address) no longer answers 403.
   // A click the page already handled (defaultPrevented) or stopped stays with the page; the
@@ -160,11 +165,7 @@
     // A PDF link the page does not mark as a download is meant to be read in the browser.
     if (!hasDownloadAttr) { try { if (/\.pdf$/i.test(new URL(href).pathname)) return; } catch (_) {} }
 
-    if (holdKeyPressed(event)) {
-      // Let the browser download this one: tell the background to skip the next capture.
-      try { api.runtime.sendMessage({ action: "holdBypass" }).catch(() => {}); } catch (_) {}
-      return;
-    }
+    if (holdKeyPressed(event)) return;
 
     event.preventDefault();
     const fileName = target.getAttribute("download") || "";
@@ -833,6 +834,7 @@
     .side:hover { background: #ef4444; }
     .spin { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: r .8s linear infinite; }
     @keyframes r { to { transform: rotate(360deg); } }
+    .spin.row { display: inline-block; border-color: rgba(148,163,184,.35); border-top-color: #818cf8; }
     .wrap { position: relative; }
     .wrap.start .list { right: auto; left: 0; }
     .list { position: absolute; right: 0; top: 40px; width: 340px; background: #0f172a; color: #f1f5f9; border: 1px solid rgba(255,255,255,.12); border-radius: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.55); max-height: 380px; overflow-y: auto; }
@@ -879,11 +881,35 @@
     .wrap[data-theme="light"] .count { background: #ffffff; color: #0f172a; }
     .wrap[data-theme="light"] .side { background: #ffffff; color: #0f172a; border-color: rgba(15,23,42,.25); }
     .wrap[data-theme="light"] .side:hover { background: #ef4444; color: #fff; }
-    .act { margin-top: 6px; display: inline-block; background: #6366f1; color: #fff; border-radius: 6px; padding: 4px 10px; cursor: pointer; }`;
+    .act { margin-top: 6px; display: inline-block; background: #6366f1; color: #fff; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+    /* The labelled bar (a mouse and room for it): the words are always there, close is its last part. */
+    .wrap.bar .btn { border-radius: 8px; opacity: .96; }
+    .wrap.bar .btn:hover, .wrap.bar .btn.open, .wrap.bar .btn.drag { opacity: 1; }
+    .wrap.bar .part, .wrap.bar .btn:hover .part, .wrap.bar .btn.open .part, .wrap.bar .btn:focus-visible .part { width: auto; height: 30px; padding: 0 12px 0 10px; gap: 7px; border-radius: 8px; }
+    .wrap.bar #label { display: inline; padding: 0; font-size: 12.5px; }
+    .wrap.bar .ico { width: 16px; height: 16px; }
+    .wrap.bar .go { height: 30px; border-radius: 0; }
+    .wrap.bar .side, .wrap.bar .btn:hover .side { position: static; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 30px; font-size: 11px; line-height: 30px; background: transparent; color: inherit; border: 0; border-inline-start: 1px solid rgba(255,255,255,.28); border-radius: 0; border-start-end-radius: 8px; border-end-end-radius: 8px; }
+    .wrap.bar .side:hover, .wrap.bar .btn .side:hover { background: #ef4444; color: #fff; }
+    .wrap.bar .list { top: 36px; }
+    .wrap.bar[data-theme="light"] .side { background: transparent; color: #3730a3; border-color: rgba(67,56,202,.35); }
+    .wrap.bar[data-theme="light"] .btn .side:hover { background: #ef4444; color: #fff; }
+    /* The page above this frame shows the bar: only the menu is drawn here, under it. */
+    .wrap.remote .btn { visibility: hidden; height: 0; overflow: hidden; }
+    .wrap.remote .list { top: 4px; }`;
 
   function layer() {
     const f = document.fullscreenElement || document.webkitFullscreenElement;
     return f && f.tagName !== "VIDEO" ? f : document.documentElement;
+  }
+  // The browser's top layer: above every z-index, so a see-through advert layer that a page lays
+  // over everything cannot take the presses. Moving the element closes it, so it is asked again.
+  function lift(host) {
+    if (!host.showPopover || !host.isConnected) return;
+    try {
+      if (!host.hasAttribute("popover")) host.setAttribute("popover", "manual");
+      if (!host.matches(":popover-open")) host.showPopover();
+    } catch (_) {}
   }
   const el = (tag, props = {}, ...kids) => {
     const e = document.createElement(tag);
@@ -919,6 +945,10 @@
   const byKind = (v, key) => fjT(key + (isFileAnchor(v) ? "File" : isAudioAnchor(v) ? "Audio" : "Video"));
 
   let drag = null;
+
+  // A finger has no hover and a phone no room: there the button stays the small round one.
+  const TOUCH = ON_IOS || (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches);
+  const BAR_MIN_VIDEO = 320;
 
   function makeBubble(video) {
     const host = document.createElement("fetchjet-button");
@@ -978,7 +1008,7 @@
     const anchor = b.video.tagName !== "VIDEO";
     const zoom = anchor && b.video === zoomEl ? zoomAudio() : null;
     const page = zoom ? "" : anchor ? audioPageUrl() : b.link || ownLink(b.video) || (directSrc(b.video) || !TOP ? "" : location.href);
-    const msg = { action: "resolveVideo", page, src: zoom ? (zoom.currentSrc || zoom.src) : anchor ? "" : directSrc(b.video), frame: !TOP };
+    const msg = { action: "resolveVideo", page, src: zoom ? (zoom.currentSrc || zoom.src) : anchor ? "" : directSrc(b.video), frame: !TOP, main: !anchor && b.video === biggestVideo() };
     if (tries) msg.poll = true;
     api.runtime.sendMessage(msg).then((res) => {
       if (res && (res.pending || (res.error && !TOP && !res.notRunning && !/not running/i.test(res.error))) && tries < 40) {
@@ -991,14 +1021,27 @@
       if (res.error) return res.notRunning || /not running/i.test(res.error) ? notRunning(b, () => lookUp(b)) : renderOne(b, res.error, true);
       b.own = res.items || [];
       if (!b.own.length && /(^|\.)telegram\.org$/i.test(SITE)) return renderOne(b, fjT("telegramNote"), true);
+      if (res.more) addAll(b, msg, b.own);
       renderOne(b);
     }).catch(() => { b.loading = false; renderOne(b, fjT("extReloaded"), true); });
+  }
+
+  // What the browser has is listed already; the app's qualities join it when yt-dlp is done.
+  function addAll(b, msg, now) {
+    const waiting = [...now, { label: fjT("itemGettingAll"), sub: fjT("itemGettingAllSub"), disabled: true, wait: true }];
+    b.own = waiting;
+    const settle = (items) => {
+      if (b.own !== waiting) return;
+      b.own = items && items.some((i) => !i.disabled) ? items : now;
+      renderOne(b);
+    };
+    api.runtime.sendMessage({ ...msg, full: true }).then((res) => settle(res && res.items)).catch(() => settle(null));
   }
 
   function openInApp(b) {
     const anchor = b.video.tagName !== "VIDEO";
     const page = anchor ? audioPageUrl() : b.link || ownLink(b.video) || (TOP ? linkFor(b.video) : "");
-    sendOne(b, { action: "openPageDialog", page });
+    sendOne(b, { action: "openPageDialog", page, frame: !TOP, main: !anchor && b.video === biggestVideo() });
   }
 
   function clicked(b) {
@@ -1052,7 +1095,8 @@
     const usable = list.filter(i => !i.disabled);
     const busy = b.loading || (!usable.length && list.some(i => i.disabled && /Getting/.test(i.label)));
     const protectedOnly = !usable.length && list.some(i => i.kind === "drm");
-    b.root.getElementById("label").textContent = protectedOnly ? fjT("itemDrm") : usable.length > 1 ? fjT("downloadOptions", { n: usable.length }) : byKind(b.video, "btnDownload");
+    const several = usable.length > 1 && !b.root.querySelector(".wrap").classList.contains("bar");
+    b.root.getElementById("label").textContent = protectedOnly ? fjT("itemDrm") : several ? fjT("downloadOptions", { n: usable.length }) : byKind(b.video, "btnDownload");
     b.root.getElementById("main").title = byKind(b.video, "btnTitle");
     b.root.getElementById("close").title = fjT("hideButton");
     const goBtn = b.root.getElementById("go");
@@ -1091,12 +1135,12 @@
     let n = 0;
     for (const m of list) {
       const h = heightOf(m.quality);
-      const tag = m.kind === "ytdlp" || m.kind === "captured" ? tagOf(h) : "";
+      const tag = m.kind === "ytdlp" || m.kind === "captured" || m.kind === "hls" ? tagOf(h) : "";
       const t = el("div", { class: "t" }, el("span", { text: m.label }));
       if (tag && !/HD|SD|K/.test(m.label)) t.append(el("span", { class: "tag " + tag.replace(/\s/g, "").replace(/^(\d)K$/, "K$1"), text: tag }));
       const subText = m.sub || (m.size ? fmtSize(m.size) : "");
       const row = el("div", { class: "item" + (m.disabled ? " off" : "") },
-        el("span", { class: "num", dir: "ltr", text: m.disabled ? "" : `${++n}.` }),
+        m.wait ? el("span", { class: "num" }, el("span", { class: "spin row" })) : el("span", { class: "num", dir: "ltr", text: m.disabled ? "" : `${++n}.` }),
         el("div", { class: "body" }, t, el("div", { class: "s", dir: "ltr", text: subText.length > 110 ? subText.slice(0, 110) + "…" : subText })));
       if (!m.disabled) row.addEventListener("click", () => download(b, m));
       if (!m.disabled && m.kind === "ytdlp") {
@@ -1105,9 +1149,10 @@
         cut.addEventListener("click", (e) => { e.stopPropagation(); download(b, { ...m, openClip: true }); });
         row.appendChild(cut);
       }
-      if (!m.disabled && (m.kind === "captured" || (m.kind === "media" && m.stream))) {
+      if (!m.disabled && (m.kind === "captured" || m.kind === "hls" || (m.kind === "media" && m.stream))) {
         const go = el("button", { class: "cut", text: "↗", title: fjT("openInApp") });
-        go.addEventListener("click", (e) => { e.stopPropagation(); openInApp(b); });
+        // A stream's arrow sends that stream: the page's own link is often one yt-dlp cannot read.
+        go.addEventListener("click", (e) => { e.stopPropagation(); if (m.kind === "captured") openInApp(b); else download(b, { ...m, review: true }); });
         row.appendChild(go);
       }
       box.appendChild(row);
@@ -1134,7 +1179,7 @@
       try { api.runtime.sendMessage({ action: "canvaFigures", figures: [], bind: { key: m.clipKey, name: m.bindTo.name, page: m.bindTo.page } }).catch(() => {}); } catch (_) {}
       m = { ...m, fileName: `${base}.${m.ext || "mp4"}`, bindTo: undefined };
     }
-    sendOne(b, { action: "downloadItem", item: { ...m, title: m.title || cleanTitle() } });
+    sendOne(b, { action: "downloadItem", item: { ...m, title: m.title || (TOP ? cleanTitle() : "") } });
   };
   function sendOne(b, msg) {
     api.runtime.sendMessage(msg).then((res) => {
@@ -1174,21 +1219,36 @@
     const top = layer(), next = b.host.nextElementSibling;
     if (b.host.parentNode !== top) top.appendChild(b.host);
     else if (next && next.localName !== "fetchjet-button" && b.lifts < 6) { b.lifts++; top.appendChild(b.host); }
-    const w = b.open ? 340 : ON_IOS ? 34 : 64; // keep the anchor stable while the label expands on hover
-    const h = 34;
+    lift(b.host);
+    const wrapNow = b.root.querySelector(".wrap");
+    const bar = !TOUCH && !small && r.width >= BAR_MIN_VIDEO;
+    if (wrapNow && wrapNow.classList.contains("bar") !== bar) { wrapNow.classList.toggle("bar", bar); renderOne(b); }
+    const barWidth = bar ? Math.ceil(b.host.getBoundingClientRect().width) || 220 : 0;
+    const w = b.open ? 340 : bar ? barWidth : ON_IOS ? 34 : 64; // keep the anchor stable while the label expands on hover
+    const h = bar ? 30 : 34;
     const sp = spot;
-    let y = sp ? r.top + sp[1] * r.height : r.top + 10;
-    y = Math.max(r.top, Math.min(y, r.bottom - h));
+    // The bar sits on top of the video's edge, covering none of it; with no room there (the top of
+    // the window or of the player's frame, full screen) it goes inside the corner.
+    const above = bar && !sp && !fs && r.top - h - 3 >= 4;
+    let y = sp ? r.top + sp[1] * r.height : above ? r.top - h - 3 : r.top + 10;
+    if (!above) y = Math.max(r.top, Math.min(y, r.bottom - h));
     b.host.style.top = `${Math.max(4, Math.min(y, innerHeight - h - 4))}px`;
+    const wantsOut = bar && !TOP && !sp && !fs && !above && r.top >= -2;
+    if (wantsOut) {
+      if (!b.out) b.out = { nonce: newNonce(), ackAt: 0, sentAt: 0, sig: "" };
+      announce(b.out, r, barState(b));
+    } else b.out = null;
+    if (wrapNow) wrapNow.classList.toggle("remote", wantsOut && isRemote(b.out));
     if (!sp) {
       // Anchored to the video's top-right corner: the label grows to the left on hover,
       // so it never spills outside the video.
+      const view = (document.documentElement && document.documentElement.clientWidth) || innerWidth;
       b.host.style.left = "auto";
-      b.host.style.right = `${Math.max(4, innerWidth - r.right + 10)}px`;
+      b.host.style.right = `${Math.max(4, view - r.right + (above ? 0 : 10))}px`;
       b.host.style.flexDirection = "row-reverse";
     } else {
       let x = r.left + sp[0] * r.width;
-      x = Math.max(r.left, Math.min(x, r.right - 34));
+      x = Math.max(r.left, Math.min(x, r.right - (bar ? barWidth : 34)));
       b.host.style.right = "auto";
       b.host.style.left = `${Math.max(4, Math.min(x, innerWidth - w))}px`;
     }
@@ -1329,30 +1389,283 @@
     spot = [(e.clientX - drag.ox - r.left) / r.width, (e.clientY - drag.oy - r.top) / r.height].map(n => Math.round(Math.max(0, Math.min(1, n)) * 1000) / 1000);
     bubbles.forEach(b => placeOne(b));
   }, true);
-  addEventListener("mouseup", () => {
+  function endDrag() {
     if (!drag) return;
     const d = drag; drag = null;
     d.b.root.getElementById("main").classList.remove("drag");
     if (d.moved) { snapSpot(d.b); bubbles.forEach(b => placeOne(b)); saveSpot(); } else clicked(d.b);
-  }, true);
-  // Presses on the button or its menu stay inside it: players that listen for every press in
-  // their area (Google Drive) would take them. Our own handlers get a copy that never leaves
-  // the shadow tree.
-  for (const type of ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "touchstart", "touchend"]) {
-    addEventListener(type, (e) => {
-      if (!e.isTrusted) return;
-      const path = e.composedPath ? e.composedPath() : [];
-      let b = null;
-      for (const one of bubbles.values()) if (path.includes(one.host)) { b = one; break; }
-      if (!b) return;
-      e.stopImmediatePropagation();
-      if (type !== "mousedown" && type !== "click") return;
-      let inner = b.root.elementFromPoint ? b.root.elementFromPoint(e.clientX, e.clientY) : null;
-      if (!inner || !b.root.contains(inner)) inner = b.root.getElementById("main");
-      const copy = new MouseEvent(type, { bubbles: true, cancelable: true, composed: false, clientX: e.clientX, clientY: e.clientY, button: e.button });
-      if (!inner.dispatchEvent(copy)) e.preventDefault();
-    }, true);
   }
+  addEventListener("mouseup", endDrag, true);
+  // ---------------------------------------------------------------------------
+  // A player that fills its frame has no room above it inside that frame, and nothing can be drawn
+  // outside a frame: the page above draws the bar for it. The menu still opens in the frame, under
+  // the bar. The frame says where the video is; postMessage only tells the page above which of its
+  // frames that is, everything else goes through the extension.
+  // ---------------------------------------------------------------------------
+  const REMOTE_MS = 2500;
+  const proxies = new Map();   // nonce of the frame below -> the bar drawn (or passed on) for it
+  const frameOf = new Map();   // nonce -> the window that posted it
+  let proxyDrag = null;
+
+  const newNonce = () => "fj" + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+  const isRemote = (out) => !!out && Date.now() - out.ackAt < REMOTE_MS;
+
+  function announce(out, rect, state) {
+    const plain = { top: rect.top, left: rect.left, right: rect.right, bottom: rect.bottom, width: rect.width, height: rect.height };
+    const sig = JSON.stringify([plain, state]);
+    if (sig === out.sig && Date.now() - out.sentAt < 600) return;
+    out.sig = sig; out.sentAt = Date.now();
+    try {
+      window.parent.postMessage({ fetchjetBar: out.nonce }, "*");
+      api.runtime.sendMessage({ action: "barUp", nonce: out.nonce, rect: plain, state }).catch(() => {});
+    } catch (_) {}
+  }
+
+  function barState(b) {
+    const get = (id) => b.root.getElementById(id);
+    const wrapEl = b.root.querySelector(".wrap");
+    return {
+      label: get("label").textContent, title: get("main").title, close: get("close").title,
+      go: get("go") ? get("go").title : "", count: get("count").textContent, countOn: get("count").classList.contains("on"),
+      busy: !get("spin").hidden, open: !!b.open, dir: wrapEl.dir, theme: wrapEl.getAttribute("data-theme")
+    };
+  }
+
+  function bubbleCommand(b, cmd, at) {
+    if (cmd === "ack") {
+      const was = isRemote(b.out);
+      b.out.ackAt = Date.now();
+      if (!was) placeOne(b);
+      return;
+    }
+    if (cmd === "no") { b.out.ackAt = 0; placeOne(b); return; }
+    if (cmd === "toggle") clicked(b);
+    else if (cmd === "go") openInApp(b);
+    else if (cmd === "close") { b.dismissed = true; b.host.remove(); return; }
+    else if (cmd === "outside") { if (!b.open) return; b.open = false; renderOne(b); }
+    else if (cmd === "spot" && Array.isArray(at) && at.every((n) => n >= 0 && n <= 1)) {
+      spot = [at[0], at[1]];
+      snapSpot(b);
+      bubbles.forEach((one) => placeOne(one));
+      saveSpot();
+      return;
+    }
+    placeOne(b);
+  }
+
+  function barCommand(msg) {
+    for (const b of bubbles.values()) if (b.out && b.out.nonce === msg.nonce) return bubbleCommand(b, msg.cmd, msg.spot);
+    for (const p of proxies.values()) {
+      if (!p.out || p.out.nonce !== msg.nonce) continue;
+      if (msg.cmd === "ack") { p.out.ackAt = Date.now(); removeProxyHost(p); tell(p, "ack"); }
+      else if (msg.cmd === "no") { p.out.ackAt = 0; tell(p, "no"); }
+      else {
+        tell(p, msg.cmd, msg.spot);
+        if (msg.cmd === "spot" || msg.cmd === "close") dropProxy(p);
+      }
+      return;
+    }
+  }
+
+  function tell(p, cmd, at) {
+    try { api.runtime.sendMessage({ action: "barDown", to: p.from, nonce: p.nonce, cmd, spot: at }).catch(() => {}); } catch (_) {}
+  }
+
+  addEventListener("message", (e) => {
+    const nonce = e.data && e.data.fetchjetBar;
+    if (typeof nonce !== "string" || nonce.length > 60 || !e.source || e.source === window) return;
+    frameOf.delete(nonce);
+    frameOf.set(nonce, e.source);
+    if (frameOf.size > 60) frameOf.delete(frameOf.keys().next().value);
+  });
+
+  function frameElement(win, root = document, depth = 0) {
+    for (const f of root.querySelectorAll("iframe, frame")) if (f.contentWindow === win) return f;
+    if (depth > 4) return null;
+    for (const e of root.querySelectorAll("*")) {
+      const found = e.shadowRoot && frameElement(win, e.shadowRoot, depth + 1);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  function barFromChild(msg) {
+    const win = frameOf.get(msg.nonce);
+    if (!win || !msg.rect || !msg.state) return;
+    let p = proxies.get(msg.nonce);
+    if (!p) {
+      const frame = frameElement(win);
+      if (!frame) return;
+      p = { nonce: msg.nonce, frame, from: msg.from, host: null, root: null, out: null, told: "" };
+      proxies.set(msg.nonce, p);
+    }
+    p.child = msg.rect; p.state = msg.state; p.at = Date.now();
+    placeProxy(p, true);
+  }
+
+  function removeProxyHost(p) { if (p.host) { p.host.remove(); p.host = null; p.root = null; } }
+  function dropProxy(p) { removeProxyHost(p); proxies.delete(p.nonce); }
+
+  function rectInPage(p) {
+    const fr = p.frame.getBoundingClientRect();
+    if (!fr.width || !fr.height) return null;
+    const scale = p.frame.offsetWidth ? fr.width / p.frame.offsetWidth : 1;
+    const cs = getComputedStyle(p.frame);
+    const x = fr.left + (p.frame.clientLeft + (parseFloat(cs.paddingLeft) || 0)) * scale;
+    const y = fr.top + (p.frame.clientTop + (parseFloat(cs.paddingTop) || 0)) * scale;
+    const c = p.child;
+    return { top: y + c.top * scale, bottom: y + c.bottom * scale, left: x + c.left * scale, right: x + c.right * scale, width: c.width * scale, height: c.height * scale };
+  }
+
+  // `asked`: the frame just spoke and waits for an answer. Otherwise it hears only of a change.
+  function placeProxy(p, asked) {
+    if (proxyDrag && proxyDrag.p === p && proxyDrag.moved) { if (asked) tell(p, "ack"); return; }
+    if (!p.frame.isConnected || Date.now() - p.at > REMOTE_MS) return dropProxy(p);
+    const fs = document.fullscreenElement || document.webkitFullscreenElement;
+    const r = buttonOff() || fs ? null : rectInPage(p);
+    const room = !!r && r.top - 33 >= 4 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+    if (room) {
+      p.out = null; p.rect = r;
+      drawProxy(p);
+      if (asked || p.told !== "ack") tell(p, p.told = "ack");
+      return;
+    }
+    removeProxyHost(p);
+    if (r && !TOP && r.top >= -2) {
+      if (!p.out) p.out = { nonce: newNonce(), ackAt: 0, sentAt: 0, sig: "" };
+      announce(p.out, r, p.state);
+      if (asked && isRemote(p.out)) tell(p, p.told = "ack");
+      return;
+    }
+    p.out = null;
+    if (p.told !== "no") tell(p, p.told = "no");
+  }
+
+  function drawProxy(p) {
+    if (!p.host) makeProxy(p);
+    const s = p.state, get = (id) => p.root.getElementById(id);
+    const wrapEl = p.root.querySelector(".wrap");
+    wrapEl.dir = s.dir === "rtl" ? "rtl" : "ltr";
+    wrapEl.setAttribute("data-theme", s.theme === "light" ? "light" : "dark");
+    get("label").textContent = String(s.label || "");
+    get("main").title = String(s.title || "");
+    get("main").classList.toggle("open", !!s.open);
+    get("close").title = String(s.close || "");
+    get("go").title = String(s.go || "");
+    get("go").setAttribute("aria-label", String(s.go || ""));
+    get("count").textContent = String(s.count || "");
+    get("count").classList.toggle("on", !!s.countOn);
+    get("spin").hidden = !s.busy;
+    get("ico").style.display = s.busy ? "none" : "";
+    const top = layer();
+    if (p.host.parentNode !== top) top.appendChild(p.host);
+    lift(p.host);
+    const view = (document.documentElement && document.documentElement.clientWidth) || innerWidth;
+    p.host.style.top = `${p.rect.top - 33}px`;
+    p.host.style.left = "auto";
+    p.host.style.right = `${Math.max(4, view - p.rect.right)}px`;
+  }
+
+  function makeProxy(p) {
+    const host = document.createElement("fetchjet-button");
+    host.style.cssText = "all:initial;position:fixed;z-index:2147483647;display:block;";
+    const root = host.attachShadow({ mode: "closed" });
+    const spin = el("span", { class: "spin", id: "spin" }); spin.hidden = true;
+    root.append(
+      el("style", { text: STYLE }),
+      el("div", { class: "wrap bar" },
+        el("div", { class: "btn", id: "main" },
+          el("span", { class: "part", id: "grab" }, icon(), spin, el("span", { id: "label" })),
+          el("span", { class: "go", id: "go", role: "button" }, arrowIcon()),
+          el("span", { class: "count", id: "count" }),
+          el("span", { class: "side", id: "close", text: "\u2715" }))));
+    p.host = host; p.root = root;
+    const press = (node, cmd) => node.addEventListener("keydown", (e) => {
+      if (!e.isTrusted || (e.key !== "Enter" && e.key !== " ")) return;
+      e.preventDefault(); e.stopPropagation(); tell(p, cmd);
+    });
+    const main = root.getElementById("main"), go = root.getElementById("go");
+    main.tabIndex = 0; main.setAttribute("role", "button"); press(main, "toggle");
+    go.tabIndex = 0; press(go, "go");
+    go.addEventListener("click", (e) => { e.stopPropagation(); tell(p, "go"); });
+    root.getElementById("close").addEventListener("click", () => { tell(p, "close"); dropProxy(p); });
+    root.getElementById("grab").addEventListener("mousedown", (e) => {
+      if (e.button !== 0) return;
+      const hr = host.getBoundingClientRect();
+      const shield = document.createElement("fetchjet-shield");
+      shield.style.cssText = "all:initial;position:fixed;inset:0;z-index:2147483646;cursor:grabbing;";
+      layer().appendChild(shield);
+      proxyDrag = { p, x: e.clientX, y: e.clientY, ox: e.clientX - hr.left, oy: e.clientY - hr.top, moved: false, shield };
+      e.preventDefault();
+    });
+    layer().appendChild(host);
+  }
+
+  // Over a frame the page gets no mouse moves: a clear sheet holds them while the bar is dragged.
+  addEventListener("mousemove", (e) => {
+    const d = proxyDrag;
+    if (!d || !d.p.host) return;
+    if (!d.moved && Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) < 5) return;
+    d.moved = true;
+    d.p.host.style.right = "auto";
+    d.p.host.style.left = `${e.clientX - d.ox}px`;
+    d.p.host.style.top = `${e.clientY - d.oy}px`;
+  }, true);
+  // Dropped: it lives in the video from here on, at that spot, drawn by the frame again.
+  function endProxyDrag() {
+    const d = proxyDrag;
+    if (!d) return;
+    proxyDrag = null;
+    d.shield.remove();
+    if (!d.moved) return tell(d.p, "toggle");
+    if (!d.p.host || !d.p.rect) return;
+    const hr = d.p.host.getBoundingClientRect(), r = d.p.rect;
+    const at = [(hr.left - r.left) / r.width, (hr.top - r.top) / r.height].map((n) => Math.round(Math.max(0, Math.min(1, n)) * 1000) / 1000);
+    tell(d.p, "spot", at);
+    dropProxy(d.p);
+  }
+  addEventListener("mouseup", endProxyDrag, true);
+
+  const closeRemoteMenus = (path) => { for (const p of proxies.values()) if (p.state && p.state.open && !(path && path.includes(p.host))) tell(p, "outside"); };
+  addEventListener("mousedown", (e) => closeRemoteMenus(e.composedPath ? e.composedPath() : []), true);
+  addEventListener("keydown", (e) => { if (e.key === "Escape") closeRemoteMenus(); });
+  const placeProxies = () => { for (const p of [...proxies.values()]) placeProxy(p, false); };
+  addEventListener("scroll", placeProxies, { passive: true, capture: true });
+  addEventListener("resize", placeProxies, { passive: true });
+  setInterval(() => { if (proxies.size) placeProxies(); }, 500);
+
+  // Presses on the button or its menu stay inside it: players that listen for every press in
+  // their area (Google Drive) or on the whole window (ad scripts) would take them. Our own
+  // handlers get a copy that never leaves the shadow tree. guard.js calls this before any
+  // listener of the page; the listeners of this file that come after never see such a press,
+  // so what they would do for it is done here.
+  function keepPress(e) {
+    if (!e.isTrusted) return;
+    const type = e.type;
+    if (type === "mouseup" && (drag || proxyDrag)) {
+      e.stopImmediatePropagation();
+      endDrag();
+      endProxyDrag();
+      return;
+    }
+    const path = e.composedPath ? e.composedPath() : [];
+    let b = null;
+    for (const one of [...bubbles.values(), ...proxies.values()]) if (one.host && path.includes(one.host)) { b = one; break; }
+    if (!b) return;
+    e.stopImmediatePropagation();
+    if (type !== "mousedown" && type !== "click") return;
+    if (type === "mousedown") {
+      for (const other of bubbles.values()) if (other.open && other !== b) { other.open = false; renderOne(other); }
+      closeRemoteMenus(path);
+    }
+    let inner = b.root.elementFromPoint ? b.root.elementFromPoint(e.clientX, e.clientY) : null;
+    if (!inner || !b.root.contains(inner)) inner = b.root.getElementById("main");
+    const copy = new MouseEvent(type, { bubbles: true, cancelable: true, composed: false, clientX: e.clientX, clientY: e.clientY, button: e.button });
+    if (!inner.dispatchEvent(copy)) e.preventDefault();
+  }
+  const guard = window.__fetchjetGuard;
+  if (guard) guard.handler = keepPress;
+  else for (const type of ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "auxclick", "dblclick", "touchstart", "touchend"]) addEventListener(type, keepPress, true);
   addEventListener("keydown", (e) => { if (e.key === "Escape") for (const b of bubbles.values()) if (b.open) { b.open = false; renderOne(b); } });
   for (const ev of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(ev, () => setTimeout(() => bubbles.forEach(b => placeOne(b)), 50));
   addEventListener("scroll", place, { passive: true, capture: true });
@@ -1380,6 +1693,14 @@
   api.runtime.onMessage.addListener((request, sender, sendResponse) => {
     if (request && request.action === "fetchjetItems") {
       update(request.items);
+      return false;
+    }
+    if (request && request.action === "barFromChild") {
+      if (request.nonce) barFromChild(request);
+      return false;
+    }
+    if (request && request.action === "barCommand") {
+      barCommand(request);
       return false;
     }
     if (request && request.action === "readPlaylist") {

@@ -65,6 +65,16 @@
         "<all_urls>"
       ],
       "js": [
+        "guard.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
         "i18n/i18n.js",
         "i18n/en.js",
         "i18n/ar.js",

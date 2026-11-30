@@ -1,6 +1,7 @@
 package com.michelle.raouf.fetch_jet.feature.queue_manager
 
 import com.michelle.raouf.fetch_jet.core.filesystem.relocateAppPath
+import com.michelle.raouf.fetch_jet.core.network.CapturedHeaders
 import com.michelle.raouf.fetch_jet.core.security.Secrets
 import com.michelle.raouf.fetch_jet.domain.model.DownloadStatus
 import com.michelle.raouf.fetch_jet.domain.model.DownloadTask
@@ -9,6 +10,8 @@ import com.michelle.raouf.fetch_jet.domain.model.SubtitleTrack
 import com.michelle.raouf.fetch_jet.domain.model.TorrentFileEntry
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 
@@ -39,6 +42,7 @@ internal data class PersistedTask(
     val hdrCookie: String = "",
     val hdrReferer: String = "",
     val hdrUserAgent: String = "",
+    val hdrExtra: String = "",
     val torrentFiles: String = "",
     val webSeeds: String = "",
     val scheduledAtMs: Long = 0L,
@@ -110,6 +114,7 @@ internal fun DownloadTask.toPersisted() = PersistedTask(
     hdrCookie = sealed(requestHeaders["Cookie"].orEmpty()),
     hdrReferer = requestHeaders["Referer"].orEmpty(),
     hdrUserAgent = requestHeaders["User-Agent"].orEmpty(),
+    hdrExtra = sealed(encodeCaptured(requestHeaders)),
     torrentFiles = torrentFiles.joinToString(";") {
         "${it.index}:${if (it.isSelected) 1 else 0}:${it.priority}"
     },
@@ -175,6 +180,7 @@ internal fun PersistedTask.toTask(
             Secrets.reveal(hdrCookie)?.ifBlank { null }?.let { put("Cookie", it) }
             hdrReferer.ifBlank { null }?.let { put("Referer", it) }
             hdrUserAgent.ifBlank { null }?.let { put("User-Agent", it) }
+            Secrets.reveal(hdrExtra)?.ifBlank { null }?.let { putAll(decodeCaptured(it)) }
         },
         torrentFiles = torrentFiles.ifBlank { null }?.split(';')?.mapNotNull { entry ->
             val f = entry.split(':')
@@ -222,6 +228,17 @@ internal fun PersistedTask.toTask(
 // Links (signed tokens, session ids) and cookies are stored encrypted. The cache is written
 // every second: encrypt each value once, not on every write.
 private val sealedValues = mutableMapOf<String, String>()
+
+private val capturedSerializer = MapSerializer(String.serializer(), String.serializer())
+
+private fun encodeCaptured(headers: Map<String, String>): String {
+    val scope = headers[CapturedHeaders.SCOPE] ?: return ""
+    val names = scope.substringAfter('|').split(',').toSet() + CapturedHeaders.SCOPE
+    return Json.encodeToString(capturedSerializer, headers.filterKeys { it in names })
+}
+
+private fun decodeCaptured(text: String): Map<String, String> =
+    runCatching { Json.decodeFromString(capturedSerializer, text) }.getOrDefault(emptyMap())
 
 private fun sealed(value: String): String {
     if (value.isEmpty()) return ""

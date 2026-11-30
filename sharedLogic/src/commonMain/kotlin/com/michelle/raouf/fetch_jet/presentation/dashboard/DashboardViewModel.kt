@@ -84,6 +84,7 @@ class DashboardViewModel(
 
     /** Quality the extension chose for a clip: re-applied when the dialog's own inspection finishes. */
     internal var pendingSelectedFormatId: String? = null
+    private var pendingSelectedVariant = ""
 
     /** An extension download whose file already exists: waits for Overwrite / Save as copy. */
     internal var pendingExternalConflict: com.michelle.raouf.fetch_jet.core.network.ExternalDownloadRequest? =
@@ -272,7 +273,7 @@ class DashboardViewModel(
         com.michelle.raouf.fetch_jet.core.network.SiteCookieJar.remember(
             request.url, request.toRequestHeaders()
         )
-        if (request.openClip && request.mediaQualities.isNotEmpty()) {
+        if ((request.openClip || request.review) && request.mediaQualities.isNotEmpty()) {
             openClipDialog(request)
             return
         }
@@ -366,6 +367,8 @@ class DashboardViewModel(
         pendingExternalHeaders = request.toRequestHeaders()
         pendingExternalFileName = request.fileName.ifBlank { null }
         pendingSelectedFormatId = selected.formatId
+        // Every stream quality has the same format id: its own link tells them apart.
+        pendingSelectedVariant = if (selected.formatId == com.michelle.raouf.fetch_jet.feature.media_extractor.HlsDownloader.FORMAT_ID) selected.directUrl else ""
         onEvent(DashboardUiEvent.OnUrlChanged(request.url))
         onEvent(DashboardUiEvent.OnToggleAddDialog(true))
         val duration = qualities.maxOfOrNull { it.durationSeconds }?.coerceAtLeast(0L) ?: 0L
@@ -377,9 +380,9 @@ class DashboardViewModel(
                 mediaDurationSeconds = duration,
                 isInspectingMedia = false,
                 inspectMediaError = null,
-                isClipRangeEnabled = true,
-                clipStartTime = "00:00:00",
-                clipEndTime = if (duration > 0) formatSecondsToHhMm(duration) else "00:10:00"
+                isClipRangeEnabled = request.openClip,
+                clipStartTime = if (request.openClip) "00:00:00" else "",
+                clipEndTime = if (!request.openClip) "" else if (duration > 0) formatSecondsToHhMm(duration) else "00:10:00"
             )
         }
         refreshSuggestedFileName()
@@ -1075,9 +1078,10 @@ class DashboardViewModel(
                     val fullEnd = if (duration > 0) formatSecondsToHhMm(duration) else "00:10:00"
 
                     val wanted = pendingSelectedFormatId
-                    val picked = if (wanted != null && qualities.any { it.formatId == wanted })
-                        qualities.map { q -> q.copy(isSelected = q.formatId == wanted) } else qualities
+                    val match = wanted?.let { com.michelle.raouf.fetch_jet.feature.media_extractor.askedQuality(qualities, it, pendingSelectedVariant) }
+                    val picked = if (match != null) qualities.map { q -> q.copy(isSelected = q === match) } else qualities
                     pendingSelectedFormatId = null
+                    pendingSelectedVariant = ""
                     _uiState.update {
                         it.copy(
                             isInspectingMedia = false,

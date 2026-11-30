@@ -356,7 +356,7 @@ object ExtensionBridgeServer {
                     """{"app":"FetchJet","platform":"android","version":"${json(version)}","bridge":2,""" +
                             """"mediaExtractor":${AppFeatures.mediaExtractor},"torrent":${AppFeatures.torrent},""" +
                             """"language":"${json(com.michelle.raouf.fetch_jet.core.i18n.start.AppLanguage.current.value)}","theme":"${if (appIsDark()) "dark" else "light"}",""" +
-                            """"pairing":true,"pairedMerge":true,"coursePlaylist":true,"paired":${
+                            """"pairing":true,"pairedMerge":true,"coursePlaylist":true,"hlsPick":true,"paired":${
                                 BridgePairing.isPaired(
                                     r.header(
                                         BridgePairing.TOKEN_HEADER
@@ -459,7 +459,7 @@ object ExtensionBridgeServer {
                     }
                     val dedupeKey =
                         req.url + "|" + (obj.getString("formatId")
-                            ?: "") + "|" + req.openClip + "|" + req.reading + "|" + req.readingFailed + "|" + (req.playlist?.entries?.size
+                            ?: "") + "|" + (obj.getString("variant") ?: "") + "|" + req.openClip + "|" + req.review + "|" + req.reading + "|" + req.readingFailed + "|" + (req.playlist?.entries?.size
                             ?: 0)
                     val now = System.currentTimeMillis()
                     val repeat = synchronized(recentAdds) {
@@ -571,16 +571,20 @@ object ExtensionBridgeServer {
             getString(key)?.trim().orEmpty().take(16 * 1024).filter { it != '\r' && it != '\n' }
 
         val formatId = getString("formatId")?.trim().orEmpty()
+        val variant = hdr("variant")
+        val extraHeaders = com.michelle.raouf.fetch_jet.core.network.CapturedHeaders.fromJson(this["headers"])
         val qualities = if (formatId.isNotBlank()) {
             val list = try {
-                inspectCached(url, buildMap {
+                inspectCached(url, if (variant.isNotBlank()) {
+                    ExternalDownloadRequest(url, hdr("cookie"), hdr("referer"), hdr("userAgent"), extraHeaders = extraHeaders).toRequestHeaders()
+                } else buildMap {
                     hdr("cookie").takeIf { it.isNotBlank() }?.let { put("Cookie", it) }
                     hdr("referer").takeIf { it.isNotBlank() }?.let { put("Referer", it) }
                 })
             } catch (_: Exception) {
                 emptyList()
             }
-            val match = list.firstOrNull { it.formatId == formatId }
+            val match = com.michelle.raouf.fetch_jet.feature.media_extractor.askedQuality(list, formatId, variant)
             if (match == null) emptyList() else list.map { it.copy(isSelected = it === match) }
         } else emptyList()
         return ExternalDownloadRequest(
@@ -592,6 +596,7 @@ object ExtensionBridgeServer {
             mediaQualities = qualities,
             direct = (this["direct"] as? Boolean) == true,
             openClip = (this["openClip"] as? Boolean) == true,
+            review = (this["review"] as? Boolean) == true,
             audioUrl = getString("audioUrl")?.trim().orEmpty(),
             playlist = com.michelle.raouf.fetch_jet.feature.media_extractor.parseExternalPlaylist(
                 this["playlist"]
@@ -602,7 +607,8 @@ object ExtensionBridgeServer {
                 done.coerceAtLeast(0) to total.coerceAtLeast(0)
             },
             readingFailed = getString("readingFailed")?.trim().orEmpty().take(300),
-            group = getString("group")?.trim().orEmpty().take(150)
+            group = getString("group")?.trim().orEmpty().take(150),
+            extraHeaders = extraHeaders
         )
     }
 

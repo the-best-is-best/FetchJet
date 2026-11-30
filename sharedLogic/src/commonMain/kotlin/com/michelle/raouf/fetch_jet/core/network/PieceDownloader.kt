@@ -298,7 +298,7 @@ class PieceDownloader(private val client: HttpClient) {
                 com.michelle.raouf.fetch_jet.core.log.AppLog.d {
                     "PieceDownloader: $code\n  asked : $url\n  sent  : ${r.request.url}\n  reqHdr: ${
                         r.request.headers.entries()
-                            .joinToString { it.key + "=" + it.value.joinToString() }
+                            .joinToString { it.key + "=" + if (CapturedHeaders.isLogin(it.key)) "***" else it.value.joinToString() }
                     }\n  respHdr: ${
                         r.headers.entries().joinToString { it.key + "=" + it.value.joinToString() }
                     }\n  diag  : ${rawProbeForDiagnostics(url, headers["User-Agent"] ?: UA)}"

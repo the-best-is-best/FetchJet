@@ -163,9 +163,13 @@ internal class BridgeServer(
         if (url.isBlank() || !isAllowedUrl(url)) return null
         fun header(key: String) = item.getString(key)?.trim().orEmpty().take(16 * 1024).filter { it != '\r' && it != '\n' }
         val formatId = item.getString("formatId")?.trim().orEmpty()
+        val variant = header("variant")
+        val extraHeaders = com.michelle.raouf.fetch_jet.core.network.CapturedHeaders.fromJson(item["headers"])
         val qualities = if (formatId.isNotBlank()) {
             val list = try {
-                inspectCached(url, buildMap {
+                inspectCached(url, if (variant.isNotBlank()) {
+                    ExternalDownloadRequest(url, header("cookie"), header("referer"), header("userAgent"), extraHeaders = extraHeaders).toRequestHeaders()
+                } else buildMap {
                     header("cookie").takeIf { it.isNotBlank() }?.let { put("Cookie", it) }
                     header("referer").takeIf { it.isNotBlank() }?.let { put("Referer", it) }
                 })
@@ -174,7 +178,7 @@ internal class BridgeServer(
             } catch (_: Throwable) {
                 emptyList()
             }
-            val match = list.firstOrNull { it.formatId == formatId }
+            val match = com.michelle.raouf.fetch_jet.feature.media_extractor.askedQuality(list, formatId, variant)
             if (match == null) emptyList() else list.map { it.copy(isSelected = it === match) }
         } else emptyList()
         return ExternalDownloadRequest(
@@ -186,6 +190,7 @@ internal class BridgeServer(
             mediaQualities = qualities,
             direct = (item["direct"] as? Boolean) == true,
             openClip = (item["openClip"] as? Boolean) == true,
+            review = (item["review"] as? Boolean) == true,
             audioUrl = item.getString("audioUrl")?.trim().orEmpty(),
             playlist = parseExternalPlaylist(item["playlist"]),
             reading = (item["reading"] as? Map<*, *>)?.let { r ->
@@ -195,6 +200,7 @@ internal class BridgeServer(
             },
             readingFailed = item.getString("readingFailed")?.trim().orEmpty().take(300),
             group = item.getString("group")?.trim().orEmpty().take(150),
+            extraHeaders = extraHeaders,
         )
     }
 
@@ -268,7 +274,7 @@ internal class BridgeServer(
         val json = """{"app":"FetchJet","version":"${jsonEscape(APP_VERSION)}","bridge":2,""" +
             """"mediaExtractor":${AppFeatures.mediaExtractor},"torrent":${AppFeatures.torrent},""" +
             """"language":"${jsonEscape(AppLanguage.current.value)}","theme":"${if (isDark()) "dark" else "light"}",""" +
-            """"pairing":true,"pairedMerge":true,"coursePlaylist":true,"paired":$paired,""" +
+            """"pairing":true,"pairedMerge":true,"coursePlaylist":true,"hlsPick":true,"paired":$paired,""" +
             """"endpoints":["/ping","/config","/pair","/add","/links","/download","/inspect"]}"""
         return reply(request, 200, json, JSON)
     }
@@ -295,7 +301,7 @@ internal class BridgeServer(
         if (!item.getString("formatId").isNullOrBlank() && wanted.mediaQualities.isEmpty()) {
             return reply(request, 409, """{"error":"quality not available any more, inspect again"}""", JSON)
         }
-        val key = wanted.url + "|" + (item.getString("formatId") ?: "") + "|" + wanted.openClip + "|" + wanted.reading + "|" +
+        val key = wanted.url + "|" + (item.getString("formatId") ?: "") + "|" + (item.getString("variant") ?: "") + "|" + wanted.openClip + "|" + wanted.review + "|" + wanted.reading + "|" +
             wanted.readingFailed + "|" + (wanted.playlist?.entries?.size ?: 0)
         val now = currentEpochMs()
         val repeat = addsLock.withLock {

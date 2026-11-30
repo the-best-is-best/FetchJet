@@ -126,6 +126,26 @@ async function run() {
   r = fire(page.anchor("https://example.com/a.zip", {}), { altKey: true });
   check("the hold key (Alt) leaves the click to the browser", r.sent === 0 && !r.state.prevented, r);
 
+  const press = (target, extra) => {
+    const before = page.sent.filter((m) => m.action === "holdBypass").length;
+    const c = click(page, target, extra);
+    for (const l of c.handlers.filter((h) => h.target === "window").sort((a, b) => b.capture - a.capture)) l.fn(c.event);
+    return { state: c.state, held: page.sent.filter((m) => m.action === "holdBypass").length - before };
+  };
+  const button = { tagName: "BUTTON", parentElement: null };
+  let h = press(button, { altKey: true });
+  check("Alt on a download button is told to the background", h.held === 1 && !h.state.prevented, h);
+  h = press(page.anchor("https://example.com/get?id=7", {}), { altKey: true });
+  check("Alt on a link that is not a file name is told too", h.held === 1, h);
+  h = press(button, { altKey: true, defaultPrevented: true });
+  check("Alt on a click the page handles is told too", h.held === 1, h);
+  h = press(page.anchor("https://example.com/a.zip", {}), { altKey: true });
+  check("Alt on a file link is told once", h.held === 1 && !h.state.prevented, h);
+  h = press(button, {});
+  check("a click without the key tells nothing", h.held === 0, h);
+  h = press(button, { altKey: true, isTrusted: false });
+  check("a script's Alt click tells nothing", h.held === 0, h);
+
   r = fire(page.anchor("https://example.com/book.pdf", {}));
   check("a plain PDF link is left to the browser's viewer", r.sent === 0 && !r.state.prevented, r);
 

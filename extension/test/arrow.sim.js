@@ -153,7 +153,8 @@ const rowsOf = (root) => root.find((n) => n.attrs.class && n.attrs.class.split("
       s.page.sent.length = 0;
       const cut = s.root.find((n) => n.attrs.class === "cut")[0];
       if (cut) { cut.fire("click"); await wait(20); }
-      check("captured stream: row arrow sends openPageDialog, not a download", s.page.sent.length === 1 && s.page.sent[0].action === "openPageDialog", s.page.sent);
+      const sent = s.page.sent[0];
+      check("captured stream: row arrow sends that stream to the Add dialog, not the page", s.page.sent.length === 1 && sent.action === "downloadItem" && sent.item.url === "https://v.example/x.m3u8" && sent.item.review === true, s.page.sent);
     }
   }
   const ios = await scenario(IPHONE, stream);

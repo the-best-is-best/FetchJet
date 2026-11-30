@@ -51,7 +51,7 @@ MACOS="$APP/Contents/MacOS"
 install -m 755 "$CORE" "$MACOS/libfjcore.dylib"
 install_name_tool -id @rpath/libfjcore.dylib "$MACOS/libfjcore.dylib" 2>/dev/null
 mkdir -p "$MACOS/extension/chromium" "$APP/Contents/Resources/licenses"
-for f in background.js yt-core.js content.js popup.html popup.js options.html options.js icon16.png icon48.png icon128.png manifest.json platform.js; do
+for f in background.js yt-core.js content.js guard.js popup.html popup.js options.html options.js icon16.png icon48.png icon128.png manifest.json platform.js; do
     need "$REPO/extension/$f"
     install -m 644 "$REPO/extension/$f" "$MACOS/extension/chromium/$f"
 done

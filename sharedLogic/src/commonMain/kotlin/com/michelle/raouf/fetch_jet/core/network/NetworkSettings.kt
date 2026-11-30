@@ -309,6 +309,7 @@ private val PlainHttpProxyLogin = createClientPlugin("FetchJetProxyLogin") {
 /** Proxy (with its login, through the platform engine), the saved site logins, no Cookie across sites on a redirect. */
 fun HttpClientConfig<*>.useNetworkSettings() {
     install(RedirectCookieGuard)
+    install(CapturedHeaderGuard)
     install(SiteLogins)
     install(SiteCookies)
     install(PlainHttpProxyLogin)
