@@ -172,6 +172,7 @@ fjAddLanguage("id", {
   "optCookiesHintPhone": "Diperlukan untuk unduhan yang butuh login. Cookie hanya dikirim ke aplikasi FetchJet di ponsel ini (127.0.0.1).",
   "optCookiesHintDevice": "Diperlukan untuk unduhan yang butuh login. Cookie hanya dikirim ke aplikasi FetchJet di perangkat ini.",
   "optHoldKey": "Tahan tombol ini untuk mengunduh dengan browser",
+  "optForceKey": "Tahan tombol ini untuk mengirim tautan ke FetchJet meski filter akan melewatinya",
   "optHoldDisabled": "Nonaktif",
   "optMinSize": "Abaikan unduhan browser yang lebih kecil dari (KB)",
   "optMinSizeHint": "0 = tangkap semuanya. Ukuran hanya diketahui jika server melaporkannya.",

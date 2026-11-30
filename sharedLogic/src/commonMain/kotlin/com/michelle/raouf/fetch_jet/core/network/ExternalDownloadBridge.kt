@@ -30,7 +30,10 @@ data class ExternalDownloadRequest(
     /** A Google Drive link already checked: Drive sends the file itself. */
     val driveChecked: Boolean = false,
     /** What else the browser sent with [url] (Authorization, a site's token). */
-    val extraHeaders: Map<String, String> = emptyMap()
+    val extraHeaders: Map<String, String> = emptyMap(),
+    /** The link [url] came from by redirects, and that link's own cookies. */
+    val sourceUrl: String = "",
+    val sourceCookie: String = ""
 ) {
     /** Headers worth replaying on the download requests. */
     fun toRequestHeaders(): Map<String, String> = buildMap {

@@ -8,7 +8,7 @@ const FJ_PLATFORM = (() => {
     : "chrome://extensions/shortcuts";
   return {
     name: "chrome",
-    hidden: mobile ? ["rowHoldKey", "cardShortcuts"] : [],
+    hidden: mobile ? ["rowHoldKey", "rowForceKey", "cardShortcuts"] : [],
     shortcutsPage: page,
     shortcutsText: "",
     cookiesNote: mobile ? "optCookiesHintPhone" : "",

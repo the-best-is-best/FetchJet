@@ -2,6 +2,7 @@ package com.michelle.raouf.fetch_jet.feature.http_downloader
 
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.request
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentLength
 
@@ -46,6 +47,7 @@ internal suspend fun HttpChunkDownloader.resolveFinalUrlAndMetadata(
 
             ResolvedHttpMetadata(
                 finalUrl = currentUrl,
+                answeredBy = response.request.url.toString(),
                 statusCode = response.status.value,
                 statusDescription = response.headers["X-FetchJet-Proxy-Error"]?.takeIf { status !in 200..299 && it.isNotBlank() }
                     ?: response.status.description,

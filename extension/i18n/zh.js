@@ -172,6 +172,7 @@ fjAddLanguage("zh", {
   "optCookiesHintPhone": "需要登录才能下载的内容需要此项。Cookie 仅发送到此手机上的 FetchJet 应用 (127.0.0.1)。",
   "optCookiesHintDevice": "需要登录才能下载的内容需要此项。Cookie 仅发送到此设备上的 FetchJet 应用。",
   "optHoldKey": "按住此键改用浏览器下载",
+  "optForceKey": "按住此键，即使过滤规则会忽略该链接，也将其发送到 FetchJet",
   "optHoldDisabled": "已停用",
   "optMinSize": "忽略小于此大小的浏览器下载 (KB)",
   "optMinSizeHint": "0 = 全部捕获。仅当服务器报告大小时才能得知文件大小。",

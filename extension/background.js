@@ -54,6 +54,7 @@ const DEFAULT_SETTINGS = {
   limitToListed: false,
   excludedHosts: [],          // never capture on these hosts (suffix match)
   holdKey: "alt",             // hold this key while clicking to download with the browser
+  forceKey: "none",           // hold this key while clicking to send to FetchJet past the filters
   notifications: true,
   autoLaunch: true,           // start FetchJet when it is not running (off = browser downloads it)
   openDirectly: false,        // open the app with fetchjet://download instead of the silent local send
@@ -112,6 +113,7 @@ const BYPASS_KEY = "fetchjet_bypass_urls";   // downloads the user wants to keep
 const NOTIFY_KEY = "fetchjet_notify_urls";   // notification id -> url ("Download in browser")
 const MEDIA_KEY = "fetchjet_media_by_tab";    // tabId -> { url -> media item }
 const HOLD_KEY = "fetchjet_hold_until";       // timestamp: the user held the bypass key on a click
+const FORCE_KEY = "fetchjet_force_until";
 
 const takeBypass = (...urls) => serial(() => takeBypassNow(...urls));
 const addBypass = (url) => serial(() => addBypassNow(url));
@@ -510,7 +512,7 @@ if (!ON_IOS && api.webRequest && api.webRequest.onBeforeSendHeaders) {
 }
 
 /** Builds the JSON the app's /add and /links endpoints accept. */
-async function buildRequest({ url, referer = "", fileName = "", formatId = "", variant = "", direct = false, openClip = false, review = false, audioUrl = "", playlist = null, group = "", from = null }) {
+async function buildRequest({ url, referer = "", fileName = "", formatId = "", variant = "", direct = false, openClip = false, review = false, audioUrl = "", playlist = null, group = "", sourceUrl = "", from = null }) {
   const body = {
     url,
     cookie: await cookieHeaderFor(url, from, referer),
@@ -520,6 +522,10 @@ async function buildRequest({ url, referer = "", fileName = "", formatId = "", v
   };
   const headers = await capturedHeadersFor(url, from);
   if (headers) body.headers = headers;
+  if (/^https?:/i.test(sourceUrl) && sourceUrl !== url) { // what [url] was redirected from: the app asks it again when url expires
+    body.sourceUrl = sourceUrl;
+    body.sourceCookie = await cookieHeaderFor(sourceUrl, from, referer);
+  }
   if (formatId) body.formatId = formatId; // quality chosen in the browser (yt-dlp format)
   if (variant) body.variant = variant;    // which quality of a master playlist (one formatId for all)
   if (direct) body.direct = true;         // start now, no Add dialog
@@ -671,10 +677,10 @@ async function notify(message, extra = {}) {
  * Main entry: hand a link to FetchJet, launching it when needed.
  * `source` is a short tag for logging ("download", "link", "menu", "popup", "media").
  */
-async function sendToFetchJet({ url, referer = "", fileName = "", formatId = "", variant = "", direct = false, openClip = false, review = false, audioUrl = "", playlist = null, from = null, quiet = false }, source = "") {
+async function sendToFetchJet({ url, referer = "", fileName = "", formatId = "", variant = "", direct = false, openClip = false, review = false, audioUrl = "", playlist = null, sourceUrl = "", from = null, quiet = false }, source = "") {
   if (!isValidDownloadUrl(url)) return { ok: false, reason: "unsupported url" };
   const settings = await getSettings();
-  const request = await buildRequest({ url, referer, fileName, formatId, variant, direct, openClip, review, audioUrl, playlist, from });
+  const request = await buildRequest({ url, referer, fileName, formatId, variant, direct, openClip, review, audioUrl, playlist, sourceUrl, from });
   if (ON_IOS) {
     const page = iosSessionPage(request);
     if (page) return (await openAppAt("fetchjet://browse?url=" + encodeURIComponent(page))) ? { ok: true } : { ok: false, reason: "could not open FetchJet" };
@@ -766,21 +772,23 @@ function isNewDownload(item) {
 /** Should FetchJet take this browser download? */
 async function shouldTake(item) {
   const settings = await getSettings();
-  if (!settings.enabled || !settings.captureDownloads) return false;
+  if (!settings.enabled) return false;
   const targetUrl = item.finalUrl || item.url;
   if (!isValidDownloadUrl(targetUrl) || !/^https?:/i.test(targetUrl)) return false; // blob:, data: stay
   if (!isNewDownload(item)) return false;
   if (await wasPosted(targetUrl)) return false;                  // a form's answer: only the browser can ask for it again
   if (await takeBypass(targetUrl, item.url)) return false;      // "Download in browser instead"
-  if (await consumeHold()) return false;                         // user held the bypass key
-  if (isExcludedHost(targetUrl, settings) || isExcludedHost(item.referrer || "", settings)) return false;
+  if (await consumeKey(HOLD_KEY)) return false;                 // user held the bypass key
+  const forced = await consumeKey(FORCE_KEY);
+  if (!forced && !settings.captureDownloads) return false;
+  if (!forced && (isExcludedHost(targetUrl, settings) || isExcludedHost(item.referrer || "", settings))) return false;
   if (!(await hasSiteAccess(item.referrer || targetUrl))) return false;
   const size = item.totalBytes > 0 ? item.totalBytes : (item.fileSize > 0 ? item.fileSize : -1);
-  if (settings.minSizeKB > 0 && size >= 0 && size < settings.minSizeKB * 1024) return false;
+  if (!forced && settings.minSizeKB > 0 && size >= 0 && size < settings.minSizeKB * 1024) return false;
   const fileName = baseName(item.filename);
   // A browser download is already "a file": the extension list only filters when the user
   // narrowed it and the name has an extension we can judge.
-  if (settings.limitToListed && (settings.extensions || []).length > 0 && fileName && extensionOf(fileName) &&
+  if (!forced && settings.limitToListed && (settings.extensions || []).length > 0 && fileName && extensionOf(fileName) &&
       !hasWantedExtension(targetUrl, fileName, settings)) return false;
   // App closed and auto-launch off: leave it to the browser (Ezoo behaviour).
   if (!settings.autoLaunch && !(await pingApp())) return false;
@@ -815,7 +823,7 @@ async function takeOver(item) {
   try { await api.downloads.pause(item.id); held = true; } catch (_) {}
   const fileName = baseName(item.filename);
   const result = await Promise.race([
-    sendToFetchJet({ url: targetUrl, referer: item.referrer || "", fileName, from: item, quiet: true }, "download")
+    sendToFetchJet({ url: targetUrl, referer: item.referrer || "", fileName, sourceUrl: item.url || "", from: item, quiet: true }, "download")
       .catch(() => ({ ok: false, reason: "" })),
     new Promise(r => setTimeout(() => r({ ok: false, reason: "no answer" }), HAND_OVER_MS))
   ]);
@@ -962,14 +970,19 @@ if (api.notifications && api.notifications.onButtonClicked) {
   });
 }
 
-async function consumeHold() {
-  const data = await sessionGet(HOLD_KEY);
+async function consumeKey(key) {
+  const data = await sessionGet(key);
   const until = data.until || 0;
   if (until && Date.now() < until) {
-    await sessionSet(HOLD_KEY, {});
+    await sessionSet(key, {});
     return true;
   }
   return false;
+}
+
+function noteKey(which) {
+  const [pressed, other] = which === "force" ? [FORCE_KEY, HOLD_KEY] : [HOLD_KEY, FORCE_KEY];
+  return Promise.all([sessionSet(pressed, { until: Date.now() + 4000 }), sessionSet(other, {})]);
 }
 
 // ---------------------------------------------------------------------------
@@ -2565,6 +2578,7 @@ api.runtime.onMessage.addListener((request, sender, sendResponse) => {
   (async () => {
     switch (request && request.action) {
       case "sendToFetchJet": {
+        if (request.forced) await sessionSet(FORCE_KEY, {});
         const referer = request.referer || (sender.tab && sender.tab.url) || "";
         return sendToFetchJet({ url: request.url, referer, fileName: request.fileName || "", from: await askingTab(request, sender) }, "message");
       }
@@ -2583,6 +2597,9 @@ api.runtime.onMessage.addListener((request, sender, sendResponse) => {
         api.tabs.sendMessage(sender.tab.id, message, { frameId: request.to }).catch(() => {});
         return { ok: true };
       }
+      case "sendSelection":
+        if (!sender.tab) return { ok: false };
+        return collectAndSendLinks(sender.tab, { selectionOnly: true, frameId: sender.frameId });
       case "sendDetectedMedia":
         return sendDetectedMedia(request.tabId);
       case "collectAndSendLinks": {
@@ -2680,7 +2697,10 @@ api.runtime.onMessage.addListener((request, sender, sendResponse) => {
       case "holdBypass":
         // The user clicked a link while holding the bypass key: let the browser handle the
         // download that is about to be created.
-        await sessionSet(HOLD_KEY, { until: Date.now() + 4000 });
+        await noteKey("hold");
+        return { ok: true };
+      case "holdForce":
+        await noteKey("force");
         return { ok: true };
       case "bypassOnce":
         if (request.url) await addBypass(request.url);

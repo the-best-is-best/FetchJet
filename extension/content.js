@@ -11,7 +11,8 @@
     captureLinks: true,
     extensions: [],
     excludedHosts: [],
-    holdKey: "alt"
+    holdKey: "alt",
+    forceKey: "none"
   };
 
   let settingsReady = false;
@@ -118,22 +119,30 @@
     return false;
   }
 
+  const keyDown = (name, event) => !!({ alt: event.altKey, ctrl: event.ctrlKey, shift: event.shiftKey, meta: event.metaKey })[name];
+
   function holdKeyPressed(event) {
-    switch ((settings.holdKey || "alt").toLowerCase()) {
-      case "alt": return event.altKey;
-      case "ctrl": return event.ctrlKey;
-      case "shift": return event.shiftKey;
-      case "meta": return event.metaKey;
-      case "none": return false;
-      default: return event.altKey;
-    }
+    const name = (settings.holdKey || "alt").toLowerCase();
+    if (name === "none") return false;
+    return keyDown(["ctrl", "shift", "meta"].includes(name) ? name : "alt", event);
+  }
+
+  function forceKeyPressed(event) {
+    return !holdKeyPressed(event) && keyDown(String(settings.forceKey || "none").toLowerCase(), event);
+  }
+
+  function isForceable(anchor) {
+    if (String(anchor.getAttribute("href") || "").startsWith("#")) return false;
+    return /^(https?:|ftps?:|magnet:)/i.test(anchor.href);
   }
 
   // ---- click interception -------------------------------------------------
 
   window.addEventListener("click", (event) => {
-    if (!settings.enabled || !event.isTrusted || event.button !== 0 || !holdKeyPressed(event)) return;
-    try { api.runtime.sendMessage({ action: "holdBypass" }).catch(() => {}); } catch (_) {}
+    if (!settings.enabled || !event.isTrusted || event.button !== 0) return;
+    const action = holdKeyPressed(event) ? "holdBypass" : (forceKeyPressed(event) ? "holdForce" : "");
+    if (!action) return;
+    try { api.runtime.sendMessage({ action }).catch(() => {}); } catch (_) {}
   }, true);
 
   // Taken after the page's own click code has run (bubble phase, nothing stopped): a site whose
@@ -141,7 +150,8 @@
   // A click the page already handled (defaultPrevented) or stopped stays with the page; the
   // browser's download is then handed over by the background.
   window.addEventListener("click", (event) => {
-    if (!settings.enabled || !settings.captureLinks) return;
+    const forced = forceKeyPressed(event);
+    if (!settings.enabled || (!settings.captureLinks && !forced)) return;
     // Only the user's own clicks: a page script's a.click() must not send links with cookies.
     if (!event.isTrusted) return;
     if (event.button !== 0) return;
@@ -157,13 +167,17 @@
 
     const href = target.href;
     if (isArchiveOrgDirectoryOrDetails(href)) return;
-    if (isExcludedHost(window.location.hostname)) return;
+    if (forced) {
+      if (!isForceable(target)) return;
+    } else {
+      if (isExcludedHost(window.location.hostname)) return;
 
-    const direct = isDownloadable(href);
-    const hasDownloadAttr = target.hasAttribute("download") && /^https?:|^magnet:/i.test(href);
-    if (!direct && !hasDownloadAttr) return;
-    // A PDF link the page does not mark as a download is meant to be read in the browser.
-    if (!hasDownloadAttr) { try { if (/\.pdf$/i.test(new URL(href).pathname)) return; } catch (_) {} }
+      const direct = isDownloadable(href);
+      const hasDownloadAttr = target.hasAttribute("download") && /^https?:|^magnet:/i.test(href);
+      if (!direct && !hasDownloadAttr) return;
+      // A PDF link the page does not mark as a download is meant to be read in the browser.
+      if (!hasDownloadAttr) { try { if (/\.pdf$/i.test(new URL(href).pathname)) return; } catch (_) {} }
+    }
 
     if (holdKeyPressed(event)) return;
 
@@ -178,13 +192,32 @@
       document.documentElement.appendChild(a); a.click(); a.remove();
     };
     try {
-      api.runtime.sendMessage({ action: "sendToFetchJet", url: href, referer: window.location.href, fileName })
+      api.runtime.sendMessage({ action: "sendToFetchJet", url: href, referer: window.location.href, fileName, ...(forced ? { forced: true } : {}) })
         .then((r) => { if (!r || !r.ok) browserFallback(); })
         .catch(browserFallback);
     } catch (_) { browserFallback(); }
   });
 
   // ---- link collection ("Download all / selected links") ------------------
+
+  const TEXT_LINK = /\b(?:https?|ftps?):\/\/[^\s<>"'`]+|\bmagnet:\?[^\s<>"'`]+/gi;
+
+  function linksInText(text) {
+    const unopened = (s, open, close) => s.endsWith(close) && s.split(close).length > s.split(open).length;
+    const found = [];
+    for (let link of String(text || "").match(TEXT_LINK) || []) {
+      if (link.includes("…") || link.endsWith("...")) continue;
+      while (/[.,;:!?،؛؟»”’。，、]$/.test(link) || unopened(link, "(", ")") || unopened(link, "[", "]") || unopened(link, "{", "}")) link = link.slice(0, -1);
+      found.push(link);
+    }
+    return found;
+  }
+
+  function selectedInTextBox() {
+    const box = document.activeElement;
+    if (!box || !(box.tagName === "TEXTAREA" || (box.tagName === "INPUT" && /^(text|search|url)$/i.test(box.type)))) return "";
+    return String(box.value || "").slice(box.selectionStart || 0, box.selectionEnd || 0);
+  }
 
   function collectLinks(selectionOnly) {
     const out = new Map();
@@ -200,6 +233,11 @@
     const DATA_LINKS = "[data-href],[data-url],[data-download],[data-file],[data-link]";
 
     let roots = [document];
+    const linkTexts = new Set();
+    const pushAnchor = (a) => {
+      for (const link of linksInText(a.textContent)) linkTexts.add(link);
+      push(a.href, a.getAttribute("download"), a.hasAttribute("download"));
+    };
     if (selectionOnly) {
       const sel = window.getSelection();
       roots = [];
@@ -211,7 +249,9 @@
           const container = sel.getRangeAt(i).commonAncestorContainer;
           const el = container.nodeType === 1 ? container : container.parentElement;
           if (el) {
-            el.querySelectorAll("a[href]").forEach(a => { if (sel.containsNode(a, true)) push(a.href, a.getAttribute("download"), a.hasAttribute("download")); });
+            const around = el.closest && el.closest("a[href]");
+            if (around) pushAnchor(around);
+            el.querySelectorAll("a[href]").forEach(a => { if (sel.containsNode(a, true)) pushAnchor(a); });
           }
         }
       }
@@ -244,6 +284,11 @@
           if (src && !src.startsWith("blob:")) push(src, "");
         });
       }
+    }
+    if (selectionOnly) {
+      const sel = window.getSelection();
+      for (const link of linksInText(sel ? String(sel) : "")) if (!linkTexts.has(link)) push(link, "");
+      for (const link of linksInText(selectedInTextBox())) push(link, "");
     }
     return Array.from(out.values()).map(l => ({ ...l, referer: window.location.href }));
   }
@@ -1634,6 +1679,65 @@
   addEventListener("resize", placeProxies, { passive: true });
   setInterval(() => { if (proxies.size) placeProxies(); }, 500);
 
+  const PICKER_SIZE = 34;
+  const PICKER_STYLE = `
+    button { display: block; width: ${PICKER_SIZE}px; height: ${PICKER_SIZE}px; padding: 0; border: 0; border-radius: 9px; cursor: pointer; background: #0f172a; box-shadow: 0 2px 10px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.25); overflow: hidden; }
+    canvas { display: block; width: 100%; height: 100%; }`;
+  const PICKER_LOGO = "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";
+
+  // Painted from the bytes: a page that forbids outside pictures would block an image address.
+  function logo() {
+    const canvas = el("canvas", { width: "48", height: "48" });
+    try {
+      const bytes = Uint8Array.from(atob(PICKER_LOGO), (c) => c.charCodeAt(0));
+      createImageBitmap(new Blob([bytes], { type: "image/png" })).then((picture) => canvas.getContext("2d").drawImage(picture, 0, 0, 48, 48)).catch(() => {});
+    } catch (_) {}
+    return canvas;
+  }
+
+  let picker = null;
+
+  function hidePicker() {
+    if (!picker) return;
+    picker.remove();
+    picker = null;
+  }
+
+  const hasSelection = () => !!(String(window.getSelection() || "").trim() || selectedInTextBox().trim());
+
+  function showPicker(x, y) {
+    hidePicker();
+    if (buttonOff() || ON_IOS || isExcludedHost(window.location.hostname) || !hasSelection() || !collectLinks(true).length) return;
+    const host = document.createElement("fetchjet-selection");
+    host.style.position = "fixed";
+    host.style.zIndex = "2147483647";
+    host.style.margin = host.style.padding = "0";
+    host.style.border = "0";
+    host.style.background = "transparent";
+    host.style.overflow = "visible";
+    host.style.left = Math.max(8, Math.min(x, window.innerWidth - PICKER_SIZE - 8)) + "px";
+    host.style.top = (y + 14 + PICKER_SIZE + 8 > window.innerHeight ? y - 14 - PICKER_SIZE + 2 : y + 14) + "px";
+    host.style.right = host.style.bottom = "auto";
+    const root = host.attachShadow({ mode: "closed" });
+    const label = fjT("menuSelection");
+    const button = el("button", { type: "button", title: label, "aria-label": label }, logo());
+    root.append(el("style", { text: PICKER_STYLE }), button);
+    picker = host;
+    layer().appendChild(host);
+    lift(host);
+  }
+
+  addEventListener("mouseup", (e) => {
+    if (!e.isTrusted || e.button !== 0) return;
+    const x = e.clientX, y = e.clientY;
+    setTimeout(() => showPicker(x, y), 0);
+  }, true);
+  addEventListener("mousedown", (e) => { if (!e.composedPath().includes(picker)) hidePicker(); }, true);
+  addEventListener("scroll", hidePicker, true);
+  addEventListener("resize", hidePicker);
+  addEventListener("keydown", (e) => { if (e.key === "Escape") hidePicker(); }, true);
+  document.addEventListener("selectionchange", () => { if (picker && !hasSelection()) hidePicker(); });
+
   // Presses on the button or its menu stay inside it: players that listen for every press in
   // their area (Google Drive) or on the whole window (ad scripts) would take them. Our own
   // handlers get a copy that never leaves the shadow tree. guard.js calls this before any
@@ -1649,6 +1753,15 @@
       return;
     }
     const path = e.composedPath ? e.composedPath() : [];
+    if (picker && path.includes(picker)) {
+      e.stopImmediatePropagation();
+      if (type === "mousedown") e.preventDefault();
+      if (type === "click" && e.button === 0) {
+        hidePicker();
+        try { api.runtime.sendMessage({ action: "sendSelection" }).catch(() => {}); } catch (_) {}
+      }
+      return;
+    }
     let b = null;
     for (const one of [...bubbles.values(), ...proxies.values()]) if (one.host && path.includes(one.host)) { b = one; break; }
     if (!b) return;

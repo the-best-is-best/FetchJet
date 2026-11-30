@@ -172,6 +172,7 @@ fjAddLanguage("de", {
   "optCookiesHintPhone": "Erforderlich für Downloads hinter einer Anmeldung. Cookies gehen nur an die FetchJet-App auf diesem Smartphone (127.0.0.1).",
   "optCookiesHintDevice": "Erforderlich für Downloads hinter einer Anmeldung. Cookies gehen nur an die FetchJet-App auf diesem Gerät.",
   "optHoldKey": "Diese Taste gedrückt halten, um stattdessen mit dem Browser herunterzuladen",
+  "optForceKey": "Diese Taste gedrückt halten, um einen Link an FetchJet zu senden, auch wenn die Filter ihn auslassen würden",
   "optHoldDisabled": "Deaktiviert",
   "optMinSize": "Browser-Downloads ignorieren, die kleiner sind als (KB)",
   "optMinSizeHint": "0 = alles abfangen. Die Größe ist nur bekannt, wenn der Server sie meldet.",

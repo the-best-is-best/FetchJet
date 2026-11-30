@@ -60,7 +60,9 @@ internal data class PersistedTask(
     val subtitlesFromPage: Boolean = false,
     val cutFrom: String = "",
     val cutStartMs: Long = 0L,
-    val cutEndMs: Long = 0L
+    val cutEndMs: Long = 0L,
+    val sourceUrl: String = "",
+    val hdrSourceCookie: String = ""
 )
 
 internal object TaskCache {
@@ -139,7 +141,9 @@ internal fun DownloadTask.toPersisted() = PersistedTask(
     subtitlesFromPage = subtitlesFromPage,
     cutFrom = cutFromTaskId,
     cutStartMs = cutStartMs,
-    cutEndMs = cutEndMs
+    cutEndMs = cutEndMs,
+    sourceUrl = sealed(sourceUrl.orEmpty()),
+    hdrSourceCookie = sealed(sourceCookie.orEmpty())
 )
 
 internal fun PersistedTask.toTask(
@@ -221,7 +225,9 @@ internal fun PersistedTask.toTask(
         subtitlesFromPage = subtitlesFromPage,
         cutFromTaskId = cutFrom,
         cutStartMs = cutStartMs,
-        cutEndMs = cutEndMs
+        cutEndMs = cutEndMs,
+        sourceUrl = (Secrets.reveal(sourceUrl) ?: sourceUrl).ifBlank { null },
+        sourceCookie = Secrets.reveal(hdrSourceCookie)?.ifBlank { null }
     )
 }
 

@@ -160,11 +160,12 @@ class HttpChunkDownloader(
                 }
             }
 
-            val metadata = retryForbiddenOverIpv4(fetchWithRetry {
+            val answer = retryForbiddenOverIpv4(fetchWithRetry {
                 resolveFinalUrlAndMetadata(initialTask.url, initialTask.requestHeaders)
             }) {
                 resolveFinalUrlAndMetadata(initialTask.url, initialTask.requestHeaders)
             }
+            val metadata = fromOriginalLink(initialTask, answer)
 
             if (metadata.statusCode !in 200..299) {
                 val detailMsg = when (metadata.statusCode) {

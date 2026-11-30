@@ -608,7 +608,9 @@ object ExtensionBridgeServer {
             },
             readingFailed = getString("readingFailed")?.trim().orEmpty().take(300),
             group = getString("group")?.trim().orEmpty().take(150),
-            extraHeaders = extraHeaders
+            extraHeaders = extraHeaders,
+            sourceUrl = hdr("sourceUrl").takeIf { it.isNotBlank() && isAllowedUrl(it) }.orEmpty(),
+            sourceCookie = hdr("sourceCookie")
         )
     }
 

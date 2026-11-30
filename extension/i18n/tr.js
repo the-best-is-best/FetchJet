@@ -172,6 +172,7 @@ fjAddLanguage("tr", {
   "optCookiesHintPhone": "Giriş gerektiren indirmeler için gerekli. Çerezler yalnızca bu telefondaki FetchJet uygulamasına gider (127.0.0.1).",
   "optCookiesHintDevice": "Giriş gerektiren indirmeler için gerekli. Çerezler yalnızca bu cihazdaki FetchJet uygulamasına gider.",
   "optHoldKey": "Tarayıcıyla indirmek için bu tuşu basılı tutun",
+  "optForceKey": "Filtreler atlayacak olsa bile bağlantıyı FetchJet’e göndermek için bu tuşu basılı tutun",
   "optHoldDisabled": "Devre dışı",
   "optMinSize": "Şundan küçük tarayıcı indirmelerini yok say (KB)",
   "optMinSizeHint": "0 = her şeyi yakala. Boyut yalnızca sunucu bildirirse bilinir.",

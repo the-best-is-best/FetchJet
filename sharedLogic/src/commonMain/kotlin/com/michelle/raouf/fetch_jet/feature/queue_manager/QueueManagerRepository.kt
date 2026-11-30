@@ -1076,9 +1076,13 @@ class QueueManagerRepository(
         val shownDownloaded = if (shownTotal > 0L) displayDownloadedBytes.coerceIn(0L, shownTotal) else 0L
         val sameFolderList = if (playlistId.isBlank() && engineType != EngineType.BITTORRENT)
             com.michelle.raouf.fetch_jet.feature.playlist_group.PlaylistStore.inFolder(destDir) else null
+        val source = if (engineType == EngineType.HTTP_DIRECT)
+            com.michelle.raouf.fetch_jet.core.network.LinkSources.of(url) else null
         val plainTask = DownloadTask(
             id = taskId,
             url = targetUrl,
+            sourceUrl = source?.url,
+            sourceCookie = source?.cookie?.ifBlank { null },
             fileName = safeFileName?.let {
                 when {
                     engineType == EngineType.BITTORRENT -> it

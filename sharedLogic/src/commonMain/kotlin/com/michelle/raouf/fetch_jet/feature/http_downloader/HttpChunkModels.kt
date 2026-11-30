@@ -14,7 +14,9 @@ internal data class ResolvedHttpMetadata(
     val lastModified: String = "",
     val pageText: String = "",
     val pageHead: String = "",
-    val serverChecksum: ServerChecksum? = null
+    val serverChecksum: ServerChecksum? = null,
+    /** Where the answer really came from: the client follows redirects on its own. */
+    val answeredBy: String = finalUrl
 ) {
     val identity: FileIdentity get() = FileIdentity(etag, lastModified, contentLength)
 }

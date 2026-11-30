@@ -172,6 +172,7 @@ fjAddLanguage("ko", {
   "optCookiesHintPhone": "로그인이 필요한 다운로드에 필요합니다. 쿠키는 이 휴대전화의 FetchJet 앱(127.0.0.1)으로만 전송됩니다.",
   "optCookiesHintDevice": "로그인이 필요한 다운로드에 필요합니다. 쿠키는 이 기기의 FetchJet 앱으로만 전송됩니다.",
   "optHoldKey": "이 키를 누르고 있으면 브라우저로 다운로드",
+  "optForceKey": "이 키를 누르고 있으면 필터에서 제외되는 링크도 FetchJet으로 보냅니다",
   "optHoldDisabled": "사용 안 함",
   "optMinSize": "다음보다 작은 브라우저 다운로드 무시(KB)",
   "optMinSizeHint": "0 = 모두 가로채기. 크기는 서버가 알려 줄 때만 알 수 있습니다.",

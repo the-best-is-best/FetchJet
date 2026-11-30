@@ -172,6 +172,7 @@ fjAddLanguage("pt", {
   "optCookiesHintPhone": "Necessário para downloads que exigem login. Os cookies vão apenas para o app FetchJet neste celular (127.0.0.1).",
   "optCookiesHintDevice": "Necessário para downloads que exigem login. Os cookies vão apenas para o app FetchJet neste dispositivo.",
   "optHoldKey": "Segure esta tecla para baixar com o navegador",
+  "optForceKey": "Segure esta tecla para enviar um link ao FetchJet mesmo que os filtros o ignorem",
   "optHoldDisabled": "Desativado",
   "optMinSize": "Ignorar downloads do navegador menores que (KB)",
   "optMinSizeHint": "0 = capturar tudo. O tamanho só é conhecido quando o servidor o informa.",

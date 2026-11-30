@@ -62,6 +62,9 @@ data class DownloadTask(
     val originalUrl: String? = null,
     /** A captured video-only stream's audio stream: both are fetched and merged by ffmpeg. */
     val pairedAudioUrl: String? = null,
+    /** The link [url] came from by redirects: asked again when [url] stops working. */
+    val sourceUrl: String? = null,
+    val sourceCookie: String? = null,
     val subtitleTracks: List<SubtitleTrack> = emptyList(),
     val embedSubtitles: Boolean = false,
     val subtitleFormat: String = "srt",

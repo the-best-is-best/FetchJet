@@ -85,6 +85,8 @@ object AppBackup {
         originalUrl = stripUserInfo(Secrets.reveal(originalUrl).orEmpty()),
         pairedAudioUrl = stripUserInfo(Secrets.reveal(pairedAudioUrl).orEmpty()),
         hdrCookie = "",
+        sourceUrl = stripUserInfo(Secrets.reveal(sourceUrl).orEmpty()),
+        hdrSourceCookie = "",
         hdrReferer = "",
         webSeeds = webSeeds.split(' ').filter { it.isNotBlank() }.joinToString(" ") { stripUserInfo(it) },
         subtitles = subtitles.split('\u0002').filter { it.isNotEmpty() }.joinToString("\u0002") { entry ->

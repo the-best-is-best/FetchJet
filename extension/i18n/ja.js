@@ -172,6 +172,7 @@ fjAddLanguage("ja", {
   "optCookiesHintPhone": "ログインが必要なダウンロードに必要です。Cookie はこのスマートフォンの FetchJet アプリ (127.0.0.1) にのみ送信されます。",
   "optCookiesHintDevice": "ログインが必要なダウンロードに必要です。Cookie はこのデバイスの FetchJet アプリにのみ送信されます。",
   "optHoldKey": "このキーを押しているとブラウザでダウンロード",
+  "optForceKey": "このキーを押している間は、フィルターで除外されるリンクも FetchJet に送ります",
   "optHoldDisabled": "無効",
   "optMinSize": "これより小さいブラウザのダウンロードを無視 (KB)",
   "optMinSizeHint": "0 = すべて取得。サイズはサーバーが通知した場合にのみわかります。",

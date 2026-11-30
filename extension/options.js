@@ -36,12 +36,21 @@ function renderHidden() {
   }));
 }
 
+function keepKeysApart() {
+  const hold = $("holdKey").value;
+  const force = $("forceKey");
+  for (const option of force.options) option.disabled = option.value !== "none" && option.value === hold;
+  if (force.value !== "none" && force.value === hold) force.value = "none";
+}
+
 async function load() {
   const s = await send({ action: "getSettings" });
   hiddenSites = s.hiddenSites || [];
   renderHidden();
   for (const k of BOOLS) $(k).checked = !!s[k];
   $("holdKey").value = s.holdKey || "alt";
+  $("forceKey").value = s.forceKey || "none";
+  keepKeysApart();
   $("minSizeKB").value = s.minSizeKB || 0;
   $("extensions").value = (s.extensions || []).join(", ");
   $("excludedHosts").value = (s.excludedHosts || []).join("\n");
@@ -62,6 +71,7 @@ async function save() {
   const settings = {};
   for (const k of BOOLS) settings[k] = $(k).checked;
   settings.holdKey = $("holdKey").value;
+  settings.forceKey = $("forceKey").value;
   settings.minSizeKB = Math.max(0, parseInt($("minSizeKB").value, 10) || 0);
   settings.extensions = parseList($("extensions").value);
   settings.excludedHosts = parseList($("excludedHosts").value);
@@ -97,6 +107,7 @@ document.addEventListener("DOMContentLoaded", () => {
   showExtVersion();
   load();
   $("save").addEventListener("click", save);
+  $("holdKey").addEventListener("change", keepKeysApart);
   $("resetExt").addEventListener("click", async () => { $("extensions").value = (await send({ action: "getDefaultExtensions" })).join(", "); });
   $("grantBtn").addEventListener("click", async () => {
     try {

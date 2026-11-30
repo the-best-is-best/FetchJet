@@ -13,6 +13,7 @@ function makePage(options) {
   const listeners = [];
   const sent = [];
   const timers = [];
+  const messages = [];
   const anchor = (href, attrs) => {
     const a = {
       tagName: "A", href, parentElement: null,
@@ -22,15 +23,16 @@ function makePage(options) {
     };
     return a;
   };
-  const node = () => ({
-    style: {}, children: [], appendChild() {}, append() {}, remove() {}, setAttribute() {}, addEventListener() {},
+  const shownNodes = new Set();
+  const node = (tag) => ({
+    localName: tag || "", style: {}, children: [], appendChild() {}, append() {}, remove() { shownNodes.delete(this); }, setAttribute() {}, addEventListener() {},
     attachShadow() { return { append() {}, getElementById: () => node(), querySelector: () => node(), querySelectorAll: () => [], contains: () => false }; },
     getBoundingClientRect: () => ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }),
     querySelectorAll: () => [], classList: { toggle() {}, add() {}, remove() {} }
   });
   const document = {
     addEventListener(type, fn, capture) { listeners.push({ target: "document", type, fn, capture: !!capture }); },
-    createElement: () => node(),
+    createElement: (t) => node(t),
     createElementNS: () => node(),
     querySelectorAll: () => [],
     documentElement: node(),
@@ -53,7 +55,7 @@ function makePage(options) {
         if (msg.action === "sendToFetchJet") return Promise.resolve({ ok: true });
         return Promise.resolve({});
       },
-      onMessage: { addListener() {} }
+      onMessage: { addListener(fn) { messages.push(fn); } }
     },
     storage: { onChanged: { addListener() {} }, local: { get: () => Promise.resolve({}), set: () => Promise.resolve() } }
   };
@@ -74,7 +76,10 @@ function makePage(options) {
   vm.createContext(context);
   const code = fs.readFileSync(path.join(__dirname, "..", "content.js"), "utf8");
   vm.runInContext(code, context, { filename: "content.js" });
-  return { listeners, sent, anchor, win };
+  document.documentElement.appendChild = (n) => { shownNodes.add(n); };
+  const picker = () => [...shownNodes].find((n) => n.localName === "fetchjet-selection") || null;
+  const settle = () => { for (const fn of timers.splice(0)) fn(); };
+  return { listeners, sent, anchor, win, document, messages, timers, picker, settle };
 }
 
 function click(page, target, extra) {
@@ -162,6 +167,142 @@ async function run() {
   const link = page.anchor("https://example.com/b.exe", {});
   r = fire(inner, { composedPath: () => [inner, link] });
   check("the link is found through the event path (shadow DOM)", r.sent === 1, r);
+
+  const collect = (selectionOnly) => {
+    let answer = null;
+    for (const fn of page.messages) fn({ action: "collectLinks", selectionOnly }, {}, (r) => { answer = r; });
+    return answer ? answer.links.map((l) => l.url) : null;
+  };
+  const select = (text, anchors = []) => {
+    const container = { nodeType: 1, querySelectorAll: () => anchors };
+    page.win.getSelection = () => ({
+      rangeCount: text ? 1 : 0,
+      toString: () => text,
+      containsNode: () => true,
+      getRangeAt: () => ({ cloneContents: () => ({ querySelectorAll: () => [] }), commonAncestorContainer: container })
+    });
+  };
+  const same = (name, got, want) => check(name, JSON.stringify(got) === JSON.stringify(want), got);
+
+  select("first https://example.com/a.zip, then\nftp://files.example.com/b.iso. And magnet:?xt=urn:btih:abc123&dn=x");
+  same("links written as text are collected", collect(true),
+    ["https://example.com/a.zip", "ftp://files.example.com/b.iso", "magnet:?xt=urn:btih:abc123&dn=x"]);
+  select("see (https://example.com/c.zip) or <https://example.com/d_(1).zip>، https://example.com/e.zip؟");
+  same("brackets and punctuation around a link are left out", collect(true),
+    ["https://example.com/c.zip", "https://example.com/d_(1).zip", "https://example.com/e.zip"]);
+  select("https://example.com/page2 and https://example.com/very-long… and notes.zip");
+  same("text links follow the same file filter; a shortened one is skipped", collect(true), []);
+  const shown = page.anchor("https://t.example.com/x/real.zip", {});
+  shown.textContent = " https://example.com/shown.zip ";
+  select("https://example.com/shown.zip", [shown]);
+  same("a link's own text is not taken a second time", collect(true), ["https://t.example.com/x/real.zip"]);
+  select("https://example.com/a.zip https://example.com/a.zip");
+  same("the same link twice is one", collect(true), ["https://example.com/a.zip"]);
+  select("");
+  page.document.activeElement = { tagName: "TEXTAREA", value: "https://example.com/no.zip\nhttps://example.com/yes.zip", selectionStart: 27, selectionEnd: 54 };
+  same("links selected inside a text box are collected, only the selected part", collect(true), ["https://example.com/yes.zip"]);
+  page.document.activeElement = { tagName: "INPUT", type: "password", value: "https://example.com/secret.zip", selectionStart: 0, selectionEnd: 30 };
+  same("a password box is never read", collect(true), []);
+  page.document.activeElement = null;
+  select("https://example.com/a.zip");
+  same("all links of the page does not read plain text", collect(false), []);
+
+  const emit = (target, type, extra) => {
+    const c = click(page, button, Object.assign({ type }, extra));
+    for (const l of target.listeners.filter((h) => h.type === type).sort((a, b) => b.capture - a.capture)) {
+      l.fn(c.event);
+      if (c.state.stopped) break;
+    }
+    return c.state;
+  };
+  const release = (extra) => { page.timers.length = 0; emit(page, "mouseup", Object.assign({ clientX: 300, clientY: 200 }, extra)); page.settle(); return page.picker(); };
+  const asked = () => page.sent.filter((m) => m.action === "sendSelection").length;
+
+  page.document.activeElement = null;
+  select("just some ordinary words");
+  check("no button for a selection without a link", !release(), page.picker());
+  select("get https://example.com/a.zip now");
+  let p = release();
+  check("a button appears for a selection with a link", !!p && p.style.top === "214px" && p.style.left === "300px", p && p.style);
+  check("it sends nothing by itself", asked() === 0, asked());
+  let s = emit(page, "mousedown", { composedPath: () => [p] });
+  check("pressing the button keeps the selection and hides it from the page", s.prevented && s.stopped && page.picker() === p, s);
+  emit(page, "click", { composedPath: () => [p], isTrusted: false });
+  check("a script's press on it does nothing", asked() === 0, asked());
+  emit(page, "click", { composedPath: () => [p] });
+  check("a press sends the selection and removes the button", asked() === 1 && !page.picker(), asked());
+  release();
+  emit(page, "mousedown");
+  check("a press anywhere else removes it", !page.picker());
+  release();
+  emit(page, "scroll");
+  check("scrolling removes it", !page.picker());
+  release();
+  emit(page, "keydown", { key: "Escape" });
+  check("Escape removes it", !page.picker());
+  release();
+  select("");
+  for (const l of page.listeners.filter((h) => h.type === "selectionchange")) l.fn({});
+  check("clearing the selection removes it", !page.picker());
+  select("get https://example.com/a.zip now");
+  check("no button after a right button release", !release({ button: 2 }));
+  p = release({ clientX: 1275, clientY: 795 });
+  check("it stays inside the window", !!p && p.style.left === "1238px" && p.style.top === "749px", p && p.style);
+  emit(page, "mousedown");
+
+  for (const [name, change] of [["the page button is off", { pagePanel: false }], ["the site is hidden", { hiddenSites: ["example.com"] }], ["the extension is off", { enabled: false }], ["the host is excluded", { excludedHosts: ["example.com"] }]]) {
+    const quiet = makePage({ settings: Object.assign({}, settings, change) });
+    await new Promise((r2) => setImmediate(r2));
+    await new Promise((r2) => setImmediate(r2));
+    quiet.win.getSelection = () => ({ rangeCount: 1, toString: () => "https://other.test/a.zip", containsNode: () => true, getRangeAt: () => ({ cloneContents: () => ({ querySelectorAll: () => [] }), commonAncestorContainer: { nodeType: 1, querySelectorAll: () => [] } }) });
+    quiet.timers.length = 0;
+    for (const l of quiet.listeners.filter((h) => h.type === "mouseup")) l.fn({ isTrusted: true, button: 0, clientX: 10, clientY: 10, composedPath: () => [], stopImmediatePropagation() {} });
+    quiet.settle();
+    check("no button when " + name, !quiet.picker());
+  }
+
+  const forcing = async (change) => {
+    const f = makePage({ settings: Object.assign({}, settings, { forceKey: "shift" }, change || {}) });
+    await new Promise((r2) => setImmediate(r2));
+    await new Promise((r2) => setImmediate(r2));
+    return f;
+  };
+  const go = (f, target, extra) => {
+    const from = f.sent.length;
+    const c = click(f, target, extra);
+    for (const l of c.handlers.filter((x) => x.target === "window").sort((a, b) => b.capture - a.capture)) l.fn(c.event);
+    const got = f.sent.slice(from);
+    return { prevented: c.state.prevented, taken: got.filter((m) => m.action === "sendToFetchJet"), force: got.filter((m) => m.action === "holdForce").length, hold: got.filter((m) => m.action === "holdBypass").length };
+  };
+  const f = await forcing();
+  const shift = { shiftKey: true };
+  for (const [name, url] of [["a page link", "https://example.com/page2"], ["a PDF link", "https://example.com/book.pdf"], ["an unlisted file", "https://example.com/model.stl"]]) {
+    const g = go(f, f.anchor(url, {}), shift);
+    check("force key: " + name + " is sent, marked as forced", g.taken.length === 1 && g.taken[0].forced === true && g.prevented, g);
+  }
+  let g = go(f, button, shift);
+  check("force key on a download button is told to the background", g.force === 1 && g.hold === 0 && !g.prevented, g);
+  g = go(f, f.anchor("https://example.com/page2", {}), Object.assign({ defaultPrevented: true }, shift));
+  check("force key: a click the page handles stays with the page", g.taken.length === 0 && g.force === 1, g);
+  g = go(f, f.anchor("https://example.com/page#part", { href: "#part" }), shift);
+  check("force key: a jump inside the page is left alone", g.taken.length === 0 && !g.prevented, g);
+  g = go(f, f.anchor("javascript:void(0)", {}), shift);
+  check("force key: a script link is left alone", g.taken.length === 0 && !g.prevented, g);
+  g = go(f, f.anchor("https://example.com/a.zip", {}));
+  check("without the key a link is not marked forced", g.taken.length === 1 && !g.taken[0].forced && g.force === 0, g);
+  g = go(f, f.anchor("https://example.com/page2", {}), { shiftKey: true, altKey: true });
+  check("with both keys the skip key wins", g.taken.length === 0 && g.hold === 1 && g.force === 0, g);
+  const same2 = await forcing({ forceKey: "alt" });
+  g = go(same2, same2.anchor("https://example.com/page2", {}), { altKey: true });
+  check("the same key for both means skip", g.taken.length === 0 && g.hold === 1 && g.force === 0, g);
+  const unset = await forcing({ forceKey: undefined });
+  g = go(unset, unset.anchor("https://example.com/page2", {}), shift);
+  check("the force key is off until chosen", g.taken.length === 0 && g.force === 0 && !g.prevented, g);
+  for (const [name, change, want] of [["link capture off", { captureLinks: false }, 1], ["an excluded host", { excludedHosts: ["example.com"] }, 1], ["the extension off", { enabled: false }, 0]]) {
+    const x = await forcing(change);
+    g = go(x, x.anchor("https://example.com/a.zip", {}), shift);
+    check("force key with " + name + (want ? " still sends" : " sends nothing"), g.taken.length === want && (want || g.force === 0), g);
+  }
 
   const off = makePage({ settings: Object.assign({}, settings, { captureLinks: false }) });
   await new Promise((r2) => setImmediate(r2));

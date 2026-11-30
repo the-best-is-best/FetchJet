@@ -267,6 +267,7 @@ class DashboardViewModel(
 
     /** One link from the browser: open the Add dialog pre-filled, remember its headers. */
     fun handleExternalRequest(request: com.michelle.raouf.fetch_jet.core.network.ExternalDownloadRequest) {
+        com.michelle.raouf.fetch_jet.core.network.LinkSources.remember(request)
         // Keep the site's login for links of the same site added by hand later. The cookie is
         // the link host's (extension: cookieHeaderFor(url)), so it is filed under the link, not
         // the page: a page on another site must never get it.

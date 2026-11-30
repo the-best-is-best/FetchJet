@@ -201,6 +201,8 @@ internal class BridgeServer(
             readingFailed = item.getString("readingFailed")?.trim().orEmpty().take(300),
             group = item.getString("group")?.trim().orEmpty().take(150),
             extraHeaders = extraHeaders,
+            sourceUrl = header("sourceUrl").takeIf { it.isNotBlank() && isAllowedUrl(it) }.orEmpty(),
+            sourceCookie = header("sourceCookie"),
         )
     }
 
