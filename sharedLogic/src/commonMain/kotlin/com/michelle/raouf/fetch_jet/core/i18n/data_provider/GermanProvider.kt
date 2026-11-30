@@ -1077,6 +1077,8 @@ object GermanProvider : AppLocalization {
     override val playerModeHintShort = "Wie fertige Videos und Audios geöffnet werden."
     override val playerSubtitles = "Untertitel"
     override val playerAutoplay = "Autoplay"
+    override val playerBackground = "Im Hintergrund abspielen"
+    override val playerBackgroundOff = "Die Wiedergabe stoppt beim Verlassen"
     override val playerVolume = "Lautstärke"
     override val playerMute = "Stumm"
     override val playerBrightness = "Helligkeit"

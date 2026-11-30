@@ -1037,6 +1037,8 @@ object JapaneseProvider : AppLocalization {
     override val playerModeHintShort = "完了した動画と音声の開き方。"
     override val playerSubtitles = "字幕"
     override val playerAutoplay = "自動再生"
+    override val playerBackground = "バックグラウンド再生"
+    override val playerBackgroundOff = "離れると再生が止まります"
     override val playerVolume = "音量"
     override val playerMute = "ミュート"
     override val playerBrightness = "明るさ"

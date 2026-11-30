@@ -906,6 +906,8 @@ interface AppLocalization : LocalizationProvider {
     val playerModeHintShort: String
     val playerSubtitles: String
     val playerAutoplay: String
+    val playerBackground: String
+    val playerBackgroundOff: String
     val playerVolume: String
     val playerMute: String
     val playerBrightness: String

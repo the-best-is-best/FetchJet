@@ -113,6 +113,9 @@ namespace fjhost::player {
         double g_rewind_target = 0;
         std::chrono::steady_clock::time_point g_rewind_last;
         bool g_seek_pending = false;
+        bool g_track = false;
+        bool g_track_time = false;
+        long g_saved_second = -1;
         double g_position = 0;
         double g_duration = 0;
         bool g_paused = true;
@@ -289,6 +292,43 @@ namespace fjhost::player {
             if (g_key.empty() || g_index < 0 || g_index >= int(g_items.size()))
                 return;
             core_call("player.remember", "{\"key\":" + quote(g_key) + ",\"id\":" + quote(g_items[g_index].id) + "}");
+        }
+
+        std::string item_args(const Item &item) {
+            return "\"id\":" + quote(item.id) + ",\"hidden\":" + (item.hidden ? "true" : "false");
+        }
+
+        long long saved_position(const Item &item) {
+            std::string reply = core_call("player.position", "{" + item_args(item) + "}");
+            return std::strtoll(reply.c_str(), nullptr, 10);
+        }
+
+        void save_position(bool force) {
+            if (!g_track || !g_track_time || g_finished || g_trim.on || g_duration <= 0 || g_index < 0 ||
+                g_index >= int(g_items.size()))
+                return;
+            long second = long(g_position);
+            if (!force && second == g_saved_second)
+                return;
+            g_saved_second = second;
+            core_call("player.progress", "{" + item_args(g_items[g_index]) +
+                                         ",\"positionMs\":" + std::to_string(std::llround(g_position * 1000.0)) +
+                                         ",\"durationMs\":" + std::to_string(std::llround(g_duration * 1000.0)) +
+                                         ",\"force\":" + (force ? "true" : "false") + "}");
+        }
+
+        void stop_tracking() {
+            g_track = false;
+            g_track_time = false;
+            g_saved_second = -1;
+        }
+
+        void forget_position(int index) {
+            if (index < 0 || index >= int(g_items.size()))
+                return;
+            if (index == g_index)
+                stop_tracking();
+            core_call("player.forgetPosition", "{" + item_args(g_items[index]) + "}");
         }
 
         void forget() {
@@ -891,6 +931,8 @@ namespace fjhost::player {
             g_rewind_timer.stop();
             g_hold = 0;
             int target = std::clamp(index, 0, int(g_items.size()) - 1);
+            save_position(true);
+            stop_tracking();
             if (target != g_index)
                 release_hidden(g_index);
             g_index = target;
@@ -922,12 +964,22 @@ namespace fjhost::player {
                 sub_prepare(item);
                 g_loaded++;
                 g_load_replies++;
+                long long resume = g_trim.on ? 0 : saved_position(item);
+                std::string start = resume > 0 ? number_text(double(resume) / 1000.0) : std::string("none");
+                set("start", start.c_str());
                 command_tagged(ReplyLoad, {"loadfile", item.path.c_str(), "replace"});
             }
             remember();
             publish_item();
             publish_state();
             publish_time(true);
+        }
+
+        void start_over() {
+            save_position(true);
+            stop_tracking();
+            forget_position(0);
+            load_item(0, true);
         }
 
         void finish_list() {
@@ -969,6 +1021,10 @@ namespace fjhost::player {
                             if (!g_seek_pending) {
                                 g_position = *static_cast<double *>(prop->data);
                                 publish_time(false);
+                                if (g_track) {
+                                    g_track_time = true;
+                                    save_position(false);
+                                }
                                 if (g_trim.on) {
                                     publish_playhead();
                                     trim_check_range();
@@ -993,6 +1049,8 @@ namespace fjhost::player {
                             }
                         } else if (event->reply_userdata == ObsPause && prop->format == MPV_FORMAT_FLAG) {
                             g_paused = *static_cast<int *>(prop->data) != 0;
+                            if (g_paused)
+                                save_position(true);
                             publish_state();
                         } else if (event->reply_userdata == ObsTracks && prop->format == MPV_FORMAT_NODE) {
                             read_tracks(static_cast<mpv_node *>(prop->data));
@@ -1000,14 +1058,26 @@ namespace fjhost::player {
                             if (*static_cast<int *>(prop->data) != 0 && !g_finished) {
                                 if (g_trim.on)
                                     trim_stop_range(false);
-                                else
+                                else {
+                                    forget_position(g_index);
                                     end_of_item();
+                                }
                             }
                         }
                         break;
                     }
                     case MPV_EVENT_PLAYBACK_RESTART:
                         g_seek_pending = false;
+                        if (g_load_replies == 0 && g_sub_loaded_entry == g_sub_want_entry) {
+                            double now = 0;
+                            if (g_api.get_property(g_mpv, "time-pos", MPV_FORMAT_DOUBLE, &now) >= 0) {
+                                g_position = now;
+                                g_track = true;
+                                g_track_time = true;
+                                save_position(true);
+                                publish_time(true);
+                            }
+                        }
                         break;
                     case MPV_EVENT_COMMAND_REPLY: {
                         auto *reply = static_cast<mpv_event_command *>(event->data);
@@ -1054,6 +1124,7 @@ namespace fjhost::player {
                             }
                         }
                         if (end && end->reason == MPV_END_FILE_REASON_ERROR) {
+                            stop_tracking();
                             if (g_trim.on) {
                                 g_failed = true;
                                 g_paused = true;
@@ -1246,15 +1317,17 @@ namespace fjhost::player {
             g_position = target;
             publish_time(true);
             publish_state();
-            if (g_paused && g_duration > 0 && target >= g_duration - 0.05)
+            if (g_paused && g_duration > 0 && target >= g_duration - 0.05) {
+                forget_position(g_index);
                 end_of_item();
+            }
         }
 
         void toggle_play() {
             if (!g_mpv)
                 return;
             if (g_finished) {
-                load_item(0, true);
+                start_over();
                 return;
             }
             if (g_paused && g_duration > 0 && g_position >= g_duration - 0.3)
@@ -2090,7 +2163,7 @@ namespace fjhost::player {
         p.on_toggle_fullscreen([] { set_fullscreen(!g_fullscreen); });
         p.on_hold_start([](bool forward) { begin_hold(forward); });
         p.on_hold_end([] { end_hold(); });
-        p.on_start_over([] { load_item(0, true); });
+        p.on_start_over([] { start_over(); });
         p.on_trim_drag_view([](int handle, float pos) { trim_drag_view(handle, double(pos)); });
         p.on_trim_drag_end([] { trim_drag_end(); });
         p.on_trim_pan([](float fraction) {
@@ -2144,6 +2217,8 @@ namespace fjhost::player {
         wire();
         if (g_had_hidden && (g_open || g_mpv))
             close();
+        save_position(true);
+        stop_tracking();
         apply_queue(queue_json);
         if (g_items.empty())
             return;
@@ -2184,6 +2259,8 @@ namespace fjhost::player {
     void close() {
         if (!g_open && !g_mpv)
             return;
+        save_position(true);
+        stop_tracking();
         g_open = false;
         set_fullscreen(false);
         keep_awake(false);
@@ -2283,7 +2360,7 @@ namespace fjhost::player {
         } else if (name == "holdend") {
             end_hold();
         } else if (name == "startover") {
-            load_item(0, true);
+            start_over();
         } else if (name == "trimtest") {
             if (!g_items.empty()) {
                 Item item = g_items[g_index];

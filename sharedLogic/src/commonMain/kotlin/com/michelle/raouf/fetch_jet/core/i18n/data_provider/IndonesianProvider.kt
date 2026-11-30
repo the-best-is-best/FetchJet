@@ -1041,6 +1041,8 @@ object IndonesianProvider : AppLocalization {
     override val playerModeHintShort = "Cara video dan audio yang selesai dibuka."
     override val playerSubtitles = "Subtitel"
     override val playerAutoplay = "Putar otomatis"
+    override val playerBackground = "Putar di latar belakang"
+    override val playerBackgroundOff = "Pemutaran berhenti saat Anda keluar"
     override val playerVolume = "Volume"
     override val playerMute = "Bisukan"
     override val playerBrightness = "Kecerahan"

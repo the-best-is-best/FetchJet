@@ -73,6 +73,10 @@ final class FJPlayerModel: ObservableObject {
     private var dragSeeking = false
     private var wasPlayingBeforeDrag = false
     private var pendingResume = false
+    private var tracking = false
+    private var progressObservers: [NSObjectProtocol] = []
+    @Published var background = false
+    private var remoteTargets: [(MPRemoteCommand, Any)] = []
 
     init(queue: PlaybackQueue) {
         self.queue = queue
@@ -86,6 +90,13 @@ final class FJPlayerModel: ObservableObject {
             guard let self else { return }
             self.position = time.seconds.isFinite ? time.seconds : 0
             if let d = self.player.currentItem?.duration.seconds, d.isFinite, d > 0 { self.duration = d }
+            self.saveProgress(force: false)
+            self.updateNowPlaying()
+        }
+        for name in [UIApplication.didEnterBackgroundNotification, UIApplication.willTerminateNotification] {
+            progressObservers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                self?.saveProgress(force: true)
+            })
         }
         rateObserver = player.observe(\.timeControlStatus, options: [.new]) { [weak self] p, _ in
             DispatchQueue.main.async {
@@ -93,13 +104,82 @@ final class FJPlayerModel: ObservableObject {
                 let now = p.timeControlStatus != .paused
                 guard now != self.playing else { return }
                 self.playing = now
-                if now { self.scheduleHide() }
+                if now { self.scheduleHide() } else { self.saveProgress(force: true) }
+                self.updateNowPlaying()
             }
         }
+        background = (BehaviorSettings.shared.playerBackground.value as? KotlinBoolean)?.boolValue ?? false
+        applyBackground()
         load(index, autoplay: true)
     }
 
+    var hasHidden: Bool { queue.items.contains { $0.hidden } }
+    var keepsPlaying: Bool { background && !hasHidden }
+
+    func setBackground(_ on: Bool) {
+        background = on
+        BehaviorSettings.shared.setPlayerBackground(on: on)
+        applyBackground()
+        scheduleHide()
+    }
+
+    private func applyBackground() {
+        player.audiovisualBackgroundPlaybackPolicy = keepsPlaying ? .continuesIfPossible : .pauses
+        if keepsPlaying {
+            addRemoteCommands()
+            updateNowPlaying()
+        } else {
+            removeRemoteCommands()
+        }
+    }
+
+    private func addRemoteCommands() {
+        guard remoteTargets.isEmpty else { return }
+        let center = MPRemoteCommandCenter.shared()
+        func add(_ command: MPRemoteCommand, _ action: @escaping (FJPlayerModel, MPRemoteCommandEvent) -> Void) {
+            command.isEnabled = true
+            let target = command.addTarget { [weak self] event in
+                guard let self else { return .commandFailed }
+                action(self, event)
+                return .success
+            }
+            remoteTargets.append((command, target))
+        }
+        add(center.playCommand) { model, _ in if !model.playing { model.togglePlay() } }
+        add(center.pauseCommand) { model, _ in model.player.pause() }
+        add(center.togglePlayPauseCommand) { model, _ in model.togglePlay() }
+        add(center.nextTrackCommand) { model, _ in model.next() }
+        add(center.previousTrackCommand) { model, _ in model.previous() }
+        add(center.changePlaybackPositionCommand) { model, event in
+            if let change = event as? MPChangePlaybackPositionCommandEvent { model.seek(change.positionTime) }
+        }
+    }
+
+    private func removeRemoteCommands() {
+        guard !remoteTargets.isEmpty else { return }
+        remoteTargets.forEach { $0.0.removeTarget($0.1) }
+        remoteTargets = []
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+    }
+
+    private func updateNowPlaying() {
+        guard keepsPlaying else { return }
+        var info: [String: Any] = [
+            MPMediaItemPropertyTitle: item.title,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: position,
+            MPNowPlayingInfoPropertyPlaybackRate: playing ? Double(speed) : 0.0
+        ]
+        if duration > 0 { info[MPMediaItemPropertyPlaybackDuration] = duration }
+        if let art = artwork {
+            info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: art.size) { _ in art }
+        }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+    }
+
     deinit {
+        removeRemoteCommands()
+        saveProgress(force: true)
+        progressObservers.forEach { NotificationCenter.default.removeObserver($0) }
         prepareJob?.cancel(cause: nil)
         hideTask?.cancel()
         levelClear?.cancel()
@@ -114,7 +194,24 @@ final class FJPlayerModel: ObservableObject {
     var hasNext: Bool { index < queue.items.count - 1 }
     var hasPrevious: Bool { index > 0 }
 
+    private func saveProgress(force: Bool) {
+        guard tracking, !finished, let current = player.currentItem else { return }
+        let length = current.duration.seconds
+        let now = player.currentTime().seconds
+        guard length.isFinite, length > 0, now.isFinite, now >= 0 else { return }
+        PlayerProgress.shared.savePosition(
+            taskId: item.taskId, hidden: item.hidden,
+            positionMs: Int64(now * 1000), durationMs: Int64(length * 1000), force: force)
+    }
+
+    private func forgetProgress(_ entry: PlayerItem) {
+        tracking = false
+        PlayerProgress.shared.clearPosition(taskId: entry.taskId, hidden: entry.hidden)
+    }
+
     func load(_ i: Int, autoplay: Bool) {
+        saveProgress(force: true)
+        tracking = false
         index = max(0, min(i, queue.items.count - 1))
         failed = false
         finished = false
@@ -180,6 +277,7 @@ final class FJPlayerModel: ObservableObject {
             forName: .AVPlayerItemDidPlayToEndTime, object: playerItem, queue: .main
         ) { [weak self] _ in
             guard let self else { return }
+            self.forgetProgress(self.item)
             if self.hasNext {
                 self.load(self.index + 1, autoplay: self.autoplay)
             } else {
@@ -192,6 +290,7 @@ final class FJPlayerModel: ObservableObject {
             DispatchQueue.main.async {
                 guard let self else { return }
                 if it.status == .failed {
+                    self.tracking = false
                     self.player.pause()
                     self.hideTask?.cancel()
                     self.controls = true
@@ -200,6 +299,21 @@ final class FJPlayerModel: ObservableObject {
             }
         }
         player.replaceCurrentItem(with: playerItem)
+        let saved = PlayerProgress.shared.resumePosition(taskId: item.taskId, hidden: item.hidden)
+        if saved > 0 {
+            let token = loadToken
+            position = Double(saved) / 1000
+            player.seek(
+                to: CMTime(value: saved, timescale: 1000), toleranceBefore: .zero, toleranceAfter: .zero
+            ) { [weak self] done in
+                DispatchQueue.main.async {
+                    guard let self, done, self.loadToken == token else { return }
+                    self.tracking = true
+                }
+            }
+        } else {
+            tracking = true
+        }
         if autoplay {
             player.playImmediately(atRate: speed)
         } else {
@@ -221,7 +335,10 @@ final class FJPlayerModel: ObservableObject {
 
     func next() { if hasNext { load(index + 1, autoplay: autoplay) } }
 
-    func startOver() { load(0, autoplay: true) }
+    func startOver() {
+        forgetProgress(queue.items[0])
+        load(0, autoplay: true)
+    }
 
     func previous() {
         if position > 3 || !hasPrevious { seek(0) } else { load(index - 1, autoplay: autoplay) }
@@ -748,7 +865,7 @@ struct FJPlayerScreen: View {
         }
         .onChange(of: dragging == nil) { _, idle in model.scrubbing = !idle }
         .onChange(of: phase) { _, new in
-            if hasHidden && new != .active { model.player.pause() }
+            if (hasHidden && new != .active) || (!model.keepsPlaying && new == .background) { model.player.pause() }
         }
         .onChange(of: store.state.hidden.unlocked) { _, unlocked in
             if hasHidden && !unlocked { onClose() }
@@ -932,6 +1049,7 @@ struct FJPlayerScreen: View {
                 }
                 autoplayToggle
                 Spacer(minLength: 0)
+                if !hasHidden { backgroundToggle }
                 if model.item.isVideo {
                     FJSubtitleMenu(subtitles: model.subtitles, picking: $pickingSubtitle)
                 }
@@ -940,6 +1058,26 @@ struct FJPlayerScreen: View {
         .padding(.horizontal, 16)
         .padding(.bottom, 4)
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { barTop = $0 }
+    }
+
+    private var backgroundToggle: some View {
+        let on = model.background
+        return Button {
+            model.setBackground(!on)
+            store.showToast(on ? store.strings.playerBackgroundOff : store.strings.playerBackground)
+        } label: {
+            Image(systemName: "play.rectangle.on.rectangle")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(on ? Color.black : Color.white)
+                .frame(width: 36, height: 30)
+                .background(on ? Color.white : Color.clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .frame(minHeight: 36)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(store.strings.playerBackground)
+        .accessibilityValue(on ? "1" : "0")
+        .accessibilityAddTraits(.isButton)
     }
 
     private var autoplayToggle: some View {

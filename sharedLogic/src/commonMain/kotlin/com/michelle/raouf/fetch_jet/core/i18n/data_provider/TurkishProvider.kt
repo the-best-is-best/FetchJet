@@ -1036,6 +1036,8 @@ object TurkishProvider : AppLocalization {
     override val playerModeHintShort = "Tamamlanan video ve seslerin nasıl açılacağı."
     override val playerSubtitles = "Altyazı"
     override val playerAutoplay = "Otomatik oynat"
+    override val playerBackground = "Arka planda oynat"
+    override val playerBackgroundOff = "Çıkınca oynatma durur"
     override val playerVolume = "Ses"
     override val playerMute = "Sessiz"
     override val playerBrightness = "Parlaklık"

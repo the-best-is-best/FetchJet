@@ -1038,6 +1038,8 @@ object PersianProvider : AppLocalization {
     override val playerModeHintShort = "نحوه باز شدن ویدیو و صداهای کامل‌شده."
     override val playerSubtitles = "زیرنویس"
     override val playerAutoplay = "پخش خودکار"
+    override val playerBackground = "پخش در پس‌زمینه"
+    override val playerBackgroundOff = "با خروج، پخش متوقف می‌شود"
     override val playerVolume = "صدا"
     override val playerMute = "بی‌صدا"
     override val playerBrightness = "روشنایی"

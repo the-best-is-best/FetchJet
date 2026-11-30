@@ -88,6 +88,14 @@ object BehaviorSettings {
         _playerAutoplay.value = on; write("playerAutoplay", on.toString())
     }
 
+    private val _playerBackground = MutableStateFlow(read("playerBackground")?.toBooleanStrictOrNull() ?: false)
+
+    val playerBackground: StateFlow<Boolean> = _playerBackground.asStateFlow()
+
+    fun setPlayerBackground(on: Boolean) {
+        _playerBackground.value = on; write("playerBackground", on.toString())
+    }
+
     private val _inAppPdf = MutableStateFlow(read("inAppPdf")?.takeIf { it in PLAYER_MODES } ?: defaultPlayerMode())
 
     val inAppPdf: StateFlow<String> = _inAppPdf.asStateFlow()

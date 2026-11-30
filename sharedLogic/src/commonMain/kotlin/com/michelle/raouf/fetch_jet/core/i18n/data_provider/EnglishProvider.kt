@@ -1033,6 +1033,8 @@ object EnglishProvider : AppLocalization {
     override val playerModeHintShort = "How finished video and audio open."
     override val playerSubtitles = "Subtitles"
     override val playerAutoplay = "Autoplay"
+    override val playerBackground = "Play in background"
+    override val playerBackgroundOff = "Playback stops when you leave"
     override val playerVolume = "Volume"
     override val playerMute = "Mute"
     override val playerBrightness = "Brightness"

@@ -1050,6 +1050,8 @@ object RussianProvider : AppLocalization {
     override val playerModeHintShort = "Как открываются готовые видео и аудио."
     override val playerSubtitles = "Субтитры"
     override val playerAutoplay = "Автовоспроизведение"
+    override val playerBackground = "Воспроизведение в фоне"
+    override val playerBackgroundOff = "При выходе воспроизведение остановится"
     override val playerVolume = "Громкость"
     override val playerMute = "Без звука"
     override val playerBrightness = "Яркость"

@@ -328,6 +328,21 @@ internal fun playerCall(name: String, args: String): String {
         }
         "remember" -> PlayerProgress.remember(key, obj["id"]?.jsonPrimitive?.content.orEmpty())
         "clear" -> PlayerProgress.clear(key)
+        "position" -> return PlayerProgress.resumePosition(
+            obj["id"]?.jsonPrimitive?.content.orEmpty(),
+            obj["hidden"]?.jsonPrimitive?.content == "true",
+        ).toString()
+        "progress" -> PlayerProgress.savePosition(
+            obj["id"]?.jsonPrimitive?.content.orEmpty(),
+            obj["hidden"]?.jsonPrimitive?.content == "true",
+            obj["positionMs"]?.jsonPrimitive?.content?.toLongOrNull() ?: -1L,
+            obj["durationMs"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0L,
+            obj["force"]?.jsonPrimitive?.content == "true",
+        )
+        "forgetPosition" -> PlayerProgress.clearPosition(
+            obj["id"]?.jsonPrimitive?.content.orEmpty(),
+            obj["hidden"]?.jsonPrimitive?.content == "true",
+        )
         "autoplay" -> {
             obj["on"]?.jsonPrimitive?.content?.toBooleanStrictOrNull()?.let { BehaviorSettings.setPlayerAutoplay(it) }
             return BehaviorSettings.playerAutoplay.value.toString()

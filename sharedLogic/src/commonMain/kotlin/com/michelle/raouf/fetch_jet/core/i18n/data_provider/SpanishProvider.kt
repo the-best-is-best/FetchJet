@@ -1063,6 +1063,8 @@ object SpanishProvider : AppLocalization {
     override val playerModeHintShort = "Cómo se abren los vídeos y audios terminados."
     override val playerSubtitles = "Subtítulos"
     override val playerAutoplay = "Reproducción automática"
+    override val playerBackground = "Reproducir en segundo plano"
+    override val playerBackgroundOff = "La reproducción se detiene al salir"
     override val playerVolume = "Volumen"
     override val playerMute = "Silenciar"
     override val playerBrightness = "Brillo"

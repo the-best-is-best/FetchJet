@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
@@ -77,8 +78,10 @@ internal object AndroidSubtitles {
             .build()
     }
 
-    fun mediaItem(path: String, files: List<SubtitleFile>): MediaItem =
-        MediaItem.Builder().setUri(Uri.fromFile(File(path))).setSubtitleConfigurations(configs(files)).build()
+    fun mediaItem(path: String, title: String, files: List<SubtitleFile>): MediaItem =
+        MediaItem.Builder().setUri(Uri.fromFile(File(path)))
+            .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build())
+            .setSubtitleConfigurations(configs(files)).build()
 
     fun withFiles(item: MediaItem, files: List<SubtitleFile>): MediaItem =
         item.buildUpon().setSubtitleConfigurations(configs(files)).build()

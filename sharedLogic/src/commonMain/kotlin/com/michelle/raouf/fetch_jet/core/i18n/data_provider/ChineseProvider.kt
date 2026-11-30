@@ -996,6 +996,8 @@ object ChineseProvider : AppLocalization {
     override val playerModeHintShort = "已完成的视频和音频如何打开。"
     override val playerSubtitles = "字幕"
     override val playerAutoplay = "自动播放"
+    override val playerBackground = "后台播放"
+    override val playerBackgroundOff = "离开时停止播放"
     override val playerVolume = "音量"
     override val playerMute = "静音"
     override val playerBrightness = "亮度"

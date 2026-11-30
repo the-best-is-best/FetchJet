@@ -1027,6 +1027,8 @@ object HindiProvider : AppLocalization {
     override val playerModeHintShort = "पूरे हुए वीडियो और ऑडियो कैसे खुलें।"
     override val playerSubtitles = "सबटाइटल"
     override val playerAutoplay = "ऑटोप्ले"
+    override val playerBackground = "बैकग्राउंड में चलाएँ"
+    override val playerBackgroundOff = "बाहर जाने पर प्लेबैक रुक जाएगा"
     override val playerVolume = "आवाज़"
     override val playerMute = "म्यूट"
     override val playerBrightness = "चमक"

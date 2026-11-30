@@ -103,6 +103,8 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -141,7 +143,7 @@ private fun mediaFileDurationMs(path: String): Long {
     }
 }
 
-internal enum class PlayerGlyph { CLOSE, PLAY, PAUSE, PREVIOUS, NEXT, LIST, SUBTITLES, VOLUME, BRIGHTNESS }
+internal enum class PlayerGlyph { CLOSE, PLAY, PAUSE, PREVIOUS, NEXT, LIST, SUBTITLES, VOLUME, BRIGHTNESS, BACKGROUND }
 
 internal fun DrawScope.drawPlayerGlyph(kind: PlayerGlyph, color: Color, stroke: Float) {
     val w = size.width
@@ -198,6 +200,32 @@ internal fun DrawScope.drawPlayerGlyph(kind: PlayerGlyph, color: Color, stroke: 
             drawLine(color, Offset(w * 0.26f, h * 0.44f), Offset(w * 0.46f, h * 0.44f), stroke, StrokeCap.Round)
             drawLine(color, Offset(w * 0.56f, h * 0.44f), Offset(w * 0.74f, h * 0.44f), stroke, StrokeCap.Round)
             drawLine(color, Offset(w * 0.26f, h * 0.6f), Offset(w * 0.62f, h * 0.6f), stroke, StrokeCap.Round)
+        }
+
+        PlayerGlyph.BACKGROUND -> {
+            val w = size.width
+            val h = size.height
+            val line = w * 0.08f
+            val back = Path().apply {
+                moveTo(w * 0.3f, h * 0.22f)
+                lineTo(w * 0.3f, h * 0.14f)
+                lineTo(w * 0.92f, h * 0.14f)
+                lineTo(w * 0.92f, h * 0.6f)
+                lineTo(w * 0.84f, h * 0.6f)
+            }
+            drawPath(back, color, style = Stroke(line, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            drawRoundRect(
+                color, Offset(w * 0.12f, h * 0.36f),
+                androidx.compose.ui.geometry.Size(w * 0.58f, h * 0.46f),
+                androidx.compose.ui.geometry.CornerRadius(w * 0.07f), style = Stroke(line)
+            )
+            val triangle = Path().apply {
+                moveTo(w * 0.31f, h * 0.45f)
+                lineTo(w * 0.55f, h * 0.59f)
+                lineTo(w * 0.31f, h * 0.73f)
+                close()
+            }
+            drawPath(triangle, color)
         }
 
         PlayerGlyph.VOLUME -> {
@@ -278,12 +306,21 @@ private fun MediaPlayerContent(queue: PlaybackQueue, onClose: () -> Unit) {
         }
     }
     val player = remember {
-        ExoPlayer.Builder(context).build().apply {
+        ExoPlayer.Builder(context)
+            .setAudioAttributes(
+                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
+                true
+            )
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_LOCAL)
+            .build().apply {
             setSeekParameters(SeekParameters.CLOSEST_SYNC)
             if (!hiddenQueue) {
                 setMediaItems(queue.items.map {
-                    AndroidSubtitles.mediaItem(it.path, AndroidSubtitles.sideFilesOf(it) + extraSubs[it.taskId].orEmpty())
-                }, queue.index, 0L)
+                    AndroidSubtitles.mediaItem(
+                        it.path, it.title, AndroidSubtitles.sideFilesOf(it) + extraSubs[it.taskId].orEmpty()
+                    )
+                }, queue.index, PlayerProgress.resumePosition(queue.current.taskId, false))
                 prepare()
                 playWhenReady = true
             }
@@ -308,6 +345,7 @@ private fun MediaPlayerContent(queue: PlaybackQueue, onClose: () -> Unit) {
     var scrubFrom by remember { mutableLongStateOf(-1L) }
     var scrubTo by remember { mutableLongStateOf(0L) }
     val autoplay by BehaviorSettings.playerAutoplay.collectAsState()
+    val background by BehaviorSettings.playerBackground.collectAsState()
     val audio = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val dialogWindow = remember { arrayOfNulls<Window>(1) }
     val originalBrightness = remember { arrayOfNulls<Float>(1) }
@@ -316,6 +354,7 @@ private fun MediaPlayerContent(queue: PlaybackQueue, onClose: () -> Unit) {
     var finished by remember { mutableStateOf(false) }
     var opening by remember { mutableStateOf<Float?>(null) }
     val openJob = remember { arrayOfNulls<Job>(1) }
+    val tracked = remember { longArrayOf(-1L, 0L) }
     val prepared = remember { mutableSetOf<String>() }
     val current = queue.items[index.coerceIn(0, queue.items.lastIndex)]
     var subMenu by remember { mutableStateOf(false) }
@@ -380,10 +419,31 @@ private fun MediaPlayerContent(queue: PlaybackQueue, onClose: () -> Unit) {
         if (resume) player.play()
     }
 
+    fun saveProgress(force: Boolean) {
+        if (finished) return
+        val state = player.playbackState
+        if (state != Player.STATE_READY && state != Player.STATE_BUFFERING) return
+        val i = if (hiddenQueue) index else player.currentMediaItemIndex
+        val item = queue.items.getOrNull(i) ?: return
+        val length = player.duration
+        if (length <= 0L) return
+        tracked[0] = i.toLong()
+        tracked[1] = length
+        PlayerProgress.savePosition(item.taskId, item.hidden, player.currentPosition, length, force)
+    }
+
+    fun forgetProgress(i: Int) {
+        tracked[0] = -1L
+        val item = queue.items.getOrNull(i) ?: return
+        PlayerProgress.clearPosition(item.taskId, item.hidden)
+    }
+
     fun openAt(target: Int, play: Boolean) {
         val i = target.coerceIn(0, queue.items.lastIndex)
         val item = queue.items[i]
         openJob[0]?.cancel()
+        saveProgress(true)
+        tracked[0] = -1L
         player.stop()
         player.clearMediaItems()
         prepared.filter { it != item.taskId }.forEach {
@@ -418,7 +478,10 @@ private fun MediaPlayerContent(queue: PlaybackQueue, onClose: () -> Unit) {
             }
             openedPath = path
             startSubtitles(item, false)
-            player.setMediaItem(AndroidSubtitles.mediaItem(path, filesFor(item)))
+            player.setMediaItem(
+                AndroidSubtitles.mediaItem(path, item.title, filesFor(item)),
+                PlayerProgress.resumePosition(item.taskId, item.hidden)
+            )
             player.prepare()
             player.playWhenReady = play
         }
@@ -428,14 +491,32 @@ private fun MediaPlayerContent(queue: PlaybackQueue, onClose: () -> Unit) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 playing = isPlaying
+                if (!isPlaying) saveProgress(true)
             }
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 wantPlay = playWhenReady
                 if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM && player.hasNextMediaItem()) {
+                    forgetProgress(player.currentMediaItemIndex)
                     player.seekToNextMediaItem()
                     controls = false
                 }
+            }
+
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int
+            ) {
+                if (hiddenQueue || oldPosition.mediaItemIndex == newPosition.mediaItemIndex) return
+                val old = oldPosition.mediaItemIndex
+                if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) forgetProgress(old)
+                else if (tracked[0] == old.toLong()) {
+                    queue.items.getOrNull(old)?.let {
+                        PlayerProgress.savePosition(it.taskId, it.hidden, oldPosition.positionMs, tracked[1], true)
+                    }
+                }
+                tracked[0] = -1L
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -454,6 +535,12 @@ private fun MediaPlayerContent(queue: PlaybackQueue, onClose: () -> Unit) {
                     controls = false
                 }
                 queue.items.getOrNull(index)?.let { PlayerProgress.remember(queue.groupKey, it.taskId) }
+                if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
+                    queue.items.getOrNull(index)?.let {
+                        val saved = PlayerProgress.resumePosition(it.taskId, it.hidden)
+                        if (saved > 0L) player.seekTo(saved)
+                    }
+                }
             }
 
             override fun onTracksChanged(newTracks: Tracks) {
@@ -463,6 +550,7 @@ private fun MediaPlayerContent(queue: PlaybackQueue, onClose: () -> Unit) {
 
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_READY && fileDuration <= 0L) duration = player.duration.coerceAtLeast(0L)
+                if (state == Player.STATE_ENDED) forgetProgress(if (hiddenQueue) index else player.currentMediaItemIndex)
                 if (state == Player.STATE_ENDED && hiddenQueue && index < queue.items.lastIndex) {
                     openAt(index + 1, BehaviorSettings.playerAutoplay.value)
                 } else if (state == Player.STATE_ENDED) {
@@ -485,6 +573,7 @@ private fun MediaPlayerContent(queue: PlaybackQueue, onClose: () -> Unit) {
         }
         player.addListener(listener)
         onDispose {
+            saveProgress(true)
             player.removeListener(listener)
             player.release()
             if (hiddenQueue) {
@@ -501,10 +590,19 @@ private fun MediaPlayerContent(queue: PlaybackQueue, onClose: () -> Unit) {
         }
     }
 
+    val keepPlaying = background && !hiddenQueue
+    DisposableEffect(player, keepPlaying) {
+        if (keepPlaying) PlayerBackgroundService.start(context, player)
+        onDispose { if (keepPlaying) PlayerBackgroundService.stop(context) }
+    }
+
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) player.pause()
+            if (event == Lifecycle.Event.ON_STOP) {
+                saveProgress(true)
+                if (hiddenQueue || !BehaviorSettings.playerBackground.value) player.pause()
+            }
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
@@ -535,6 +633,7 @@ private fun MediaPlayerContent(queue: PlaybackQueue, onClose: () -> Unit) {
     }
 
     fun mediaEnded() {
+        forgetProgress(if (hiddenQueue) index else player.currentMediaItemIndex)
         if (hiddenQueue && index < queue.items.lastIndex) {
             openAt(index + 1, BehaviorSettings.playerAutoplay.value)
         } else if (!hiddenQueue && player.hasNextMediaItem()) {
@@ -561,6 +660,7 @@ private fun MediaPlayerContent(queue: PlaybackQueue, onClose: () -> Unit) {
                     mediaEnded()
                 }
             } else if (player.duration > 0) duration = player.duration
+            saveProgress(false)
             delay(if (end > 0L && end - position in 0L..400L) 40L else 250L)
         }
     }
@@ -1019,6 +1119,28 @@ private fun MediaPlayerContent(queue: PlaybackQueue, onClose: () -> Unit) {
                             )
                         }
                         Spacer(modifier = Modifier.weight(1f))
+                        if (!hiddenQueue) {
+                            Box(
+                                modifier = Modifier.clip(RoundedCornerShape(6.dp))
+                                    .background(if (background) Color.White else Color.Transparent)
+                                    .toggleable(value = background, role = Role.Switch) {
+                                        BehaviorSettings.setPlayerBackground(it)
+                                        subNotice = if (it) LocalizationManager.Strings.playerBackground
+                                        else LocalizationManager.Strings.playerBackgroundOff
+                                        touch++
+                                    }
+                                    .semantics { contentDescription = LocalizationManager.Strings.playerBackground }
+                                    .padding(6.dp)
+                            ) {
+                                Canvas(modifier = Modifier.size(22.dp)) {
+                                    drawPlayerGlyph(
+                                        PlayerGlyph.BACKGROUND,
+                                        if (background) Color.Black else Color.White,
+                                        2.dp.toPx()
+                                    )
+                                }
+                            }
+                        }
                         if (current.isVideo) {
                             Box(
                                 modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { subMenu = true }
@@ -1063,6 +1185,7 @@ private fun MediaPlayerContent(queue: PlaybackQueue, onClose: () -> Unit) {
                             .background(MaterialTheme.colorScheme.primary)
                             .clickable {
                                 finished = false
+                                forgetProgress(0)
                                 if (hiddenQueue) openAt(0, true)
                                 else {
                                     player.seekTo(0, 0L)

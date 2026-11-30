@@ -240,6 +240,8 @@ def host_part(core, ids, paths):
     print("the CC button in a queue: subtitled video, then a video with none, then back")
     plain = ids["plain.mp4"]
     second = json.dumps({"id": plain, "title": "plain", "path": paths["plain.mp4"], "video": True})
+    for saved_places in glob.glob(os.path.join(core.home, "**", "player_progress_positions.json"), recursive=True):
+        os.remove(saved_places)
     steps = [{"type": "RowQuickAction", "id": movie}, *wait(8), {"player": "queuepair"}, *wait(8), {"player": "subs"},
              {"player": "next"}, *wait(8), {"player": "subs"},
              {"player": "pick", "value": 0}, *wait(8), {"player": "subs"}]

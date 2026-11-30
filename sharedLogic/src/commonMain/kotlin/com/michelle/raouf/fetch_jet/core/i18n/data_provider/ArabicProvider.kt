@@ -1053,6 +1053,8 @@ object ArabicProvider : AppLocalization {
     override val playerModeHintShort = "الفيديو والصوت اللي خلصوا بيتفتحوا إزاي."
     override val playerSubtitles = "الترجمة"
     override val playerAutoplay = "تشغيل التالي تلقائياً"
+    override val playerBackground = "التشغيل في الخلفية"
+    override val playerBackgroundOff = "التشغيل يقف لما تخرج"
     override val playerVolume = "الصوت"
     override val playerMute = "كتم الصوت"
     override val playerBrightness = "الإضاءة"

@@ -985,6 +985,8 @@ object KoreanProvider : AppLocalization {
     override val playerModeHintShort = "완료된 동영상과 오디오를 여는 방식입니다."
     override val playerSubtitles = "자막"
     override val playerAutoplay = "자동 재생"
+    override val playerBackground = "백그라운드 재생"
+    override val playerBackgroundOff = "나가면 재생이 멈춥니다"
     override val playerVolume = "볼륨"
     override val playerMute = "음소거"
     override val playerBrightness = "밝기"
