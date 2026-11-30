@@ -132,3 +132,87 @@ Things to look at to make ours smaller (not measured yet):
   SDK; check what the prebuilt `slint_cpp.dll` contains first.
 - [ ] Look at what takes the space in `fjcore.dll` (Kotlin/Native release, unused dependencies, the translation tables).
 - [ ] `fjtorrent.dll`: build libtorrent / OpenSSL with size options and strip it.
+
+## 4. Better sound in the media player [ ]
+
+Owner's request 2026-11-30: make a recording with bad sound easy to understand (hear well what is being said).
+The owner will send a sample file with the problem; it has not been looked at yet, so check every feature below on it.
+
+Today (read from the code):
+- Desktop (libmpv): volume up to 200% (`volume-max` in `player_mpv.cpp`), no audio filter.
+- Android (Media3) and iOS (AVPlayer): the device volume only, no audio processing.
+- The desktop player library: a text search inside the Windows `libmpv-2.dll` found `dynaudnorm`, `loudnorm`,
+  `equalizer`, `highpass`, `lowpass`, `volume` and `pan`, and did not find `afftdn`, `arnndn`, `anlmdn`,
+  `speechnorm` or `acompressor`. No filter has been run in it yet; macOS and Linux libraries not checked.
+
+Features:
+- [ ] **Clear speech**: cut the low hum and the high hiss and lift the speech frequencies (high-pass, low-pass,
+  equalizer).
+- [ ] **Even volume**: raise quiet speech without making the loud parts hurt (`dynaudnorm` / `loudnorm`).
+- [ ] **One side only**: play the good channel on both ears when one side is broken or weaker (`pan`).
+- [ ] **Noise removal** (fan, street, hiss): needs a new `fetchjet-tools` player library build with one more filter.
+- [ ] **AI noise removal** (RNNoise, `arnndn`): the new library build plus a model file (check its licence and size).
+- [ ] **Save a cleaned copy** of the file with ffmpeg, to play anywhere.
+- [ ] **Volume above 100% on Android and iOS.**
+- [ ] All of the above on Android and iOS: separate work on each (the desktop filters do not carry over).
+
+Limits to keep in mind: badly broken or clipped sound and people talking over each other can get better, but lost
+words do not come back, and strong noise removal can eat parts of the speech.
+
+Before coding: test the filters on the owner's sample with ffmpeg and let him listen to the results.
+
+## 5. Continue each video / audio where it stopped (moved to 2.2.1) [ ]
+
+Owner's request 2026-11-30; the same day the owner moved it into 2.2.1: it must continue from the same place after the
+user stops, closes the app, or the system closes it. Today `PlayerProgress.kt` saves only which file was last played in a group; a search
+found no saved position.
+
+- [ ] Save the last position of every video and audio file by itself (shared code), and open it from there next time
+  on Android, iOS and desktop.
+- [ ] A file that ended, or nearly ended, starts from the beginning (proposed).
+- [ ] Hidden files: their position must not be written to a plain file (proposed).
+
+## 6. "Play in background" button in the player [ ]
+
+Owner's request 2026-11-30.
+
+Today: Android pauses the player on `ON_STOP`. iOS: no `UIBackgroundModes` was found in the app's `Info.plist`.
+Desktop: not checked (what happens when the window is minimised or closed).
+
+- [ ] A button in the player. On: the audio or video keeps playing when the user leaves the app or locks the screen (a
+  video is only heard). Off: playback stops on leaving. The last choice is remembered.
+- [ ] Android: a media playback service with a notification and lock screen controls (play, pause, previous, next).
+- [ ] iOS: the background audio mode and lock screen controls; test on the Mac.
+- [ ] Desktop: check what it does today first.
+- [ ] Hidden files always stop on leaving, so their names do not show in a notification (proposed).
+
+## 7. Hide / unhide in the background, safe if the app is closed [ ]
+
+Owner's request 2026-11-30: hide and unhide keep working in the background, and a file is never damaged or lost if the
+app is closed in the middle, by the system or by the user.
+
+Today (read from `HiddenStore.kt`, `HiddenMedia.kt`, `HiddenCrypt.kt`, `HiddenFiles.kt`, `QueueHidden.kt`; no kill
+test has been run):
+- Encrypting hide: writes a temporary copy, checks its length and last chunk, saves the key, renames the copy and only
+  then deletes the original.
+- Unhide: decrypts into a `.fjpart` file and renames it when done.
+- At start the app tries again to hide tasks marked hidden whose files are still in the old place.
+
+Gaps seen in the code (to confirm with tests):
+- "Unhide all" clears the hidden mark only at the end of the whole batch, so a close in the middle may hide the already
+  finished files again at the next start.
+- A close in the last steps of an unhide may leave the task pointing at the wrong file (when it was saved under a new
+  name), or give two copies.
+- No cleanup was found for temporary files left by a close; a copy to another disk (a file that is not encrypted) may
+  leave a partial file.
+- Nothing in the hide code was found that keeps it running after the user leaves the app.
+
+Plan:
+- [ ] A journal per operation, written before it starts and updated at each step; at start the app finishes it or rolls
+  it back.
+- [ ] Delete the source last, only after the whole new copy is checked and its place is saved.
+- [ ] Remove leftover temporary and partial files at start.
+- [ ] Android: a foreground service with a progress notification.
+- [ ] iOS: background task time (limited by the system); an unfinished operation continues at the next open.
+- [ ] Desktop: keeps running with the window closed; quitting while it works warns the user (check today's behaviour).
+- [ ] Tests that kill the app at every step and check the file is whole.
