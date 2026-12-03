@@ -10,6 +10,22 @@
 - **Pagine del player:** se il link del player contiene l'indirizzo dello stream, FetchJet può usarlo quando la pagina non offre alcun video.
 - **File non trovato:** un download completato il cui file non c'è più ora è segnalato nell'elenco.
 - **Estensione del browser:** le parti di uno stream (ogni qualità e l'audio) non compaiono più come video separati.
+- **Nuovo download:** quando aggiungi un download, l'elenco ora scorre fino ad esso.
+- **Nomi dei file:** i nomi in arabo, cinese e altre lingue ora vengono letti correttamente dal link.
+- **Sicurezza del file:** FetchJet controlla che ogni parte inviata dal server sia quella richiesta, così una risposta errata non danneggia il file.
+- **Streaming a sezioni:** gli streaming composti da più sezioni (per esempio con un'interruzione) ora vengono uniti con i tempi corretti.
+- **Windows, macOS e Linux:** quando lo strumento video non trova l'indirizzo di un sito ("Could not resolve host"), FetchJet lo trova al posto suo.
+
+**TikTok**
+- **Novità:** **post di foto:** incolla il link di un post di foto per scaricarne le immagini e la musica.
+- **Video:** il download più veloce di FetchJet non viene più rifiutato.
+- **TikTok Lite:** del testo condiviso resta solo il link del video, non quello di invito.
+
+**Android**
+- **Android 7:** corretti errori che interrompevano i download video o chiudevano l'app.
+- **File torrent:** ora puoi condividere un file .torrent da un'altra app a FetchJet.
+- La lettura o il download di un video a volte si bloccava senza finire. Corretto.
+- L'app è più leggera.
 
 **Programmazione**
 - **Android:** i campi dell'ora hanno una disposizione più chiara.

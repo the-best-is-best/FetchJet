@@ -10,6 +10,22 @@
 - **Pages de lecteur :** quand le lien du lecteur contient l'adresse du flux, FetchJet peut l'utiliser si la page ne fournit aucune vidéo.
 - **Fichier introuvable :** un téléchargement terminé dont le fichier n'est plus là est désormais signalé dans la liste.
 - **Extension de navigateur :** les parties d'un flux (chaque qualité et le son) n'apparaissent plus comme des vidéos distinctes.
+- **Nouveau téléchargement :** quand vous ajoutez un téléchargement, la liste défile jusqu'à lui.
+- **Noms de fichiers :** les noms en arabe, en chinois et dans d'autres langues sont maintenant lus correctement depuis le lien.
+- **Sûreté du fichier :** FetchJet vérifie que chaque partie envoyée par le serveur est bien celle demandée, pour qu'une mauvaise réponse n'abîme pas le fichier.
+- **Flux en sections :** les flux faits de plusieurs sections (par exemple avec une coupure) sont maintenant assemblés avec le bon minutage.
+- **Windows, macOS et Linux :** quand l'outil vidéo ne trouve pas l'adresse d'un site ("Could not resolve host"), FetchJet la trouve pour lui.
+
+**TikTok**
+- **Nouveau :** **publications photo :** collez le lien d'une publication photo pour télécharger ses images et sa musique.
+- **Vidéos :** le téléchargement plus rapide de FetchJet n'est plus refusé.
+- **TikTok Lite :** dans le texte partagé, seul le lien de la vidéo est gardé, pas le lien d'invitation.
+
+**Android**
+- **Android 7 :** correction d'erreurs qui arrêtaient les téléchargements vidéo ou fermaient l'application.
+- **Fichiers torrent :** vous pouvez maintenant partager un fichier .torrent depuis une autre application vers FetchJet.
+- La lecture ou le téléchargement d'une vidéo restait parfois bloqué sans finir. Corrigé.
+- L'application est plus légère.
 
 **Planification**
 - **Android :** les champs d'heure sont mieux disposés.

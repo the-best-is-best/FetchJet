@@ -10,6 +10,22 @@
 - **Halaman pemutar:** jika tautan pemutar memuat alamat stream, FetchJet dapat memakainya saat halaman itu sendiri tidak memberikan video.
 - **File tidak ditemukan:** unduhan selesai yang filenya sudah tidak ada kini ditandai di daftar.
 - **Ekstensi browser:** bagian-bagian stream (tiap kualitas dan suara) tidak lagi tampil sebagai video terpisah.
+- **Unduhan baru:** saat menambahkan unduhan, daftar kini bergulir ke sana.
+- **Nama file:** nama dalam bahasa Arab, Mandarin, dan bahasa lain kini dibaca dengan benar dari tautan.
+- **Keamanan file:** FetchJet memeriksa bahwa tiap bagian dari server memang bagian yang diminta, agar jawaban yang salah tidak merusak file.
+- **Streaming bersegmen:** streaming yang terdiri dari beberapa bagian (misalnya dengan jeda) kini digabung dengan waktu yang tepat.
+- **Windows, macOS, dan Linux:** saat alat video tidak menemukan alamat situs ("Could not resolve host"), FetchJet mencarikannya.
+
+**TikTok**
+- **Baru:** **postingan foto:** tempel tautan postingan foto untuk mengunduh gambar dan musiknya.
+- **Video:** unduhan cepat milik FetchJet tidak lagi ditolak.
+- **TikTok Lite:** dari teks yang dibagikan hanya tautan video yang disimpan, bukan tautan undangan.
+
+**Android**
+- **Android 7:** memperbaiki kesalahan yang menghentikan unduhan video atau menutup aplikasi.
+- **File torrent:** kini Anda bisa membagikan file .torrent dari aplikasi lain ke FetchJet.
+- Membaca atau mengunduh video kadang macet dan tidak selesai. Sudah diperbaiki.
+- Ukuran aplikasi lebih kecil.
 
 **Penjadwalan**
 - **Android:** tata letak kolom waktu lebih jelas.
