@@ -52,7 +52,7 @@ object HlsDownloader {
     ) {
         val label: String
             get() = when {
-                height > 0 -> "${height}p"
+                height > 0 -> "${com.michelle.raouf.fetch_jet.domain.model.pictureLines(width, height)}p"
                 bandwidth > 0 -> "${bandwidth / 1000} kbps"
                 else -> "Stream"
             }

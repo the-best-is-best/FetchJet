@@ -193,6 +193,7 @@ actual suspend fun inspectPlatformQualities(
         val directUrl = f.getString("url") ?: f.getString("manifest_url") ?: ""
         val ext = f.getString("ext") ?: "mp4"
         val rawHeight = f.getInt("height") ?: 0
+        val rawWidth = f.getInt("width") ?: 0
         val vcodec = f.getString("vcodec") ?: "none"
         val acodec = f.getString("acodec") ?: "none"
         val resolution = f.getString("resolution") ?: ""
@@ -271,7 +272,8 @@ actual suspend fun inspectPlatformQualities(
                 ?: Regex("""(\d+)p""").find(resolution)?.groupValues?.get(1)?.toIntOrNull()
                 ?: Regex("""(\d+)x(\d+)""").find(resolution)?.groupValues?.get(2)?.toIntOrNull()
                 ?: 0
-        val effectiveRawHeight = if (rawHeight > 0) rawHeight else parsedHeightFromText
+        val effectiveRawHeight =
+            if (rawHeight > 0) com.michelle.raouf.fetch_jet.domain.model.pictureLines(rawWidth, rawHeight) else parsedHeightFromText
 
         // Map height to standard resolution categories
         val height = when {

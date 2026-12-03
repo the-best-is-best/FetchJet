@@ -1188,7 +1188,7 @@ function hlsVariants(text, base) {
     const rate = /[:,]AVERAGE-BANDWIDTH=(\d+)/.exec(info) || /[:,]BANDWIDTH=(\d+)/.exec(info);
     try {
       const url = new URL(line, base).href.split("#")[0];
-      if (!found.has(url)) found.set(url, { url, height: size ? Number(size[2]) : 0, bandwidth: rate ? Number(rate[1]) : 0 });
+      if (!found.has(url)) found.set(url, { url, height: size ? Math.min(Number(size[1]), Number(size[2])) : 0, bandwidth: rate ? Number(rate[1]) : 0 });
     } catch (_) {}
     info = null;
   }

@@ -206,6 +206,7 @@ actual suspend fun inspectPlatformQualities(
             val directUrl = getStringFromMap(f, "url") ?: getStringFromMap(f, "manifest_url") ?: ""
             val ext = getStringFromMap(f, "ext") ?: "mp4"
             val rawHeight = getIntFromMap(f, "height") ?: 0
+            val rawWidth = getIntFromMap(f, "width") ?: 0
             val vcodec = getStringFromMap(f, "vcodec") ?: "none"
             val acodec = getStringFromMap(f, "acodec") ?: "none"
             val resolution = getStringFromMap(f, "resolution") ?: ""
@@ -274,7 +275,8 @@ actual suspend fun inspectPlatformQualities(
                     ?: Regex("""(\d+)p""").find(resolution)?.groupValues?.get(1)?.toIntOrNull()
                     ?: Regex("""(\d+)x(\d+)""").find(resolution)?.groupValues?.get(2)?.toIntOrNull()
                     ?: 0
-            val effectiveRawHeight = if (rawHeight > 0) rawHeight else parsedHeightFromText
+            val effectiveRawHeight =
+                if (rawHeight > 0) com.michelle.raouf.fetch_jet.domain.model.pictureLines(rawWidth, rawHeight) else parsedHeightFromText
 
             val height = when {
                 effectiveRawHeight in 2100..2200 -> 2160
