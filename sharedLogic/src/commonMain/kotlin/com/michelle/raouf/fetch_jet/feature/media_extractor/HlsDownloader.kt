@@ -234,13 +234,14 @@ object HlsDownloader {
         null
     }
 
-    private class Segment(
+    internal class Segment(
         val url: String,
         val duration: Double,
         val keyUrl: String?,
         val iv: String?,
         val byteRange: String?,
-        val isInit: Boolean = false
+        val isInit: Boolean = false,
+        val discontinuity: Boolean = false
     )
 
     private suspend fun readMedia(
@@ -260,7 +261,7 @@ object HlsDownloader {
         return readMediaLines(url, lines)
     }
 
-    private fun readMediaLines(
+    internal fun readMediaLines(
         url: String,
         lines: List<String>
     ): Pair<List<Segment>, List<String>> {
@@ -270,8 +271,10 @@ object HlsDownloader {
         var iv: String? = null
         var duration = 0.0
         var byteRange: String? = null
+        var discontinuity = false
         for (l in lines) {
             when {
+                l == "#EXT-X-DISCONTINUITY" -> discontinuity = true
                 l.startsWith("#EXT-X-KEY") -> {
                     val a = attrs(l)
                     if (a["METHOD"] == "NONE") {
@@ -295,9 +298,11 @@ object HlsDownloader {
                                 keyUrl,
                                 iv,
                                 a["BYTERANGE"],
-                                isInit = true
+                                isInit = true,
+                                discontinuity = discontinuity
                             )
                         )
+                        discontinuity = false
                     }
                 }
 
@@ -313,14 +318,43 @@ object HlsDownloader {
                             duration,
                             keyUrl,
                             iv,
-                            byteRange
+                            byteRange,
+                            discontinuity = discontinuity
                         )
-                    ); duration = 0.0; byteRange = null
+                    ); duration = 0.0; byteRange = null; discontinuity = false
                 }
             }
         }
         if (segments.isEmpty()) throw Exception("Playlist has no segments")
         return segments to header
+    }
+
+    internal fun buildLocalPlaylist(
+        headerLines: List<String>,
+        segments: List<Segment>,
+        keyFiles: Map<String, String>,
+        segName: (Int) -> String
+    ): String = buildString {
+        appendLine("#EXTM3U")
+        headerLines.filterNot { it.startsWith("#EXT-X-INDEPENDENT-SEGMENTS") }
+            .forEach { appendLine(it) }
+        var lastKey: String? = null
+        segments.forEachIndexed { i, s ->
+            if (s.discontinuity) appendLine("#EXT-X-DISCONTINUITY")
+            if (s.keyUrl != lastKey) {
+                if (s.keyUrl == null) appendLine("#EXT-X-KEY:METHOD=NONE")
+                else appendLine("#EXT-X-KEY:METHOD=AES-128,URI=\"${keyFiles[s.keyUrl]}\"" + (s.iv?.let { ",IV=$it" }
+                    ?: ""))
+                lastKey = s.keyUrl
+            }
+            if (s.isInit) {
+                appendLine("#EXT-X-MAP:URI=\"${segName(i)}\"")
+            } else {
+                appendLine("#EXTINF:${s.duration},")
+                appendLine(segName(i))
+            }
+        }
+        appendLine("#EXT-X-ENDLIST")
     }
 
     /**
@@ -588,27 +622,7 @@ object HlsDownloader {
         segments.forEachIndexed { i, s -> if (s.keyUrl == null) removeDisguise(dir / segName(i)) }
 
         // Local playlist: same tags, files instead of URLs, local key.
-        val local = buildString {
-            appendLine("#EXTM3U")
-            headerLines.filterNot { it.startsWith("#EXT-X-INDEPENDENT-SEGMENTS") }
-                .forEach { appendLine(it) }
-            var lastKey: String? = null
-            segments.forEachIndexed { i, s ->
-                if (s.keyUrl != lastKey) {
-                    if (s.keyUrl == null) appendLine("#EXT-X-KEY:METHOD=NONE")
-                    else appendLine("#EXT-X-KEY:METHOD=AES-128,URI=\"${keyFiles[s.keyUrl]}\"" + (s.iv?.let { ",IV=$it" }
-                        ?: ""))
-                    lastKey = s.keyUrl
-                }
-                if (s.isInit) {
-                    appendLine("#EXT-X-MAP:URI=\"${segName(i)}\"")
-                } else {
-                    appendLine("#EXTINF:${s.duration},")
-                    appendLine(segName(i))
-                }
-            }
-            appendLine("#EXT-X-ENDLIST")
-        }
+        val local = buildLocalPlaylist(headerLines, segments, keyFiles, segName)
         val localPlaylist = dir / "local.m3u8"
         fs.write(localPlaylist) { writeUtf8(local) }
 

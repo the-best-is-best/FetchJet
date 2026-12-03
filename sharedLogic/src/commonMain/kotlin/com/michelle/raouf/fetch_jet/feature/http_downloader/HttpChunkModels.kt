@@ -1,6 +1,6 @@
 package com.michelle.raouf.fetch_jet.feature.http_downloader
 
-internal class ServerBusyException(message: String) : Exception(message)
+internal class ServerBusyException(message: String, val retryAfterMs: Long? = null) : Exception(message)
 
 internal data class ResolvedHttpMetadata(
     val finalUrl: String,

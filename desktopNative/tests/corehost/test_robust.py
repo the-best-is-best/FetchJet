@@ -31,6 +31,17 @@ def run():
         path = os.path.join(task["destinationPath"], task["fileName"])
         core.check("9 MB sha256 matches", os.path.isfile(path) and sha256_of_file(path) == server_sha256("9MB.bin"))
 
+        print("a 206 declares the wrong range")
+        add(core, SERVER + "/file/9MB.bin?key=rb-wrong-range&wrongrange=first-piece", "rb-wrong-range.bin")
+        task = core.wait_task("COMPLETED", timeout=60, url_part="key=rb-wrong-range")
+        path = os.path.join(task["destinationPath"], task["fileName"])
+        stats = server_stats("rb-wrong-range")
+        ranges = [value for value in stats["ranges"] if value != "bytes=0-0"]
+        core.check("wrong range was sent and the original range was retried",
+                   stats.get("wrongRanges") == 1 and len(ranges) > len(set(ranges)), stats)
+        core.check("file correct after the malformed response",
+                   os.path.isfile(path) and sha256_of_file(path) == server_sha256("9MB.bin"))
+
         print("the file changes on the server while it downloads")
         add(core, SERVER + "/file/12MB.bin?key=rb-flip&flipat=4&throttle=900", "rb-flip.bin")
         task = core.wait_task(["ERROR", "COMPLETED"], timeout=60, url_part="key=rb-flip")

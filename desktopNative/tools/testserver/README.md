@@ -62,6 +62,8 @@ Query options of `/file/...` (combine freely):
 | `v=2` | another version: different `ETag` and `Last-Modified` |
 | `flipat=N` | from the Nth request of this key on, the file is version 2 (it changed while downloading) |
 | `wrongpart=N` | the Nth request of this key sends the bytes of the wrong offset (a corrupt part) |
+| `wrongrange=N` | the Nth request of this key declares a shifted `Content-Range` start while sending the original bytes |
+| `wrongrange=first-piece` | shift the header on the first ranged GET longer than one byte, skipping the range probe |
 | `slowreq=N:KB` | only the Nth request of this key is limited to KB/s (a slow last connection) |
 | `robot=1` | answer 200 with an HTML "are you a robot" page instead of the file |
 | `auth=user:pass` | require HTTP Basic login (401 with `WWW-Authenticate` otherwise) |

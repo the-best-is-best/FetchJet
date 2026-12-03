@@ -1,5 +1,8 @@
 package com.michelle.raouf.fetch_jet.feature.http_downloader
 
+import com.michelle.raouf.fetch_jet.core.util.currentEpochMs
+import io.ktor.http.fromHttpToGmtDate
+
 import com.michelle.raouf.fetch_jet.core.filesystem.AppFileSystem
 import com.michelle.raouf.fetch_jet.domain.model.DownloadChunk
 import com.michelle.raouf.fetch_jet.domain.model.DownloadStatus
@@ -187,7 +190,10 @@ internal suspend fun HttpChunkDownloader.downloadParallelChunks(
                         if (stalledMs > STALL_FAIL_MS) throw Exception(
                             "No data for ${stalledMs / 1000}s · ${shortError(e)}"
                         )
-                        layout.serverBusy(piece, shortError(e))
+                        if (e.retryAfterMs != null && e.retryAfterMs > STALL_FAIL_MS - stalledMs) {
+                            throw Exception("${shortError(e)} · Retry-After exceeds the remaining retry window")
+                        }
+                        layout.serverBusy(piece, shortError(e), e.retryAfterMs)
                         delay(ChunkLayout.BUSY_RETRY_MS.milliseconds)
                     } catch (e: Exception) {
                         // 429 / 503 / a dropped connection: the server will not take this
@@ -317,15 +323,41 @@ internal suspend fun HttpChunkDownloader.downloadPiece(
                 throw RangeNotHonouredException("Piece ${piece.index}: server answered 200 to a Range request (no ranges)")
             }
             if (response.status.value == 429 || response.status.value == 503) {
-                throw ServerBusyException("Piece ${piece.index}: HTTP ${response.status.value}")
+                throw ServerBusyException(
+                    "Piece ${piece.index}: HTTP ${response.status.value}",
+                    parseRetryAfterMs(response.headers[HttpHeaders.RetryAfter], currentEpochMs())
+                )
             }
             if (response.status.value != 206) {
                 // 416 / 429 / 5xx: a transient problem, worth the retries.
                 throw Exception("Piece ${piece.index}: HTTP ${response.status.value}")
             }
+            if (!matchesPieceRange(response.headers[HttpHeaders.ContentRange], from, to)) {
+                throw Exception("Piece ${piece.index}: invalid Content-Range for bytes=$from-$to")
+            }
             pumpPiece(response.downloadChannel(), piece, partPath, rateLimiter, layout)
         }
     }
+}
+
+internal fun parseRetryAfterMs(header: String?, nowMs: Long): Long? {
+    val value = header?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    if (value.all { it in '0'..'9' }) {
+        val seconds = value.trimStart('0').ifEmpty { "0" }.toLongOrNull() ?: return Long.MAX_VALUE
+        return seconds.coerceAtMost(Long.MAX_VALUE / 1000) * 1000
+    }
+    val deadline = runCatching { value.fromHttpToGmtDate().timestamp }.getOrNull() ?: return null
+    return (deadline - nowMs).coerceAtLeast(0)
+}
+
+private val pieceContentRange = Regex("""bytes ([0-9]+)-([0-9]+)/(\*|[0-9]+)""", RegexOption.IGNORE_CASE)
+
+internal fun matchesPieceRange(header: String?, start: Long, end: Long): Boolean {
+    val match = header?.trim()?.let(pieceContentRange::matchEntire) ?: return false
+    val (first, last, total) = match.destructured
+    val sentEnd = last.toLongOrNull() ?: return false
+    return first.toLongOrNull() == start && sentEnd in start..end &&
+        (total == "*" || total.toLongOrNull()?.let { it > sentEnd } == true)
 }
 
 /** Copies a connection's bytes into the piece's part file, up to the piece's (possibly shrinking) end. */
@@ -359,7 +391,7 @@ internal suspend fun pumpPiece(
                 piece.speedBytesPerSec = windowBytes * 1000 / elapsed
                 layout.noteSpeed(piece.speedBytesPerSec)
                 windowStart = TimeSource.Monotonic.markNow(); windowBytes = 0
-                if (layout.isStraggler(piece)) throw SlowConnectionException()
+                if (layout.isStraggler(piece, allowEarlyRestart = true)) throw SlowConnectionException()
             }
             rateLimiter.acquire(n)
             if (piece.isCompleted) break

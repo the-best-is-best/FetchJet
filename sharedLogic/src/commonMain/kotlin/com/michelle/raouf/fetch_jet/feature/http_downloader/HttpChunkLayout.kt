@@ -79,12 +79,16 @@ internal class ChunkLayout(
      * A connection at the very end of the download that crawls (a fifth of the best speed or less
      * for a while) is dropped so a fresh one takes its piece: the last bytes must not wait for it.
      */
-    fun isStraggler(piece: Piece): Boolean {
+    fun isStraggler(piece: Piece, allowEarlyRestart: Boolean = false): Boolean {
         if (!tailPhase || piece.restarts >= MAX_RESTARTS) return false
         val peak = peakSpeed
         if (peak < STRAGGLER_MIN_PEAK || piece.remaining < STRAGGLER_MIN_LEFT) return false
-        if (nowMs() - piece.connectedAtMs < STRAGGLER_AFTER_MS) return false
-        return piece.speedBytesPerSec < peak / 5
+        val speed = piece.speedBytesPerSec
+        if (speed >= peak / 5) return false
+        val age = nowMs() - piece.connectedAtMs
+        return age >= STRAGGLER_AFTER_MS ||
+            (allowEarlyRestart && piece.restarts == 0 && age >= 1_000L && speed > 0 &&
+                piece.remaining / speed >= 2)
     }
 
     /** Give the piece of a dropped slow connection back so the next free worker (this one) restarts it at once. */
@@ -142,7 +146,13 @@ internal class ChunkLayout(
     /** Next piece for a free worker: an idle unfinished one, else half of the biggest running one. */
     suspend fun next(): Piece? = mutex.withLock {
         val now = nowMs()
-        if (connectionCap != Int.MAX_VALUE && now - lastBusyMs >= CAP_RAISE_MS) {
+        if (now < busyUntilMs) return@withLock null
+        if (probeAfterCooldown) {
+            probeAfterCooldown = false
+            canProbeAfterCooldown = false
+            connectionCap++
+            lastBusyMs = now
+        } else if (connectionCap != Int.MAX_VALUE && now - lastBusyMs >= CAP_RAISE_MS) {
             if (pieces.count { it.running } >= connectionCap) limits.climb(host, connectionCap)
             connectionCap++; lastBusyMs = now
         }
@@ -167,16 +177,27 @@ internal class ChunkLayout(
         piece.lastError = error; piece.retryAtMs = nowMs() + delayMs
     }
 
-    suspend fun serverBusy(piece: Piece, error: String) = mutex.withLock {
+    suspend fun serverBusy(piece: Piece, error: String, retryAfterMs: Long? = null) = mutex.withLock {
+        val now = nowMs()
         piece.running = false; piece.speedBytesPerSec = 0L
-        piece.lastError = error; piece.retryAtMs = nowMs() + BUSY_RETRY_MS
+        piece.lastError = error
+        piece.retryAtMs = now + maxOf(BUSY_RETRY_MS, retryAfterMs ?: 0)
+        if (retryAfterMs != null) {
+            busyUntilMs = maxOf(busyUntilMs, now + retryAfterMs)
+            if (retryAfterMs > 0 && canProbeAfterCooldown) probeAfterCooldown = true
+        } else if (!probeAfterCooldown) {
+            canProbeAfterCooldown = false
+        }
         connectionCap = pieces.count { it.running }.coerceAtLeast(1)
-        lastBusyMs = nowMs()
+        lastBusyMs = maxOf(now, busyUntilMs)
         limits.learn(host, connectionCap)
     }
 
     private var connectionCap = limits.capFor(host) ?: Int.MAX_VALUE
     private var lastBusyMs = 0L
+    private var busyUntilMs = 0L
+    private var canProbeAfterCooldown = connectionCap == Int.MAX_VALUE
+    private var probeAfterCooldown = false
 
     private fun split(): Piece? {
         val victim = pieces.filter { it.running && it.remaining >= MIN_SPLIT_BYTES * 2 }

@@ -1,6 +1,7 @@
 import functools
 import http.server
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -40,6 +41,14 @@ def make_stream(folder):
         f.write('#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="x",DEFAULT=YES,URI="snd.m3u8"\n'
                 '#EXT-X-STREAM-INF:BANDWIDTH=2500000,RESOLUTION=1280x720,AUDIO="a"\nv720.m3u8\n'
                 '#EXT-X-STREAM-INF:BANDWIDTH=700000,RESOLUTION=640x360,AUDIO="a"\nv360.m3u8\n')
+    for name in ("reset-a.ts", "reset-b.ts"):
+        run("-f", "lavfi", "-i", "testsrc=size=160x90:rate=25:duration=1",
+            "-f", "lavfi", "-i", "sine=duration=1", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-f", "mpegts", name)
+    with open(os.path.join(folder, "reset.m3u8"), "w", newline="\n") as f:
+        f.write("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:1\n"
+                "#EXTINF:1,\nreset-a.ts\n#EXT-X-DISCONTINUITY\n"
+                "#EXTINF:1,\nreset-b.ts\n#EXT-X-ENDLIST\n")
 
 
 def serve(folder, seen, token="tk-77"):
@@ -146,6 +155,19 @@ def run():
         done = os.path.join(task["destinationPath"], task["fileName"])
         info = subprocess.run([FFMPEG, "-hide_banner", "-i", done], capture_output=True, text=True).stderr
         core.check("the file is 640x360 with sound", "640x360" in info and "Audio: aac" in info, (done, info[-400:]))
+        reset_url = base + "/reset.m3u8"
+        answer = request(core, "POST", "/add", paired,
+                         dict(body, url=reset_url, variant=reset_url, direct=True, fileName="reset.mp4"), timeout=60)
+        core.check("the discontinuous playlist is accepted", answer.status == 200, (answer.status, answer.body))
+        reset = core.wait_task(["COMPLETED", "ERROR"], timeout=90, file_name="reset.mp4")
+        core.check("the discontinuous playlist downloads", reset["status"] == "COMPLETED", reset)
+        reset_file = os.path.join(reset["destinationPath"], reset["fileName"])
+        decoded = subprocess.run([FFMPEG, "-hide_banner", "-i", reset_file, "-f", "null", "-"],
+                                 capture_output=True, text=True)
+        duration = re.search(r"Duration: 00:00:(\d+\.\d+)", decoded.stderr)
+        core.check("both timeline periods and sound decode",
+                   decoded.returncode == 0 and duration and 1.8 <= float(duration.group(1)) <= 2.4
+                   and "Audio: aac" in decoded.stderr, decoded.stderr[-1000:])
     except CheckFailed as failure:
         core.check(str(failure), False)
         print(core.log_text()[-2000:])

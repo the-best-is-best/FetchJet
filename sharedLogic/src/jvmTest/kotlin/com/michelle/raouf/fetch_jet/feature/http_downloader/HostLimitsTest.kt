@@ -4,14 +4,41 @@ import com.michelle.raouf.fetch_jet.domain.model.DownloadChunk
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class HostLimitsTest {
     private val megabyte = 1024L * 1024
 
     private fun chunks(count: Int): List<DownloadChunk> = (0 until count).map {
         DownloadChunk(it, it * megabyte, (it + 1) * megabyte - 1, 0L)
+    }
+
+    @Test
+    fun httpCanReplaceOneSlowTailConnectionEarly(): Unit = runBlocking {
+        var now = 0L
+        val layout = ChunkLayout(chunks(1), clockMs = { now })
+        val piece = assertNotNull(layout.next())
+        layout.noteSpeed(megabyte)
+        piece.speedBytesPerSec = 100 * 1024L
+        now = 1_000L
+        assertFalse(layout.isStraggler(piece, allowEarlyRestart = true))
+        assertNull(layout.next())
+        assertFalse(layout.isStraggler(piece))
+        assertTrue(layout.isStraggler(piece, allowEarlyRestart = true))
+
+        piece.downloaded = megabyte - 256 * 1024
+        piece.speedBytesPerSec = 150 * 1024L
+        assertFalse(layout.isStraggler(piece, allowEarlyRestart = true))
+        piece.speedBytesPerSec = 100 * 1024L
+        layout.restart(piece)
+        assertNotNull(layout.next())
+        assertNull(layout.next())
+        now = 2_000L
+        piece.speedBytesPerSec = 100 * 1024L
+        assertFalse(layout.isStraggler(piece, allowEarlyRestart = true))
     }
 
     @Test
@@ -178,6 +205,51 @@ class HostLimitsTest {
         assertEquals(3, limits.capFor("h"))
         layout.serverBusy(again, "HTTP 429")
         assertEquals(3, limits.capFor("h"))
+    }
+
+    @Test
+    fun retryAfterDelaysNewPiecesAndKeepsActivePieces(): Unit = runBlocking {
+        var now = 0L
+        val limits = HostLimits { now }
+        limits.learn("h", 2)
+        val layout = ChunkLayout(chunks(4), "h", limits, { now })
+        val active = assertNotNull(layout.next())
+        val refused = assertNotNull(layout.next())
+        layout.serverBusy(refused, "HTTP 503", retryAfterMs = 12_000L)
+        assertEquals(1, layout.snapshot().count { it.isActive })
+        layout.release(active)
+        now = 11_999L
+        assertNull(layout.next())
+        now = 12_000L
+        assertNotNull(layout.next())
+        assertNull(layout.next())
+    }
+
+    @Test
+    fun firstRetryAfterAllowsOneProbeOnAnUnknownHost(): Unit = runBlocking {
+        var now = 0L
+        val limits = HostLimits { now }
+        val layout = ChunkLayout(chunks(4), "h", limits, { now })
+        assertNotNull(layout.next())
+        val refused = assertNotNull(layout.next())
+        layout.serverBusy(refused, "HTTP 429", retryAfterMs = 2_000L)
+        now = 1_999L
+        assertNull(layout.next())
+        now = 2_000L
+        val probe = assertNotNull(layout.next())
+        assertNull(layout.next())
+        layout.serverBusy(probe, "HTTP 429", retryAfterMs = 2_000L)
+        now = 4_000L
+        assertNull(layout.next())
+        assertEquals(1, limits.capFor("h"))
+    }
+
+    @Test
+    fun parsesRetryAfterSecondsAndHttpDates() {
+        assertEquals(12_000L, parseRetryAfterMs("12", 0L))
+        assertEquals(3_000L, parseRetryAfterMs("Thu, 01 Jan 1970 00:00:05 GMT", 2_000L))
+        assertEquals(0L, parseRetryAfterMs("Thu, 01 Jan 1970 00:00:05 GMT", 6_000L))
+        assertNull(parseRetryAfterMs("invalid", 0L))
     }
 
     @Test

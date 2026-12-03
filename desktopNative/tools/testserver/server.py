@@ -121,6 +121,14 @@ class State:
         with self.lock:
             self.entry(key)["liveBytes"] += count
 
+    def mark_first_wrong_range(self, key):
+        with self.lock:
+            entry = self.entry(key)
+            if entry.get("wrongRanges"):
+                return False
+            entry["wrongRanges"] = 1
+            return True
+
     def finish(self, key, status, sent):
         with self.lock:
             e = self.entry(key)
@@ -435,7 +443,12 @@ class Handler(BaseHTTPRequestHandler):
             headers.append(("Accept-Ranges", "bytes"))
         length = end - start + 1
         if partial:
-            headers.append(("Content-Range", "bytes %d-%d/%d" % (start, end, size)))
+            wrong_range = self.q("wrongrange")
+            shifted = self.number == self.qi("wrongrange")
+            if wrong_range == "first-piece" and self.command == "GET" and length > 1:
+                shifted = self.state.mark_first_wrong_range(self.key)
+            reported_start = start + 1 if shifted else start
+            headers.append(("Content-Range", "bytes %d-%d/%d" % (reported_start, end, size)))
         chunked = bool(self.q("chunked"))
         no_length = bool(self.q("nolength"))
         if chunked:
@@ -605,6 +618,13 @@ def selftest():
     check("content is offset lines", body[:16] == b"000000000000000\n" and body[16:32] == b"000000000000010\n")
     r, part, _ = request("GET", "/file/1MB.bin", {"Range": "bytes=1000-1999"})
     check("range 206 with Content-Range", r.status == 206 and part == body[1000:2000] and r.getheader("Content-Range") == "bytes 1000-1999/1048576")
+    wrong_range = "/file/1MB.bin?key=wrongrange-selftest&wrongrange=1"
+    r, part, _ = request("GET", wrong_range, {"Range": "bytes=1000-1999"})
+    check("wrongrange changes only the declared start",
+          r.status == 206 and part == body[1000:2000] and r.getheader("Content-Range") == "bytes 1001-1999/1048576")
+    r, part, _ = request("GET", wrong_range, {"Range": "bytes=1000-1999"})
+    check("wrongrange clears on the next request",
+          r.status == 206 and part == body[1000:2000] and r.getheader("Content-Range") == "bytes 1000-1999/1048576")
     r, part, _ = request("GET", "/file/1MB.bin", {"Range": "bytes=-100"})
     check("suffix range", r.status == 206 and part == body[-100:])
     r, part, _ = request("GET", "/file/1MB.bin", {"Range": "bytes=1048000-"})
