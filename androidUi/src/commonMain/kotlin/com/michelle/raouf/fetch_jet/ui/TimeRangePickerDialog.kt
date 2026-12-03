@@ -56,7 +56,8 @@ fun TimeRangePickerDialog(
     onTimeSelected: (String) -> Unit,
     onDismissRequest: () -> Unit,
     capAtMax: Boolean = false,
-    requireAfterMin: Boolean = false
+    requireAfterMin: Boolean = false,
+    endTime: String? = null
 ) {
     val initialParts = initialHhMm.split(":")
     val parsedHours = initialParts.getOrNull(0)?.toIntOrNull() ?: 0
@@ -92,6 +93,7 @@ fun TimeRangePickerDialog(
     val isValid = !isExceedingMax && !isBelowMin
 
     val validationErrorMessage = when {
+        isExceedingMax && endTime != null -> LocalizationManager.Strings.clipStartAfterEnd(formatted, endTime)
         isExceedingMax -> LocalizationManager.Strings.pickerExceedsVideo(
             formatSecondsToHhMm(
                 maxDurationSeconds
@@ -331,7 +333,7 @@ fun TimeRangePickerDialog(
                         shape = RoundedCornerShape(16.dp)
                     )
                     }
-                    if (maxDurationSeconds > 0) {
+                    if (maxDurationSeconds > 0 && endTime == null) {
                         val maxH = (maxDurationSeconds / 3600).toInt()
                         val maxM = ((maxDurationSeconds % 3600) / 60).toInt()
                         val maxS = (maxDurationSeconds % 60).toInt()

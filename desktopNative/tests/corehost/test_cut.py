@@ -167,6 +167,7 @@ def run():
         core.action("ClipPickerType", field=2, text="09")
         core.pump(0.2)
         core.check("start after the end is refused", not picker().get("valid"), str(picker()))
+        core.check("the message names the end time", "00:00:08" in picker().get("error", "") and not picker().get("endChip"), str(picker()))
         core.action("ClipPickerType", field=2, text="02")
         core.action("ClipPickerApply")
         sent = trim_effects()

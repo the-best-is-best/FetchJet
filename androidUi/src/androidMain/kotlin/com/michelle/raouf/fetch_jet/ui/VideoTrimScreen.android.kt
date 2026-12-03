@@ -334,6 +334,7 @@ internal actual fun VideoTrimScreen(ui: VideoCutUi, path: String, onEvent: (Dash
             minTimeSeconds = if (ending) TrimEntry.minEndSeconds(start, minLength) else 0L,
             capAtMax = true,
             requireAfterMin = ending,
+            endTime = if (ending) null else com.michelle.raouf.fetch_jet.feature.media_extractor.ClipTime.formatMs(end),
             onTimeSelected = {
                 val ms = TrimEntry.pickedMs(ending, parseHhMmToSeconds(it), if (ending) end else start, duration)
                 setHandle(handle, if (ending) ms.coerceIn((start + minLength).coerceAtMost(duration), duration) else ms.coerceIn(0L, (end - minLength).coerceAtLeast(0L)))

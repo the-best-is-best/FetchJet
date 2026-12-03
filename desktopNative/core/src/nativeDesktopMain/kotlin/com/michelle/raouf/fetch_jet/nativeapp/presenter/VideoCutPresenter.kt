@@ -122,6 +122,7 @@ internal fun Presenter.videoCutTrimTime(end: Boolean, startMs: Int, endMs: Int, 
         trim = true,
         currentMs = if (end) endMs.toLong() else startMs.toLong(),
         durationMs = durationMs.toLong(),
+        endMs = endMs.toLong(),
     ).withTotal(initial)
 }
 

@@ -71,6 +71,7 @@ internal data class ClipPicker(
     val trim: Boolean = false,
     val currentMs: Long = 0L,
     val durationMs: Long = 0L,
+    val endMs: Long = 0L,
 ) {
     val total: Long get() = hours * 3600L + minutes * 60L + seconds
 
@@ -377,7 +378,8 @@ private fun buildClipPicker(p: ClipPicker): ClipPickerDto {
         if (p.minutes > 0) add("${p.minutes}m")
         if (p.seconds > 0) add("${p.seconds}s")
     }.joinToString(" ").ifEmpty { strings.pickerStartZero }
-    val endChip = if (p.maxSeconds > 0) {
+    val trimStart = p.trim && p.which == 1
+    val endChip = if (p.maxSeconds > 0 && !trimStart) {
         val maxH = (p.maxSeconds / 3600).toInt()
         val maxM = ((p.maxSeconds % 3600) / 60).toInt()
         val maxS = (p.maxSeconds % 60).toInt()
@@ -398,6 +400,7 @@ private fun buildClipPicker(p: ClipPicker): ClipPickerDto {
         secondsDownEnabled = total > 0,
         summary = strings.pickerSelectedTime(p.formatted, summary),
         error = when {
+            exceeds && trimStart -> strings.clipStartAfterEnd(p.formatted, ClipTime.formatMs(p.endMs))
             exceeds -> strings.pickerExceedsVideo(formatSecondsToHhMm(p.maxSeconds))
             below -> strings.pickerMustBeAfterStart(formatSecondsToHhMm(p.minSeconds))
             else -> ""
