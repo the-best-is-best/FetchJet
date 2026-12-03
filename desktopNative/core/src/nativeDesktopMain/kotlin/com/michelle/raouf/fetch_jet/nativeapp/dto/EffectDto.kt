@@ -14,6 +14,7 @@ enum class EffectKind {
     CLOSE_PLAYER,
     OPEN_PDF,
     CLOSE_PDF,
+    PLAYER_TRIM_TIME,
 }
 
 @Serializable

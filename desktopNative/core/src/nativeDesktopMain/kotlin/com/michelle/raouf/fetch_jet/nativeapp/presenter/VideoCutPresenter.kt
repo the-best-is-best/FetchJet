@@ -2,8 +2,10 @@ package com.michelle.raouf.fetch_jet.nativeapp.presenter
 
 import com.michelle.raouf.fetch_jet.feature.media_extractor.ClipTime
 import com.michelle.raouf.fetch_jet.feature.video_cut.CutClip
+import com.michelle.raouf.fetch_jet.feature.video_cut.TrimEntry
 import com.michelle.raouf.fetch_jet.feature.video_cut.VideoCut
 import com.michelle.raouf.fetch_jet.feature.video_cut.VideoCutMode
+import com.michelle.raouf.fetch_jet.nativeapp.dto.EffectKind
 import com.michelle.raouf.fetch_jet.nativeapp.dto.VideoClipDto
 import com.michelle.raouf.fetch_jet.nativeapp.dto.VideoCutDto
 import com.michelle.raouf.fetch_jet.presentation.dashboard.DashboardUiEvent
@@ -101,6 +103,32 @@ internal fun Presenter.videoCutPicked(which: Int, seconds: Long) {
         val end = if (page.durationMs > 0L && ms >= page.durationMs / 1000L * 1000L) page.durationMs else ms
         vm.onEvent(DashboardUiEvent.OnVideoCutRangeChanged(page.startMs, end))
     }
+}
+
+internal fun Presenter.videoCutTrimTime(end: Boolean, startMs: Int, endMs: Int, durationMs: Int) {
+    if (vm.uiState.value.videoCut == null || durationMs <= 0) return
+    val minLength = VideoCut.MIN_LENGTH_MS
+    val initial = TrimEntry.initialSeconds(end, startMs.toLong(), endMs.toLong(), durationMs.toLong(), minLength)
+    clipPicker.value = ClipPicker(
+        which = if (end) 2 else 1,
+        maxSeconds = if (end) durationMs / 1000L else TrimEntry.maxStartSeconds(endMs.toLong(), minLength),
+        minSeconds = if (end) TrimEntry.minEndSeconds(startMs.toLong(), minLength) else 0L,
+        hoursRev = clipPicker.value.hoursRev + 1,
+        minutesRev = clipPicker.value.minutesRev + 1,
+        secondsRev = clipPicker.value.secondsRev + 1,
+        forCut = true,
+        capped = true,
+        floored = end,
+        trim = true,
+        currentMs = if (end) endMs.toLong() else startMs.toLong(),
+        durationMs = durationMs.toLong(),
+    ).withTotal(initial)
+}
+
+internal fun Presenter.trimTimePicked(picker: ClipPicker) {
+    val end = picker.which == 2
+    val ms = TrimEntry.pickedMs(end, picker.total, picker.currentMs, picker.durationMs)
+    effect(EffectKind.PLAYER_TRIM_TIME, text = if (end) "end" else "start", number = ms.toInt())
 }
 
 internal fun Presenter.videoCutApply(startMs: Int, endMs: Int) {

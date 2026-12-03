@@ -9,6 +9,7 @@ import { RowMenuPopup } from "../widgets/Menu.slint";
 import { RowMenuItemDto, Core } from "../generated/dto.slint";
 import { Act } from "../generated/actions.slint";
 import { CheckLine } from "../widgets/CheckBox.slint";
+import { EmojiIcon } from "../widgets/Icons.slint";
 
 export struct PlayerRow { title: string, video: bool, active: bool }
 
@@ -88,6 +89,7 @@ export global PlayerUi {
     callback trim-overview(float);
     callback trim-seek(float);
     callback trim-select(int);
+    callback trim-edit(int);
     callback trim-nudge(int, int);
     callback trim-step(int, int);
     callback trim-play-range();
@@ -743,35 +745,57 @@ component TrimTime inherits Rectangle {
     in property <string> caption;
     in property <string> value;
     in property <bool> active;
+    in property <bool> editable;
     in property <TextHorizontalAlignment> align;
     callback clicked();
-    Text {
-        overflow: elide;
-        y: 0px;
-        width: parent.width;
-        height: 16px;
-        text: root.caption;
-        color: #FFFFFFA6;
-        font-family: Theme.font;
-        font-size: 11px;
-        horizontal-alignment: root.align;
-        vertical-alignment: center;
-    }
-    Text {
-        overflow: elide;
-        y: 16px;
-        width: parent.width;
-        height: 22px;
-        text: root.value;
-        color: root.active ? Theme.primary : #FFFFFF;
-        font-family: Theme.font;
-        font-size: 15px;
-        font-weight: 700;
-        horizontal-alignment: root.align;
-        vertical-alignment: center;
-    }
-    TouchArea {
-        clicked => { root.clicked(); }
+    private property <bool> at-right: root.align == TextHorizontalAlignment.right;
+    box := Rectangle {
+        x: root.editable && root.at-right ? parent.width - self.width : 0px;
+        y: -4px;
+        width: root.editable ? min(parent.width, 156px) : parent.width;
+        height: 46px;
+        border-radius: 10px;
+        border-width: root.editable ? 1px : 0px;
+        background: !root.editable ? transparent : root.active ? Theme.primary.with-alpha(0.22) : touch.has-hover ? #FFFFFF24 : #FFFFFF14;
+        border-color: root.active ? Theme.primary : transparent;
+        Text {
+            overflow: elide;
+            x: 12px;
+            y: 4px;
+            width: parent.width - 24px;
+            height: 16px;
+            text: root.caption;
+            color: root.active ? Theme.primary : #FFFFFFA6;
+            font-family: Theme.font;
+            font-size: 11px;
+            horizontal-alignment: root.align;
+            vertical-alignment: center;
+        }
+        Text {
+            overflow: elide;
+            x: 12px;
+            y: 20px;
+            width: parent.width - 24px;
+            height: 22px;
+            text: root.value;
+            color: #FFFFFF;
+            font-family: Theme.font;
+            font-size: 15px;
+            font-weight: 700;
+            horizontal-alignment: root.align;
+            vertical-alignment: center;
+        }
+        if root.editable && root.active: EmojiIcon {
+            x: root.at-right ? 10px : parent.width - self.width - 10px;
+            y: 4px;
+            glyph: "✏️";
+            size: 12px;
+        }
+        touch := TouchArea {
+            enabled: root.editable;
+            mouse-cursor: root.editable ? pointer : default;
+            clicked => { root.clicked(); }
+        }
     }
 }
 
@@ -790,8 +814,15 @@ component TrimPanel inherits Rectangle {
             caption: Tr.videoCutFrom;
             value: PlayerUi.trim-start-label;
             active: PlayerUi.trim-active == 0;
+            editable: true;
             align: left;
-            clicked => { PlayerUi.trim-select(0); }
+            clicked => {
+                if PlayerUi.trim-active == 0 {
+                    PlayerUi.trim-edit(0);
+                } else {
+                    PlayerUi.trim-select(0);
+                }
+            }
         }
         TrimTime {
             x: parent.width * 0.33;
@@ -806,8 +837,15 @@ component TrimPanel inherits Rectangle {
             caption: Tr.videoCutTo;
             value: PlayerUi.trim-end-label;
             active: PlayerUi.trim-active == 1;
+            editable: true;
             align: right;
-            clicked => { PlayerUi.trim-select(1); }
+            clicked => {
+                if PlayerUi.trim-active == 1 {
+                    PlayerUi.trim-edit(1);
+                } else {
+                    PlayerUi.trim-select(1);
+                }
+            }
         }
     }
     TrimStrip {
@@ -977,6 +1015,12 @@ export component PlayerPage inherits Rectangle {
             root.held = true;
             root.suppress = true;
             PlayerUi.hold-start(root.down-x > video.width / 2);
+        }
+    }
+    property <bool> picking: Core.clipPicker.open;
+    changed picking => {
+        if !self.picking {
+            keys.focus();
         }
     }
     keys := FocusScope {

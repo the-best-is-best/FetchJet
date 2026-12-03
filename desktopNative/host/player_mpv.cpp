@@ -2046,6 +2046,20 @@ namespace fjhost::player {
             trim_move(handle, (handle == 1 ? g_trim.e : g_trim.s) + delta);
         }
 
+        void trim_edit(int handle) {
+            if (!g_trim.ready || g_duration <= 0)
+                return;
+            if (g_trim.range)
+                trim_stop_range(false);
+            trim_select(handle);
+            long long start = std::llround(trim_time(g_trim.s) * 1000.0);
+            long long end = std::llround(trim_time(g_trim.e) * 1000.0);
+            long long length = std::llround(g_duration * 1000.0);
+            send_action("{\"type\":\"VideoCutTrimTime\",\"end\":" + std::string(handle == 1 ? "true" : "false") +
+                        ",\"startMs\":" + std::to_string(start) + ",\"endMs\":" + std::to_string(end) +
+                        ",\"durationMs\":" + std::to_string(length) + "}");
+        }
+
         void trim_play_range() {
             if (!g_trim.ready || !g_mpv)
                 return;
@@ -2186,6 +2200,7 @@ namespace fjhost::player {
             trim_seek(std::clamp(double(fraction), 0.0, 1.0) * g_duration);
         });
         p.on_trim_select([](int handle) { trim_select(handle); });
+        p.on_trim_edit([](int handle) { trim_edit(handle); });
         p.on_trim_nudge([](int handle, int frames) { trim_nudge(handle, frames); });
         p.on_trim_step([](int handle, int ms) { trim_step(handle, ms); });
         p.on_trim_play_range([] { trim_play_range(); });
@@ -2314,6 +2329,14 @@ namespace fjhost::player {
         load_item(g_index, g_preparing_autoplay);
     }
 
+    void trim_picked(bool end, int ms) {
+        if (!g_open || !g_trim.on || !g_trim.ready || g_duration <= 0)
+            return;
+        trim_refresh_fps();
+        bool whole = end && double(ms) >= g_duration * 1000.0 - 1.0;
+        trim_move(end ? 1 : 0, whole ? g_trim.frames : trim_index(double(ms) / 1000.0));
+    }
+
     void preparing(const std::string &id, int percent) {
         if (g_open && g_preparing == id)
             set_opening(true, std::clamp(percent, 0, 100));
@@ -2378,6 +2401,8 @@ namespace fjhost::player {
             trim_nudge(g_trim.active, long(value));
         } else if (name == "trimstep") {
             trim_step(g_trim.active, int(value));
+        } else if (name == "trimedit") {
+            trim_edit(int(value));
         } else if (name == "trimselect") {
             g_trim.active = int(value) == 1 ? 1 : 0;
             publish_trim();

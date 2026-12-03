@@ -135,6 +135,43 @@ def run():
         core.check("VideoCutApply clip is 1.5 s within one frame", fps > 0 and abs(frames / fps - 1.5) <= 1.0 / fps + 1e-6,
                    "frames=%d" % frames)
 
+        def picker():
+            return core.snapshot("clipPicker") or {}
+
+        def trim_effects():
+            core.pump(0.3)
+            return [e for e in core.take_effects() if e.get("kind") == 11]
+
+        trim_effects()
+        core.action("VideoCutTrimTime", end=True, startMs=2000, endMs=8000, durationMs=10000)
+        core.pump(0.2)
+        core.check("timeline end picker open", picker().get("open") and picker().get("seconds") == "08", str(picker()))
+        core.action("ClipPickerType", field=2, text="02")
+        core.pump(0.2)
+        core.check("end equal to start is refused", not picker().get("valid") and picker().get("error"), str(picker()))
+        core.action("ClipPickerApply")
+        core.check("a refused end is not sent", not trim_effects() and picker().get("open"))
+        core.action("ClipPickerType", field=2, text="06")
+        core.action("ClipPickerApply")
+        sent = trim_effects()
+        core.check("end 6 s goes to the player", len(sent) == 1 and sent[0].get("text") == "end" and sent[0].get("number") == 6000, str(sent))
+
+        core.action("VideoCutTrimTime", end=True, startMs=0, endMs=500, durationMs=10000)
+        core.action("ClipPickerType", field=2, text="00")
+        core.pump(0.2)
+        core.check("end 0 s is refused when the start is 0", not picker().get("valid"), str(picker()))
+        core.action("ClipPickerClose")
+
+        core.action("VideoCutTrimTime", end=False, startMs=2400, endMs=8000, durationMs=10000)
+        core.pump(0.2)
+        core.action("ClipPickerType", field=2, text="09")
+        core.pump(0.2)
+        core.check("start after the end is refused", not picker().get("valid"), str(picker()))
+        core.action("ClipPickerType", field=2, text="02")
+        core.action("ClipPickerApply")
+        sent = trim_effects()
+        core.check("an unchanged start keeps its milliseconds", len(sent) == 1 and sent[0].get("text") == "start" and sent[0].get("number") == 2400, str(sent))
+
         core.action("VideoCutDismiss")
         core.wait_for("the dialog to close", lambda: not cut_page(core).get("open"), 10)
         select(core, video["id"])
@@ -340,6 +377,25 @@ def host_part(core, audio):
         cache = glob.glob(os.path.join(core.home, "**", "tasks_cache.json"), recursive=True)
         listed = cache and os.path.basename(made[0]) in open(cache[0], encoding="utf-8").read()
         core.check("the clip is listed as a download", listed, cache)
+
+    print("player window: a typed time moves the handle")
+    steps = [{"type": "RowMenu", "id": song["id"]}, {"type": "RowMenuPick", "key": audio["key"]}, *wait(2),
+             {"type": "VideoCutChoose", "timeline": True}, *wait(6),
+             {"player": "trimedit", "value": 1}, *wait(2), {"type": "ClipPickerType", "field": 2, "text": "20"},
+             {"type": "ClipPickerApply"}, *wait(3), {"player": "trimselect", "value": 1},
+             {"player": "trimedit", "value": 0}, *wait(2), {"type": "ClipPickerType", "field": 2, "text": "25"},
+             {"type": "ClipPickerApply"}, *wait(1), {"type": "ClipPickerType", "field": 2, "text": "05"},
+             {"type": "ClipPickerApply"}, *wait(3), {"player": "trimselect", "value": 0}, *wait(2), {"player": "trimcancel"}, *wait(2)]
+    typed = [f for f in trim_lines(run_app(core, "cut-typed", steps)) if f["command"] == "trimselect"]
+    core.check("two selections after typing", len(typed) == 2, typed)
+    if len(typed) == 2:
+        core.check("the typed end is 20 s", typed[0]["e"] == "2000", typed[0])
+        core.check("a start after the end is refused, then 5 s is taken", typed[1]["s"] == "500" and typed[1]["e"] == "2000", typed[1])
+
+    print("player window: screenshot of the time picker over the timeline")
+    steps = [{"type": "RowMenu", "id": song["id"]}, {"type": "RowMenuPick", "key": audio["key"]}, *wait(2),
+             {"type": "VideoCutChoose", "timeline": True}, *wait(6), {"player": "trimedit", "value": 1}, *wait(3)]
+    run_app(core, "cut-picker-shot", steps, capture_after=500 * len(steps) + 2500)
 
     print("player window: screenshot of the audio timeline")
     steps = [{"type": "RowMenu", "id": song["id"]}, {"type": "RowMenuPick", "key": audio["key"]}, *wait(2),

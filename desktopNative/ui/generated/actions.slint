@@ -186,6 +186,7 @@ export global Act {
     callback videoCutCancel();
     callback videoCutDismiss();
     callback videoCutDeleteClip(path: string);
+    callback videoCutTrimTime(end: bool, startMs: int, endMs: int, durationMs: int);
     callback videoCutApply(startMs: int, endMs: int);
     callback videoCutDeleteOriginal(on: bool);
     callback mergeChecked();

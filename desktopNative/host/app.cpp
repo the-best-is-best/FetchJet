@@ -124,6 +124,9 @@ namespace fjhost {
                     case fjgen::EffectKind::PlayerPreparing:
                         player::preparing(plain(effect.title), effect.number);
                         break;
+                    case fjgen::EffectKind::PlayerTrimTime:
+                        player::trim_picked(plain(effect.text) == "end", effect.number);
+                        break;
                     case fjgen::EffectKind::ClosePlayer:
                         player::close();
                         break;

@@ -378,7 +378,8 @@
    "PLAYER_PREPARING",
    "CLOSE_PLAYER",
    "OPEN_PDF",
-   "CLOSE_PDF"
+   "CLOSE_PDF",
+   "PLAYER_TRIM_TIME"
   ],
   "SideFilterCode": [
    "ALL",
@@ -4402,6 +4403,24 @@
    [
     "path",
     "String"
+   ]
+  ],
+  "VideoCutTrimTime": [
+   [
+    "end",
+    "Boolean"
+   ],
+   [
+    "startMs",
+    "Int"
+   ],
+   [
+    "endMs",
+    "Int"
+   ],
+   [
+    "durationMs",
+    "Int"
    ]
   ],
   "VideoCutApply": [

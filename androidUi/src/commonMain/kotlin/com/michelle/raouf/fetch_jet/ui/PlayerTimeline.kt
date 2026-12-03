@@ -617,7 +617,7 @@ internal fun TrimTimeBox(
             .padding(horizontal = 10.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(label, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp, maxLines = 1)
+        Text(if (active) "$label  ✎" else label, color = if (active) accent else Color.White.copy(alpha = 0.7f), fontSize = 11.sp, maxLines = 1)
         Text(
             formatTrimTime(ms),
             color = Color.White,

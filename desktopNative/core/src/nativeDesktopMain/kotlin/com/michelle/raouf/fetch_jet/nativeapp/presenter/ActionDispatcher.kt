@@ -191,6 +191,7 @@ internal fun Presenter.dispatch(action: UiAction) {
         UiAction.VideoCutCancel -> vm.onEvent(DashboardUiEvent.OnVideoCutCancelClicked)
         UiAction.VideoCutDismiss -> vm.onEvent(DashboardUiEvent.OnDismissVideoCut)
         is UiAction.VideoCutDeleteClip -> videoCutDeleteClip(action.path)
+        is UiAction.VideoCutTrimTime -> videoCutTrimTime(action.end, action.startMs, action.endMs, action.durationMs)
         is UiAction.VideoCutApply -> videoCutApply(action.startMs, action.endMs)
         is UiAction.VideoCutDeleteOriginal -> vm.onEvent(DashboardUiEvent.OnVideoCutDeleteOriginalChanged(action.on))
         UiAction.MergeChecked -> mergeChecked()

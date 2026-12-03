@@ -216,7 +216,7 @@ private struct VideoCutClipsOnly: View {
     }
 }
 
-private enum VideoCutEnd: String, Identifiable {
+enum VideoCutEnd: String, Identifiable {
     case start, end
     var id: String { rawValue }
 }

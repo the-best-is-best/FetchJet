@@ -67,6 +67,10 @@ internal data class ClipPicker(
     val secondsRev: Int = 0,
     val forCut: Boolean = false,
     val capped: Boolean = false,
+    val floored: Boolean = false,
+    val trim: Boolean = false,
+    val currentMs: Long = 0L,
+    val durationMs: Long = 0L,
 ) {
     val total: Long get() = hours * 3600L + minutes * 60L + seconds
 
@@ -366,7 +370,7 @@ private fun buildClipPicker(p: ClipPicker): ClipPickerDto {
     val strings = LocalizationManager.Strings
     val total = p.total
     val exceeds = p.hasMax && total > p.maxSeconds
-    val below = p.minSeconds > 0L && total <= p.minSeconds
+    val below = (p.floored || p.minSeconds > 0L) && total <= p.minSeconds
     val valid = !exceeds && !below
     val summary = buildList {
         if (p.hours > 0) add("${p.hours}h")
@@ -399,7 +403,7 @@ private fun buildClipPicker(p: ClipPicker): ClipPickerDto {
             else -> ""
         },
         endChip = endChip,
-        minChipHidden = p.maxSeconds > 0L && p.minSeconds > 0L && (p.minSeconds / 60 + 1) * 60 >= p.maxSeconds,
+        minChipHidden = (p.floored && p.minSeconds == 0L) || (p.maxSeconds > 0L && p.minSeconds > 0L && (p.minSeconds / 60 + 1) * 60 >= p.maxSeconds),
         quick5Hidden = p.hasMax && p.maxSeconds <= 300L,
         quick15Hidden = p.hasMax && p.maxSeconds <= 900L,
         quick30Hidden = p.hasMax && p.maxSeconds <= 1800L,
@@ -500,9 +504,10 @@ internal fun Presenter.clipPickerApply() {
     val p = clipPicker.value
     if (p.which == 0) return
     val exceeds = p.hasMax && p.total > p.maxSeconds
-    val below = p.minSeconds > 0L && p.total <= p.minSeconds
+    val below = (p.floored || p.minSeconds > 0L) && p.total <= p.minSeconds
     if (exceeds || below) return
     clipPicker.value = ClipPicker()
+    if (p.trim) return trimTimePicked(p)
     if (p.forCut) return videoCutPicked(p.which, p.total)
     if (p.which == 1) vm.onEvent(DashboardUiEvent.OnClipStartTimeChanged(p.formatted))
     else vm.onEvent(DashboardUiEvent.OnClipEndTimeChanged(p.formatted))

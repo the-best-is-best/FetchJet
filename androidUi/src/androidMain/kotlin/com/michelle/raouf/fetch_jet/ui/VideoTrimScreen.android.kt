@@ -83,6 +83,9 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.michelle.raouf.fetch_jet.feature.video_cut.TrimEntry
+import com.michelle.raouf.fetch_jet.utils.formatSecondsToHhMm
+import com.michelle.raouf.fetch_jet.utils.parseHhMmToSeconds
 
 private object FilmstripCache {
     val frames = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
@@ -234,6 +237,7 @@ internal actual fun VideoTrimScreen(ui: VideoCutUi, path: String, onEvent: (Dash
     }
     var position by remember { mutableLongStateOf(start) }
     var selected by remember { mutableStateOf(TrimHandle.START) }
+    var typing by remember { mutableStateOf<TrimHandle?>(null) }
     var playing by remember { mutableStateOf(false) }
     var rangePlay by remember { mutableStateOf(false) }
     val timeline = rememberTrimTimelineState()
@@ -320,6 +324,25 @@ internal actual fun VideoTrimScreen(ui: VideoCutUi, path: String, onEvent: (Dash
     }
 
     BackHandler { close() }
+
+    typing?.let { handle ->
+        val ending = handle == TrimHandle.END
+        TimeRangePickerDialog(
+            title = "⏱️ ${if (ending) s.setEndTimeTitle else s.setStartTimeTitle}",
+            initialHhMm = formatSecondsToHhMm(TrimEntry.initialSeconds(ending, start, end, duration, minLength)),
+            maxDurationSeconds = if (ending) duration / 1000L else TrimEntry.maxStartSeconds(end, minLength),
+            minTimeSeconds = if (ending) TrimEntry.minEndSeconds(start, minLength) else 0L,
+            capAtMax = true,
+            requireAfterMin = ending,
+            onTimeSelected = {
+                val ms = TrimEntry.pickedMs(ending, parseHhMmToSeconds(it), if (ending) end else start, duration)
+                setHandle(handle, if (ending) ms.coerceIn((start + minLength).coerceAtMost(duration), duration) else ms.coerceIn(0L, (end - minLength).coerceAtLeast(0L)))
+                timeline.reveal(if (ending) end else start)
+                typing = null
+            },
+            onDismissRequest = { typing = null }
+        )
+    }
 
     Dialog(
         onDismissRequest = close,
@@ -458,7 +481,12 @@ internal actual fun VideoTrimScreen(ui: VideoCutUi, path: String, onEvent: (Dash
                         startMs = start,
                         endMs = end,
                         selected = selected,
-                        onSelect = { choose(it) },
+                        onSelect = {
+                            if (it == selected && duration > 0L) {
+                                player.pause()
+                                typing = it
+                            } else choose(it)
+                        },
                         onNudge = { nudge(it) }
                     )
                 }

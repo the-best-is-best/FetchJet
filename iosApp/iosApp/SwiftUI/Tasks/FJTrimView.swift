@@ -189,6 +189,7 @@ enum FJTrimFormat {
 struct FJTrimView: View {
     @EnvironmentObject var store: FJStore
     @StateObject private var model: FJTrimModel
+    @State private var typing: VideoCutEnd?
     let message: String?
     let failed: Bool
     let deleteOriginalTitle: String?
@@ -276,24 +277,49 @@ struct FJTrimView: View {
         }
         .background(Color.black.ignoresSafeArea())
         .preferredColorScheme(.dark)
+        .sheet(item: $typing) { which in
+            VideoCutTimePicker(
+                title: which == .start ? s.videoCutFrom : s.videoCutTo,
+                initialMs: which == .start ? model.startMs : model.endMs,
+                minMs: which == .start ? 0 : model.startMs + model.minGapMs,
+                maxMs: which == .start ? max(model.endMs - model.minGapMs, 0) : model.durationMs
+            ) { ms in
+                which == .start ? model.setStart(ms) : model.setEnd(ms)
+                model.focus(which == .start ? .start : .end)
+            }
+            .environmentObject(store)
+            .presentationDetents([.height(380)])
+        }
     }
 
     private func labels(_ s: AppLocalization) -> some View {
         HStack(spacing: 10) {
-            timeBox(s.videoCutFrom, model.startMs, model.edge == .start) { model.focus(.start) }
+            timeBox(s.videoCutFrom, model.startMs, model.edge == .start) { choose(.start) }
             timeBox(s.videoCutDuration, model.endMs - model.startMs, false, nil)
-            timeBox(s.videoCutTo, model.endMs, model.edge == .end) { model.focus(.end) }
+            timeBox(s.videoCutTo, model.endMs, model.edge == .end) { choose(.end) }
         }
+    }
+
+    private func choose(_ edge: FJTrimEdge) {
+        if model.edge != edge {
+            model.focus(edge)
+            return
+        }
+        model.stopRange()
+        typing = edge == .start ? .start : .end
     }
 
     private func timeBox(_ title: String, _ ms: Int64, _ active: Bool, _ action: (() -> Void)?) -> some View {
         let content = VStack(spacing: 2) {
-            Text(title)
-                .font(.fj(11, .medium))
-                .foregroundStyle(.white.opacity(0.65))
+            HStack(spacing: 4) {
+                Text(title)
+                if active { Image(systemName: "pencil") }
+            }
+            .font(.fj(11, .medium))
+            .foregroundStyle(active ? FJTheme.color.primary : .white.opacity(0.65))
             Text(FJTrimFormat.text(ms))
                 .font(.system(size: 15, weight: .semibold, design: .monospaced))
-                .foregroundStyle(active ? FJTheme.color.primary : .white)
+                .foregroundStyle(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }

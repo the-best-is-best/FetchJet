@@ -747,6 +747,10 @@ sealed interface UiAction {
     data class VideoCutDeleteClip(val path: String = "") : UiAction
 
     @Serializable
+    @SerialName("VideoCutTrimTime")
+    data class VideoCutTrimTime(val end: Boolean = false, val startMs: Int = 0, val endMs: Int = 0, val durationMs: Int = 0) : UiAction
+
+    @Serializable
     @SerialName("VideoCutApply")
     data class VideoCutApply(val startMs: Int = 0, val endMs: Int = 0) : UiAction
 

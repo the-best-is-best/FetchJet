@@ -25,6 +25,23 @@ import okio.Path.Companion.toPath
 
 enum class VideoCutMode { TIME, TIMELINE }
 
+object TrimEntry {
+    fun maxStartSeconds(endMs: Long, minLengthMs: Long): Long = (endMs - minLengthMs).coerceAtLeast(0L) / 1000L
+
+    fun minEndSeconds(startMs: Long, minLengthMs: Long): Long = (startMs + minLengthMs + 999L) / 1000L - 1L
+
+    fun initialSeconds(end: Boolean, startMs: Long, endMs: Long, durationMs: Long, minLengthMs: Long): Long {
+        if (!end) return startMs.coerceAtLeast(0L) / 1000L
+        return maxOf(endMs / 1000L, minEndSeconds(startMs, minLengthMs) + 1L).coerceAtMost(durationMs / 1000L)
+    }
+
+    fun pickedMs(end: Boolean, seconds: Long, currentMs: Long, durationMs: Long): Long = when {
+        end && durationMs > 0L && seconds >= durationMs / 1000L -> durationMs
+        seconds == currentMs / 1000L -> currentMs
+        else -> seconds * 1000L
+    }
+}
+
 data class CutClip(
     val taskId: String,
     val path: String,

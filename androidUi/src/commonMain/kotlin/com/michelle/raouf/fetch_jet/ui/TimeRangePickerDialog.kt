@@ -54,7 +54,9 @@ fun TimeRangePickerDialog(
     maxDurationSeconds: Long = 0L,
     minTimeSeconds: Long = 0L,
     onTimeSelected: (String) -> Unit,
-    onDismissRequest: () -> Unit
+    onDismissRequest: () -> Unit,
+    capAtMax: Boolean = false,
+    requireAfterMin: Boolean = false
 ) {
     val initialParts = initialHhMm.split(":")
     val parsedHours = initialParts.getOrNull(0)?.toIntOrNull() ?: 0
@@ -85,8 +87,8 @@ fun TimeRangePickerDialog(
 
 
 
-    val isExceedingMax = maxDurationSeconds > 0L && currentTotalSeconds > maxDurationSeconds
-    val isBelowMin = minTimeSeconds > 0L && currentTotalSeconds <= minTimeSeconds
+    val isExceedingMax = (capAtMax || maxDurationSeconds > 0L) && currentTotalSeconds > maxDurationSeconds
+    val isBelowMin = (requireAfterMin || minTimeSeconds > 0L) && currentTotalSeconds <= minTimeSeconds
     val isValid = !isExceedingMax && !isBelowMin
 
     val validationErrorMessage = when {
@@ -355,7 +357,7 @@ fun TimeRangePickerDialog(
                             )
                         )
                     }
-                    if (maxDurationSeconds <= 0L || minTimeSeconds <= 0L || (minTimeSeconds / 60 + 1) * 60 < maxDurationSeconds) {
+                    if (!(requireAfterMin && minTimeSeconds <= 0L) && (maxDurationSeconds <= 0L || minTimeSeconds <= 0L || (minTimeSeconds / 60 + 1) * 60 < maxDurationSeconds)) {
                     FilterChip(
                         selected = false,
                         onClick = {

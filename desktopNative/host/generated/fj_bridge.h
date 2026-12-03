@@ -168,6 +168,7 @@ namespace EffectKind {
     inline constexpr int ClosePlayer = 8;
     inline constexpr int OpenPdf = 9;
     inline constexpr int ClosePdf = 10;
+    inline constexpr int PlayerTrimTime = 11;
 }
 
 namespace SideFilterCode {
@@ -2712,6 +2713,7 @@ template <class Send> void bind_actions(const Act &act, Send send) {
     act.on_videoCutCancel([send]() { fj::ActionWriter w("VideoCutCancel"); send(w.finish()); });
     act.on_videoCutDismiss([send]() { fj::ActionWriter w("VideoCutDismiss"); send(w.finish()); });
     act.on_videoCutDeleteClip([send](slint::SharedString path) { fj::ActionWriter w("VideoCutDeleteClip"); w.add("path", path); send(w.finish()); });
+    act.on_videoCutTrimTime([send](bool end, int startMs, int endMs, int durationMs) { fj::ActionWriter w("VideoCutTrimTime"); w.add("end", end); w.add("startMs", startMs); w.add("endMs", endMs); w.add("durationMs", durationMs); send(w.finish()); });
     act.on_videoCutApply([send](int startMs, int endMs) { fj::ActionWriter w("VideoCutApply"); w.add("startMs", startMs); w.add("endMs", endMs); send(w.finish()); });
     act.on_videoCutDeleteOriginal([send](bool on) { fj::ActionWriter w("VideoCutDeleteOriginal"); w.add("on", on); send(w.finish()); });
     act.on_mergeChecked([send]() { fj::ActionWriter w("MergeChecked"); send(w.finish()); });

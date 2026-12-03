@@ -174,7 +174,7 @@ export component AppWindow inherits Window {
     if Core.add.visible: AddDialog { }
     if Core.audioCompress.cut.open: VideoCutDialog { }
     if Core.audioCompress.merge.open: VideoMergeDialog { }
-    if Core.clipPicker.open: ClipPickerDialog { }
+    if Core.clipPicker.open && !PlayerUi.open: ClipPickerDialog { }
     if Core.deviceSheet.open: DeviceSheet { }
     if Core.devicePairing.state != PairingCode.none: PairingDialog { }
     if Core.audioCompress.open: AudioCompressDialog { }
@@ -186,5 +186,6 @@ export component AppWindow inherits Window {
         host-width: root.width;
     }
     if PlayerUi.open: PlayerPage { }
+    if PlayerUi.open && Core.clipPicker.open: ClipPickerDialog { }
     if PdfUi.open: PdfPage { }
 }
