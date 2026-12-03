@@ -4,6 +4,8 @@ Last updated: 2026-11-17 (1.5.0 work on branch `release-v1.5.0`, see Current sta
 manual tests) and `CLAUDE_HANDOFF.md` (the
 handoff is from 2026-10-28 and partly outdated).
 
+For release work, start with [the shared release roadmap](.dev/docs/final-roadmap.md) for version scope, implementation order, and the next step. Use the linked work lists for details and update the shared roadmap when the release decision or handoff changes.
+
 ## Owner rules (follow strictly)
 
 - The owner is Michelle (Egyptian Arabic speaker). **He is a man**: use masculine Egyptian Arabic
