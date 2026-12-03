@@ -359,6 +359,8 @@ object KoreanProvider : AppLocalization {
     override val invalidTimeRange = "잘못된 시간 범위"
     override fun scheduleVideos(n: Int) = "동영상 ${n}개 예약"
     override fun downloadVideos(n: Int) = "동영상 ${n}개 다운로드"
+    override fun downloadFiles(n: Int) = "파일 ${n}개 다운로드"
+    override fun scheduleFiles(n: Int) = "파일 ${n}개 예약"
     override val addScheduleDownload = "다운로드 예약"
     override val addStartDownload = "다운로드 시작"
     override val availableAudioFormats = "사용 가능한 오디오 형식"
@@ -478,6 +480,7 @@ object KoreanProvider : AppLocalization {
     override val linkTagFile = "파일"
     override val linkListMagnet = "마그넷 링크"
     override fun linkListYouTubeVideo(id: String) = "YouTube 동영상 $id"
+    override fun photoPostSummary(files: Int, selected: Int) = "사진 게시물 · 파일 ${files}개 · ${selected}개 선택"
     override fun playlistSummary(videos: Int, selected: Int) =
         "재생목록 · 동영상 ${videos}개 · ${selected}개 선택됨"
 

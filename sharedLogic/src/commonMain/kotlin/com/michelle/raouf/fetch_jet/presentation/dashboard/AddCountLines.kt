@@ -15,7 +15,8 @@ fun linkCountLines(selected: Int, total: Int, before: Int): AddCountLines =
     AddCountLines(LocalizationManager.Strings.selectedOfLinks(selected, total), downloadedBeforeText(before))
 
 fun playlistCountLines(playlist: MediaPlaylist): AddCountLines = AddCountLines(
-    LocalizationManager.Strings.playlistSummary(playlist.entries.size, playlist.entries.count { it.isSelected }),
+    if (playlist.photoPost) LocalizationManager.Strings.photoPostSummary(playlist.entries.size, playlist.entries.count { it.isSelected })
+    else LocalizationManager.Strings.playlistSummary(playlist.entries.size, playlist.entries.count { it.isSelected }),
     downloadedBeforeText(playlist.entries.count { it.downloadedBefore })
 )
 

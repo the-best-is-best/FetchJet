@@ -38,6 +38,9 @@ import com.michelle.raouf.fetch_jet.core.update.UpdateState
 import com.michelle.raouf.fetch_jet.nativeapp.runtime.ChangeNotifier
 import com.michelle.raouf.fetch_jet.presentation.dashboard.DashboardUiEffect
 import com.michelle.raouf.fetch_jet.presentation.dashboard.DashboardViewModel
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -59,6 +62,7 @@ internal data class LocalUi(
     val anchorId: String? = null,
     val focusId: String? = null,
     val focusRev: Int = 0,
+    val revealId: String? = null,
     val collapsedGroups: Set<String> = emptySet(),
     val systemDark: Boolean = false,
     val missingFileTaskId: String? = null,
@@ -183,8 +187,13 @@ internal class Presenter(notifier: ChangeNotifier, val headless: Boolean) {
             }
         }
         scope.launch {
-            vm.uiState.map { it.scrollToTopSignal }.distinctUntilChanged().collect { signal ->
-                if (signal > 0) effect(EffectKind.SCROLL_TO_ROW)
+            vm.uiState.map { it.scrollToTopSignal to it.revealTaskId }.distinctUntilChanged().collectLatest { (signal, id) ->
+                if (signal == 0 || id.isEmpty()) return@collectLatest
+                withTimeoutOrNull(5000) { vm.uiState.first { state -> state.filteredTasks.any { it.id == id } } }
+                    ?: return@collectLatest
+                local.update { it.copy(revealId = id, focusRev = it.focusRev + 1) }
+                delay(REVEAL_MS)
+                local.update { it.copy(revealId = null) }
             }
         }
         startShell()
@@ -228,5 +237,6 @@ internal class Presenter(notifier: ChangeNotifier, val headless: Boolean) {
     companion object {
         const val TOAST_MS = 4000L
         const val TOAST_GAP_MS = 200L
+        const val REVEAL_MS = 500L
     }
 }

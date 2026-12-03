@@ -376,6 +376,8 @@ object ArabicProvider : AppLocalization {
 
     override fun downloadVideos(n: Int) =
         if (n == 0) "تنزيل الفيديوهات" else "تنزيل " + arVideosGen(n)
+    override fun downloadFiles(n: Int) = "تنزيل $n من الملفات"
+    override fun scheduleFiles(n: Int) = "جدولة $n من الملفات"
 
     override val addScheduleDownload = "جدولة التنزيل"
     override val addStartDownload = "بدء التنزيل"
@@ -503,6 +505,7 @@ object ArabicProvider : AppLocalization {
     override val linkTagFile = "ملف"
     override val linkListMagnet = "رابط magnet"
     override fun linkListYouTubeVideo(id: String) = "فيديو YouTube $id"
+    override fun photoPostSummary(files: Int, selected: Int) = "بوست صور · $files ملفات · المحدد $selected"
     override fun playlistSummary(videos: Int, selected: Int) =
         "قائمة تشغيل · " + arCount(
             videos,

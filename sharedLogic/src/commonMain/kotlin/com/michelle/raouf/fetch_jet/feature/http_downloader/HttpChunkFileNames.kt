@@ -38,6 +38,13 @@ internal fun percentDecode(s: String): String {
     return bytes.toByteArray().decodeToString()
 }
 
+internal fun urlFileName(url: String): String {
+    val raw = url.substringBefore('?').substringBefore('#').substringAfterLast('/').trim()
+    val decoded = percentDecode(raw)
+    if ('�' in decoded) return raw
+    return decoded.substringAfterLast('/').substringAfterLast('\\').trim()
+}
+
 internal fun HttpChunkDownloader.extractFileName(
     url: String,
     contentDisposition: String?,
@@ -45,7 +52,7 @@ internal fun HttpChunkDownloader.extractFileName(
 ): String {
     contentDispositionFileName(contentDisposition)?.let { return it }
 
-    val urlPathLast = url.substringBefore("?").substringAfterLast("/").trim()
+    val urlPathLast = urlFileName(url)
     val hasValidExtension =
         urlPathLast.contains(".") && urlPathLast.substringAfterLast(".").length in 2..5
 

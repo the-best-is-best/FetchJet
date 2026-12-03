@@ -367,6 +367,8 @@ object PersianProvider : AppLocalization {
     override val invalidTimeRange = "بازه زمانی نامعتبر"
     override fun scheduleVideos(n: Int) = "زمان‌بندی $n ویدیو"
     override fun downloadVideos(n: Int) = "دانلود $n ویدیو"
+    override fun downloadFiles(n: Int) = "دانلود $n فایل"
+    override fun scheduleFiles(n: Int) = "زمان‌بندی $n فایل"
     override val addScheduleDownload = "زمان‌بندی دانلود"
     override val addStartDownload = "شروع دانلود"
     override val availableAudioFormats = "فرمت‌های صوتی موجود"
@@ -493,6 +495,7 @@ object PersianProvider : AppLocalization {
     override val linkTagFile = "فایل"
     override val linkListMagnet = "لینک magnet"
     override fun linkListYouTubeVideo(id: String) = "ویدیوی YouTube $id"
+    override fun photoPostSummary(files: Int, selected: Int) = "پست عکس · $files فایل · $selected انتخاب‌شده"
     override fun playlistSummary(videos: Int, selected: Int) =
         "لیست پخش · $videos ویدیو · $selected انتخاب‌شده"
 

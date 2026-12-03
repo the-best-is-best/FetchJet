@@ -56,6 +56,10 @@ fun ytDlpRuntimeArgs(): List<String> = buildList {
     add("node")
     add("--cache-dir")
     add(getYtDlpCacheDir())
+    ensureTikTokPhotoPluginDir(DesktopOs.join(DesktopPaths.settings(), "yt-dlp-plugins"))?.let {
+        add("--plugin-dirs")
+        add(it)
+    }
     addAll(NetworkSettings.ytDlpArgs())
 }
 

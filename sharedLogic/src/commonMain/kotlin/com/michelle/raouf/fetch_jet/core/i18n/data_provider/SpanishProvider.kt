@@ -378,6 +378,8 @@ object SpanishProvider : AppLocalization {
     override val invalidTimeRange = "Intervalo de tiempo no válido"
     override fun scheduleVideos(n: Int) = if (n == 1) "Programar 1 vídeo" else "Programar $n vídeos"
     override fun downloadVideos(n: Int) = if (n == 1) "Descargar 1 vídeo" else "Descargar $n vídeos"
+    override fun downloadFiles(n: Int) = if (n == 1) "Descargar 1 archivo" else "Descargar $n archivos"
+    override fun scheduleFiles(n: Int) = if (n == 1) "Programar 1 archivo" else "Programar $n archivos"
     override val addScheduleDownload = "Programar descarga"
     override val addStartDownload = "Iniciar descarga"
     override val availableAudioFormats = "Formatos de audio disponibles"
@@ -506,6 +508,7 @@ object SpanishProvider : AppLocalization {
     override val linkTagFile = "ARCHIVO"
     override val linkListMagnet = "Enlace magnet"
     override fun linkListYouTubeVideo(id: String) = "Vídeo de YouTube $id"
+    override fun photoPostSummary(files: Int, selected: Int) = "Publicación de fotos · $files archivos · $selected seleccionados"
     override fun playlistSummary(videos: Int, selected: Int) =
         "Lista de reproducción · " + (if (videos == 1) "1 vídeo" else "$videos vídeos") +
                 " · " + (if (selected == 1) "1 seleccionado" else "$selected seleccionados")

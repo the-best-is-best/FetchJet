@@ -12,7 +12,6 @@ import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import com.deniscerri.ytdl.core.RuntimeManager.getInstance
 import com.deniscerri.ytdl.core.models.ExecuteException
-import org.apache.commons.io.FileUtils
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
@@ -54,11 +53,11 @@ internal object YTDLUpdater {
         val binary = File(ytdlpDir, dlpBinaryName)
 
         try {
-            if (ytdlpDir.exists()) FileUtils.deleteDirectory(ytdlpDir)
+            if (ytdlpDir.exists() && !ytdlpDir.deleteTree()) throw java.io.IOException("Unable to delete " + ytdlpDir)
             ytdlpDir.mkdirs()
-            FileUtils.copyFile(file, binary)
+            file.copyTo(binary, overwrite = true)
         } catch (e: Exception) {
-            FileUtils.deleteQuietly(ytdlpDir)
+            ytdlpDir.deleteTree()
             getInstance().initYTDLP(appContext, ytdlpDir)
             throw ExecuteException(e)
         } finally {
@@ -106,7 +105,14 @@ internal object YTDLUpdater {
     private fun download(appContext: Context, url: String): File {
         val file = File.createTempFile(dlpBinaryName, null, appContext.cacheDir)
         val downloadUrl = URL(url)
-        FileUtils.copyURLToFile(downloadUrl, file, 10000, 15000)
+        val connection = com.michelle.raouf.fetch_jet.core.network.openAppConnection(downloadUrl)
+        try {
+            connection.connectTimeout = 10000
+            connection.readTimeout = 15000
+            connection.inputStream.use { input -> file.outputStream().use { input.copyTo(it) } }
+        } finally {
+            connection.disconnect()
+        }
         return file
     }
 

@@ -368,6 +368,8 @@ object JapaneseProvider : AppLocalization {
     override val invalidTimeRange = "時間の範囲が無効です"
     override fun scheduleVideos(n: Int) = "${n} 本の動画を予約"
     override fun downloadVideos(n: Int) = "${n} 本の動画をダウンロード"
+    override fun downloadFiles(n: Int) = "${n} 個のファイルをダウンロード"
+    override fun scheduleFiles(n: Int) = "${n} 個のファイルを予約"
     override val addScheduleDownload = "ダウンロードを予約"
     override val addStartDownload = "ダウンロード開始"
     override val availableAudioFormats = "利用可能な音声形式"
@@ -493,6 +495,7 @@ object JapaneseProvider : AppLocalization {
     override val linkTagFile = "ファイル"
     override val linkListMagnet = "マグネットリンク"
     override fun linkListYouTubeVideo(id: String) = "YouTube 動画 ${id}"
+    override fun photoPostSummary(files: Int, selected: Int) = "写真の投稿 · ${files} 個のファイル · ${selected} 個選択"
     override fun playlistSummary(videos: Int, selected: Int) =
         "プレイリスト · 動画 ${videos} 本 · ${selected} 本選択"
 

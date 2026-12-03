@@ -122,6 +122,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
 
                 <data android:mimeType="text/plain" />
+                <data android:mimeType="application/x-bittorrent" />
             </intent-filter>
             <!-- "Open with FetchJet" for http(s) links to files (videos, music, archives, apps...).
                  Typed by MIME so web pages (text/html) never list FetchJet as a browser. -->

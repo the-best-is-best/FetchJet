@@ -367,6 +367,8 @@ object TurkishProvider : AppLocalization {
     override val invalidTimeRange = "Geçersiz zaman aralığı"
     override fun scheduleVideos(n: Int) = "$n videoyu zamanla"
     override fun downloadVideos(n: Int) = "$n videoyu indir"
+    override fun downloadFiles(n: Int) = "$n dosyayı indir"
+    override fun scheduleFiles(n: Int) = "$n dosyayı zamanla"
     override val addScheduleDownload = "İndirmeyi zamanla"
     override val addStartDownload = "İndirmeyi başlat"
     override val availableAudioFormats = "Kullanılabilir ses biçimleri"
@@ -491,6 +493,7 @@ object TurkishProvider : AppLocalization {
     override val linkTagFile = "DOSYA"
     override val linkListMagnet = "Magnet bağlantısı"
     override fun linkListYouTubeVideo(id: String) = "YouTube videosu $id"
+    override fun photoPostSummary(files: Int, selected: Int) = "Fotoğraf gönderisi · $files dosya · $selected seçildi"
     override fun playlistSummary(videos: Int, selected: Int) =
         "Oynatma listesi · $videos video · $selected seçili"
 

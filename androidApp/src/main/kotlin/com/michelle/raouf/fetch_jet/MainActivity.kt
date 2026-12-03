@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
 import androidx.core.view.WindowCompat
 import com.michelle.raouf.fetch_jet.core.filesystem.PathResolver
 import com.michelle.raouf.fetch_jet.core.i18n.start.start
@@ -197,7 +198,16 @@ class MainActivity : ComponentActivity() {
     private fun handleIncomingIntent(intent: Intent?) {
         if (intent?.action == Intent.ACTION_SEND) {
             val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+            val shared = if (intent.type.equals("application/x-bittorrent", true))
+                IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java) else null
             intent.action = null
+            if (shared != null && shared.scheme.equals("content", true)) {
+                val path = com.michelle.raouf.fetch_jet.core.filesystem.TorrentFilePicker.copyTorrentToCache(applicationContext, shared) ?: return
+                com.michelle.raouf.fetch_jet.core.network.ExternalDownloadBridge.dispatch(
+                    com.michelle.raouf.fetch_jet.core.network.ExternalDownloadRequest(url = path, direct = false)
+                )
+                return
+            }
             val link = Regex("""(?i)\b(?:https?://|ftp(?:e?s)?://|magnet:\?)\S+""").find(text)?.value?.trimEnd('.', ',', ')', ']', '"') ?: return
             com.michelle.raouf.fetch_jet.core.network.ExternalDownloadBridge.dispatch(link)
             return

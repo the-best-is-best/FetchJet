@@ -1,5 +1,7 @@
 package com.michelle.raouf.fetch_jet
 
+import kotlinx.coroutines.delay
+import com.michelle.raouf.fetch_jet.presentation.dashboard.taskRevealed
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -618,9 +620,46 @@ internal fun TaskListArea(
             )
         }
         if (!headerInList) rowsHeader()
-        // A download just added (dialog or extension) sits at the top: bring it into view.
+        val revealId = uiState.revealTaskId
+        var revealIndex = -1
+        var revealSection: String? = null
+        if (revealId.isNotEmpty()) {
+            fun holds(item: TaskListItem) = when (item) {
+                is TaskListItem.Single -> item.task.id == revealId
+                is TaskListItem.Group -> item.group.tasks.any { it.id == revealId }
+                is TaskListItem.Folder -> item.group.tasks.any { it.id == revealId }
+            }
+            var index = if (headerInList) 1 else 0
+            if (grouped) {
+                val placed = HashSet<String>()
+                for (group in taskStateGroups(tasks)) {
+                    val rows = itemsOf(group.tasks).filter { it is TaskListItem.Single || placed.add(it.key) }
+                    if (rows.isEmpty()) continue
+                    val at = rows.indexOfFirst { holds(it) }
+                    if (at >= 0) {
+                        if (collapsedGroups[group.key] == true) revealSection = group.key
+                        else revealIndex = if (at == 0) index else index + 1 + at
+                        break
+                    }
+                    index += 1 + if (collapsedGroups[group.key] == true) 0 else rows.size
+                }
+            } else {
+                val at = itemsOf(tasks).indexOfFirst { holds(it) }
+                if (at >= 0) revealIndex = if (at == 0) 0 else index + at
+            }
+        }
+        LaunchedEffect(uiState.scrollToTopSignal, revealIndex, revealSection) {
+            revealSection?.let { collapsedGroups[it] = false }
+            if (revealIndex >= 0) {
+                listState.animateScrollToItem(revealIndex)
+                viewModel.taskRevealed(revealId)
+            }
+        }
         LaunchedEffect(uiState.scrollToTopSignal) {
-            if (uiState.scrollToTopSignal > 0) listState.animateScrollToItem(0)
+            if (revealId.isNotEmpty()) {
+                delay(5000)
+                viewModel.taskRevealed(revealId)
+            }
         }
         Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(

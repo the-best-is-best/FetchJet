@@ -229,8 +229,8 @@ internal fun DashboardViewModel.addDownload(
                     LocalizationManager.Strings.sysStartedDownload(startedName(task.fileName, task.url))
                 )
             )
-            _uiState.update { it.copy(scrollToTopSignal = it.scrollToTopSignal + 1) }
             showGroupOf(task)
+            revealTask(task.id)
         }.onFailure { error ->
             _uiState.update {
                 it.copy(
@@ -503,6 +503,10 @@ internal fun DashboardViewModel.addPlaylist(
     }
 }
 
+private val SHARE_ADVERT = Regex("""^https?://(?:www\.)?tiktok\.com/tiktoklite/?(?:[?#].*)?$""", RegexOption.IGNORE_CASE)
+
+private fun List<String>.withoutShareAdverts(): List<String> = filterNot { SHARE_ADVERT.matches(it) }.ifEmpty { this }
+
 internal fun extractLinks(text: String): List<String> =
     Regex("""(?:https?://|ftp(?:e?s)?://|magnet:\?)[^\s<>"'`]+""", RegexOption.IGNORE_CASE)
         .findAll(text)
@@ -511,6 +515,7 @@ internal fun extractLinks(text: String): List<String> =
         .distinct()
         .take(500)
         .toList()
+        .withoutShareAdverts()
 
 internal fun DashboardViewModel.engineForListedLink(url: String): EngineType {
     if (url.startsWith("magnet:", ignoreCase = true)) {
@@ -574,6 +579,7 @@ internal fun DashboardViewModel.addLinkList(state: DashboardUiState) {
         }
         val subtitleLanguages = if (state.subtitlesOffered) state.inspectedSubtitles.filter { it.isSelected }.map { it.langCode } else emptyList()
         val usedNames = mutableSetOf<String>()
+        var firstAdded = ""
         for (entry in selected) {
             val quality = entry.mediaQualities.firstOrNull { it.isSelected }
             val videoName = if (quality != null && !entry.mediaTitle.isNullOrBlank())
@@ -620,7 +626,7 @@ internal fun DashboardViewModel.addLinkList(state: DashboardUiState) {
                     entry.subtitles.forLanguages(subtitleLanguages) else emptyList(),
                 embedSubtitles = state.embedSubtitles,
                 subtitleFormat = state.subtitleFormat
-            ).onSuccess { added++; if (state.addHidden && startedHidden(it)) hiddenStarted = true }.onFailure { skipped++ }
+            ).onSuccess { added++; if (firstAdded.isEmpty()) firstAdded = it.id; if (state.addHidden && startedHidden(it)) hiddenStarted = true }.onFailure { skipped++ }
         }
         if (hiddenStarted) noteHiddenDone()
         if (pageGrouped && added == 0 && pageGroup == null) com.michelle.raouf.fetch_jet.feature.playlist_group.PlaylistStore.remove(listOf(pageGroupId))
@@ -640,10 +646,10 @@ internal fun DashboardViewModel.addLinkList(state: DashboardUiState) {
                 isAddDialogVisible = false,
                 addHidden = false,
                 scheduleStartMs = 0L,
-                selectedConnections = 0,
-                scrollToTopSignal = it.scrollToTopSignal + 1
+                selectedConnections = 0
             )
         }
+        if (firstAdded.isNotEmpty()) revealTask(firstAdded)
         if (!state.addHidden) _uiEffect.emit(
             DashboardUiEffect.ShowToast(
                 LocalizationManager.Strings.sysAddedLinkDownloads(added, skipped)

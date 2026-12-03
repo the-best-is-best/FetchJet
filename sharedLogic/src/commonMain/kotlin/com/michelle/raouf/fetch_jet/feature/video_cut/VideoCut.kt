@@ -388,6 +388,11 @@ object VideoCut {
         "mka" to listOf("-c:a", "libopus", "-b:a", "160k")
     )
 
+    private val AUDIO_ENCODE_BUILT_IN = mapOf(
+        "ogg" to listOf("-c:a", "vorbis", "-strict", "-2", "-ac", "2", "-q:a", "6"),
+        "oga" to listOf("-c:a", "vorbis", "-strict", "-2", "-ac", "2", "-q:a", "6")
+    )
+
     private val AUDIO_FORMAT = mapOf("m4a" to "ipod", "aac" to "adts", "weba" to "webm", "oga" to "ogg", "opus" to "ogg", "mka" to "matroska")
 
     private suspend fun cutAudio(
@@ -405,7 +410,8 @@ object VideoCut {
         onProgress(eta.update(0f))
         val copy = listOf("-c:a", "copy")
         val encode = AUDIO_ENCODE[ext]?.let { matchBitrate(it, input, sourceDurationMs) }
-        val order = if (ext == "mp3" && startMs > 0L && encode != null) listOf(encode, copy) else listOfNotNull(copy, encode)
+        val order = (if (ext == "mp3" && startMs > 0L && encode != null) listOf(encode, copy) else listOfNotNull(copy, encode)) +
+                listOfNotNull(AUDIO_ENCODE_BUILT_IN[ext])
         return order.any { runAudioCut(input, output, ext, startMs, endMs, toEnd, lengthMs, it, eta, onProgress) }
     }
 

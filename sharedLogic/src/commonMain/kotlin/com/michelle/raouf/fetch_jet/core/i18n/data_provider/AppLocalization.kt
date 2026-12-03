@@ -341,6 +341,8 @@ interface AppLocalization : LocalizationProvider {
     val invalidTimeRange: String
     fun scheduleVideos(n: Int): String
     fun downloadVideos(n: Int): String
+    fun downloadFiles(n: Int): String
+    fun scheduleFiles(n: Int): String
     val addScheduleDownload: String
     val addStartDownload: String
     val availableAudioFormats: String
@@ -448,6 +450,7 @@ interface AppLocalization : LocalizationProvider {
     val linkTagFile: String
     val linkListMagnet: String
     fun linkListYouTubeVideo(id: String): String
+    fun photoPostSummary(files: Int, selected: Int): String
     fun playlistSummary(videos: Int, selected: Int): String
     val qualityForAllVideos: String
     val playlistFolder: String

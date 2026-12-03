@@ -29,4 +29,12 @@ class ExtractLinksTest {
         assertEquals(1, extractLinks("https://example.com/a.zip").size)
         assertEquals(0, extractLinks("just text").size)
     }
+
+    @Test
+    fun theAdvertOfATikTokLiteShareIsNotASecondLink() {
+        val shared = "https://vm.tiktok.com/ZSsXtDR2K/ This post is shared via TikTok Lite. " +
+                "Download TikTok Lite to enjoy more posts: https://www.tiktok.com/tiktoklite"
+        assertEquals(listOf("https://vm.tiktok.com/ZSsXtDR2K/"), extractLinks(shared))
+        assertEquals(listOf("https://www.tiktok.com/tiktoklite"), extractLinks("https://www.tiktok.com/tiktoklite"))
+    }
 }

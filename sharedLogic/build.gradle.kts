@@ -98,7 +98,6 @@ kotlin {
             implementation(libs.ktor.client.okhttp)
             implementation(libs.ytdlnis.packages.python)
             implementation(libs.commons.io)
-            implementation(libs.commons.compress)
             implementation(libs.gson)
             implementation(libs.okhttp3)
         }

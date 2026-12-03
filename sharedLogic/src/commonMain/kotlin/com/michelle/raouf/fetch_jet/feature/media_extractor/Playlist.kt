@@ -57,6 +57,15 @@ fun playlistDoneText(title: String, done: Int, failed: Int): String {
     return if (failed > 0) count + " · " + s.sysPlaylistDoneFailed.replace("%1", failed.toString()) else count
 }
 
+fun playlistStartText(playlist: MediaPlaylist?, count: Int, scheduled: Boolean): String {
+    val s = LocalizationManager.Strings
+    return when {
+        playlist?.photoPost == true -> if (scheduled) s.scheduleFiles(count) else s.downloadFiles(count)
+        scheduled -> s.scheduleVideos(count)
+        else -> s.downloadVideos(count)
+    }
+}
+
 private val HEIGHT = Regex("""(\d{3,4})p""")
 
 /**
@@ -102,7 +111,9 @@ data class MediaPlaylist(
     /** Read by the browser extension: the entries are the videos' own stream links. */
     val fromBrowser: Boolean = false,
     /** The folder the videos go into, under the chosen one; null = the title, "" = none. */
-    val folderName: String? = null
+    val folderName: String? = null,
+    /** The pictures (and music) of a photo post: files, not videos. */
+    val photoPost: Boolean = false
 )
 
 /**
@@ -201,6 +212,7 @@ fun parsePlaylistJson(output: String): MediaPlaylist? {
         null
     } ?: return null
     val rawEntries = root.getArray("entries") ?: return null
+    if (root["fetchjet_photo_post"] == true) return photoPostPlaylist(root, rawEntries)
     val entries = mutableListOf<PlaylistEntry>()
     for (raw in rawEntries) {
         @Suppress("UNCHECKED_CAST")

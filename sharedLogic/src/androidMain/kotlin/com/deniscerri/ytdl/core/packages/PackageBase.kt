@@ -13,7 +13,7 @@ import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import com.deniscerri.ytdl.core.RuntimeManager
 import com.deniscerri.ytdl.core.ZipUtils
-import org.apache.commons.io.FileUtils
+import com.deniscerri.ytdl.core.deleteTree
 import java.io.File
 import java.io.FileOutputStream
 
@@ -126,7 +126,7 @@ abstract class PackageBase {
                 apk.getInputStream(entry).use { input ->
                     FileOutputStream(tmp).use { out -> input.copyTo(out) }
                 }
-                FileUtils.deleteQuietly(targetDir)
+                targetDir.deleteTree()
                 targetDir.mkdirs()
                 try {
                     ZipUtils.unzip(tmp, targetDir)
@@ -160,7 +160,7 @@ abstract class PackageBase {
             if (packageApkVersion != null) downloadedVerKey != packageApkVersion else bundleVerKey != currentSize
 
         if (!targetDir.exists() || sizeMismatch) {
-            FileUtils.deleteQuietly(targetDir)
+            targetDir.deleteTree()
             targetDir.mkdirs()
             try {
                 ZipUtils.unzip(bundledZip, targetDir)

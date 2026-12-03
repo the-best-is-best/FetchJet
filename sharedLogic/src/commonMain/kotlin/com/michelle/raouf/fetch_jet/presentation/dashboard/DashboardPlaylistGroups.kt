@@ -85,6 +85,14 @@ internal fun DashboardViewModel.handlePlaylistGroupEvent(event: DashboardUiEvent
  * downloads are grouped by folder). [askedList] is the playlist the caller put it in, if any;
  * a video that joined a playlist by its folder says so.
  */
+internal fun DashboardViewModel.revealTask(id: String) {
+    _uiState.update { it.copy(revealTaskId = id, scrollToTopSignal = it.scrollToTopSignal + 1) }
+}
+
+fun DashboardViewModel.taskRevealed(id: String) {
+    _uiState.update { if (it.revealTaskId == id) it.copy(revealTaskId = "") else it }
+}
+
 internal suspend fun DashboardViewModel.showGroupOf(task: DownloadTask, askedList: String = "") {
     if (task.hidden || com.michelle.raouf.fetch_jet.feature.hidden.HiddenStore.state.value.hides(task)) return
     val id = task.playlistId

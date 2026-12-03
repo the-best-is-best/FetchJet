@@ -30,7 +30,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
-import org.apache.commons.io.FileUtils
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -338,11 +337,12 @@ object RuntimeManager {
                     appContext.assets.open("ytdlp")
                 }
                 inputStream.use { input ->
-                    FileUtils.copyInputStreamToFile(input, ytdlpBinary)
+                    ytdlpBinary.parentFile?.mkdirs()
+                    ytdlpBinary.outputStream().use { input.copyTo(it) }
                 }
                 ytdlpBinary.setExecutable(true, false)
             } catch (e: Exception) {
-                FileUtils.deleteQuietly(ytdlpDir)
+                ytdlpDir.deleteTree()
                 throw ExecuteException("failed to initialize", e)
             }
         }

@@ -30,7 +30,7 @@ class RedactingOutputStream(private val out: OutputStream) : OutputStream() {
     }
 
     private fun emit() {
-        out.write(LogRedact.redact(line.toString(Charsets.UTF_8)).toByteArray(Charsets.UTF_8))
+        out.write(LogRedact.redact(line.toByteArray().decodeToString()).toByteArray(Charsets.UTF_8))
         line.reset()
     }
 }

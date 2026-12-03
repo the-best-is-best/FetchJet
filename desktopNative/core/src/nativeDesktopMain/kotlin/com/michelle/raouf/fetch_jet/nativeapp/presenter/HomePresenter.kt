@@ -366,7 +366,7 @@ private fun Presenter.publishHome(slice: HomeSlice, ui: LocalUi, extra: HomeExtr
     var focusHeads = 0
     var focusDone = 0
     fun addTask(task: DownloadTask) {
-        if (task.id == ui.focusId) {
+        if (task.id == (ui.revealId ?: ui.focusId)) {
             focusRow = rows.size + 1
             focusHeads = heads
             focusDone = done
@@ -384,7 +384,7 @@ private fun Presenter.publishHome(slice: HomeSlice, ui: LocalUi, extra: HomeExtr
     }
     fun addGroup(group: PlaylistGroup) {
         val key = PLAYLIST_ROW_PREFIX + group.id
-        if (key == ui.focusId) {
+        if (key == (ui.revealId ?: ui.focusId) || group.tasks.any { it.id == ui.revealId }) {
             focusRow = rows.size + 1
             focusHeads = heads
             focusDone = done
@@ -394,7 +394,7 @@ private fun Presenter.publishHome(slice: HomeSlice, ui: LocalUi, extra: HomeExtr
     }
     fun addFolder(group: FolderGroup) {
         val key = FOLDER_ROW_PREFIX + group.folder
-        if (key == ui.focusId) {
+        if (key == (ui.revealId ?: ui.focusId) || group.tasks.any { it.id == ui.revealId }) {
             focusRow = rows.size + 1
             focusHeads = heads
             focusDone = done
@@ -500,7 +500,7 @@ private fun Presenter.publishHome(slice: HomeSlice, ui: LocalUi, extra: HomeExtr
             whenDoneBannerShown = extra.whenDone != WhenDoneAction.NOTHING,
             whenDoneBannerText = if (extra.whenDone != WhenDoneAction.NOTHING) strings.whenDoneBanner(whenDoneLabel(extra.whenDone)) else "",
             detailsOpen = detailsOpen,
-            focusId = if (focusRow > 0) ui.focusId.orEmpty() else "",
+            focusId = if (ui.revealId != null || focusRow > 0) ui.focusId.orEmpty() else "",
             focusRev = ui.focusRev,
             focusRow = focusRow,
             focusHeads = focusHeads,

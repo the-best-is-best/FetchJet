@@ -358,6 +358,7 @@ struct AddActions: View {
         if !v.isClipRangeValid { return strings.invalidTimeRange }
         if let pl = s.inspectedPlaylist, s.detectedEngine == .mediaStream {
             let n = Int32(pl.entries.filter { $0.isSelected }.count)
+            if pl.photoPost { return s.scheduleStartMs > 0 ? strings.scheduleFiles(n: n) : strings.downloadFiles(n: n) }
             return s.scheduleStartMs > 0 ? strings.scheduleVideos(n: n) : strings.downloadVideos(n: n)
         }
         if s.scheduleStartMs > 0 { return strings.addScheduleDownload }

@@ -368,6 +368,8 @@ object IndonesianProvider : AppLocalization {
     override val invalidTimeRange = "Rentang waktu tidak valid"
     override fun scheduleVideos(n: Int) = "Jadwalkan $n video"
     override fun downloadVideos(n: Int) = "Unduh $n video"
+    override fun downloadFiles(n: Int) = "Unduh $n file"
+    override fun scheduleFiles(n: Int) = "Jadwalkan $n file"
     override val addScheduleDownload = "Jadwalkan unduhan"
     override val addStartDownload = "Mulai unduh"
     override val availableAudioFormats = "Format audio tersedia"
@@ -494,6 +496,7 @@ object IndonesianProvider : AppLocalization {
     override val linkTagFile = "FILE"
     override val linkListMagnet = "Tautan magnet"
     override fun linkListYouTubeVideo(id: String) = "Video YouTube $id"
+    override fun photoPostSummary(files: Int, selected: Int) = "Postingan foto · $files file · $selected dipilih"
     override fun playlistSummary(videos: Int, selected: Int) =
         "Playlist · $videos video · $selected dipilih"
 

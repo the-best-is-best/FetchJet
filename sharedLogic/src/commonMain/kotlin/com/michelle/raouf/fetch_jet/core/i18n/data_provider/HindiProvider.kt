@@ -367,6 +367,8 @@ object HindiProvider : AppLocalization {
     override val invalidTimeRange = "गलत समय सीमा"
     override fun scheduleVideos(n: Int) = "$n वीडियो शेड्यूल करें"
     override fun downloadVideos(n: Int) = "$n वीडियो डाउनलोड करें"
+    override fun downloadFiles(n: Int) = "$n फ़ाइलें डाउनलोड करें"
+    override fun scheduleFiles(n: Int) = "$n फ़ाइलें शेड्यूल करें"
     override val addScheduleDownload = "डाउनलोड शेड्यूल करें"
     override val addStartDownload = "डाउनलोड शुरू करें"
     override val availableAudioFormats = "उपलब्ध ऑडियो फ़ॉर्मेट"
@@ -491,6 +493,7 @@ object HindiProvider : AppLocalization {
     override val linkTagFile = "फ़ाइल"
     override val linkListMagnet = "मैग्नेट लिंक"
     override fun linkListYouTubeVideo(id: String) = "YouTube वीडियो $id"
+    override fun photoPostSummary(files: Int, selected: Int) = "फ़ोटो पोस्ट · $files फ़ाइलें · $selected चुनी गईं"
     override fun playlistSummary(videos: Int, selected: Int) =
         "प्लेलिस्ट · $videos वीडियो · $selected चुने गए"
 

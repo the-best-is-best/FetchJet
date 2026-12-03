@@ -9,14 +9,21 @@ const val FETCHJET_EJS_CACHE_PLUGIN_PY =
 EJSBaseJCP._ENABLE_PREPROCESSED_PLAYER_CACHE = True
 """
 
-fun ensureEjsCachePluginDir(pluginDirsRoot: String): String? = try {
+fun ensureEjsCachePluginDir(pluginDirsRoot: String): String? =
+    writePlugin(pluginDirsRoot, "fetchjet_ejs_cache.py", FETCHJET_EJS_CACHE_PLUGIN_PY)
+        ?.also { ensureTikTokPhotoPluginDir(pluginDirsRoot) }
+
+fun ensureTikTokPhotoPluginDir(pluginDirsRoot: String): String? =
+    writePlugin(pluginDirsRoot, "fetchjet_tiktok_photo.py", FETCHJET_TIKTOK_PHOTO_PLUGIN_PY)
+
+private fun writePlugin(pluginDirsRoot: String, name: String, text: String): String? = try {
     val root = pluginDirsRoot.trimEnd('/', '\\').toPath()
-    val file = root / "fetchjet" / "yt_dlp_plugins" / "extractor" / "fetchjet_ejs_cache.py"
+    val file = root / "fetchjet" / "yt_dlp_plugins" / "extractor" / name
     val fs = AppFileSystem
     val current = if (fs.exists(file)) fs.read(file) { readUtf8() } else null
-    if (current != FETCHJET_EJS_CACHE_PLUGIN_PY) {
+    if (current != text) {
         file.parent?.let { fs.createDirectories(it) }
-        fs.write(file) { writeUtf8(FETCHJET_EJS_CACHE_PLUGIN_PY) }
+        fs.write(file) { writeUtf8(text) }
     }
     root.toString()
 } catch (_: Throwable) {

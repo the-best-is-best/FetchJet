@@ -107,6 +107,7 @@ private data class AddSlice(
     val qualitiesReady: Boolean,
     val qualitySelected: Boolean,
     val playlistCount: Int,
+    val playlist: com.michelle.raouf.fetch_jet.feature.media_extractor.MediaPlaylist?,
     val hasPlaylist: Boolean,
     val inspectMediaError: String?,
     val isYtDlpInstalled: Boolean,
@@ -156,6 +157,7 @@ private fun DashboardUiState.addSlice() = AddSlice(
     qualitiesReady = inspectedMediaQualities.isNotEmpty(),
     qualitySelected = inspectedMediaQualities.any { it.isSelected },
     playlistCount = inspectedPlaylist?.entries?.count { it.isSelected } ?: 0,
+    playlist = inspectedPlaylist,
     hasPlaylist = inspectedPlaylist != null,
     inspectMediaError = inspectMediaError,
     isYtDlpInstalled = isYtDlpInstalled,
@@ -292,7 +294,7 @@ private fun Presenter.buildAdd(s: AddSlice, ui: AddLocal): AddDto {
         !complete && s.detectedEngine == EngineType.BITTORRENT -> strings.inspectTorrentFirst
         !s.clipValid -> strings.invalidTimeRange
         s.hasPlaylist && s.detectedEngine == EngineType.MEDIA_STREAM ->
-            if (s.scheduleStartMs > 0L) strings.scheduleVideos(s.playlistCount) else strings.downloadVideos(s.playlistCount)
+            com.michelle.raouf.fetch_jet.feature.media_extractor.playlistStartText(s.playlist, s.playlistCount, s.scheduleStartMs > 0L)
 
         s.scheduleStartMs > 0L -> strings.addScheduleDownload
         else -> strings.addStartDownload

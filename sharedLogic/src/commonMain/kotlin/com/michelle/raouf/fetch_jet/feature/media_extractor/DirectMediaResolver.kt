@@ -76,6 +76,17 @@ object DirectMediaResolver {
         return parse(json)?.takeIf { it.hlsUrl != null }
     }
 
+    private val COOKIE_ATTRIBUTES =
+        setOf("domain", "path", "expires", "secure", "version", "max-age", "httponly", "samesite")
+
+    fun cookieHeader(cookies: String?): String = cookies.orEmpty().split(';')
+        .mapNotNull { part ->
+            val name = part.substringBefore('=', "").trim()
+            if (name.isEmpty() || name.lowercase() in COOKIE_ATTRIBUTES) return@mapNotNull null
+            "$name=${part.substringAfter('=').trim().removeSurrounding("\"")}"
+        }
+        .joinToString("; ")
+
     /** Why the last [parse] said no (for the log), and the rejected format's height. */
     private var lastReject: String = ""
     private var lastRejectHeight: Int = 0
@@ -124,13 +135,15 @@ object DirectMediaResolver {
             val acodec = f.getString("acodec") ?: "none"
             val hdrs = (f["http_headers"] as? Map<String, Any?>)
                 ?.mapNotNull { (k, v) -> (v as? String)?.let { k to it } }?.toMap() ?: emptyMap()
+            val cookie = cookieHeader(f.getString("cookies"))
+                .takeIf { it.isNotEmpty() && hdrs.keys.none { name -> name.equals("Cookie", true) } }
             ResolvedStream(
                 url = u,
                 ext = f.getString("ext") ?: "mp4",
                 size = f.getLong("filesize") ?: f.getLong("filesize_approx") ?: -1L,
                 hasVideo = !vcodec.equals("none", true),
                 hasAudio = !acodec.equals("none", true),
-                headers = hdrs,
+                headers = if (cookie == null) hdrs else hdrs + ("Cookie" to cookie),
                 height = (f["height"] as? Number)?.toInt() ?: 0
             )
         }

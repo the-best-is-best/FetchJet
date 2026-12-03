@@ -7,7 +7,19 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
-import java.util.concurrent.TimeUnit
+
+private fun Process.finishedWithin(timeoutMs: Long): Boolean {
+    val started = System.nanoTime()
+    while (true) {
+        try {
+            exitValue()
+            return true
+        } catch (_: IllegalThreadStateException) {
+            if ((System.nanoTime() - started) / 1_000_000 >= timeoutMs) return false
+            Thread.sleep(50)
+        }
+    }
+}
 
 actual suspend fun runLocalFfmpeg(args: List<String>, timeoutMs: Long): Boolean = withContext(Dispatchers.IO) {
     val ctx = PathResolver.appContext ?: return@withContext false
@@ -31,15 +43,15 @@ actual suspend fun runLocalFfmpeg(args: List<String>, timeoutMs: Long): Boolean 
         }
         t.isDaemon = true; t.start()
         val finished = try {
-            runInterruptible { p.waitFor(timeoutMs, TimeUnit.MILLISECONDS) }
+            runInterruptible { p.finishedWithin(timeoutMs) }
         } catch (e: CancellationException) {
-            p.destroyForcibly()
+            p.destroy()
             Thread.interrupted()
-            p.waitFor(3, TimeUnit.SECONDS)
+            p.finishedWithin(3_000)
             throw e
         }
         if (!finished) {
-            p.destroyForcibly(); return@withContext false
+            p.destroy(); return@withContext false
         }
         t.join(2000)
         if (p.exitValue() != 0) AppLog.e(

@@ -184,8 +184,9 @@ data class DashboardUiState(
     val browserFallbackUrl: String? = null,
     /** A file / magnet link just copied: "Download it?" (Settings > General > Watch the clipboard). */
     val clipboardOfferUrl: String? = null,
-    /** Bumped when a download was just added: the list scrolls to the top to show it. */
+    /** Bumped when a download was just added: the list scrolls to [revealTaskId] to show it. */
     val scrollToTopSignal: Int = 0,
+    val revealTaskId: String = "",
     /** Behaviour settings (Settings > General / Downloads), mirrored from BehaviorSettings. */
     val monitorClipboard: Boolean = false,
     val clipboardVideoPages: Boolean = false,

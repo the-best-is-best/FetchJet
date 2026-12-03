@@ -1,8 +1,10 @@
 package com.michelle.raouf.fetch_jet.feature.media_extractor
 
 import com.michelle.raouf.fetch_jet.core.log.AppLog
+import com.michelle.raouf.fetch_jet.core.network.NetworkSettings
 import com.michelle.raouf.fetch_jet.platform.desktop.DesktopOs
 import com.michelle.raouf.fetch_jet.platform.desktop.runProcess
+import com.michelle.raouf.fetch_jet.platform.proxy.LoopbackProxy
 import kotlin.concurrent.Volatile
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
@@ -18,7 +20,30 @@ var lastYtDlpError: String? = null
 
 actual fun lastMediaInspectionError(): String? = lastYtDlpError
 
+@Volatile
+private var curlDnsProxy: LoopbackProxy? = null
+
+private fun withCurlDnsProxy(args: List<String>): List<String> {
+    val port = curlDnsProxy?.port ?: return args
+    if (NetworkSettings.ytDlpArgs().isNotEmpty() || "--proxy" in args) return args
+    return listOf("--proxy", "http://127.0.0.1:$port") + args
+}
+
+private fun startCurlDnsProxy(error: String): Boolean {
+    if (curlDnsProxy != null || NetworkSettings.ytDlpArgs().isNotEmpty()) return false
+    if (!error.contains("curl: (6)") || !error.contains("Could not resolve host")) return false
+    curlDnsProxy = runCatching { LoopbackProxy.start() }.getOrNull() ?: return false
+    AppLog.e("yt-dlp could not resolve a host by itself, resolving through FetchJet from now on")
+    return true
+}
+
 internal suspend fun runYtDlp(args: List<String>, timeoutSec: Long = 25L): String? {
+    val output = runYtDlpOnce(withCurlDnsProxy(args), timeoutSec)
+    if (output != null || !startCurlDnsProxy(lastYtDlpError.orEmpty())) return output
+    return runYtDlpOnce(withCurlDnsProxy(args), timeoutSec)
+}
+
+private suspend fun runYtDlpOnce(args: List<String>, timeoutSec: Long): String? {
     val executable = getExistingYtDlpBinary() ?: return null
     val secrets = YtDlpSecretArgs.split(listOf(executable) + args)
     return try {

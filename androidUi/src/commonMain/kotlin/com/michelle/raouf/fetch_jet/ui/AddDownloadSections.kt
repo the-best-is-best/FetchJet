@@ -573,9 +573,7 @@ internal fun AddDialogActions(
                     !isClipRangeValid -> LocalizationManager.Strings.invalidTimeRange
                     inspectedPlaylist != null && detectedEngine == EngineType.MEDIA_STREAM -> {
                         val n = inspectedPlaylist.entries.count { it.isSelected }
-                        if (scheduleStartMs > 0L) LocalizationManager.Strings.scheduleVideos(n) else LocalizationManager.Strings.downloadVideos(
-                            n
-                        )
+                        com.michelle.raouf.fetch_jet.feature.media_extractor.playlistStartText(inspectedPlaylist, n, scheduleStartMs > 0L)
                     }
 
                     scheduleStartMs > 0L -> LocalizationManager.Strings.addScheduleDownload

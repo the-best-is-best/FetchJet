@@ -33,6 +33,7 @@ internal fun Presenter.moveFocus(shift: Boolean, target: (current: Int, last: In
         local.update {
             it.copy(
                 focusId = id,
+                revealId = null,
                 focusRev = it.focusRev + 1,
                 anchorId = ids[from],
                 checkedIds = range,
@@ -43,6 +44,7 @@ internal fun Presenter.moveFocus(shift: Boolean, target: (current: Int, last: In
         local.update {
             it.copy(
                 focusId = id,
+                revealId = null,
                 focusRev = it.focusRev + 1,
                 anchorId = id,
                 checkedIds = emptySet(),

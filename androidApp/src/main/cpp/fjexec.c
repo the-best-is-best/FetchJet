@@ -4,7 +4,10 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <link.h>
 #include <signal.h>
+#include <stdint.h>
+#include <sys/mman.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -63,6 +66,76 @@ static void preload_dirs(const char *dirs) {
     free(copy);
 }
 
+static void flush_if_free(FILE *stream) {
+    if (ftrylockfile(stream) != 0) return;
+    fflush(stream);
+    funlockfile(stream);
+}
+
+EXPORT void fj_exit(int code) {
+    flush_if_free(stdout);
+    flush_if_free(stderr);
+    _exit(code);
+}
+
+#if defined(__LP64__)
+#define FJ_R_SYM(info) ELF64_R_SYM(info)
+#else
+#define FJ_R_SYM(info) ELF32_R_SYM(info)
+#endif
+
+static const char *base_name(const char *path) {
+    const char *slash = strrchr(path, '/');
+    return slash ? slash + 1 : path;
+}
+
+static void redirect_relocations(ElfW(Addr) base, const char *table, size_t bytes, size_t entry,
+                                 const ElfW(Sym) *symbols, const char *strings) {
+    if (!table || !entry) return;
+    long page = sysconf(_SC_PAGESIZE);
+    for (size_t at = 0; at + entry <= bytes; at += entry) {
+        const ElfW(Rel) *relocation = (const ElfW(Rel) *) (table + at);
+        size_t index = FJ_R_SYM(relocation->r_info);
+        if (!index || strcmp(strings + symbols[index].st_name, "exit") != 0) continue;
+        void **slot = (void **) (base + relocation->r_offset);
+        void *start = (void *) ((uintptr_t) slot & ~((uintptr_t) page - 1));
+        if (mprotect(start, page, PROT_READ | PROT_WRITE) == 0) *slot = (void *) fj_exit;
+    }
+}
+
+static int redirect_exit_in(struct dl_phdr_info *info, size_t size, void *wanted) {
+    if (!info->dlpi_name || strcmp(base_name(info->dlpi_name), (const char *) wanted) != 0) return 0;
+    const ElfW(Dyn) *dynamic = NULL;
+    for (int i = 0; i < info->dlpi_phnum; i++) {
+        if (info->dlpi_phdr[i].p_type == PT_DYNAMIC) {
+            dynamic = (const ElfW(Dyn) *) (info->dlpi_addr + info->dlpi_phdr[i].p_vaddr);
+        }
+    }
+    if (!dynamic) return 1;
+    ElfW(Addr) base = info->dlpi_addr;
+    const ElfW(Sym) *symbols = NULL;
+    const char *strings = NULL, *plt = NULL, *rela = NULL, *rel = NULL;
+    size_t pltBytes = 0, relaBytes = 0, relBytes = 0, pltKind = 0;
+    for (; dynamic->d_tag != DT_NULL; dynamic++) {
+        switch (dynamic->d_tag) {
+            case DT_SYMTAB: symbols = (const ElfW(Sym) *) (base + dynamic->d_un.d_ptr); break;
+            case DT_STRTAB: strings = (const char *) (base + dynamic->d_un.d_ptr); break;
+            case DT_JMPREL: plt = (const char *) (base + dynamic->d_un.d_ptr); break;
+            case DT_PLTRELSZ: pltBytes = dynamic->d_un.d_val; break;
+            case DT_PLTREL: pltKind = dynamic->d_un.d_val; break;
+            case DT_RELA: rela = (const char *) (base + dynamic->d_un.d_ptr); break;
+            case DT_RELASZ: relaBytes = dynamic->d_un.d_val; break;
+            case DT_REL: rel = (const char *) (base + dynamic->d_un.d_ptr); break;
+            case DT_RELSZ: relBytes = dynamic->d_un.d_val; break;
+        }
+    }
+    if (!symbols || !strings) return 1;
+    redirect_relocations(base, plt, pltBytes, pltKind == DT_RELA ? sizeof(ElfW(Rela)) : sizeof(ElfW(Rel)), symbols, strings);
+    redirect_relocations(base, rela, relaBytes, sizeof(ElfW(Rela)), symbols, strings);
+    redirect_relocations(base, rel, relBytes, sizeof(ElfW(Rel)), symbols, strings);
+    return 1;
+}
+
 EXPORT int fjexec_spawn(const char *target, const char *symbol, const char *preload,
                         char *const argv[], char *const envp[], const char *cwd,
                         int fd0, int fd1, int fd2) {
@@ -94,16 +167,11 @@ EXPORT int fjexec_spawn(const char *target, const char *symbol, const char *prel
         dprintf(2, "fjexec: no symbol %s in %s\n", symbol, target);
         _exit(127);
     }
+    dl_iterate_phdr(redirect_exit_in, (void *) base_name(target));
     int argc = 0;
     while (argv[argc]) argc++;
-    int rc = fn(argc, (char **) argv);
-    fflush(NULL);
-    _exit(rc);
-}
-
-EXPORT void fj_exit(int code) {
-    fflush(NULL);
-    _exit(code);
+    fj_exit(fn(argc, (char **) argv));
+    return 0;
 }
 
 JNIEXPORT jint JNICALL

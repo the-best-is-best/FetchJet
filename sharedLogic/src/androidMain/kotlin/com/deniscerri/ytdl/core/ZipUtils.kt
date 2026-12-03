@@ -7,22 +7,18 @@
 package com.deniscerri.ytdl.core
 
 import android.system.Os
-import org.apache.commons.compress.archivers.zip.ZipArchiveEntry
-import org.apache.commons.compress.archivers.zip.ZipArchiveInputStream
-import org.apache.commons.compress.archivers.zip.ZipFile
-import org.apache.commons.io.IOUtils
-import java.io.BufferedInputStream
+import com.michelle.raouf.fetch_jet.core.filesystem.AppFileSystem
+import com.michelle.raouf.fetch_jet.feature.archive_extract.ZipReader
+import okio.Path.Companion.toPath
+import okio.buffer
 import java.io.File
-import java.io.FileOutputStream
-import java.io.InputStream
-import java.nio.charset.StandardCharsets
+import java.io.IOException
 
 object ZipUtils {
-    fun unzip(sourceFile: File?, targetDirectory: File) {
-        ZipFile(sourceFile).use { zipFile ->
-            val entries = zipFile.entries
-            while (entries.hasMoreElements()) {
-                val entry = entries.nextElement()
+    fun unzip(sourceFile: File, targetDirectory: File) {
+        AppFileSystem.openReadOnly(sourceFile.absolutePath.toPath()).use { handle ->
+            val reader = ZipReader(handle)
+            for (entry in reader.entries()) {
                 val entryDestination = File(targetDirectory, entry.name)
                 // prevent zipSlip
                 if (!entryDestination.canonicalPath.startsWith(targetDirectory.canonicalPath + File.separator)) {
@@ -30,40 +26,15 @@ object ZipUtils {
                 }
                 if (entry.isDirectory) {
                     entryDestination.mkdirs()
-                } else if (entry.isUnixSymlink) {
-                    zipFile.getInputStream(entry).use { `in` ->
-                        val symlink = IOUtils.toString(`in`, StandardCharsets.UTF_8)
-                        Os.symlink(symlink, entryDestination.absolutePath)
-                    }
+                } else if (entry.isLink) {
+                    val symlink = reader.open(entry).buffer().use { it.readUtf8() }
+                    Os.symlink(symlink, entryDestination.absolutePath)
                 } else {
                     entryDestination.parentFile?.mkdirs()
-                    zipFile.getInputStream(entry).use { `in` ->
-                        FileOutputStream(entryDestination).use { out ->
-                            IOUtils.copy(
-                                `in`,
-                                out
-                            )
-                        }
+                    val written = reader.open(entry).buffer().use { source ->
+                        entryDestination.outputStream().use { out -> source.inputStream().copyTo(out) }
                     }
-                }
-            }
-        }
-    }
-
-    fun unzip(inputStream: InputStream?, targetDirectory: File) {
-        ZipArchiveInputStream(BufferedInputStream(inputStream)).use { zis ->
-            var entry: ZipArchiveEntry? = null
-            while (zis.nextZipEntry.also { entry = it } != null) {
-                val entryDestination = File(targetDirectory, entry!!.name)
-                // prevent zipSlip
-                if (!entryDestination.canonicalPath.startsWith(targetDirectory.canonicalPath + File.separator)) {
-                    throw IllegalAccessException("Entry is outside of the target dir: " + entry.name)
-                }
-                if (entry.isDirectory) {
-                    entryDestination.mkdirs()
-                } else {
-                    entryDestination.parentFile.mkdirs()
-                    FileOutputStream(entryDestination).use { out -> IOUtils.copy(zis, out) }
+                    if (written != entry.size) throw IOException("Entry is cut short: " + entry.name)
                 }
             }
         }

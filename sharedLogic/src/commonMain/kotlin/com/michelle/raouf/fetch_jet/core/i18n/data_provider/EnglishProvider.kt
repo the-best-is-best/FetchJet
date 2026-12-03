@@ -367,6 +367,8 @@ object EnglishProvider : AppLocalization {
     override val invalidTimeRange = "Invalid Time Range"
     override fun scheduleVideos(n: Int) = "Schedule $n videos"
     override fun downloadVideos(n: Int) = "Download $n videos"
+    override fun downloadFiles(n: Int) = "Download $n files"
+    override fun scheduleFiles(n: Int) = "Schedule $n files"
     override val addScheduleDownload = "Schedule Download"
     override val addStartDownload = "Start Download"
     override val availableAudioFormats = "Available Audio Formats"
@@ -493,6 +495,7 @@ object EnglishProvider : AppLocalization {
     override val linkTagFile = "FILE"
     override val linkListMagnet = "Magnet link"
     override fun linkListYouTubeVideo(id: String) = "YouTube video $id"
+    override fun photoPostSummary(files: Int, selected: Int) = "Photo post · $files files · $selected selected"
     override fun playlistSummary(videos: Int, selected: Int) =
         "Playlist · $videos videos · $selected selected"
 

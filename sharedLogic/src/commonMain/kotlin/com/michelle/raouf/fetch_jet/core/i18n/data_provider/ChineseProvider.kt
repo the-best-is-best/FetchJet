@@ -360,6 +360,8 @@ object ChineseProvider : AppLocalization {
     override val invalidTimeRange = "时间范围无效"
     override fun scheduleVideos(n: Int) = "计划下载 ${n} 个视频"
     override fun downloadVideos(n: Int) = "下载 ${n} 个视频"
+    override fun downloadFiles(n: Int) = "下载 ${n} 个文件"
+    override fun scheduleFiles(n: Int) = "定时下载 ${n} 个文件"
     override val addScheduleDownload = "计划下载"
     override val addStartDownload = "开始下载"
     override val availableAudioFormats = "可用音频格式"
@@ -483,6 +485,7 @@ object ChineseProvider : AppLocalization {
     override val linkTagFile = "文件"
     override val linkListMagnet = "磁力链接"
     override fun linkListYouTubeVideo(id: String) = "YouTube 视频 ${id}"
+    override fun photoPostSummary(files: Int, selected: Int) = "图片帖子 · ${files} 个文件 · 已选 ${selected} 个"
     override fun playlistSummary(videos: Int, selected: Int) =
         "播放列表 · ${videos} 个视频 · 已选 ${selected} 个"
 

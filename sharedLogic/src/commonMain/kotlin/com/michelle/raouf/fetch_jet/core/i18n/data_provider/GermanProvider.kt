@@ -376,6 +376,8 @@ object GermanProvider : AppLocalization {
     override fun scheduleVideos(n: Int) = if (n == 1) "$n Video planen" else "$n Videos planen"
     override fun downloadVideos(n: Int) =
         if (n == 1) "$n Video herunterladen" else "$n Videos herunterladen"
+    override fun downloadFiles(n: Int) = "$n Dateien herunterladen"
+    override fun scheduleFiles(n: Int) = "$n Dateien planen"
 
     override val addScheduleDownload = "Download planen"
     override val addStartDownload = "Download starten"
@@ -505,6 +507,7 @@ object GermanProvider : AppLocalization {
     override val linkTagFile = "DATEI"
     override val linkListMagnet = "Magnet-Link"
     override fun linkListYouTubeVideo(id: String) = "YouTube-Video $id"
+    override fun photoPostSummary(files: Int, selected: Int) = "Foto-Beitrag · $files Dateien · $selected ausgewählt"
     override fun playlistSummary(videos: Int, selected: Int) =
         "Playlist · $videos ${if (videos == 1) "Video" else "Videos"} · $selected ausgewählt"
 

@@ -21,6 +21,7 @@ struct TaskListScreen: View {
     @EnvironmentObject var store: FJStore
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.verticalSizeClass) private var verticalSize
+    @State private var revealedSignal = 0
     @State private var search = ""
     @State private var collapsed: Set<String> = []
     @State private var checked: Set<String> = []
@@ -228,6 +229,17 @@ struct TaskListScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    private func revealRowId(_ tasks: [DownloadTask]) -> String? {
+        let id = store.state.revealTaskId
+        if id.isEmpty { return nil }
+        var placed = Set<String>()
+        return rows(tasks, placed: &placed).first { row in
+            row.task?.id == id
+                || row.group?.tasks.contains(where: { $0.id == id }) == true
+                || row.folder?.tasks.contains(where: { $0.id == id }) == true
+        }?.id
+    }
+
     private func list(_ tasks: [DownloadTask]) -> some View {
         ScrollViewReader { proxy in
             List {
@@ -283,8 +295,14 @@ struct TaskListScreen: View {
             .listSectionSpacing(0)
             .scrollContentBackground(.hidden)
             .background(FJTheme.color.background)
-            .onChange(of: store.state.scrollToTopSignal) { _, signal in
-                if signal > 0 { withAnimation { proxy.scrollTo("top", anchor: .top) } }
+            .onChange(of: "\(store.state.scrollToTopSignal) \(revealRowId(tasks) ?? "")") { _, _ in
+                let signal = Int(store.state.scrollToTopSignal)
+                guard signal > revealedSignal, let rowId = revealRowId(tasks) else { return }
+                revealedSignal = signal
+                for group in groups(tasks) where group.tasks.contains(where: { $0.id == store.state.revealTaskId }) {
+                    collapsed.remove(group.key)
+                }
+                withAnimation { proxy.scrollTo(rowId, anchor: .top) }
             }
         }
     }

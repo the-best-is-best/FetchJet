@@ -375,6 +375,8 @@ object RussianProvider : AppLocalization {
     override val invalidTimeRange = "Неверный интервал"
     override fun scheduleVideos(n: Int) = "Запланировать $n видео"
     override fun downloadVideos(n: Int) = "Скачать $n видео"
+    override fun downloadFiles(n: Int) = "Скачать файлы: $n"
+    override fun scheduleFiles(n: Int) = "Запланировать файлы: $n"
     override val addScheduleDownload = "Запланировать загрузку"
     override val addStartDownload = "Начать загрузку"
     override val availableAudioFormats = "Доступные аудиоформаты"
@@ -500,6 +502,7 @@ object RussianProvider : AppLocalization {
     override val linkTagFile = "ФАЙЛ"
     override val linkListMagnet = "Magnet-ссылка"
     override fun linkListYouTubeVideo(id: String) = "Видео YouTube $id"
+    override fun photoPostSummary(files: Int, selected: Int) = "Фотопост · файлов: $files · выбрано: $selected"
     override fun playlistSummary(videos: Int, selected: Int) =
         "Плейлист · $videos видео · выбрано $selected"
 

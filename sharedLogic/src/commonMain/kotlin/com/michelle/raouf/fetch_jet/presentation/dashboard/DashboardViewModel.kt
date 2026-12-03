@@ -489,12 +489,8 @@ class DashboardViewModel(
                 if (same.status == DownloadStatus.PAUSED) {
                     queueRepository.resumeTask(same.id)
                 }
-                _uiState.update {
-                    it.copy(
-                        scrollToTopSignal = it.scrollToTopSignal + 1,
-                        selectedTab = DashboardTab.ALL
-                    )
-                }
+                _uiState.update { it.copy(selectedTab = DashboardTab.ALL) }
+                revealTask(same.id)
                 com.michelle.raouf.fetch_jet.core.network.ExternalDownloadBridge.showAndFocus()
                 return@launch
             }
@@ -529,8 +525,8 @@ class DashboardViewModel(
                         LocalizationManager.Strings.sysStartedDownload(startedName(task.fileName, task.url))
                     )
                 )
-                _uiState.update { it.copy(scrollToTopSignal = it.scrollToTopSignal + 1) }
                 showGroupOf(task)
+                revealTask(task.id)
             }.onFailure { error ->
                 _uiEffect.emit(
                     DashboardUiEffect.ShowToast(
@@ -585,6 +581,7 @@ class DashboardViewModel(
                 AppFileSystem.createDirectories(destDir.toPath())
             } catch (_: Exception) {
             }
+            var firstAdded = ""
             for (req in requests) {
                 if (!(req.url.startsWith("http://", true) || req.url.startsWith(
                         "https://",
@@ -617,8 +614,9 @@ class DashboardViewModel(
                     forcedEngineType = engine,
                     requestHeaders = req.toRequestHeaders(),
                     sortByType = folder.isBlank()
-                ).onSuccess { added++ }.onFailure { skipped++ }
+                ).onSuccess { added++; if (firstAdded.isEmpty()) firstAdded = it.id }.onFailure { skipped++ }
             }
+            if (firstAdded.isNotEmpty()) revealTask(firstAdded)
             if (mediaPages.isNotEmpty()) {
                 val first = mediaPages.first()
                 com.michelle.raouf.fetch_jet.core.network.SiteCookieJar.remember(
@@ -966,6 +964,12 @@ class DashboardViewModel(
 
     }
 
+    private suspend fun tikTokPhotoLink(url: String): String? {
+        val link = if (com.michelle.raouf.fetch_jet.feature.media_extractor.isTikTokShortUrl(url))
+            queueRepository.mediaEngine.resolveEffectiveMediaUrl(url) else url
+        return link.takeIf { com.michelle.raouf.fetch_jet.feature.media_extractor.isTikTokPhotoUrl(it) }
+    }
+
     internal fun inspectMedia() {
 
         val url = _uiState.value.inputUrl
@@ -986,14 +990,15 @@ class DashboardViewModel(
             // A playlist / channel link: list its videos (unless the user chose "only this video").
             if (_uiState.value.courseReading != null && pendingExternalUrl == url) return@launch
             val readByBrowser = pendingExternalPlaylist?.takeIf { pendingExternalUrl == url }
-            if (url != singleVideoUrl && (readByBrowser != null || com.michelle.raouf.fetch_jet.feature.media_extractor.looksLikePlaylistUrl(
+            val photoPost = tikTokPhotoLink(url)
+            if (url != singleVideoUrl && (readByBrowser != null || photoPost != null || com.michelle.raouf.fetch_jet.feature.media_extractor.looksLikePlaylistUrl(
                     url
                 ))
             ) {
                 val playlist = readByBrowser ?: try {
                     withTimeoutOrNull(90_000L) {
                         queueRepository.inspectPlaylist(
-                            url,
+                            photoPost ?: url,
                             headersForLink(url)
                         )
                     }
@@ -1018,7 +1023,7 @@ class DashboardViewModel(
                     }
                     return@launch
                 }
-                if (playlist != null && (playlist.entries.size >= 2 || playlist === readByBrowser) && _uiState.value.inputUrl == url) {
+                if (playlist != null && (playlist.entries.size >= 2 || playlist.fromBrowser) && _uiState.value.inputUrl == url) {
                     _uiState.update {
                         it.copy(
                             isInspectingMedia = false,
@@ -1199,8 +1204,7 @@ class DashboardViewModel(
         }
         val ftpName = com.michelle.raouf.fetch_jet.feature.http_downloader.ftpFileName(url)
         if (ftpName.isNotBlank()) return queueRepository.pathResolver.sanitizeFileName(ftpName)
-        val cleanUrl = url.substringBefore('?')
-        val nameFromUrl = cleanUrl.substringAfterLast('/')
+        val nameFromUrl = com.michelle.raouf.fetch_jet.feature.http_downloader.urlFileName(url)
         if (isStreamPlaylistUrl(url)) return ""
         val isWebScript = nameFromUrl.matches(
             Regex(

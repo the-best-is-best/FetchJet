@@ -68,7 +68,7 @@ abstract class FetchFfmpegTask : DefaultTask() {
                 val name = e.name.removePrefix("./")
                 val abi = name.substringBefore('/')
                 val lib = name.substringAfter('/')
-                if (abi !in abis || lib !in listOf("libffmpeg.so", "libffprobe.so")) return@forEach
+                if (abi !in abis || lib.contains('/') || !lib.startsWith("lib") || !lib.endsWith(".so")) return@forEach
                 val dest = File(out, "$abi/$lib")
                 dest.parentFile.mkdirs()
                 z.getInputStream(e).use { i -> dest.outputStream().use { o -> i.copyTo(o) } }
