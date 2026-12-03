@@ -15,6 +15,11 @@
 - **File safety:** FetchJet checks that each part the server sends is the part it asked for, so a wrong answer can't damage the file.
 - **Streams in sections:** streams made of several sections (for example with a break) are now joined with the right timing.
 - **Windows, macOS and Linux:** when the video tool can't find a site's address ("Could not resolve host"), FetchJet now finds it for the tool.
+- **Portrait videos:** the quality is now named by the short side: a 720x1280 video shows as 720p, not 1080p.
+
+**Player**
+- **Continue watching:** videos and audio start again where you stopped.
+- **Play in background (Android, iPhone and iPad):** a new button in the player keeps the sound playing when you leave the app or lock the screen. It is off until you turn it on, and hidden files always stop.
 
 **TikTok**
 - **New:** **photo posts**: paste the link of a photo post to download its pictures and its music.

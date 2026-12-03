@@ -15,6 +15,11 @@
 - **Sûreté du fichier :** FetchJet vérifie que chaque partie envoyée par le serveur est bien celle demandée, pour qu'une mauvaise réponse n'abîme pas le fichier.
 - **Flux en sections :** les flux faits de plusieurs sections (par exemple avec une coupure) sont maintenant assemblés avec le bon minutage.
 - **Windows, macOS et Linux :** quand l'outil vidéo ne trouve pas l'adresse d'un site ("Could not resolve host"), FetchJet la trouve pour lui.
+- **Vidéos en portrait :** la qualité est désormais nommée d'après le petit côté : une vidéo 720x1280 s'affiche en 720p, et non en 1080p.
+
+**Lecteur**
+- **Reprendre la lecture :** les vidéos et les fichiers audio reprennent là où vous vous êtes arrêté.
+- **Lecture en arrière-plan (Android, iPhone et iPad) :** un nouveau bouton du lecteur garde le son quand vous quittez l'application ou verrouillez l'écran. Il est désactivé tant que vous ne l'activez pas, et les fichiers masqués s'arrêtent toujours.
 
 **TikTok**
 - **Nouveau :** **publications photo :** collez le lien d'une publication photo pour télécharger ses images et sa musique.

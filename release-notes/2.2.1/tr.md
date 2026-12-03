@@ -15,6 +15,11 @@
 - **Dosya güvenliği:** FetchJet, sunucunun gönderdiği her parçanın istenen parça olduğunu denetler; yanlış bir yanıt dosyayı bozamaz.
 - **Bölümlü yayınlar:** birkaç bölümden oluşan yayınlar (örneğin arada kesinti olanlar) artık doğru zamanlamayla birleştirilir.
 - **Windows, macOS ve Linux:** video aracı bir sitenin adresini bulamadığında ("Could not resolve host"), FetchJet onun yerine bulur.
+- **Dikey videolar:** kalite artık kısa kenara göre adlandırılıyor: 720x1280 bir video 1080p değil 720p görünür.
+
+**Oynatıcı**
+- **Kaldığın yerden devam:** video ve sesler durduğun yerden yeniden başlar.
+- **Arka planda oynat (Android, iPhone ve iPad):** oynatıcıdaki yeni düğme, uygulamadan çıktığında veya ekranı kilitlediğinde sesi sürdürür. Sen açana kadar kapalıdır; gizli dosyalar her zaman durur.
 
 **TikTok**
 - **Yeni:** **fotoğraf gönderileri:** resimlerini ve müziğini indirmek için fotoğraf gönderisinin bağlantısını yapıştırın.

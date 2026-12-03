@@ -15,6 +15,11 @@
 - **Keamanan file:** FetchJet memeriksa bahwa tiap bagian dari server memang bagian yang diminta, agar jawaban yang salah tidak merusak file.
 - **Streaming bersegmen:** streaming yang terdiri dari beberapa bagian (misalnya dengan jeda) kini digabung dengan waktu yang tepat.
 - **Windows, macOS, dan Linux:** saat alat video tidak menemukan alamat situs ("Could not resolve host"), FetchJet mencarikannya.
+- **Video potret:** kualitas kini dinamai menurut sisi pendek: video 720x1280 tampil sebagai 720p, bukan 1080p.
+
+**Pemutar**
+- **Lanjutkan menonton:** video dan audio mulai lagi dari tempat Anda berhenti.
+- **Putar di latar belakang (Android, iPhone, dan iPad):** tombol baru di pemutar menjaga suara tetap berputar saat Anda keluar dari aplikasi atau mengunci layar. Nonaktif sampai Anda menyalakannya, dan file tersembunyi selalu berhenti.
 
 **TikTok**
 - **Baru:** **postingan foto:** tempel tautan postingan foto untuk mengunduh gambar dan musiknya.

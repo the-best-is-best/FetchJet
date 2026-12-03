@@ -15,6 +15,11 @@
 - **Sicherheit der Datei:** FetchJet prüft, ob jeder vom Server gesendete Teil der angeforderte ist, damit eine falsche Antwort die Datei nicht beschädigt.
 - **Streams in Abschnitten:** Streams aus mehreren Abschnitten (zum Beispiel mit einer Unterbrechung) werden jetzt mit dem richtigen Timing zusammengefügt.
 - **Windows, macOS und Linux:** Wenn das Video-Werkzeug die Adresse einer Website nicht findet ("Could not resolve host"), findet FetchJet sie für das Werkzeug.
+- **Hochformat-Videos:** Die Qualität wird jetzt nach der kurzen Seite benannt: Ein Video mit 720x1280 erscheint als 720p, nicht als 1080p.
+
+**Player**
+- **Weiterschauen:** Videos und Audio beginnen wieder dort, wo du aufgehört hast.
+- **Im Hintergrund abspielen (Android, iPhone und iPad):** Eine neue Taste im Player lässt den Ton weiterlaufen, wenn du die App verlässt oder den Bildschirm sperrst. Sie ist aus, bis du sie einschaltest; versteckte Dateien halten immer an.
 
 **TikTok**
 - **Neu:** **Foto-Beiträge:** Link eines Foto-Beitrags einfügen, um seine Bilder und seine Musik herunterzuladen.

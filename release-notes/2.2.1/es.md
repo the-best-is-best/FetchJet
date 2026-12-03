@@ -15,6 +15,11 @@
 - **Seguridad del archivo:** FetchJet comprueba que cada parte que envía el servidor sea la pedida, para que una respuesta errónea no dañe el archivo.
 - **Transmisiones por secciones:** las transmisiones formadas por varias secciones (por ejemplo, con una pausa) ahora se unen con los tiempos correctos.
 - **Windows, macOS y Linux:** cuando la herramienta de vídeo no encuentra la dirección de un sitio ("Could not resolve host"), FetchJet la encuentra por ella.
+- **Vídeos verticales:** la calidad se nombra ahora por el lado corto: un vídeo de 720x1280 aparece como 720p, no como 1080p.
+
+**Reproductor**
+- **Seguir viendo:** los vídeos y el audio vuelven a empezar donde los dejaste.
+- **Reproducir en segundo plano (Android, iPhone y iPad):** un botón nuevo del reproductor mantiene el sonido al salir de la app o bloquear la pantalla. Está desactivado hasta que lo actives, y los archivos ocultos siempre se detienen.
 
 **TikTok**
 - **Nuevo:** **publicaciones de fotos:** pega el enlace de una publicación de fotos para descargar sus imágenes y su música.
