@@ -98,6 +98,8 @@ class RowMenuTest {
             RowMenuEntry.SUBTITLES to RowMenuSection.MEDIA,
             RowMenuEntry.PAUSE to RowMenuSection.DOWNLOAD, RowMenuEntry.RESUME to RowMenuSection.DOWNLOAD,
             RowMenuEntry.SEND_TO_DEVICE to RowMenuSection.DOWNLOAD, RowMenuEntry.COPY_LINK to RowMenuSection.DOWNLOAD,
+            RowMenuEntry.REPLACE_LINK to RowMenuSection.DOWNLOAD, RowMenuEntry.OPEN_SOURCE to RowMenuSection.DOWNLOAD,
+            RowMenuEntry.REFRESH_LINK to RowMenuSection.DOWNLOAD, RowMenuEntry.CANCEL_LINK_REFRESH to RowMenuSection.DOWNLOAD,
             RowMenuEntry.SELECT to RowMenuSection.MANAGE, RowMenuEntry.UNHIDE to RowMenuSection.MANAGE,
             RowMenuEntry.DELETE to RowMenuSection.MANAGE
         )

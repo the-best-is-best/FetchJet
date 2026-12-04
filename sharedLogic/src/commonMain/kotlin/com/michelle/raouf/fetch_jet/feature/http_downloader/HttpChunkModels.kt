@@ -59,3 +59,5 @@ internal class FileIdentity(val etag: String, val lastModified: String, val size
         }
     }
 }
+
+internal class IfRangeState(@kotlin.concurrent.Volatile var value: String)

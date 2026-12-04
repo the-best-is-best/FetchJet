@@ -240,7 +240,7 @@ class HttpChunkDownloader(
             // finished file) always goes through the chunked path so those bytes are reused and
             // assembled instead of being re-fetched - including for files under the 2 MB cutoff.
             val hasResumeManifest = AppFileSystem.exists("$cachePath.chunks".toPath())
-            if (hasResumeManifest || (contentLength > 2 * 1024 * 1024 && acceptRanges && identity.strongETag != null)) {
+            if (hasResumeManifest || (contentLength > 2 * 1024 * 1024 && acceptRanges)) {
                 try {
                     downloadParallelChunks(
                         taskId,

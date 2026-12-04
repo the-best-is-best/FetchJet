@@ -93,6 +93,24 @@ def replacement_test(core):
     core.check("confirmed restart downloads only the new content", sha256_of_file(path) == server_sha256("8MB.bin?base=16"))
 
 
+def parallel_without_strong_etag(core, key, query):
+    url = f"{SERVER}/file/8MB.bin?key={key}&throttle=384{query}"
+    assert core.debug("addDirect", {"url": url, "fileName": f"{key}.bin"}) == "ok"
+    task = core.wait_task("COMPLETED", timeout=60, url_part=f"key={key}")
+    stats = server_stats(key)
+    pieces = [value for value in stats.get("ranges", []) if value != "bytes=0-0"]
+    core.check(f"{key}: downloaded in several ranged pieces", len(pieces) > 1, stats)
+    path = os.path.join(task["destinationPath"], task["fileName"])
+    core.check(f"{key}: the file matches SHA-256", sha256_of_file(path) == server_sha256("8MB.bin"))
+
+
+def changed_while_downloading(core):
+    url = f"{SERVER}/file/8MB.bin?key=flip&throttle=384&weaketag=1&flipat=4"
+    assert core.debug("addDirect", {"url": url, "fileName": "flip.bin"}) == "ok"
+    task = core.wait_task("ERROR", timeout=60, url_part="key=flip")
+    core.check("a file changed during the download is refused", "changed" in (task.get("error") or ""), task)
+
+
 def run_case(case):
     if case == "quick-close-restore":
         cache = Path(os.environ["FJ_CORE_WORK"]) / "quick-close" / "home" / "tasks_cache.json"
@@ -111,6 +129,10 @@ def run_case(case):
             task = pause_partial(core, "no-validator", "&noetag=1")
             Path(os.environ["FJ_RESUME_CHANGED"]).touch()
             verify_resumed_file(core, task["id"], server_sha256("8MB.bin?base=16"))
+        elif case == "parallel":
+            parallel_without_strong_etag(core, "bare", "&noetag=1")
+            parallel_without_strong_etag(core, "weak", "&weaketag=1")
+            changed_while_downloading(core)
         else:
             replacement_test(core)
     except CheckFailed as failure:
@@ -150,7 +172,7 @@ def run():
                    FJ_REPLACEMENT_OTHER=f"http://127.0.0.1:{other.server_port}")
         failures = []
         try:
-            for case in ("quick-close-save", "quick-close-restore", "no-validator", "replacement"):
+            for case in ("quick-close-save", "quick-close-restore", "no-validator", "parallel", "replacement"):
                 print(case, flush=True)
                 result = subprocess.run([sys.executable, __file__, case], env=env, timeout=90)
                 if result.returncode:

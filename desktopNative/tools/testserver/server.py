@@ -402,6 +402,8 @@ class Handler(BaseHTTPRequestHandler):
         if wrong_part and self.number == wrong_part:
             base += LINE
         etag = '"fj-%d-%s"' % (size, version)
+        if self.q("weaketag"):
+            etag = "W/" + etag
         last_modified = LAST_MODIFIED if version == "1" else "Tue, 03 Nov 2026 10:00:00 GMT"
         name = self.q("name")
         headers = [("Content-Type", self.q("type", "application/octet-stream"))]

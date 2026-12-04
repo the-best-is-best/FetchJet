@@ -41,7 +41,7 @@ internal suspend fun HttpChunkDownloader.downloadParallelChunks(
     serverChecksum: ServerChecksum? = null
 ) {
     val destPath = cachePath
-    val ifRange = identity?.strongETag.orEmpty()
+    val ifRange = IfRangeState(identity?.ifRange.orEmpty())
     val destOkioPath = destPath.toPath()
     val manifestPath = "$destPath.chunks".toPath()
     fun partPath(index: Int) = "${destPath}.part$index".toPath()
@@ -164,7 +164,7 @@ internal suspend fun HttpChunkDownloader.downloadParallelChunks(
                                 partPath(piece.index),
                                 taskRateLimiter,
                                 layout,
-                                ifRange
+                                ifRange.value
                             )
                         }
                         layout.release(piece)
@@ -175,10 +175,15 @@ internal suspend fun HttpChunkDownloader.downloadParallelChunks(
                         layout.release(piece)
                         val now = probeIdentity(taskId, url)
                             ?: throw RangeNotHonouredException("Piece ${piece.index}: server answered 200 to a Range request (no ranges)")
-                        if (identity != null && !identity.canResume(now)) {
+                        val unchanged = identity == null ||
+                            if (identity.strongETag != null) identity.canResume(now) else identity.sameAs(now)
+                        if (!unchanged) {
                             throw FileChangedException("The file changed on the server while it was downloading")
                         }
-                        throw RangeNotHonouredException("Piece ${piece.index}: server answered 200 to a conditional Range request")
+                        if (identity?.strongETag != null) {
+                            throw RangeNotHonouredException("Piece ${piece.index}: server answered 200 to a conditional Range request")
+                        }
+                        ifRange.value = ""
                     } catch (e: FileChangedException) {
                         layout.release(piece); throw e
                     } catch (e: HttpLinkUnavailableException) {
@@ -250,7 +255,7 @@ internal suspend fun HttpChunkDownloader.downloadParallelChunks(
     val integrity = checkAssembledFile(taskId, destOkioPath, destOkioPath.name, serverChecksum) { damaged ->
         val fetched = refetchDamagedRanges(damaged, finalPieces, ::partPath) { piece ->
             if (fetchPiece != null) fetchPiece(piece, partPath(piece.index), taskRateLimiter, layout)
-            else downloadPiece(taskId, url, piece, partPath(piece.index), taskRateLimiter, layout, ifRange)
+            else downloadPiece(taskId, url, piece, partPath(piece.index), taskRateLimiter, layout, ifRange.value)
         }
         if (fetched) assemblePieces(finalPieces, ::partPath, destOkioPath)
         fetched
@@ -342,7 +347,7 @@ internal suspend fun HttpChunkDownloader.downloadPiece(
                 throw Exception("Piece ${piece.index}: invalid Content-Range for bytes=$from-$to")
             }
             val responseTag = response.headers[HttpHeaders.ETag]
-            if (ifRange.isNotEmpty() && responseTag != null && responseTag != ifRange) {
+            if (ifRange.startsWith("\"") && responseTag != null && responseTag != ifRange) {
                 throw FileChangedException("The file changed on the server while it was downloading")
             }
             pumpPiece(response.downloadChannel(), piece, partPath, rateLimiter, layout)
