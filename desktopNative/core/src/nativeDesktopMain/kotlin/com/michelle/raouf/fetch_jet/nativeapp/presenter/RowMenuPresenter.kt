@@ -2,6 +2,7 @@ package com.michelle.raouf.fetch_jet.nativeapp.presenter
 
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
 import com.michelle.raouf.fetch_jet.domain.model.canResume
+import com.michelle.raouf.fetch_jet.feature.http_downloader.replacementSourcePage
 import com.michelle.raouf.fetch_jet.feature.row_menu.RowMenu
 import com.michelle.raouf.fetch_jet.feature.row_menu.RowMenuEntry
 import com.michelle.raouf.fetch_jet.feature.row_menu.RowMenuOptions
@@ -98,6 +99,10 @@ internal fun Presenter.pickRowMenu(key: Int) {
         RowMenuEntry.SUBTITLES -> vm.onEvent(DashboardUiEvent.OnSubtitlesClicked(id))
         RowMenuEntry.SEND_TO_DEVICE -> vm.onEvent(DashboardUiEvent.OnShareTaskClicked(id))
         RowMenuEntry.COPY_LINK -> vm.onEvent(DashboardUiEvent.OnCopyTaskLink(id))
+        RowMenuEntry.REPLACE_LINK -> vm.onEvent(DashboardUiEvent.OnReplaceTaskLink(id))
+        RowMenuEntry.OPEN_SOURCE -> task.replacementSourcePage()?.let { openExternal(it) }
+        RowMenuEntry.REFRESH_LINK -> vm.onEvent(DashboardUiEvent.OnRefreshTaskLink(id))
+        RowMenuEntry.CANCEL_LINK_REFRESH -> vm.onEvent(DashboardUiEvent.OnCancelTaskLinkRefresh(id))
         RowMenuEntry.SELECT -> local.update { it.copy(checkedIds = it.checkedIds + id) }
         RowMenuEntry.DETAILS -> local.update { it.copy(selectedTaskId = id) }
         RowMenuEntry.UNHIDE -> unhideMenuRows(id)

@@ -107,6 +107,8 @@ data class FileConflictData(
 data class DashboardUiState(
 
     val inputUrl: String = "",
+    val linkReplacementRestartName: String? = null,
+    val linkRefreshNeeded: DownloadTask? = null,
 
     val destinationPath: String = "",
 
@@ -793,6 +795,13 @@ sealed interface DashboardUiEvent {
     data class OnExtractTaskClicked(val taskId: String) : DashboardUiEvent
 
     data class OnCopyTaskLink(val taskId: String) : DashboardUiEvent
+    data class OnReplaceTaskLink(val taskId: String, val pastedUrl: String? = null) : DashboardUiEvent
+    data class OnRefreshTaskLink(val taskId: String, val inApp: Boolean = false) : DashboardUiEvent
+    data class OnCancelTaskLinkRefresh(val taskId: String) : DashboardUiEvent
+    data class OnConfirmLinkRefreshNeeded(val inApp: Boolean = false) : DashboardUiEvent
+    data object OnDismissLinkRefreshNeeded : DashboardUiEvent
+    data object OnConfirmLinkReplacementRestart : DashboardUiEvent
+    data object OnDismissLinkReplacementRestart : DashboardUiEvent
 
     data class OnHideTargets(
         val taskIds: List<String> = emptyList(),

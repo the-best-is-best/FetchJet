@@ -11,7 +11,7 @@ from test_bridge import ALERT
 
 PORT = int(os.environ.get("FJ_ROWMENU_PORT", "18264"))
 BASE = "http://127.0.0.1:%d" % PORT
-KEYS = ["OPEN", "OPEN_FOLDER", "PAUSE", "RESUME", "EXTRACT", "COMPRESS", "CUT", "EXTRACT_AUDIO", "SUBTITLES", "SEND_TO_DEVICE", "COPY_LINK", "SELECT", "DETAILS", "UNHIDE", "DELETE"]
+KEYS = ["OPEN", "OPEN_FOLDER", "PAUSE", "RESUME", "EXTRACT", "COMPRESS", "CUT", "EXTRACT_AUDIO", "SUBTITLES", "SEND_TO_DEVICE", "COPY_LINK", "SELECT", "DETAILS", "UNHIDE", "DELETE", "REPLACE_LINK", "OPEN_SOURCE"]
 KEY = {name: index for index, name in enumerate(KEYS)}
 
 
@@ -121,11 +121,13 @@ def run():
         core.action("StartDownload")
         running = core.wait_task(["DOWNLOADING"], timeout=40, url_part="key=rowmenu")
         entries = menu(core, running["id"])
-        core.check("running: pause, no open", "PAUSE" in entries and "OPEN" not in entries and "RESUME" not in entries, entries)
+        core.check("running: pause, no open or link replacement",
+                   "PAUSE" in entries and not {"OPEN", "RESUME", "REPLACE_LINK"}.intersection(entries), entries)
         core.action("RowMenuPick", key=KEY["PAUSE"])
         core.wait_task(["PAUSED"], timeout=20, url_part="key=rowmenu")
         entries = menu(core, running["id"])
-        core.check("paused: resume, no pause", "RESUME" in entries and "PAUSE" not in entries, entries)
+        core.check("paused: resume and replace link, no pause",
+                   {"RESUME", "REPLACE_LINK"}.issubset(entries) and "PAUSE" not in entries, entries)
         core.action("RowMenuPick", key=KEY["RESUME"])
         core.wait_task(["DOWNLOADING", "CONNECTING", "QUEUED"], timeout=20, url_part="key=rowmenu")
         core.check("resume from the menu starts it again", True)

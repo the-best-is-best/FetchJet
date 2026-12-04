@@ -1227,6 +1227,19 @@ interface AppLocalization : LocalizationProvider {
     val rowMenuCompress: String
     val rowMenuSendToDevice: String
     val rowMenuCopyLink: String
+    val replaceLinkFromClipboard: String get() = "Replace link from clipboard"
+    val replaceLinkOpenSource: String get() = "Open source page"
+    val replaceLinkChecking: String get() = "Checking replacement link…"
+    val replaceLinkInvalid: String get() = "The replacement link couldn't be verified."
+    val replaceLinkRestartTitle: String get() = "Restart with this link?"
+    val replaceLinkRestartMessage: String get() = "FetchJet couldn't verify that the saved pieces match this link. Restarting discards those pieces."
+    val replaceLinkRestart: String get() = "Restart download"
+    val refreshLink: String get() = "Refresh link"
+    val refreshLinkCancel: String get() = "Cancel link refresh"
+    val refreshLinkWaiting: String get() = "Click Download on the source page within two minutes."
+    val refreshLinkMismatch: String get() = "This download could not be verified as the same file."
+    val refreshLinkNeededTitle: String get() = "Download link needs refreshing"
+    val refreshLinkNeededMessage: String get() = "Open the source page and click Download again to continue this task."
     val rowMenuSelect: String
     val rowMenuDetails: String
     val rowMenuDelete: String

@@ -15,16 +15,19 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 internal fun Presenter.startChoices() {
-    val source = vm.uiState.map { it.duplicateTaskAlert to it.fileConflictAlert }.distinctUntilChanged()
+    val source = vm.uiState.map { Triple(it.duplicateTaskAlert, it.fileConflictAlert, it.linkReplacementRestartName) }.distinctUntilChanged()
+    val refresh = vm.uiState.map { it.linkRefreshNeeded }.distinctUntilChanged()
     scope.launch {
         val asks = combine(playerAsk, pdfAsk, libraryWaitFlow()) { player, pdf, wait -> Triple(player, pdf, wait) }
-        combine(source, AppLanguage.current, mainSetupAsk, asks) { pair, _, setup, ask -> listOf(pair.first, pair.second, setup, ask.first, ask.second, ask.third) }.collect { values ->
+        combine(source, AppLanguage.current, mainSetupAsk, asks, refresh) { dialogs, _, setup, ask, link -> listOf(dialogs.first, dialogs.second, setup, ask.first, ask.second, ask.third, dialogs.third, link) }.collect { values ->
             val duplicate = values[0] as com.michelle.raouf.fetch_jet.domain.model.DownloadTask?
             val conflict = values[1] as com.michelle.raouf.fetch_jet.presentation.dashboard.FileConflictData?
             val setup = values[2] as com.michelle.raouf.fetch_jet.core.setup.MainDownloaderState?
             val player = values[3] as PlayerAsk?
             val pdf = values[4] as PdfAsk?
             val wait = values[5] as LibraryWaitView?
+            val replacement = values[6] as String?
+            val refreshTask = values[7] as com.michelle.raouf.fetch_jet.domain.model.DownloadTask?
             val strings = LocalizationManager.Strings
             val list = ArrayList<ChoiceDialogDto>(3)
             if (duplicate != null) {
@@ -76,6 +79,24 @@ internal fun Presenter.startChoices() {
                     cancelLabel = strings.cancel,
                 )
             }
+            if (replacement != null) list += ChoiceDialogDto(
+                kind = ChoiceDialogKind.LINK_REPLACEMENT.ordinal,
+                title = strings.replaceLinkRestartTitle,
+                name = replacement,
+                nameRtl = startsRightToLeft(replacement),
+                question = strings.replaceLinkRestartMessage,
+                primaryLabel = strings.replaceLinkRestart,
+                cancelLabel = strings.cancel,
+            )
+            if (refreshTask != null) list += ChoiceDialogDto(
+                kind = ChoiceDialogKind.LINK_REFRESH_NEEDED.ordinal,
+                title = strings.refreshLinkNeededTitle,
+                name = refreshTask.fileName,
+                nameRtl = startsRightToLeft(refreshTask.fileName),
+                question = strings.refreshLinkNeededMessage,
+                primaryLabel = strings.replaceLinkOpenSource,
+                cancelLabel = strings.cancel,
+            )
             if (setup != null) list += mainDownloaderDialog(setup)
             if (player != null) list += playerAskDialog(player)
             if (pdf != null) list += pdfAskDialog(pdf)
@@ -96,6 +117,8 @@ internal fun Presenter.choicePrimary(kind: Int) {
         ChoiceDialogKind.PLAYER_LIBRARY -> playerAskDownload()
         ChoiceDialogKind.PDF_READER -> pdfAskDownload()
         ChoiceDialogKind.LIBRARY_DOWNLOAD -> libraryWaitRetry()
+        ChoiceDialogKind.LINK_REPLACEMENT -> vm.onEvent(DashboardUiEvent.OnConfirmLinkReplacementRestart)
+        ChoiceDialogKind.LINK_REFRESH_NEEDED -> vm.onEvent(DashboardUiEvent.OnConfirmLinkRefreshNeeded())
         ChoiceDialogKind.NONE, null -> Unit
     }
 }
@@ -108,6 +131,8 @@ internal fun Presenter.choiceSecondary(kind: Int) {
         ChoiceDialogKind.PLAYER_LIBRARY -> playerAskSystem()
         ChoiceDialogKind.PDF_READER -> pdfAskSystem()
         ChoiceDialogKind.LIBRARY_DOWNLOAD -> libraryWaitOther()
+        ChoiceDialogKind.LINK_REPLACEMENT -> Unit
+        ChoiceDialogKind.LINK_REFRESH_NEEDED -> Unit
         ChoiceDialogKind.NONE, null -> Unit
     }
 }
@@ -120,6 +145,8 @@ internal fun Presenter.choiceDismiss(kind: Int) {
         ChoiceDialogKind.PLAYER_LIBRARY -> playerAsk.value = null
         ChoiceDialogKind.PDF_READER -> pdfAsk.value = null
         ChoiceDialogKind.LIBRARY_DOWNLOAD -> libraryWaitCancel()
+        ChoiceDialogKind.LINK_REPLACEMENT -> vm.onEvent(DashboardUiEvent.OnDismissLinkReplacementRestart)
+        ChoiceDialogKind.LINK_REFRESH_NEEDED -> vm.onEvent(DashboardUiEvent.OnDismissLinkRefreshNeeded)
         ChoiceDialogKind.NONE, null -> Unit
     }
 }

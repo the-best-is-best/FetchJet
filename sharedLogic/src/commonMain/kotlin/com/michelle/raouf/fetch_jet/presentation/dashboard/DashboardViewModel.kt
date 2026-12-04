@@ -2,6 +2,7 @@ package com.michelle.raouf.fetch_jet.presentation.dashboard
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.michelle.raouf.fetch_jet.getClipboardText
 import com.michelle.raouf.fetch_jet.core.filesystem.AppFileSystem
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
 import com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings
@@ -9,6 +10,12 @@ import com.michelle.raouf.fetch_jet.domain.model.DownloadStatus
 import com.michelle.raouf.fetch_jet.domain.model.DownloadTask
 import com.michelle.raouf.fetch_jet.domain.model.EngineType
 import com.michelle.raouf.fetch_jet.feature.hidden.HiddenStore
+import com.michelle.raouf.fetch_jet.feature.http_downloader.HttpLinkReplacement
+import com.michelle.raouf.fetch_jet.feature.http_downloader.canReplaceHttpLink
+import com.michelle.raouf.fetch_jet.feature.http_downloader.recapturePage
+import com.michelle.raouf.fetch_jet.feature.http_downloader.needsLinkRefresh
+import com.michelle.raouf.fetch_jet.core.network.BrowserRecapture
+import com.michelle.raouf.fetch_jet.core.network.BrowserRequests
 import com.michelle.raouf.fetch_jet.feature.queue_manager.HiddenWork
 import com.michelle.raouf.fetch_jet.feature.queue_manager.QueueManagerRepository
 import com.tbib.kmp_localization.LocalizationManager
@@ -25,9 +32,11 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.withContext
 import okio.Path.Companion.toPath
 
 class DashboardViewModel(
@@ -53,6 +62,78 @@ class DashboardViewModel(
     internal var reauthRunning = false
     internal val accessAskedFor = HashSet<String>()
     internal var pendingAddDialog = false
+    private var linkReplacementJob: Job? = null
+    private val pendingLinkReplacement = MutableStateFlow<HttpLinkReplacement?>(null)
+
+    private fun refreshTaskLink(taskId: String, inApp: Boolean) {
+        val task = queueRepository.allTasksFlow.value.firstOrNull { it.id == taskId && it.canReplaceHttpLink() } ?: return
+        _uiState.update { if (it.linkRefreshNeeded?.id == taskId) it.copy(linkRefreshNeeded = null) else it }
+        val page = task.recapturePage()
+        BrowserRecapture.arm(task.id, page, task.url) { session, url ->
+            val candidate = try {
+                queueRepository.prepareHttpLinkReplacement(task.id, url, original = task)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            if (candidate?.keepParts != true || !BrowserRecapture.claim(session) ||
+                !queueRepository.replaceHttpLink(candidate, restart = false)) {
+                _uiEffect.emit(DashboardUiEffect.ShowToast(LocalizationManager.Strings.refreshLinkMismatch))
+                false
+            } else {
+                queueRepository.resumeTask(task.id)
+                true
+            }
+        }
+        _uiEffect.tryEmit(DashboardUiEffect.ShowToast(LocalizationManager.Strings.refreshLinkWaiting))
+        if (inApp) BrowserRequests.open(page)
+        else {
+            val bridge = com.michelle.raouf.fetch_jet.core.network.ExternalDownloadBridge
+            val agent = task.requestHeaders.entries.firstOrNull { it.key.equals("User-Agent", true) }?.value
+            val pairing = com.michelle.raouf.fetch_jet.core.network.BridgePairing
+            val browser = pairing.browserIdFromUserAgent(agent)
+                ?: pairing.seenBrowsers.value.maxByOrNull { it.value }?.key
+            val openPage = bridge.openRefreshPage
+            if (openPage != null) openPage(page, browser)
+            else bridge.openInBrowserFallback?.invoke(page)
+        }
+    }
+
+    private fun replaceTaskLink(taskId: String, pastedUrl: String?) {
+        linkReplacementJob?.cancel()
+        pendingLinkReplacement.value = null
+        _uiState.update { it.copy(linkReplacementRestartName = null) }
+        linkReplacementJob = scope.launch {
+            val strings = LocalizationManager.Strings
+            val replacement = try {
+                val url = pastedUrl ?: withContext(Dispatchers.Main) { getClipboardText() }.orEmpty()
+                _uiEffect.emit(DashboardUiEffect.ShowToast(strings.replaceLinkChecking))
+                queueRepository.prepareHttpLinkReplacement(taskId, url)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            ensureActive()
+            when {
+                replacement == null -> _uiEffect.emit(DashboardUiEffect.ShowToast(strings.replaceLinkInvalid))
+                replacement.keepParts -> applyTaskLinkReplacement(replacement, restart = false)
+                else -> {
+                    pendingLinkReplacement.value = replacement
+                    _uiState.update { it.copy(linkReplacementRestartName = replacement.original.fileName) }
+                }
+            }
+        }
+    }
+
+    private suspend fun applyTaskLinkReplacement(replacement: HttpLinkReplacement, restart: Boolean) {
+        if (queueRepository.replaceHttpLink(replacement, restart)) {
+            queueRepository.resumeTask(replacement.original.id)
+        } else {
+            _uiEffect.emit(DashboardUiEffect.ShowToast(LocalizationManager.Strings.replaceLinkInvalid))
+        }
+    }
 
     internal val _uiState = MutableStateFlow(
 
@@ -267,6 +348,7 @@ class DashboardViewModel(
 
     /** One link from the browser: open the Add dialog pre-filled, remember its headers. */
     fun handleExternalRequest(request: com.michelle.raouf.fetch_jet.core.network.ExternalDownloadRequest) {
+        if (BrowserRecapture.blocksUnboundRequest(request.url)) return
         com.michelle.raouf.fetch_jet.core.network.LinkSources.remember(request)
         // Keep the site's login for links of the same site added by hand later. The cookie is
         // the link host's (extension: cookieHeaderFor(url)), so it is filed under the link, not
@@ -740,6 +822,7 @@ class DashboardViewModel(
     internal fun observeQueue() {
 
         scope.launch {
+            val offered = mutableMapOf<String, String>()
 
             queueRepository.allTasksFlow.collect { everything ->
 
@@ -748,8 +831,16 @@ class DashboardViewModel(
                 askFileAccessForFailedWrites(everything)
 
                 val tasks = everything.filter { !it.hidden }
+                offered.keys.retainAll(tasks.mapTo(mutableSetOf()) { it.id })
+                var shown: DownloadTask? = null
 
                 _uiState.update { state ->
+                    val waiting = state.linkRefreshNeeded
+                        ?.let { prompt -> tasks.firstOrNull { it.id == prompt.id && it.url == prompt.url && it.needsLinkRefresh() } }
+                    val refresh = waiting ?: tasks.firstOrNull {
+                        it.needsLinkRefresh() && offered[it.id] != it.url && BrowserRecapture.active()?.taskId != it.id
+                    }
+                    shown = refresh
 
                     val filtered = filterTasks(tasks, state.selectedTab, state.sortOption)
 
@@ -760,6 +851,7 @@ class DashboardViewModel(
                     val totalUlSpeed = activeTasks.sumOf { it.uploadSpeedBytesPerSec }
 
                     state.copy(
+                        linkRefreshNeeded = refresh,
 
                         allTasks = tasks,
 
@@ -777,6 +869,7 @@ class DashboardViewModel(
                     ).withoutEmptyHiddenGroup()
 
                 }
+                shown?.let { offered[it.id] = it.url }
 
             }
 
@@ -838,6 +931,23 @@ class DashboardViewModel(
                     _uiEffect.emit(DashboardUiEffect.CopyText(link))
                     _uiEffect.emit(DashboardUiEffect.ShowToast(LocalizationManager.Strings.copied))
                 }
+            }
+            is DashboardUiEvent.OnReplaceTaskLink -> replaceTaskLink(event.taskId, event.pastedUrl)
+            is DashboardUiEvent.OnRefreshTaskLink -> refreshTaskLink(event.taskId, event.inApp)
+            is DashboardUiEvent.OnCancelTaskLinkRefresh -> BrowserRecapture.cancel(event.taskId)
+            is DashboardUiEvent.OnConfirmLinkRefreshNeeded -> {
+                val task = _uiState.getAndUpdate { it.copy(linkRefreshNeeded = null) }.linkRefreshNeeded
+                if (task != null) refreshTaskLink(task.id, event.inApp)
+            }
+            DashboardUiEvent.OnDismissLinkRefreshNeeded -> _uiState.update { it.copy(linkRefreshNeeded = null) }
+            DashboardUiEvent.OnConfirmLinkReplacementRestart -> {
+                val replacement = pendingLinkReplacement.getAndUpdate { null }
+                _uiState.update { it.copy(linkReplacementRestartName = null) }
+                if (replacement != null) scope.launch { applyTaskLinkReplacement(replacement, restart = true) }
+            }
+            DashboardUiEvent.OnDismissLinkReplacementRestart -> {
+                pendingLinkReplacement.value = null
+                _uiState.update { it.copy(linkReplacementRestartName = null) }
             }
 
             is DashboardUiEvent.OnAudioCompressClicked,

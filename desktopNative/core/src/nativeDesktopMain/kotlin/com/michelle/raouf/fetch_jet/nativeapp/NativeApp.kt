@@ -13,6 +13,7 @@ import com.michelle.raouf.fetch_jet.core.notification.SystemNotice
 import com.michelle.raouf.fetch_jet.core.power.WhenDone
 import com.michelle.raouf.fetch_jet.core.startup.StartupPreferences
 import com.michelle.raouf.fetch_jet.core.update.APP_VERSION
+import com.michelle.raouf.fetch_jet.feature.queue_manager.QueueManagerRepository
 import com.michelle.raouf.fetch_jet.feature.torrent_engine.createTorrentBackend
 import com.michelle.raouf.fetch_jet.nativeapp.actions.UiAction
 import com.michelle.raouf.fetch_jet.nativeapp.bridge.BRIDGE_PORT
@@ -45,6 +46,7 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.put
@@ -178,6 +180,12 @@ internal object NativeApp {
             println("opening the browser fallback link")
             if (!config.headless) DesktopOs.openExternal(url)
         }
+        ExternalDownloadBridge.openRefreshPage = { url, browser ->
+            if (!config.headless &&
+                !com.michelle.raouf.fetch_jet.core.browser.openDownloadSourcePage(browser, url)) {
+                DesktopOs.openExternal(url)
+            }
+        }
         HostHooks.requestExit = { presenter.effect(EffectKind.EXIT) }
         WhenDone.onExitApp = { presenter.effect(EffectKind.EXIT) }
         com.michelle.raouf.fetch_jet.core.power.WakeForSchedule.dryRun = config.headless
@@ -279,6 +287,7 @@ internal object NativeApp {
         notifier.stop()
         com.michelle.raouf.fetch_jet.core.power.WakeForSchedule.stop()
         presenter.stop()
+        runBlocking(Dispatchers.IO) { QueueManagerRepository.getInstance().flushTaskCache() }
         runCatching { createTorrentBackend().shutdown() }
         main.close()
         HostHooks.afterShutdown?.let { action ->

@@ -115,7 +115,9 @@ data class DownloadTask(
     val hidden: Boolean = false,
     val cutFromTaskId: String = "",
     val cutStartMs: Long = 0L,
-    val cutEndMs: Long = 0L
+    val cutEndMs: Long = 0L,
+    val restartHttpFromZero: Boolean = false,
+    val httpLinkUnavailable: Boolean = false
 )
 
 const val STEP_PREPARING_FILE = "Preparing file"

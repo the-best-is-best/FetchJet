@@ -3,6 +3,8 @@ package com.michelle.raouf.fetch_jet.nativeapp.bridge
 import com.michelle.raouf.fetch_jet.core.edition.AppFeatures
 import com.michelle.raouf.fetch_jet.core.i18n.start.AppLanguage
 import com.michelle.raouf.fetch_jet.core.network.BridgePairing
+import com.michelle.raouf.fetch_jet.core.network.BrowserHandoff
+import com.michelle.raouf.fetch_jet.core.network.BrowserRecapture
 import com.michelle.raouf.fetch_jet.core.network.ExternalDownloadBridge
 import com.michelle.raouf.fetch_jet.core.network.ExternalDownloadRequest
 import com.michelle.raouf.fetch_jet.core.network.SiteCookieJar
@@ -27,7 +29,7 @@ private const val JSON = "application/json; charset=UTF-8"
 private const val ALLOWED_HEADERS =
     "Content-Type, X-FetchJet, X-FetchJet-Cookie, X-FetchJet-Referer, X-FetchJet-Token, X-FetchJet-Pairing, X-FetchJet-Ext"
 private const val MAX_BODY = 4 * 1024 * 1024
-private val KNOWN_PATHS = listOf("/ping", "/inspect", "/config", "/pair", "/add", "/links", "/show", "/download", "/api")
+private val KNOWN_PATHS = listOf("/ping", "/inspect", "/config", "/pair", "/add", "/handoff", "/links", "/show", "/download", "/api")
 
 internal fun jsonEscape(text: String): String = buildString {
     for (c in text) {
@@ -60,6 +62,7 @@ internal class BridgeServer(
     private val inspectGates = HashMap<String, Mutex>()
     private val addsLock = Mutex()
     private val recentAdds = HashMap<String, Long>()
+    private val handoffs = BrowserHandoff()
     private var listener: HttpListener? = null
 
     suspend fun start(): Boolean {
@@ -223,6 +226,7 @@ internal class BridgeServer(
             "/config" -> config(request)
             "/pair" -> pair(request)
             "/add" -> add(request)
+            "/handoff" -> handoff(request)
             "/links" -> links(request)
             "/show" -> show(request)
             "/api" -> api(request)
@@ -277,7 +281,8 @@ internal class BridgeServer(
             """"mediaExtractor":${AppFeatures.mediaExtractor},"torrent":${AppFeatures.torrent},""" +
             """"language":"${jsonEscape(AppLanguage.current.value)}","theme":"${if (isDark()) "dark" else "light"}",""" +
             """"pairing":true,"pairedMerge":true,"coursePlaylist":true,"hlsPick":true,"paired":$paired,""" +
-            """"endpoints":["/ping","/config","/pair","/add","/links","/download","/inspect"]}"""
+            BrowserRecapture.configuration(paired) +
+            """"handoffInstance":"${handoffs.instance}","endpoints":["/ping","/config","/pair","/add","/handoff","/links","/download","/inspect"]}"""
         return reply(request, 200, json, JSON)
     }
 
@@ -300,6 +305,16 @@ internal class BridgeServer(
         val item = parseBody(request) as? Map<String, Any?>
         val wanted = item?.let { toRequest(it) }
             ?: return reply(request, 400, """{"error":"missing or unsupported url"}""", JSON)
+        val origin = request.header("Origin")
+        if (origin != null && BridgePairing.isExtensionOrigin(origin) &&
+            BridgePairing.isPaired(request.header(BridgePairing.TOKEN_HEADER))) {
+            BrowserRecapture.submitLegacy(origin, wanted)?.let { accepted ->
+                if (accepted) showAndFocus()
+                return if (accepted) reply(request, 200, """{"ok":true}""", JSON)
+                else reply(request, 409, "replacement did not match")
+            }
+        }
+        if (BrowserRecapture.active() != null) return reply(request, 409, "waiting for a replacement link")
         if (!item.getString("formatId").isNullOrBlank() && wanted.mediaQualities.isEmpty()) {
             return reply(request, 409, """{"error":"quality not available any more, inspect again"}""", JSON)
         }
@@ -316,6 +331,37 @@ internal class BridgeServer(
         if (!repeat) ExternalDownloadBridge.dispatch(wanted)
         showAndFocus()
         return reply(request, 200, """{"ok":true}""", JSON)
+    }
+
+    private suspend fun handoff(request: HttpRequest): HttpReply {
+        postGate(request)?.let { return it }
+        val origin = request.header("Origin") ?: return reply(request, 403, "forbidden")
+        if (!BridgePairing.isExtensionOrigin(origin) || !BridgePairing.isPaired(request.header(BridgePairing.TOKEN_HEADER))) {
+            return reply(request, 401, "pairing required")
+        }
+        @Suppress("UNCHECKED_CAST")
+        val body = parseBody(request) as? Map<String, Any?> ?: return reply(request, 400, "invalid handoff")
+        @Suppress("UNCHECKED_CAST")
+        val item = body["request"] as? Map<String, Any?>
+        val wanted = if (body["action"] == "submit" && item != null) toRequest(item) else null
+        var dispatched = false
+        val state = handoffs.decide(origin, body) {
+            if (wanted == null) return@decide false
+            val recapture = body["recapture"] as? String
+            if (recapture != null) {
+                dispatched = BrowserRecapture.submit(recapture, wanted.url, wanted.referer, wanted.sourceUrl)
+                return@decide dispatched
+            }
+            BrowserRecapture.submitLegacy(origin, wanted)?.let {
+                dispatched = it
+                return@decide it
+            }
+            ExternalDownloadBridge.dispatch(wanted)
+            dispatched = true
+            true
+        }
+        if (dispatched) showAndFocus()
+        return reply(request, 200, """{"state":"$state"}""", JSON)
     }
 
     private suspend fun links(request: HttpRequest): HttpReply {

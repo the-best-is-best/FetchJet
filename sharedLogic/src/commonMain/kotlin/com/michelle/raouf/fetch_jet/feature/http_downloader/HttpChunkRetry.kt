@@ -19,6 +19,8 @@ internal suspend fun <T> fetchWithRetry(
             throw e // retrying will not make the server honour Range
         } catch (e: FileChangedException) {
             throw e // the file is another file now: retrying cannot help
+        } catch (e: HttpLinkUnavailableException) {
+            throw e
         } catch (e: ChecksumMismatchException) {
             throw e
         } catch (e: com.michelle.raouf.fetch_jet.feature.file_scan.AntivirusBlockedException) {
@@ -42,6 +44,11 @@ internal class SlowConnectionException : Exception("slow connection at the end")
 
 /** The file on the server changed while (or since) the parts were downloaded. */
 internal class FileChangedException(message: String) : Exception(message)
+
+internal class HttpLinkUnavailableException(message: String) : Exception(message)
+
+internal fun isHttpLinkUnavailable(statusCode: Int): Boolean =
+    statusCode == 401 || statusCode == 403 || statusCode == 410
 
 internal fun shortError(e: Exception): String =
     (e.message ?: e::class.simpleName ?: "error").substringBefore('\n').take(60)

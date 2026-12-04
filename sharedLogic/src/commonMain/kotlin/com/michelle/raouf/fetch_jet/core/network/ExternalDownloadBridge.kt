@@ -65,6 +65,7 @@ object ExternalDownloadBridge {
     var onExternalBatch: ((List<ExternalDownloadRequest>, Boolean) -> Unit)? = null
 
     var openInBrowserFallback: ((String) -> Unit)? = null
+    var openRefreshPage: ((String, String?) -> Unit)? = null
 
     /**
      * Brings the app in front of whatever the user is looking at (the browser, usually).

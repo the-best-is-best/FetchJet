@@ -11,6 +11,8 @@ enum FJDialogKind: Equatable {
     case missingFile(String)
     case duplicate(String)
     case fileConflict
+    case linkReplacement
+    case linkRefreshNeeded
     case clipboard(String)
     case browserFallback(String)
     case update(String)
@@ -71,6 +73,8 @@ final class FJDialogsModel: ObservableObject {
         if whenDoneSeconds != nil { return .whenDone }
         if whenDoneError != nil { return .whenDoneError }
         if st.removeConfirmationTaskId != nil || !st.removeConfirmationTaskIds.isEmpty { return .remove }
+        if st.linkReplacementRestartName != nil { return .linkReplacement }
+        if st.linkRefreshNeeded != nil { return .linkRefreshNeeded }
         if let id = store.missingFileTaskId, store.task(id) != nil { return .missingFile(id) }
         if !st.isAddDialogVisible {
             if let d = st.duplicateTaskAlert { return .duplicate(d.id) }
@@ -186,6 +190,8 @@ struct FJDialogOverlay: View {
         case .whenDoneError: WhenDone.shared.dismissError()
         case .duplicate: store.send(DashboardUiEventOnDismissDuplicateDialog.shared)
         case .fileConflict: store.send(DashboardUiEventOnDismissFileConflictDialog.shared)
+        case .linkReplacement: store.send(DashboardUiEventOnDismissLinkReplacementRestart.shared)
+        case .linkRefreshNeeded: store.send(DashboardUiEventOnDismissLinkRefreshNeeded.shared)
         case .hiddenNotice: store.dismissHiddenNotice()
         default: break
         }
@@ -207,6 +213,30 @@ struct FJDialogOverlay: View {
             if let t = store.state.duplicateTaskAlert { FJDuplicateDialog(task: t) }
         case .fileConflict:
             if let d = store.state.fileConflictAlert { FJFileConflictDialog(data: d) }
+        case .linkReplacement:
+            let s = store.strings
+            FJDialogFrame(title: s.replaceLinkRestartTitle, icon: "↻", subtitle: s.replaceLinkRestartMessage, stackButtons: true) {
+                EmptyView()
+            } buttons: {
+                FJDialogButton(title: s.replaceLinkRestart, kind: .filled, fill: true) {
+                    store.send(DashboardUiEventOnConfirmLinkReplacementRestart.shared)
+                }
+                FJDialogButton(title: s.cancel, kind: .outlined, fill: true) {
+                    store.send(DashboardUiEventOnDismissLinkReplacementRestart.shared)
+                }
+            }
+        case .linkRefreshNeeded:
+            let s = store.strings
+            FJDialogFrame(title: s.refreshLinkNeededTitle, subtitle: s.refreshLinkNeededMessage, stackButtons: true) {
+                if let task = store.state.linkRefreshNeeded, !task.fileName.isEmpty { Text(task.fileName) }
+            } buttons: {
+                FJDialogButton(title: s.replaceLinkOpenSource, kind: .filled, fill: true) {
+                    store.send(DashboardUiEventOnConfirmLinkRefreshNeeded(inApp: true))
+                }
+                FJDialogButton(title: s.cancel, kind: .outlined, fill: true) {
+                    store.send(DashboardUiEventOnDismissLinkRefreshNeeded.shared)
+                }
+            }
         case .clipboard(let url): FJClipboardOfferDialog(url: url)
         case .browserFallback(let url): FJBrowserFallbackDialog(url: url)
         case .update:

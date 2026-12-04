@@ -17,6 +17,7 @@ import com.michelle.raouf.fetch_jet.feature.device_sync.ReceiveState
 import com.michelle.raouf.fetch_jet.feature.device_sync.SendPayload
 import com.michelle.raouf.fetch_jet.presentation.dashboard.onDeviceReceive
 import com.michelle.raouf.fetch_jet.presentation.dashboard.loopbackDeviceSend
+import com.michelle.raouf.fetch_jet.presentation.dashboard.DashboardUiEvent
 import com.michelle.raouf.fetch_jet.feature.device_sync.SendState
 import com.michelle.raouf.fetch_jet.nativeapp.presenter.BrowserDialog
 import com.michelle.raouf.fetch_jet.nativeapp.presenter.DeviceDebug
@@ -57,6 +58,10 @@ internal object DebugCalls {
         "playHidden" -> NativeApp.presenter.debugPlayHidden(text(args, "id"))
         "playTask" -> NativeApp.presenter.debugPlayTask(text(args, "id"))
         "addDirect" -> addDirect(args)
+        "replaceTaskLink" -> {
+            NativeApp.presenter.vm.onEvent(DashboardUiEvent.OnReplaceTaskLink(text(args, "id"), text(args, "url")))
+            "ok"
+        }
         "testLink" -> testLink()
         "extensionSteps" -> extensionSteps(args)
         "update" -> update(args)

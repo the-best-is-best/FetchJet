@@ -41,7 +41,7 @@ internal suspend fun HttpChunkDownloader.downloadParallelChunks(
     serverChecksum: ServerChecksum? = null
 ) {
     val destPath = cachePath
-    val ifRange = IfRangeState(identity?.ifRange.orEmpty())
+    val ifRange = identity?.strongETag.orEmpty()
     val destOkioPath = destPath.toPath()
     val manifestPath = "$destPath.chunks".toPath()
     fun partPath(index: Int) = "${destPath}.part$index".toPath()
@@ -175,12 +175,15 @@ internal suspend fun HttpChunkDownloader.downloadParallelChunks(
                         layout.release(piece)
                         val now = probeIdentity(taskId, url)
                             ?: throw RangeNotHonouredException("Piece ${piece.index}: server answered 200 to a Range request (no ranges)")
-                        if (identity != null && !identity.sameAs(now)) {
+                        if (identity != null && !identity.canResume(now)) {
                             throw FileChangedException("The file changed on the server while it was downloading")
                         }
-                        ifRange.value = ""
+                        throw RangeNotHonouredException("Piece ${piece.index}: server answered 200 to a conditional Range request")
                     } catch (e: FileChangedException) {
                         layout.release(piece); throw e
+                    } catch (e: HttpLinkUnavailableException) {
+                        layout.release(piece)
+                        throw e
                     } catch (e: SlowConnectionException) {
                         layout.restart(piece)
                     } catch (e: RangeNotHonouredException) {
@@ -291,7 +294,7 @@ internal suspend fun HttpChunkDownloader.downloadPiece(
     partPath: okio.Path,
     rateLimiter: com.michelle.raouf.fetch_jet.core.network.RateLimiter,
     layout: ChunkLayout,
-    ifRange: IfRangeState = IfRangeState("")
+    ifRange: String
 ) {
     run {
         val existing =
@@ -314,11 +317,11 @@ internal suspend fun HttpChunkDownloader.downloadPiece(
             }
             applyDownloadHeaders(url, taskHeaders(taskId, url))
             header(HttpHeaders.Range, "bytes=$from-$to")
-            if (ifRange.value.isNotEmpty()) header(HttpHeaders.IfRange, ifRange.value)
+            if (ifRange.isNotEmpty()) header(HttpHeaders.IfRange, ifRange)
         }.execute { response ->
             // A server that ignores Range answers 200 with the WHOLE file; appending
             // that to a part would corrupt it. Ranged requests must get 206.
-            if (response.status.value == 200 && ifRange.value.isNotEmpty()) throw FullResponseToConditionalRange()
+            if (response.status.value == 200 && ifRange.isNotEmpty()) throw FullResponseToConditionalRange()
             if (response.status.value == 200) {
                 throw RangeNotHonouredException("Piece ${piece.index}: server answered 200 to a Range request (no ranges)")
             }
@@ -329,11 +332,18 @@ internal suspend fun HttpChunkDownloader.downloadPiece(
                 )
             }
             if (response.status.value != 206) {
+                if (isHttpLinkUnavailable(response.status.value)) {
+                    throw HttpLinkUnavailableException("HTTP ${response.status.value}")
+                }
                 // 416 / 429 / 5xx: a transient problem, worth the retries.
                 throw Exception("Piece ${piece.index}: HTTP ${response.status.value}")
             }
             if (!matchesPieceRange(response.headers[HttpHeaders.ContentRange], from, to)) {
                 throw Exception("Piece ${piece.index}: invalid Content-Range for bytes=$from-$to")
+            }
+            val responseTag = response.headers[HttpHeaders.ETag]
+            if (ifRange.isNotEmpty() && responseTag != null && responseTag != ifRange) {
+                throw FileChangedException("The file changed on the server while it was downloading")
             }
             pumpPiece(response.downloadChannel(), piece, partPath, rateLimiter, layout)
         }
@@ -464,8 +474,9 @@ internal suspend fun HttpChunkDownloader.downloadSingleStream(
     if (AppFileSystem.exists(targetOkioPath)) {
         initialExisting = AppFileSystem.metadataOrNull(targetOkioPath)?.size ?: 0L
     }
+    val validator = identity?.strongETag
     val initialStartByte =
-        if (initialExisting > 0 && totalLength > 0 && initialExisting < totalLength) initialExisting else 0L
+        if (validator != null && initialExisting in 1 until totalLength) initialExisting else 0L
 
     updateTaskState(taskId) {
         it.copy(
@@ -481,21 +492,31 @@ internal suspend fun HttpChunkDownloader.downloadSingleStream(
             existingBytes = AppFileSystem.metadataOrNull(targetOkioPath)?.size ?: 0L
         }
         val startByte =
-            if (existingBytes > 0 && totalLength > 0 && existingBytes < totalLength) existingBytes else 0L
+            if (validator != null && existingBytes in 1 until totalLength) existingBytes else 0L
 
         client.prepareGet(url) {
             applyDownloadHeaders(url, taskHeaders(taskId, url))
             if (startByte > 0) {
                 header(HttpHeaders.Range, "bytes=$startByte-")
-                identity?.ifRange?.takeIf { it.isNotEmpty() }?.let { header(HttpHeaders.IfRange, it) }
+                header(HttpHeaders.IfRange, checkNotNull(validator))
             }
         }.execute { response ->
             if (!response.status.isSuccess() && response.status.value != 206) {
+                if (isHttpLinkUnavailable(response.status.value)) {
+                    throw HttpLinkUnavailableException("HTTP ${response.status.value}")
+                }
                 throw Exception("HTTP Error ${response.status.value}")
             }
             // Resume asked for a Range but the server sent the whole file (200):
             // start over from byte 0 instead of appending a second copy.
             val resumed = startByte > 0 && response.status.value == 206
+            val responseTag = response.headers[HttpHeaders.ETag]
+            if (validator != null && responseTag != null && responseTag != validator) {
+                throw FileChangedException("The file changed on the server while it was downloading")
+            }
+            if (resumed && !matchesPieceRange(response.headers[HttpHeaders.ContentRange], startByte, totalLength - 1)) {
+                throw Exception("Invalid Content-Range for bytes=$startByte-")
+            }
 
             val channel: ByteReadChannel = response.downloadChannel()
             val writer = PartWriter(targetOkioPath, truncate = !resumed)

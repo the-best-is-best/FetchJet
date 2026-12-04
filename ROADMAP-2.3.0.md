@@ -6,13 +6,33 @@ Legend: [x] done and tested as said, [ ] not done or not tested yet.
 
 ## Release plan (2026-12-03)
 
+- An HTTP 401, 403 or 410 during a direct download now prompts to open its saved source page and arm refresh for the same task. Windows bridge passed 55/55 and Android debug Kotlin compiled. The button-only fixture can cut active responses at the 60-second deadline with `--cut-on-expiry`.
+- Embedded-player controls and their option list now render in the top page and relay actions to the original frame. Firefox 161 headless verified the button is above the frame and the menu remains clickable outside it. Android phone layout and iOS still need on-device verification.
+
+- Browser recapture adds a two-minute session for one paused or failed HTTP task. The extension sends a clicked download as a scoped handoff with the session ID. The app checks its saved resource, size, strong ETag and a real range response before updating the existing task. Unverified or cancelled captures leave the task alone. Android and iOS in-app browsers feed their download clicks into the same verifier.
+- Windows corehost passed 53/53, including a same-size mismatched file, a cancelled session, and a verified link that completed the original task with the expected SHA-256. The extension simulation passed and Android debug Kotlin compiled. Android and iOS device validation remain pending.
+
+- The owner confirmed link refresh works after updating the Edge extension. Windows testing uses the normal installed FetchJet at `%LOCALAPPDATA%\FetchJet` and bridge port 28450. The bridge's `/config` reported 2.3.0 after replacing the installed binaries. `build/fetchjet-2.3.0-recapture/run-test.cmd` opens that same app. The prior binaries are backed up under `build/fetchjet-installed-backup-20261203-224137/`.
+- To repeat the button-only test, run `python desktopNative/tools/testserver/expiring.py --port 18272 --button-only --cut-on-expiry`. The 5 MiB response cuts off 60 seconds after its first request. Confirm the app prompt, then click Download again on the source page to refresh the same task.
+- The owner decided Firefox needs a fresh extension release as a separate effort. Edge is the browser for current 2.3.0 testing. The local Firefox compatibility work compiled on Windows and Android (see `build/fetchjet-2.3.0-recapture/gradle-legacy-refresh.log`), with installation and end-to-end validation still outstanding.
+- Next, baseline Windows 2.2.1 against 2.3.0 on the same host, files and settings. Cover small and large files, a server with a connection limit, and cold and warm host tuning. Record elapsed time, peak process memory, refused requests and final SHA-256 before tuning.
+
+- The shared app version and iOS marketing version are 2.3.0. For a manual Windows check, the isolated launcher is `build/fetchjet-2.3.0-test/run-test.cmd`. Run `python desktopNative/tools/testserver/expiring.py` to open the local fixture on port 18271. Each 5 MiB link expires 60 seconds after its first request. A fresh link serves identical bytes, the same strong ETag, and byte ranges.
+
+- HTTP resume now reuses saved partial bytes when the length and strong ETag match. With no strong ETag, the common HTTP engine starts from byte zero using a single stream. Native Desktop writes the current task cache before shutdown and newly accepted tasks are saved without waiting for the progress timer.
+- Manual HTTP link replacement is available from the row menu for paused or failed tasks. FetchJet probes the clipboard URL, reuses parts only when the effective resource, strong ETag, length and actual range response agree, and asks before restarting when it cannot prove a match. An invalid candidate or dismissal leaves the original task and parts intact. The original page can be opened when FetchJet has its address.
+- Windows verified the 403 expiry, invalid candidate, cancellation, another origin with the same ETag, unknown length, saved range offsets and final SHA-256 for both reuse and restart. The replacement checks passed 8/8, the row menu passed 24/24 and HTTP robustness passed 18/18. Android debug Kotlin compiled. The SwiftUI menu, confirmation dialog and NSURLSession restart still need a Mac run.
+- Windows corehost verified both regressions in `test_resume_integrity.py`. The same-length change without ETag or Last-Modified produced the new SHA-256, and immediate shutdown preserved the paused task and its final SHA-256. `test_robust.py` passed 18/18, `test_download.py` passed 29/29, and `test_devices.py` passed 43/43. Android debug Kotlin compiled. Killing the Windows core after 1 MiB of a 96 MiB assembly kept the task and produced the correct SHA-256 after restart without new range requests. iOS background resume on Mac is pending.
+
+- Browser handoff: removed the independent 20-second fallback in `takeOver` and added a paired `/handoff` route on Desktop and Android. The extension keeps the request ID across background restarts. If a reply is lost, the app returns its recorded decision or closes the request before the browser resumes. The capture simulation covers late acceptance, late decline, replay, unknown outcomes, cold launch, and the older app path. Windows corehost bridge passed 45/45 and Android debug Kotlin compiled. The app keeps decisions in memory for 30 minutes. After an app restart, an unresolved browser download stays paused. Real-browser verification is pending.
+
 - **2.2.1, publishing now (2026-12-03).** The owner is publishing the current release. New development starts with 2.3.0.
 - **2.2.2, if needed.** Urgent fixes found after publication.
-- **2.3.0, download reliability.** First fix duplicate browser handoffs after late or lost replies. Test partial-file integrity across interruption and server-side file changes. Then add pasted replacement links and browser recapture for an existing task. Ship tuning changes after comparable measurements. The implementation order and acceptance checks are in [the download reliability plan](ROADMAP-2.4.0.md#implementation-order).
+- **2.3.0, download reliability.** First fix duplicate browser handoffs after late or lost replies. Test partial-file integrity across interruption and server-side file changes. Then add pasted replacement links and browser recapture for an existing task. Ship tuning changes after comparable measurements. The implementation order and acceptance checks are in [the download reliability plan](ROADMAP-2.4.0.md#implementation-order). After it: [photo posts from other sites](#10-photo-posts-from-other-sites-added-2026-12-03-owner-asked).
 - **2.4.0, named queues and scheduling.** See [queue scope](ROADMAP-2.4.0.md#240-queue-scope).
 - **2.5.0, Hugging Face.** Start with public models, version or quantization selection, grouped downloads, and SHA-256 verification where available. Private and gated models, token setup, and mirrors can follow once prioritized. See [the Hugging Face notes below](#1-hugging-face-models).
 
-Playback position, Android and iOS background playback, and automatic renewal from the original source are already in the 2.2.1 branch commits. Manual replacement and browser recapture remain 2.3.0 work.
+Playback position, Android and iOS background playback, and automatic renewal from the original source are already in the 2.2.1 branch commits. Manual replacement and browser recapture are implemented in 2.3.0, with Edge recapture confirmed by the owner.
 
 The remaining hide/unhide work needs separate interruption tests. Promote any reproduced file-loss bug to the first fix. Better player sound, remote ZIP preview, saved Grabber projects, and the other comparison ideas remain in the backlog pending prioritization. Sections below retain the original research and test notes.
 
@@ -919,4 +939,22 @@ number says how much slower it is.
 - [ ] 3. If it is still slow: decode the key frames once into a small surface (`MediaCodec` / media3 frame extraction,
   check what the bundled media3 offers on API 24) instead of one full-size decode per tile.
 - [ ] Done when: same file, before / after numbers on API 24; nothing changes from API 27 up (A56 check).
+
+## 10. Photo posts from other sites (added 2026-12-03, owner asked)
+
+2.2.1 reads photo posts from TikTok only (`TikTokPhotos.kt`: a yt-dlp plugin that reads the page data, then the
+pictures and music show as a list of files). Each site keeps its pictures its own way, so there is no one switch for
+all sites: each site needs its own reading and can break when the site changes. Comes after the download reliability
+work; it does not change that order. **None of the sites below was tried yet.**
+
+- [ ] For each site, first check with a real public post what the bundled yt-dlp returns for a picture-only post and
+  whether it needs a login (cookies); write the result here before coding.
+  - [ ] Instagram (single picture and carousel; a login is likely needed, to verify)
+  - [ ] X (Twitter)
+  - [ ] Pinterest
+  - [ ] Reddit (single picture and gallery)
+- [ ] For each site that can be read: reuse the TikTok flow (`MediaPlaylist.photoPost`, the same list and texts), link
+  detection in the app and the extension (`VIDEO_PAGE`), picture file types from the real answer (not always `.jpg`).
+- [ ] Done when: a real post of each added site downloads all its pictures on Windows and Android, and a post that
+  can't be read says why. Name in the release notes only the sites that passed.
 

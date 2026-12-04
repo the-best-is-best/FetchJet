@@ -7,6 +7,9 @@ import com.michelle.raouf.fetch_jet.domain.model.canSendToDevice
 import com.michelle.raouf.fetch_jet.feature.archive_extract.ArchiveTasks
 import com.michelle.raouf.fetch_jet.feature.audio_compress.AudioCompress
 import com.michelle.raouf.fetch_jet.feature.audio_extract.AudioExtract
+import com.michelle.raouf.fetch_jet.feature.http_downloader.canReplaceHttpLink
+import com.michelle.raouf.fetch_jet.feature.http_downloader.replacementSourcePage
+import com.michelle.raouf.fetch_jet.core.network.BrowserRecapture
 import com.michelle.raouf.fetch_jet.feature.media_extractor.canAddSubtitles
 import com.michelle.raouf.fetch_jet.feature.video_cut.VideoCut
 
@@ -28,6 +31,10 @@ enum class RowMenuEntry(val danger: Boolean = false, val dividerBefore: Boolean 
     DETAILS,
     UNHIDE,
     DELETE(danger = true),
+    REPLACE_LINK,
+    OPEN_SOURCE,
+    REFRESH_LINK,
+    CANCEL_LINK_REFRESH,
 }
 
 val RowMenuEntry.section: RowMenuSection
@@ -35,7 +42,9 @@ val RowMenuEntry.section: RowMenuSection
         RowMenuEntry.OPEN, RowMenuEntry.OPEN_FOLDER, RowMenuEntry.DETAILS -> RowMenuSection.OPEN
         RowMenuEntry.EXTRACT, RowMenuEntry.COMPRESS, RowMenuEntry.CUT, RowMenuEntry.EXTRACT_AUDIO,
         RowMenuEntry.SUBTITLES -> RowMenuSection.MEDIA
-        RowMenuEntry.PAUSE, RowMenuEntry.RESUME, RowMenuEntry.SEND_TO_DEVICE, RowMenuEntry.COPY_LINK -> RowMenuSection.DOWNLOAD
+        RowMenuEntry.PAUSE, RowMenuEntry.RESUME, RowMenuEntry.SEND_TO_DEVICE, RowMenuEntry.COPY_LINK,
+        RowMenuEntry.REPLACE_LINK, RowMenuEntry.OPEN_SOURCE, RowMenuEntry.REFRESH_LINK,
+        RowMenuEntry.CANCEL_LINK_REFRESH -> RowMenuSection.DOWNLOAD
         RowMenuEntry.SELECT, RowMenuEntry.UNHIDE, RowMenuEntry.DELETE -> RowMenuSection.MANAGE
     }
 
@@ -74,6 +83,12 @@ object RowMenu {
         if (task.destinationPath.isNotBlank()) add(RowMenuEntry.OPEN_FOLDER)
         if (task.status in PAUSABLE && !busy) add(RowMenuEntry.PAUSE)
         if (task.status in RESUMABLE) add(RowMenuEntry.RESUME)
+        if (task.canReplaceHttpLink()) {
+            if (BrowserRecapture.active()?.taskId == task.id) add(RowMenuEntry.CANCEL_LINK_REFRESH)
+            else add(RowMenuEntry.REFRESH_LINK)
+            add(RowMenuEntry.REPLACE_LINK)
+            if (task.replacementSourcePage() != null) add(RowMenuEntry.OPEN_SOURCE)
+        }
         if (done && ArchiveTasks.canExtract(task)) add(RowMenuEntry.EXTRACT)
         if (options.canCompress && !busy && AudioCompress.canCompress(task)) add(RowMenuEntry.COMPRESS)
         if (options.canCut && VideoCut.canCut(task)) add(RowMenuEntry.CUT)
@@ -101,6 +116,10 @@ object RowMenu {
         RowMenuEntry.SUBTITLES -> s.subtitlesAddButton
         RowMenuEntry.SEND_TO_DEVICE -> s.rowMenuSendToDevice
         RowMenuEntry.COPY_LINK -> s.rowMenuCopyLink
+        RowMenuEntry.REPLACE_LINK -> s.replaceLinkFromClipboard
+        RowMenuEntry.OPEN_SOURCE -> s.replaceLinkOpenSource
+        RowMenuEntry.REFRESH_LINK -> s.refreshLink
+        RowMenuEntry.CANCEL_LINK_REFRESH -> s.refreshLinkCancel
         RowMenuEntry.SELECT -> s.rowMenuSelect
         RowMenuEntry.DETAILS -> s.rowMenuDetails
         RowMenuEntry.UNHIDE -> s.hiddenUnhide

@@ -22,6 +22,7 @@ import com.michelle.raouf.fetch_jet.domain.model.DownloadTask
 import com.michelle.raouf.fetch_jet.domain.model.canResume
 import com.michelle.raouf.fetch_jet.feature.row_menu.RowMenu
 import com.michelle.raouf.fetch_jet.feature.row_menu.RowMenuEntry
+import com.michelle.raouf.fetch_jet.feature.http_downloader.replacementSourcePage
 import com.michelle.raouf.fetch_jet.feature.row_menu.RowMenuOptions
 import com.michelle.raouf.fetch_jet.feature.row_menu.RowMenuSection
 import com.michelle.raouf.fetch_jet.feature.row_menu.section
@@ -108,6 +109,12 @@ internal fun TaskRowMenu(
                             RowMenuEntry.SUBTITLES -> viewModel.onEvent(DashboardUiEvent.OnSubtitlesClicked(task.id))
                             RowMenuEntry.SEND_TO_DEVICE -> viewModel.onEvent(DashboardUiEvent.OnShareTaskClicked(task.id))
                             RowMenuEntry.COPY_LINK -> viewModel.onEvent(DashboardUiEvent.OnCopyTaskLink(task.id))
+                            RowMenuEntry.REPLACE_LINK -> viewModel.onEvent(DashboardUiEvent.OnReplaceTaskLink(task.id))
+                            RowMenuEntry.REFRESH_LINK -> viewModel.onEvent(DashboardUiEvent.OnRefreshTaskLink(task.id, inApp = true))
+                            RowMenuEntry.CANCEL_LINK_REFRESH -> viewModel.onEvent(DashboardUiEvent.OnCancelTaskLinkRefresh(task.id))
+                            RowMenuEntry.OPEN_SOURCE -> task.replacementSourcePage()?.let {
+                                com.michelle.raouf.fetch_jet.core.network.BrowserRequests.open(it)
+                            }
                             RowMenuEntry.SELECT -> onSelect()
                             RowMenuEntry.DETAILS -> onDetails()
                             RowMenuEntry.UNHIDE -> viewModel.onEvent(DashboardUiEvent.OnUnhideTasks(listOf(task.id)))

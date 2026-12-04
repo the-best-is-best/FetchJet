@@ -1476,6 +1476,16 @@ struct TaskRowActions {
             store.send(DashboardUiEventOnShareTaskClicked(taskId: task.id))
         case "COPY_LINK":
             store.send(DashboardUiEventOnCopyTaskLink(taskId: task.id))
+        case "REPLACE_LINK":
+            store.send(DashboardUiEventOnReplaceTaskLink(taskId: task.id, pastedUrl: nil))
+        case "REFRESH_LINK":
+            store.send(DashboardUiEventOnRefreshTaskLink(taskId: task.id, inApp: true))
+        case "CANCEL_LINK_REFRESH":
+            store.send(DashboardUiEventOnCancelTaskLinkRefresh(taskId: task.id))
+        case "OPEN_SOURCE":
+            if let address = task.replacementSourcePage() {
+                BrowserRequests.shared.open(address: address)
+            }
         case "SELECT":
             select(task)
         case "DETAILS":

@@ -5,7 +5,7 @@ const http = require("http");
 const { spawn } = require("child_process");
 
 const root = path.join(__dirname, "..", "..");
-const built = path.join(root, "build", "extension", "firefox");
+const built = process.env.FJ_FIREFOX_EXTENSION || path.join(root, "build", "extension", "firefox");
 const GECKO = process.env.GECKODRIVER || "E:\\tools\\probes\\geckodriver\\geckodriver.exe";
 const FIREFOX = process.env.FIREFOX_BIN ||
   "C:\\Program Files\\WindowsApps\\Mozilla.Firefox_160.0.0.0_x64__n80bbvh6b1yt2\\VFS\\ProgramFiles\\Firefox Package Root\\firefox.exe";
@@ -24,6 +24,14 @@ const zoomPage = '<!doctype html><title>zoom test</title><body style="margin:0">
 
 const site = http.createServer((req, res) => {
   const url = new URL(req.url, "http://x");
+  if (url.pathname === "/frame-overlay") {
+    res.writeHead(200, { "Content-Type": "text/html" });
+    return res.end('<!doctype html><iframe style="position:absolute;left:100px;top:120px;width:290px;height:180px;border:0" src="/frame-player"></iframe>');
+  }
+  if (url.pathname === "/frame-player") {
+    res.writeHead(200, { "Content-Type": "text/html" });
+    return res.end('<!doctype html><style>body{margin:0}video{display:block;width:100vw;height:100vh;background:#234}</style><video muted autoplay></video><script>const c=document.createElement("canvas");setInterval(()=>c.getContext("2d").fillRect(0,0,20,20),100);document.querySelector("video").srcObject=c.captureStream(5)</script>');
+  }
   if (url.pathname.startsWith("/rec/play/") && url.pathname.endsWith(".html")) {
     res.writeHead(200, { "Content-Type": "text/html" });
     return res.end(zoomPage);
@@ -79,7 +87,7 @@ async function main() {
     check("the built Firefox extension installs (temporary)", !!addon, addon);
     await wd("POST", S + "/moz/context", { context: "chrome" });
     const uuids = await wd("POST", S + "/execute/sync", { script: "return Services.prefs.getStringPref('extensions.webextensions.uuids');", args: [] });
-    const uuid = JSON.parse(uuids)["fetchjet@michelle.raouf"];
+    const uuid = JSON.parse(uuids)[addon];
     check("it has a moz-extension address", !!uuid, uuids);
     await wd("POST", S + "/moz/context", { context: "content" });
 
@@ -135,7 +143,26 @@ async function main() {
       args: []
     });
     console.log("  info  zoom page: " + JSON.stringify(zoom));
-    check("the Zoom audio page gets one page button on the audio block", zoom.buttons.length === 1 && zoom.buttons[0].x >= zoom.hero.x - 5 && zoom.buttons[0].y >= zoom.hero.y - 5, zoom);
+    check("the Zoom audio page gets one button at the top of its audio block", zoom.buttons.length === 1 && zoom.buttons[0].x >= zoom.hero.x - 5 && zoom.buttons[0].y >= zoom.hero.y - 50 && zoom.buttons[0].y <= zoom.hero.y + 5, zoom);
+
+    await wd("POST", S + "/url", { url: "http://127.0.0.1:" + SITE_PORT + "/frame-overlay" });
+    await sleep(2400);
+    const overlay = await wd("POST", S + "/execute/sync", {
+      script: "const host=document.querySelector('fetchjet-button'); if(!host) return null; const r=host.getBoundingClientRect(); return {x:r.x,y:r.y,w:r.width,h:r.height,top:r.top,frame:document.querySelector('iframe').getBoundingClientRect().top};",
+      args: []
+    });
+    check("the iframe's button is drawn in the parent page above the frame", overlay && overlay.w > 0 && overlay.top < overlay.frame, overlay);
+    if (overlay) {
+      await wd("POST", S + "/actions", { actions: [{ type: "pointer", id: "mouse", parameters: { pointerType: "mouse" }, actions: [
+        { type: "pointerMove", duration: 0, x: Math.round(overlay.x + 12), y: Math.round(overlay.y + overlay.h / 2) },
+        { type: "pointerDown", button: 0 }, { type: "pointerUp", button: 0 }
+      ] }] });
+      await sleep(900);
+      const menuOnPage = await wd("POST", S + "/execute/sync", {
+        script: "return document.elementFromPoint(90,140)?.localName === 'fetchjet-button';", args: []
+      });
+      check("the iframe's menu remains clickable outside the frame", menuOnPage);
+    }
   } finally {
     try { if (session) await wd("DELETE", "/session/" + session); } catch (_) {}
     driver.kill();

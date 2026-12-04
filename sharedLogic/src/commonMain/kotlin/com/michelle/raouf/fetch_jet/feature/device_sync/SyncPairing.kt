@@ -190,7 +190,7 @@ internal class SyncPairing(private val engine: DeviceSyncEngine) {
         val payload = meta.payload
         val tag = offerTag(fromId, meta)
         val fileName = offerFileName(payload)
-        val size = meta.files.filterNot { it.name.endsWith(".chunks") }.sumOf { it.size }
+        val size = meta.files.filterNot { it.name.endsWith(".chunks") || it.name.endsWith(".identity") }.sumOf { it.size }
         val (refusal, offer) = engine.lock.withLock {
             val now = engine.now()
             val accepted = acceptedOffers.remove(tag)

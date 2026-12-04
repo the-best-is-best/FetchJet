@@ -472,11 +472,16 @@ class Handler(BaseHTTPRequestHandler):
                 throttle = int(kb or 30) * 1024
         self.send_body(base + start, length, throttle, cut, chunked)
 
+    def response_expired(self):
+        return False
+
     def send_body(self, offset, length, rate, cut, chunked):
         piece = 64 * 1024 if rate <= 0 else max(1024, min(64 * 1024, rate // 10))
         began = time.time()
         done = 0
         while done < length:
+            if self.response_expired():
+                raise Cut()
             take = min(piece, length - done)
             if cut is not None and done + take > cut:
                 take = cut - done

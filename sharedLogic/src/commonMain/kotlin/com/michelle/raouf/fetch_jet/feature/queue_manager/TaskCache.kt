@@ -62,7 +62,8 @@ internal data class PersistedTask(
     val cutStartMs: Long = 0L,
     val cutEndMs: Long = 0L,
     val sourceUrl: String = "",
-    val hdrSourceCookie: String = ""
+    val hdrSourceCookie: String = "",
+    val restartHttpFromZero: Boolean = false
 )
 
 internal object TaskCache {
@@ -143,7 +144,8 @@ internal fun DownloadTask.toPersisted() = PersistedTask(
     cutStartMs = cutStartMs,
     cutEndMs = cutEndMs,
     sourceUrl = sealed(sourceUrl.orEmpty()),
-    hdrSourceCookie = sealed(sourceCookie.orEmpty())
+    hdrSourceCookie = sealed(sourceCookie.orEmpty()),
+    restartHttpFromZero = restartHttpFromZero
 )
 
 internal fun PersistedTask.toTask(
@@ -226,6 +228,7 @@ internal fun PersistedTask.toTask(
         cutFromTaskId = cutFrom,
         cutStartMs = cutStartMs,
         cutEndMs = cutEndMs,
+        restartHttpFromZero = restartHttpFromZero,
         sourceUrl = (Secrets.reveal(sourceUrl) ?: sourceUrl).ifBlank { null },
         sourceCookie = Secrets.reveal(hdrSourceCookie)?.ifBlank { null }
     )

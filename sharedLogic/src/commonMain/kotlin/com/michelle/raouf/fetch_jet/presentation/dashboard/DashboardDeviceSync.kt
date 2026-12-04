@@ -431,7 +431,7 @@ private fun DashboardViewModel.gatherPartialFiles(taskId: String, fileName: Stri
     return runCatching {
         AppFileSystem.list(dir).filter { p ->
             val n = p.name
-            n.startsWith("$fileName.part") || n == "$fileName.chunks"
+            n.startsWith("$fileName.part") || n == "$fileName.chunks" || n == "$fileName.identity"
         }.map { it.toString() }
     }.getOrDefault(emptyList())
 }

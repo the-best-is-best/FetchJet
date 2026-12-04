@@ -14,24 +14,34 @@ function deep() {
   });
 }
 
-function load(stored) {
+function load(stored, overrides = {}) {
   const chrome = deep();
-  chrome.storage = { local: { get: async () => ({ settings: stored || {} }), set: async () => {} }, onChanged: { addListener() {} } };
+  chrome.storage = { local: { get: async () => ({ settings: stored || {}, appToken: overrides.token }), set: async () => {} }, onChanged: { addListener() {} } };
   const kept = {};
   chrome.storage.session = { get: async (k) => ({ [k]: kept[k] }), set: async (o) => { Object.assign(kept, o); }, remove: async () => {} };
   chrome.permissions = { contains: async () => true };
   chrome.runtime = { getManifest: () => ({ version: "9.9.9" }), onMessage: { addListener() {} }, onInstalled: { addListener() {} }, onStartup: { addListener() {} }, lastError: null, getURL: (p) => p };
-  const sandbox = { chrome, console, URL, Promise, setTimeout, clearTimeout, Date, Set, Map, JSON, Math, fetch: async () => ({ ok: false }), self: {}, navigator: { userAgent: "x" }, AbortController, TextEncoder, TextDecoder };
+  const sandbox = { chrome, console, URL, Promise, setTimeout, clearTimeout, Date, Set, Map, JSON, Math, fetch: overrides.fetch || (async () => ({ ok: false })), crypto: require("node:crypto").webcrypto, self: {}, navigator: { userAgent: "x" }, AbortController, TextEncoder, TextDecoder };
+  Object.assign(chrome, overrides.chrome);
+  if (overrides.createTab) chrome.tabs = Object.assign(deep(), { create: overrides.createTab });
+  sandbox.setTimeout = overrides.setTimeout || setTimeout;
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
   const root = __dirname + "/..";
   for (const f of ["i18n/i18n.js", "i18n/en.js", "yt-core.js"]) {
     try { vm.runInContext(fs.readFileSync(root + "/" + f, "utf8"), sandbox, { filename: f }); } catch (_) {}
   }
-  vm.runInContext(fs.readFileSync(process.env.BG_PATH || root + "/background.js", "utf8") + "\n;this.__shouldTake = shouldTake;this.__noteKey = typeof noteKey === 'function' ? noteKey : async () => {};", sandbox, { filename: "background.js" });
+  let source = fs.readFileSync(process.env.BG_PATH || root + "/background.js", "utf8");
+  if (overrides.requiredVersion) source = source.replace('const REQUIRED_APP_VERSION = "";', `const REQUIRED_APP_VERSION = ${JSON.stringify(overrides.requiredVersion)};`);
+  vm.runInContext(source + "\n;this.__shouldTake = shouldTake;this.__noteKey = typeof noteKey === 'function' ? noteKey : async () => {};", sandbox, { filename: "background.js" });
   const take = sandbox.__shouldTake;
   take.press = (which) => sandbox.__noteKey(which);
   take.build = (request) => vm.runInContext("buildRequest", sandbox)(request);
+  take.handoff = (item, send) => {
+    sandbox.sendToFetchJet = send;
+    return vm.runInContext("takeOver", sandbox)(item);
+  };
+  take.sendDownload = (item) => vm.runInContext("sendToFetchJet", sandbox)({ url: item.url, from: item }, "download");
   return take;
 }
 
@@ -83,6 +93,114 @@ async function check(name, got, want) {
   await check("no redirect: nothing extra is sent", "sourceUrl" in (await open.build({ url: to, sourceUrl: to })), false);
   await check("a link click sends nothing extra", "sourceUrl" in (await open.build({ url: to })), false);
   await check("a blob: source is not sent", "sourceUrl" in (await open.build({ url: to, sourceUrl: "blob:https://site.example/1" })), false);
+  for (const state of ["accepted", "declined", "unknown"]) {
+    const download = { ...item("handoff.zip"), state: "in_progress", paused: false };
+    const events = [];
+    const timers = [];
+    let finish;
+    const reply = new Promise(resolve => { finish = resolve; });
+    const extension = load({ notifications: false }, {
+      setTimeout: (fn, ms) => { timers.push({ fn, ms }); },
+      chrome: {
+        downloads: {
+          onCreated: { addListener() {} },
+          search: async () => [download],
+          pause: async () => { download.paused = true; events.push("paused"); },
+          resume: async () => { download.paused = false; events.push("resumed"); },
+          cancel: async () => { events.push("cancelled"); },
+          erase: async () => { events.push("erased"); },
+        },
+      },
+    });
+    const handoff = extension.handoff(download, () => reply);
+    await new Promise(setImmediate);
+    for (const timer of timers.filter(timer => timer.ms <= 20000)) timer.fn();
+    await new Promise(setImmediate);
+    await check("still paused after 20 seconds with no decision", events.join(","), "paused");
+    finish({ ok: state === "accepted", unknown: state === "unknown" });
+    await check("late " + state + " decision is used", await handoff, state === "accepted");
+    const expected = { accepted: "paused,cancelled,erased", declined: "paused,resumed", unknown: "paused" };
+    await check("browser download follows the " + state + " decision", events.join(","), expected[state]);
+  }
+  for (const state of ["accepted", "declined", "unknown"]) {
+    const calls = [];
+    const extension = load({}, {
+      fetch: async (url, options) => {
+        const path = new URL(url).pathname;
+        if (path === "/config") return { ok: true, json: async () => ({ handoffInstance: "bridge" }) };
+        if (path !== "/handoff") throw new Error("Unexpected path " + path);
+        const body = JSON.parse(options.body);
+        calls.push(body);
+        if (body.action === "submit") throw new Error("Response lost");
+        return { ok: true, json: async () => ({ state }) };
+      },
+    });
+    const download = item("lost-response.zip");
+    const result = await extension.sendDownload(download);
+    await check("lost response resolves as " + state, result.ok ? "accepted" : result.unknown ? "unknown" : "declined", state);
+    await extension.sendDownload(download);
+    await check("repeated event only resolves the existing ticket", calls.map(call => call.action).join(","), "submit,resolve,resolve");
+    await check("all requests use the same ID", new Set(calls.map(call => call.id)).size, 1);
+  }
+  const legacyPaths = [];
+  const legacy = load({}, {
+    fetch: async (url) => {
+      const path = new URL(url).pathname;
+      legacyPaths.push(path);
+      return { ok: true, json: async () => ({}) };
+    },
+  });
+  await check("older apps still accept downloads through /add", (await legacy.sendDownload(item("legacy.zip"))).ok, true);
+  await check("older apps are never sent a handoff request", legacyPaths.includes("/handoff"), false);
+  const startupPaths = [];
+  let launchUrl;
+  const cold = load({ autoLaunch: true, notifications: false }, {
+    createTab: async ({ url }) => { launchUrl = url; },
+    fetch: async (url) => {
+      const path = new URL(url).pathname;
+      startupPaths.push(path);
+      if (!launchUrl) return { ok: false };
+      return { ok: true, json: async () => ({ handoffInstance: "started", state: "accepted" }) };
+    },
+  });
+  await check("cold start hands off after the app opens", (await cold.sendDownload(item("cold.zip"))).ok, true);
+  await check("cold start opens the app without also giving it the file", launchUrl, "fetchjet://download?url=");
+  await check("cold start only sends the download through the handoff", startupPaths.filter(path => path === "/add" || path === "/handoff").join(","), "/handoff");
+  const recaptureCalls = [];
+  const refresh = load({ captureDownloads: false, openDirectly: true }, {
+    token: "paired",
+    fetch: async (url, options) => {
+      if (new URL(url).pathname === "/config") return { ok: true, json: async () => ({
+        handoffInstance: "bridge",
+        recapture: { id: "refresh", page: "https://example.com/source", resource: "https://example.com/dl/data.zip" }
+      }) };
+      recaptureCalls.push({ path: new URL(url).pathname, body: JSON.parse(options.body) });
+      return { ok: true, json: async () => ({ state: "declined" }) };
+    },
+  });
+  const renewed = { ...item("data.zip", "https://example.com/dl/data.zip?fresh=1"), referrer: "https://example.com/source" };
+  await check("explicit refresh captures even when automatic capture is off", await refresh(renewed), true);
+  await check("refresh rejection returns to the browser", (await refresh.sendDownload(renewed)).ok, false);
+  await check("refresh never retries as a new app download", recaptureCalls.map(call => call.path).join(","), "/handoff");
+  await check("handoff is bound to the refresh session", recaptureCalls[0]?.body.recapture, "refresh");
+  await check("a different page and resource stays in the browser", await refresh(item("other.zip", "https://other.example/other.zip")), false);
+  for (const version of ["2.2.0", "2.3.0"]) {
+    const paths = [];
+    let launches = 0;
+    const testBuild = load({ openDirectly: true, autoLaunch: true }, {
+      requiredVersion: "2.3.0",
+      createTab: async () => { launches++; },
+      fetch: async url => {
+        const path = new URL(url).pathname;
+        paths.push(path);
+        return { ok: true, json: async () => ({ version, handoffInstance: "bridge", state: "accepted" }) };
+      },
+    });
+    const compatible = version === "2.3.0";
+    await check("isolated extension accepts only its app version: " + version, (await testBuild.sendDownload(item("version.zip"))).ok, compatible);
+    await check("isolated extension never opens the registered app", launches, 0);
+    await check("isolated extension only sends handoff to the right version", paths.includes("/handoff"), compatible);
+  }
   console.log(failures ? failures + " failed" : "all passed");
   process.exit(failures ? 1 : 0);
 })();

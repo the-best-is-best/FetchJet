@@ -231,6 +231,9 @@ final class FJPageBrowserModel: NSObject, ObservableObject, WKScriptMessageHandl
 
     func send(link: String, fileName: String, done: @escaping (Bool) -> Void) {
         guard let target = URL(string: link), let page = webView.url else { return done(false) }
+        if BrowserRecapture.shared.offerFromBrowser(url: link, page: page.absoluteString, onResult: { accepted in
+            done(accepted.boolValue)
+        }) { return }
         let store = webView.configuration.websiteDataStore.httpCookieStore
         webView.evaluateJavaScript("navigator.userAgent") { [weak self] agent, _ in
             store.getAllCookies { cookies in

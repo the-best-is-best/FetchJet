@@ -1020,6 +1020,42 @@ fun App(
             }
 
             // Duplicate Download Alert Dialog
+            state.linkReplacementRestartName?.let {
+                val strings = LocalizationManager.Strings
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { viewModel.onEvent(DashboardUiEvent.OnDismissLinkReplacementRestart) },
+                    title = { Text(strings.replaceLinkRestartTitle) },
+                    text = { Text(strings.replaceLinkRestartMessage) },
+                    confirmButton = {
+                        androidx.compose.material3.TextButton(onClick = { viewModel.onEvent(DashboardUiEvent.OnConfirmLinkReplacementRestart) }) {
+                            Text(strings.replaceLinkRestart)
+                        }
+                    },
+                    dismissButton = {
+                        androidx.compose.material3.TextButton(onClick = { viewModel.onEvent(DashboardUiEvent.OnDismissLinkReplacementRestart) }) {
+                            Text(strings.cancel)
+                        }
+                    }
+                )
+            }
+            state.linkRefreshNeeded?.let { task ->
+                val strings = LocalizationManager.Strings
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { viewModel.onEvent(DashboardUiEvent.OnDismissLinkRefreshNeeded) },
+                    title = { Text(strings.refreshLinkNeededTitle) },
+                    text = { Text(listOf(task.fileName, strings.refreshLinkNeededMessage).filter { it.isNotBlank() }.joinToString("\n\n")) },
+                    confirmButton = {
+                        androidx.compose.material3.TextButton(onClick = { viewModel.onEvent(DashboardUiEvent.OnConfirmLinkRefreshNeeded(inApp = true)) }) {
+                            Text(strings.replaceLinkOpenSource)
+                        }
+                    },
+                    dismissButton = {
+                        androidx.compose.material3.TextButton(onClick = { viewModel.onEvent(DashboardUiEvent.OnDismissLinkRefreshNeeded) }) {
+                            Text(strings.cancel)
+                        }
+                    }
+                )
+            }
             state.duplicateTaskAlert?.let { duplicateTask ->
                 DuplicateDownloadDialog(
                     task = duplicateTask,

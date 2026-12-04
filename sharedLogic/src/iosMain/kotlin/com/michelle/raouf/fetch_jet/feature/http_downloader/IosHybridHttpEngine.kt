@@ -93,7 +93,8 @@ class IosHybridHttpEngine(
             // After a relaunch neither engine holds the task yet: the partial data on disk says
             // which engine was downloading it (their partial formats are not interchangeable).
             val onDisk = when {
-                FileSystem.SYSTEM.exists("${pathResolver.getSettingsDirectory()}/$taskId.resume".toPath()) -> Owner.BACKGROUND
+                FileSystem.SYSTEM.exists("${pathResolver.getSettingsDirectory()}/$taskId.etag.resume".toPath()) ||
+                    FileSystem.SYSTEM.exists("${pathResolver.getSettingsDirectory()}/$taskId.resume".toPath()) -> Owner.BACKGROUND
                 FileSystem.SYSTEM.exists("${pathResolver.getTempDirectory()}/task_$taskId".toPath()) -> Owner.FOREGROUND
                 else -> null
             }

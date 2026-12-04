@@ -9,6 +9,8 @@ import com.michelle.raouf.fetch_jet.platform.desktop.writeBytes
 import com.michelle.raouf.fetch_jet.platform.desktop.join
 import kotlin.concurrent.AtomicInt
 
+fun openDownloadSourcePage(browserId: String?, url: String): Boolean = DesktopBrowsers.openPage(browserId, url)
+
 internal object DesktopBrowsers {
     private class Spec(
         val id: String,
@@ -39,7 +41,7 @@ internal object DesktopBrowsers {
         Spec(
             "firefox", "Firefox", true, FIREFOX_ADDON_URL, "https://www.mozilla.org/firefox/new/",
             BrowserPaths(
-                windows = listOf("Mozilla Firefox\\firefox.exe"),
+                windows = listOf("Mozilla Firefox\\firefox.exe", "Microsoft\\WindowsApps\\firefox.exe"),
                 mac = listOf("Firefox/firefox"),
                 linux = listOf("firefox"),
             ),
@@ -105,6 +107,12 @@ internal object DesktopBrowsers {
         val spec = specs.firstOrNull { it.id == id } ?: return
         val exe = executable(spec) ?: return
         BrowserLocator.start(exe, emptyList())
+    }
+
+    fun openPage(id: String?, url: String): Boolean {
+        val spec = specs.firstOrNull { it.id == id } ?: return false
+        val exe = executable(spec) ?: return false
+        return BrowserLocator.start(exe, listOf(url))
     }
 
     fun installXpi(id: String, bytes: ByteArray, fileName: String): AddExtensionResult {

@@ -38,6 +38,8 @@ import platform.Foundation.writeToFile
 import platform.darwin.NSObject
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
+import kotlin.coroutines.resume
+import kotlin.coroutines.suspendCoroutine
 
 /**
  * Lets the Swift AppDelegate hand over the completion handler from
@@ -140,7 +142,9 @@ class IosBackgroundHttpEngine(
                 ?: throw IllegalArgumentException("Invalid URL")
 
             // A previous pause left resume data? Continue from there.
-            val resume = NSData.dataWithContentsOfFile(resumeDataPath(task.id))
+            val resume = if (task.restartHttpFromZero) null else NSData.dataWithContentsOfFile(resumeDataPath(task.id))
+            deleteIfExists(resumeDataPath(task.id))
+            deleteIfExists(legacyResumeDataPath(task.id))
             val native = if (resume != null) {
                 session.downloadTaskWithResumeData(resume)
             } else {
@@ -157,7 +161,9 @@ class IosBackgroundHttpEngine(
                 it.copy(
                     status = DownloadStatus.CONNECTING,
                     errorMessage = null,
-                    downloadSpeedBytesPerSec = 0L
+                    httpLinkUnavailable = false,
+                    downloadSpeedBytesPerSec = 0L,
+                    restartHttpFromZero = false
                 )
             }
             native.resume()
@@ -175,8 +181,15 @@ class IosBackgroundHttpEngine(
             }
             return Result.success(Unit)
         }
-        native.cancelByProducingResumeData { data ->
-            data?.writeToFile(resumeDataPath(taskId), atomically = true)
+        if (hasStrongETag(native)) {
+            suspendCoroutine { continuation ->
+                native.cancelByProducingResumeData { data ->
+                    data?.writeToFile(resumeDataPath(taskId), atomically = true)
+                    continuation.resume(Unit)
+                }
+            }
+        } else {
+            native.cancel()
         }
         updateTask(taskId) {
             it.copy(
@@ -195,6 +208,7 @@ class IosBackgroundHttpEngine(
     override suspend fun cancel(taskId: String): Result<Unit> {
         nativeTasks.remove(taskId)?.cancel()
         deleteIfExists(resumeDataPath(taskId))
+        deleteIfExists(legacyResumeDataPath(taskId))
         tasksState.update { it - taskId }
         return Result.success(Unit)
     }
@@ -226,7 +240,18 @@ class IosBackgroundHttpEngine(
     }
 
     private fun resumeDataPath(taskId: String): String =
+        "${pathResolver.getSettingsDirectory()}/$taskId.etag.resume"
+
+    private fun legacyResumeDataPath(taskId: String): String =
         "${pathResolver.getSettingsDirectory()}/$taskId.resume"
+
+    private fun hasStrongETag(task: NSURLSessionTask): Boolean {
+        val response = task.response as? NSHTTPURLResponse ?: return false
+        val tag = response.allHeaderFields.entries.firstOrNull { (key, _) ->
+            (key as? String)?.equals("ETag", ignoreCase = true) == true
+        }?.value as? String ?: return false
+        return FileIdentity(tag.trim(), "", 0).strongETag != null
+    }
 
     private fun deleteIfExists(path: String) {
         val fm = NSFileManager.defaultManager
@@ -290,7 +315,8 @@ class IosBackgroundHttpEngine(
                 updateTask(id) {
                     it.copy(
                         status = DownloadStatus.ERROR,
-                        errorMessage = "HTTP $statusCode"
+                        errorMessage = "HTTP $statusCode",
+                        httpLinkUnavailable = isHttpLinkUnavailable(statusCode)
                     )
                 }
                 return
@@ -357,7 +383,7 @@ class IosBackgroundHttpEngine(
             // code -999 = cancelled: either our pause() (resume data saved) or cancel().
             if (error.code == -999L) return
             val resumeData = error.userInfo["NSURLSessionDownloadTaskResumeData"] as? NSData
-            resumeData?.writeToFile(resumeDataPath(id), atomically = true)
+            if (hasStrongETag(task)) resumeData?.writeToFile(resumeDataPath(id), atomically = true)
             updateTask(id) {
                 it.copy(
                     status = DownloadStatus.ERROR,

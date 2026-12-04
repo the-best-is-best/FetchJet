@@ -8,6 +8,8 @@ import android.widget.Toast
 import com.michelle.raouf.fetch_jet.core.edition.AppFeatures
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
 import com.michelle.raouf.fetch_jet.core.network.BridgePairing
+import com.michelle.raouf.fetch_jet.core.network.BrowserHandoff
+import com.michelle.raouf.fetch_jet.core.network.BrowserRecapture
 import com.michelle.raouf.fetch_jet.feature.automation.AutomationApi
 import com.michelle.raouf.fetch_jet.core.network.ExternalDownloadBridge
 import com.michelle.raouf.fetch_jet.core.network.ExternalDownloadRequest
@@ -43,7 +45,8 @@ import java.util.concurrent.TimeUnit
 object ExtensionBridgeServer {
     private val PORT = if (BuildConfig.DEBUG) 28470 else 28450
     private const val MAX_BODY = 4 * 1024 * 1024
-    private val TOKEN_PATHS = setOf("/inspect", "/add", "/links", "/download", "/show")
+    private val TOKEN_PATHS = setOf("/inspect", "/add", "/handoff", "/links", "/download", "/show")
+    private val handoffs = BrowserHandoff()
     private const val MAX_CONNECTIONS = 40
     private const val MAX_HEADERS = 100
 
@@ -339,7 +342,8 @@ object ExtensionBridgeServer {
             )
 
             "/config" -> if (isOptions) preflight(out, r, "GET, OPTIONS") else {
-                if (BridgePairing.isPaired(r.header(BridgePairing.TOKEN_HEADER)) ||
+                val paired = BridgePairing.isPaired(r.header(BridgePairing.TOKEN_HEADER))
+                if (paired ||
                     BridgePairing.isExtensionOrigin(r.header("Origin")) ||
                     !r.header("X-FetchJet-Ext").isNullOrBlank()
                 ) {
@@ -356,14 +360,9 @@ object ExtensionBridgeServer {
                     """{"app":"FetchJet","platform":"android","version":"${json(version)}","bridge":2,""" +
                             """"mediaExtractor":${AppFeatures.mediaExtractor},"torrent":${AppFeatures.torrent},""" +
                             """"language":"${json(com.michelle.raouf.fetch_jet.core.i18n.start.AppLanguage.current.value)}","theme":"${if (appIsDark()) "dark" else "light"}",""" +
-                            """"pairing":true,"pairedMerge":true,"coursePlaylist":true,"hlsPick":true,"paired":${
-                                BridgePairing.isPaired(
-                                    r.header(
-                                        BridgePairing.TOKEN_HEADER
-                                    )
-                                )
-                            },""" +
-                            """"endpoints":["/ping","/config","/pair","/add","/links","/download","/inspect"]}""",
+                            """"pairing":true,"pairedMerge":true,"coursePlaylist":true,"hlsPick":true,"paired":$paired,""" +
+                            BrowserRecapture.configuration(paired) +
+                            """"handoffInstance":"${handoffs.instance}","endpoints":["/ping","/config","/pair","/add","/handoff","/links","/download","/inspect"]}""",
                     "application/json; charset=UTF-8"
                 )
             }
@@ -421,6 +420,37 @@ object ExtensionBridgeServer {
                 }
             }
 
+            "/handoff" -> {
+                if (isOptions) return preflight(out, r, "POST, OPTIONS")
+                if (r.method != "POST") return reply(out, r, 405, "POST only")
+                val origin = r.header("Origin") ?: return reply(out, r, 403, "forbidden")
+                if (!BridgePairing.isExtensionOrigin(origin) || r.header("X-FetchJet").isNullOrBlank()) {
+                    return reply(out, r, 403, "forbidden")
+                }
+                @Suppress("UNCHECKED_CAST")
+                val body = runCatching { MiniJson.parse(r.body.toString(Charsets.UTF_8)) }.getOrNull() as? Map<String, Any?>
+                    ?: return reply(out, r, 400, "invalid handoff")
+                val state = runBlocking {
+                    handoffs.decide(origin, body) {
+                        @Suppress("UNCHECKED_CAST")
+                        val item = body["request"] as? Map<String, Any?> ?: return@decide false
+                        val wanted = item.toRequest() ?: return@decide false
+                        val recapture = body["recapture"] as? String
+                        if (recapture != null) {
+                            val accepted = BrowserRecapture.submit(recapture, wanted.url, wanted.referer, wanted.sourceUrl)
+                            if (accepted) deliver(toast = false) {}
+                            return@decide accepted
+                        }
+                        BrowserRecapture.submitLegacy(origin, wanted)?.let {
+                            if (it) deliver(toast = false) {}
+                            return@decide it
+                        }
+                        deliver { ExternalDownloadBridge.dispatch(wanted) }
+                    }
+                }
+                reply(out, r, 200, """{"state":"$state"}""", "application/json; charset=UTF-8")
+            }
+
             "/add", "/links" -> {
                 if (isOptions) return preflight(out, r, "POST, OPTIONS")
                 if (r.method != "POST") return reply(out, r, 405, "POST only")
@@ -446,6 +476,16 @@ object ExtensionBridgeServer {
                             """{"error":"missing or unsupported url"}""",
                             "application/json; charset=UTF-8"
                         )
+                    val origin = r.header("Origin")
+                    if (origin != null && BridgePairing.isExtensionOrigin(origin)) {
+                        val accepted = runBlocking { BrowserRecapture.submitLegacy(origin, req) }
+                        if (accepted != null) {
+                            if (accepted) deliver(toast = false) {}
+                            return if (accepted) reply(out, r, 200, """{"ok":true}""", "application/json; charset=UTF-8")
+                            else reply(out, r, 409, "replacement did not match")
+                        }
+                    }
+                    if (BrowserRecapture.active() != null) return reply(out, r, 409, "waiting for a replacement link")
                     if (!obj.getString("formatId")
                             .isNullOrBlank() && req.mediaQualities.isEmpty()
                     ) {
@@ -619,8 +659,8 @@ object ExtensionBridgeServer {
      * may refuse to start an activity from the background (Android 10+); the toast then tells
      * the user the link is waiting in FetchJet.
      */
-    private fun deliver(toast: Boolean = true, action: () -> Unit) {
-        main.post {
+    private fun deliver(toast: Boolean = true, action: () -> Unit): Boolean {
+        return main.post {
             action()
             val open = Intent(appContext, MainActivity::class.java).addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or

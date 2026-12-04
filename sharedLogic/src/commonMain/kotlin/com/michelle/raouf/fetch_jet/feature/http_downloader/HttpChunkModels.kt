@@ -1,5 +1,9 @@
 package com.michelle.raouf.fetch_jet.feature.http_downloader
 
+import io.ktor.http.Url
+import io.ktor.http.encodedPath
+import okio.ByteString.Companion.encodeUtf8
+
 internal class ServerBusyException(message: String, val retryAfterMs: Long? = null) : Exception(message)
 
 internal data class ResolvedHttpMetadata(
@@ -18,11 +22,22 @@ internal data class ResolvedHttpMetadata(
     /** Where the answer really came from: the client follows redirects on its own. */
     val answeredBy: String = finalUrl
 ) {
-    val identity: FileIdentity get() = FileIdentity(etag, lastModified, contentLength)
+    val identity: FileIdentity get() = FileIdentity(etag, lastModified, contentLength, httpResourceKey(answeredBy))
+}
+
+internal fun httpResourceKey(value: String): String {
+    val url = runCatching { Url(value) }.getOrNull() ?: return ""
+    return "${url.protocol.name}://${url.host}:${url.port}${url.encodedPath}".encodeUtf8().sha256().hex()
 }
 
 /** What tells one version of a file on a server from another. */
-internal class FileIdentity(val etag: String, val lastModified: String, val size: Long) {
+internal class FileIdentity(val etag: String, val lastModified: String, val size: Long, val resource: String = "") {
+    val strongETag: String? get() = etag.takeIf { it.length >= 2 && it.first() == '"' && it.last() == '"' }
+
+    fun canResume(other: FileIdentity): Boolean =
+        size > 0 && size == other.size && strongETag != null && strongETag == other.strongETag &&
+            (resource.isEmpty() || other.resource.isEmpty() || resource == other.resource)
+
     /** The value for an If-Range header: a strong ETag, else Last-Modified (a weak ETag never matches). */
     val ifRange: String get() = etag.takeIf { it.isNotEmpty() && !it.startsWith("W/", ignoreCase = true) } ?: lastModified
 
@@ -34,16 +49,13 @@ internal class FileIdentity(val etag: String, val lastModified: String, val size
         return true
     }
 
-    fun encode(): String = "$etag\n$lastModified\n$size"
+    fun encode(): String = "$etag\n$lastModified\n$size\n$resource"
 
     companion object {
         fun decode(text: String): FileIdentity? {
             val lines = text.lines()
             if (lines.size < 3) return null
-            return FileIdentity(lines[0].trim(), lines[1].trim(), lines[2].trim().toLongOrNull() ?: -1L)
+            return FileIdentity(lines[0].trim(), lines[1].trim(), lines[2].trim().toLongOrNull() ?: -1L, lines.getOrNull(3).orEmpty())
         }
     }
 }
-
-/** The If-Range value the pieces send; emptied when the server proves it cannot match its own validator. */
-internal class IfRangeState(@kotlin.concurrent.Volatile var value: String)

@@ -225,6 +225,9 @@ internal actual fun InAppBrowser(startUrl: String, onClose: () -> Unit) {
 
     fun send(view: WebView?, url: String, fileName: String = "") {
         val page = view?.url.orEmpty()
+        if (com.michelle.raouf.fetch_jet.core.network.BrowserRecapture.offerFromBrowser(url, page) { accepted ->
+                if (accepted) onClose()
+            }) return
         val cookie = CookieManager.getInstance().getCookie(url).orEmpty()
         ExternalDownloadBridge.dispatch(
             ExternalDownloadRequest(

@@ -13,6 +13,11 @@ import com.michelle.raouf.fetch_jet.domain.model.DownloadStatus
 import com.michelle.raouf.fetch_jet.domain.model.DownloadTask
 import com.michelle.raouf.fetch_jet.domain.model.EngineType
 import com.michelle.raouf.fetch_jet.feature.http_downloader.HttpDownloadEngine
+import com.michelle.raouf.fetch_jet.feature.http_downloader.HttpChunkDownloader
+import com.michelle.raouf.fetch_jet.feature.http_downloader.HttpLinkReplacement
+import com.michelle.raouf.fetch_jet.feature.http_downloader.canReplaceHttpLink
+import com.michelle.raouf.fetch_jet.feature.http_downloader.probeLinkReplacement
+import com.michelle.raouf.fetch_jet.feature.http_downloader.replacementSourcePage
 import com.michelle.raouf.fetch_jet.feature.http_downloader.createHttpEngine
 import com.michelle.raouf.fetch_jet.feature.media_extractor.MediaStreamDownloader
 import com.michelle.raouf.fetch_jet.feature.media_extractor.addSubtitlesToFinished
@@ -37,6 +42,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okio.Path.Companion.toPath
@@ -71,6 +78,8 @@ class QueueManagerRepository(
         }
         newPath
     }
+    private val persistenceLock = Mutex()
+    private var hasSeenTasks = false
 
     private val _globalDownloadSpeedLimit = MutableStateFlow(0L)
     val globalDownloadSpeedLimit: StateFlow<Long> = _globalDownloadSpeedLimit.asStateFlow()
@@ -1157,7 +1166,46 @@ class QueueManagerRepository(
             }
         }
         if (goHidden && result.isFailure) forgetHidden(taskId)
+        if (result.isSuccess) withContext(Dispatchers.IO) { flushTaskCache() }
         return result
+    }
+
+    private val linkProbe by lazy { (httpEngine as? HttpChunkDownloader) ?: HttpChunkDownloader(pathResolver) }
+
+    internal suspend fun prepareHttpLinkReplacement(taskId: String, url: String, original: DownloadTask? = null): HttpLinkReplacement? {
+        val task = httpEngine.getAllTasksFlow().value[taskId] ?: return null
+        if (original != null && (task.url != original.url || task.fileName != original.fileName ||
+                task.destinationPath != original.destinationPath || task.status != original.status)) return null
+        return withTimeoutOrNull(12_000) { linkProbe.probeLinkReplacement(task, url.trim()) }
+    }
+
+    internal suspend fun replaceHttpLink(replacement: HttpLinkReplacement, restart: Boolean): Boolean {
+        if (!replacement.keepParts && !restart) return false
+        val id = replacement.original.id
+        val updated = pumpLock.withLock {
+            val task = httpEngine.getAllTasksFlow().value[id] ?: return@withLock false
+            if (task != replacement.original || !task.canReplaceHttpLink()) return@withLock false
+            resumeQueue.update { it - id }
+            httpEngine.enqueueTask(
+                task.copy(
+                    url = replacement.url,
+                    sourceUrl = task.sourceUrl ?: task.replacementSourcePage(),
+                    requestHeaders = emptyMap(),
+                    status = DownloadStatus.PAUSED,
+                    errorMessage = null,
+                    httpLinkUnavailable = false,
+                    checksumVerified = null,
+                    totalBytes = replacement.size,
+                    downloadedBytes = if (replacement.keepParts) task.downloadedBytes else 0L,
+                    progress = if (replacement.keepParts) task.progress else 0f,
+                    chunks = if (replacement.keepParts) task.chunks else emptyList(),
+                    restartHttpFromZero = !replacement.keepParts
+                )
+            )
+            true
+        }
+        if (updated) withContext(Dispatchers.IO) { flushTaskCache() }
+        return updated
     }
 
     suspend fun pauseTask(taskId: String): Result<Unit> {
@@ -1463,6 +1511,7 @@ class QueueManagerRepository(
                 println("QueueManager: skipped one unreadable task entry: ${e::class.simpleName}: ${e.message}")
             }
             if (broken > 0) println("QueueManager: restored $restored tasks, skipped $broken broken entries")
+            if (restored > 0) hasSeenTasks = true
             if (restored == 0 && broken > 0) restoreFromBackup()
         } catch (e: Throwable) {
             e.printStackTrace()
@@ -1475,7 +1524,6 @@ class QueueManagerRepository(
     }
 
     private val backupPath get() = "$persistencePath.bak".toPath()
-    private var hasSeenTasks = false
 
     /** Second attempt with the previous successfully written cache (if any). */
     private fun restoreFromBackup() {
@@ -1520,44 +1568,68 @@ class QueueManagerRepository(
                 }
                 .distinctUntilChanged()
                 .conflate()
-                .collect { tasks ->
+                .collect {
                     delay(1000)
-                try {
-                    if (tasks.isEmpty()) {
-                        // Only delete once we have seen real tasks in this run: the very first
-                        // emission can be the empty initial state before the restore lands.
-                        if (hasSeenTasks && AppFileSystem.exists(persistencePath)) {
-                            AppFileSystem.delete(persistencePath)
-                            AppFileSystem.delete(backupPath, mustExist = false)
-                        }
-                    } else {
-                        hasSeenTasks = true
-                        val jsonArray = TaskCache.encode(tasks)
-                        // Atomic: a crash mid-write used to leave a half file and lose every task.
-                        val tmp = "$persistencePath.tmp".toPath()
-                        AppFileSystem.write(tmp) {
-                            writeUtf8(jsonArray)
-                        }
-                        // The file being replaced was readable (we loaded it): keep it as the backup.
-                        if (AppFileSystem.exists(persistencePath)) {
-                            try {
-                                // A file from before encryption holds plain links and cookies:
-                                // the backup gets the new (encrypted) list instead.
-                                val old = AppFileSystem.read(persistencePath) { readUtf8() }
-                                if (old.contains("\"url\":\"http")) {
-                                    AppFileSystem.write(backupPath) { writeUtf8(jsonArray) }
-                                } else {
-                                    AppFileSystem.copy(persistencePath, backupPath)
-                                }
-                            } catch (_: Exception) {
-                            }
-                        }
-                        AppFileSystem.atomicMove(tmp, persistencePath)
-                    }
-                } catch (e: Exception) {
-                    e.printStackTrace()
+                    flushTaskCache()
                 }
+        }
+    }
+
+    suspend fun flushTaskCache(): Unit = persistenceLock.withLock {
+        val waiting = pendingTasks.value
+        val resumeIds = resumeQueue.value
+        val checksums = _checksumResults.value
+        val scans = scanResults.value
+        val leaving = HiddenWork.leaving.value
+        val tasks = (waiting.values + getAllCurrentTasks()).associateBy { it.id }.values
+            .map { task ->
+                val queued = task.id in waiting || (task.id in resumeIds &&
+                    (task.status == DownloadStatus.PAUSED || task.status == DownloadStatus.ERROR))
+                val origin = if (task.id in leaving && HiddenFiles.isPrivate(pathResolver, task.destinationPath)) {
+                    HiddenStore.originOf(task.id)
+                } else null
+                task.copy(
+                    status = if (queued) DownloadStatus.QUEUED else task.status,
+                    errorMessage = if (queued) null else task.errorMessage,
+                    checksumVerified = checksums[task.id] ?: task.checksumVerified,
+                    scanResult = scans[task.id] ?: task.scanResult,
+                    destinationPath = origin ?: task.destinationPath
+                )
+            }.sortedByDescending { it.createdAtEpochMs }
+        try {
+            if (tasks.isEmpty()) {
+                // Only delete once we have seen real tasks in this run: the very first
+                // emission can be the empty initial state before the restore lands.
+                if (hasSeenTasks && AppFileSystem.exists(persistencePath)) {
+                    AppFileSystem.delete(persistencePath)
+                    AppFileSystem.delete(backupPath, mustExist = false)
+                }
+            } else {
+                hasSeenTasks = true
+                val jsonArray = TaskCache.encode(tasks)
+                // Atomic: a crash mid-write used to leave a half file and lose every task.
+                val tmp = "$persistencePath.tmp".toPath()
+                AppFileSystem.write(tmp) {
+                    writeUtf8(jsonArray)
+                }
+                // The file being replaced was readable (we loaded it): keep it as the backup.
+                if (AppFileSystem.exists(persistencePath)) {
+                    try {
+                        // A file from before encryption holds plain links and cookies:
+                        // the backup gets the new (encrypted) list instead.
+                        val old = AppFileSystem.read(persistencePath) { readUtf8() }
+                        if (old.contains("\"url\":\"http")) {
+                            AppFileSystem.write(backupPath) { writeUtf8(jsonArray) }
+                        } else {
+                            AppFileSystem.copy(persistencePath, backupPath)
+                        }
+                    } catch (_: Exception) {
+                    }
+                }
+                AppFileSystem.atomicMove(tmp, persistencePath)
             }
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
     }
 

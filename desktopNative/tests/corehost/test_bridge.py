@@ -3,11 +3,12 @@ import json
 import os
 import sys
 import threading
+import time
 import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from corehost import Core, CheckFailed, ENUMS, ON_LINUX, SERVER, YTDLP_PROGRAM, install_fake_ytdlp
+from corehost import Core, CheckFailed, ENUMS, ON_LINUX, SERVER, YTDLP_PROGRAM, install_fake_ytdlp, server_sha256, sha256_of_file
 
 PORT = int(os.environ.get("FJ_BRIDGE_PORT", "28459"))
 ALERT = {name: index for index, name in enumerate(ENUMS["AlertKind"])}
@@ -88,7 +89,7 @@ def run():
                    config.get("mediaExtractor") is True and "/inspect" in config.get("endpoints", []), config)
         core.check("keys come in the order the extension knows", answer.body.startswith('{"app":"FetchJet","version":"') and
                    list(config.keys()) == ["app", "version", "bridge", "mediaExtractor", "torrent", "language", "theme", "pairing", "pairedMerge",
-                                           "coursePlaylist", "hlsPick", "paired", "endpoints"], answer.body[:80])
+                                           "coursePlaylist", "hlsPick", "paired", "handoffInstance", "endpoints"], answer.body[:80])
         headers = {"Origin": ORIGIN, "User-Agent": EDGE, "X-FetchJet-Ext": "3.8.0"}
         core.check("system theme on a light device: light", config.get("theme") == "light", config.get("theme"))
         core.action("SystemTheme", dark=True)
@@ -155,6 +156,90 @@ def run():
         answer = request(core, "POST", "/add", paired, body)
         core.pump(0.5)
         core.check("the same click twice does not add twice", answer.status == 200 and len(core.tasks()) == 1, len(core.tasks()))
+        handoff = {
+            "instance": config["handoffInstance"],
+            "id": f"{time.time_ns() // 1_000_000}:browser-download",
+            "request": {"url": SERVER + "/file/1MB.bin?key=handoff", "direct": True, "fileName": "handoff.bin"},
+        }
+        for action in ("submit", "resolve", "submit"):
+            answer = request(core, "POST", "/handoff", paired, {**handoff, "action": action})
+            core.check(f"handoff {action} returns the accepted decision", answer.json() == {"state": "accepted"}, answer.body)
+        core.pump(0.5)
+        core.check("replaying the handoff dispatches once", sum(task["fileName"] == "handoff.bin" for task in core.tasks()) == 1, core.tasks())
+        cancelled = {**handoff, "id": handoff["id"] + "-cancelled"}
+        for action in ("resolve", "submit"):
+            answer = request(core, "POST", "/handoff", paired, {**cancelled, "action": action})
+            core.check(f"handoff {action} respects the declined decision", answer.json() == {"state": "declined"}, answer.body)
+        answer = request(core, "POST", "/handoff", paired, {**handoff, "instance": "old", "action": "resolve"})
+        core.check("a restarted bridge reports an unknown decision", answer.json() == {"state": "unknown"}, answer.body)
+
+        print("refresh a paused download from the browser")
+        source_page = SERVER + "/source"
+        starting_url = SERVER + "/file/8MB.bin?key=recapture-old&throttle=384"
+        request(core, "POST", "/add", paired, {"url": starting_url, "referer": source_page, "direct": True, "fileName": "recapture.bin"})
+        original = core.wait_task("DOWNLOADING", timeout=20, file_name="recapture.bin")
+        task_id = original["id"]
+        core.wait_for("partially downloaded", lambda: core.task(task_id=task_id)["downloadedBytes"] > 512 * 1024, 15)
+        core.action("Pause", id=task_id)
+        core.wait_task("PAUSED", timeout=15, task_id=task_id)
+
+        def row_pick(label):
+            core.action("RowMenu", id=task_id)
+            row = core.wait_for(label, lambda: next((row for row in core.rows("rowMenu") if row.get("label") == label), None), 5)
+            core.action("RowMenuPick", key=row["key"])
+            core.pump(0.2)
+
+        label = core.strings()["refreshLink"]
+        row_pick(label)
+        refresh = request(core, "GET", "/config", paired).json()["recapture"]
+        core.check("only paired browsers get the refresh session", request(core, "GET", "/config", ext).json().get("recapture") is None)
+        row_pick(core.strings()["refreshLinkCancel"])
+        core.check("cancelling removes the session", request(core, "GET", "/config", paired).json().get("recapture") is None)
+        row_pick(label)
+        current = request(core, "GET", "/config", paired).json()["recapture"]
+        core.check("the next session has its own ID", current["id"] != refresh["id"])
+        renewed = SERVER + "/file/8MB.bin?key=recapture-new"
+
+        def submit(candidate, name, session_id, action="submit"):
+            return request(core, "POST", "/handoff", paired, {
+                **handoff, "id": f"{time.time_ns() // 1_000_000}:{name}",
+                "action": action, "recapture": session_id,
+                "request": {"url": candidate, "referer": source_page, "fileName": "new.bin"},
+            })
+
+        count = len(core.tasks())
+        stale = submit(renewed, "stale", refresh["id"])
+        core.check("a cancelled session cannot apply", stale.json() == {"state": "declined"}, stale.body)
+        wrong = submit(SERVER + "/file/8MB.bin?key=recapture-other&v=2&base=16", "different", current["id"])
+        core.check("a different file of the same length is declined", wrong.json() == {"state": "declined"}, wrong.body)
+        core.check("refusal leaves the task and creates no new download", core.task(task_id=task_id)["url"] == starting_url and len(core.tasks()) == count)
+        legacy_request = {"url": renewed, "referer": source_page, "fileName": "new.bin", "direct": True}
+        accepted = request(core, "POST", "/add", paired, legacy_request)
+        core.check("the installed extension can recapture via its existing /add route",
+                   accepted.status == 200 and accepted.json() == {"ok": True}, accepted.body)
+        replay = request(core, "POST", "/add", paired, legacy_request)
+        core.check("retrying the legacy request acknowledges it without adding another task", replay.json() == {"ok": True})
+        done = core.wait_task("COMPLETED", timeout=40, task_id=task_id)
+        path = os.path.join(done["destinationPath"], done["fileName"])
+        core.check("the original task finishes with the expected SHA-256", len(core.tasks()) == count and
+                   done["url"] == renewed and done["fileName"] == "recapture.bin" and sha256_of_file(path) == server_sha256("8MB.bin"))
+
+        expired = SERVER + "/file/5MB.bin?key=expired-popup&status=410"
+        request(core, "POST", "/add", paired, {"url": expired, "referer": source_page, "direct": True, "fileName": "expired.bin"})
+        expired_task = core.wait_task("ERROR", timeout=20, file_name="expired.bin")
+        refresh_kind = ENUMS["ChoiceDialogKind"].index("LINK_REFRESH_NEEDED")
+        popup = core.wait_for("expired link dialog",
+                              lambda: next((row for row in core.rows("choices") if row.get("kind") == refresh_kind), None), 10)
+        core.check("an expired link prompts to open its source page", popup.get("name") == expired_task["fileName"], popup)
+        core.action("ChoicePrimary", kind=refresh_kind)
+        core.pump(0.4)
+        armed = request(core, "GET", "/config", paired).json().get("recapture")
+        core.check("the dialog arms the existing task on its saved source page", armed and armed["page"] == source_page, armed)
+        core.action("RowMenu", id=expired_task["id"])
+        cancel_row = core.wait_for("cancel refresh menu", lambda: next((row for row in core.rows("rowMenu")
+                                   if row.get("label") == core.strings()["refreshLinkCancel"]), None), 8)
+        core.action("RowMenuPick", key=cancel_row["key"])
+        core.pump(0.3)
         answer = request(core, "POST", "/add", paired, {"url": "gopher://example.com/file.bin"})
         core.check("only http(s) and magnet links", answer.status == 400 and "unsupported" in answer.body, (answer.status, answer.body))
         answer = request(core, "POST", "/add", paired, b"x" * (4 * 1024 * 1024 + 10))

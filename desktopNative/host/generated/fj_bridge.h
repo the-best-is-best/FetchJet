@@ -52,6 +52,8 @@ namespace ChoiceDialogKind {
     inline constexpr int PlayerLibrary = 4;
     inline constexpr int PdfReader = 5;
     inline constexpr int LibraryDownload = 6;
+    inline constexpr int LinkReplacement = 7;
+    inline constexpr int LinkRefreshNeeded = 8;
 }
 
 namespace BadgeToneCode {
@@ -2458,6 +2460,19 @@ inline void apply_tr(const Tr &tr, const fj::Json &j) {
     tr.set_rowMenuCompress(next());
     tr.set_rowMenuSendToDevice(next());
     tr.set_rowMenuCopyLink(next());
+    tr.set_replaceLinkFromClipboard(next());
+    tr.set_replaceLinkOpenSource(next());
+    tr.set_replaceLinkChecking(next());
+    tr.set_replaceLinkInvalid(next());
+    tr.set_replaceLinkRestartTitle(next());
+    tr.set_replaceLinkRestartMessage(next());
+    tr.set_replaceLinkRestart(next());
+    tr.set_refreshLink(next());
+    tr.set_refreshLinkCancel(next());
+    tr.set_refreshLinkWaiting(next());
+    tr.set_refreshLinkMismatch(next());
+    tr.set_refreshLinkNeededTitle(next());
+    tr.set_refreshLinkNeededMessage(next());
     tr.set_rowMenuSelect(next());
     tr.set_rowMenuDetails(next());
     tr.set_rowMenuDelete(next());

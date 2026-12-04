@@ -13,6 +13,7 @@ const api = typeof browser !== "undefined" ? browser : chrome;
 const IS_FIREFOX = typeof browser !== "undefined" && /firefox|thunderbird/i.test(navigator.userAgent);
 
 const FETCHJET_PORT = 28450;
+const REQUIRED_APP_VERSION = "";
 const FETCHJET_BASE = `http://127.0.0.1:${FETCHJET_PORT}`;
 const PROTOCOL = "fetchjet://download?url=";
 // Android freezes FetchJet while Firefox is in front, so asking it for qualities hangs until the
@@ -111,6 +112,7 @@ async function sessionSet(key, value) {
 
 const BYPASS_KEY = "fetchjet_bypass_urls";   // downloads the user wants to keep in the browser
 const NOTIFY_KEY = "fetchjet_notify_urls";   // notification id -> url ("Download in browser")
+const HANDOFF_KEY = "fetchjet_browser_handoffs";
 const MEDIA_KEY = "fetchjet_media_by_tab";    // tabId -> { url -> media item }
 const HOLD_KEY = "fetchjet_hold_until";       // timestamp: the user held the bypass key on a click
 const FORCE_KEY = "fetchjet_force_until";
@@ -214,6 +216,7 @@ function baseName(path) {
 
 async function pingApp(timeoutMs = 800) {
   if (ON_IOS) return false;
+  if (REQUIRED_APP_VERSION) return !!(await fetchAppConfig());
   try {
     const controller = new AbortController();
     const t = setTimeout(() => controller.abort(), timeoutMs);
@@ -296,6 +299,7 @@ async function retryAfterPairing() {
 
 /** fetch() to the app with the token; on 401 pairs once and tries again. */
 async function appFetch(path, init = {}, timeoutMs = 0) {
+  if (REQUIRED_APP_VERSION && !(await fetchAppConfig())) throw new Error("Wrong FetchJet instance");
   const send = async () => {
     const controller = new AbortController();
     const t = timeoutMs ? setTimeout(() => controller.abort(), timeoutMs) : null;
@@ -342,6 +346,7 @@ async function fetchAppConfig() {
     clearTimeout(t);
     if (!res.ok) return null;
     const cfg = await res.json();
+    if (REQUIRED_APP_VERSION && cfg?.version !== REQUIRED_APP_VERSION) return null;
     if (cfg && cfg.language) rememberAppLanguage(cfg.language);
     if (cfg && cfg.theme) rememberAppTheme(cfg.theme);
     appMerges = !!(cfg && cfg.pairedMerge);
@@ -554,6 +559,71 @@ async function deliverOne(request) {
   } catch (_) { return { ok: false, pairing: false }; }
 }
 
+async function handoffDecision(ticket, action, request) {
+  try {
+    const response = await postJson("/handoff", {
+      instance: ticket.instance, id: ticket.id, action, request, recapture: ticket.recapture
+    }, ticket.recapture ? 16000 : 2500);
+    if (action === "submit" && response.status === 401) return "declined";
+    if (!response.ok) return "unknown";
+    const { state } = await response.json();
+    return state === "accepted" || state === "declined" ? state : "unknown";
+  } catch (_) {
+    return "unknown";
+  }
+}
+
+function handoffKey(item) {
+  return JSON.stringify([item.id, item.startTime]);
+}
+
+async function resolveHandoff(ticket) {
+  const state = await handoffDecision(ticket, "resolve");
+  return { ok: state === "accepted", unknown: state === "unknown", reason: "no answer" };
+}
+
+async function deliverHandoff(item, request, instance, recapture) {
+  const key = handoffKey(item);
+  const issued = Date.now();
+  const ticket = {
+    instance,
+    recapture,
+    id: issued + ":" + crypto.randomUUID(),
+    issued,
+    downloadId: item.id,
+    startTime: item.startTime
+  };
+  try {
+    await serial(async () => {
+      const current = await sessionGet(HANDOFF_KEY);
+      for (const [key, previous] of Object.entries(current)) {
+        if (issued - previous.issued > 30 * 60 * 1000) delete current[key];
+      }
+      current[key] = ticket;
+      await session.set({ [HANDOFF_KEY]: current });
+    });
+  } catch (_) {
+    return { ok: false, reason: "no answer" };
+  }
+  const state = await handoffDecision(ticket, "submit", request);
+  return state === "unknown" ? resolveHandoff(ticket) : { ok: state === "accepted" };
+}
+
+async function sendCapturedDownload(item, request) {
+  if (item.recapture) return deliverHandoff(item, request, item.recapture.instance, item.recapture.id);
+  let config = await fetchAppConfig();
+  if (!config) {
+    if (!(await launchApp(""))) return { ok: false, reason: "app not running" };
+    await notify(fjT("notifyLaunching"));
+    if (!(await waitForApp())) return { ok: false, reason: "app did not start" };
+    config = await fetchAppConfig();
+    if (!config) return { ok: false, reason: "no answer" };
+  }
+  if (config.handoffInstance) return deliverHandoff(item, request, config.handoffInstance);
+  const sent = await deliverOne(request);
+  return { ok: sent.ok, reason: sent.pairing ? "pairing required" : "" };
+}
+
 async function deliverBatch(requests) {
   try {
     const res = await postJson("/links", requests, 5000);
@@ -586,6 +656,7 @@ async function keepLaunchTab(tabId, alreadyFront) {
 }
 
 async function launchApp(firstUrl) {
+  if (REQUIRED_APP_VERSION) return false;
   const settings = await getSettings();
   if (!settings.autoLaunch) return false;
 
@@ -639,6 +710,7 @@ async function openAppAt(url, tabId = null) {
 }
 
 async function openProtocolTab(url, active, removeAfterMs = 6000) {
+  if (REQUIRED_APP_VERSION) throw new Error("This extension only uses its test bridge");
   const tab = await api.tabs.create({ url, active });
   if (removeAfterMs && tab && tab.id != null) setTimeout(() => api.tabs.remove(tab.id).catch(() => {}), removeAfterMs);
   return tab;
@@ -678,6 +750,10 @@ async function notify(message, extra = {}) {
  * `source` is a short tag for logging ("download", "link", "menu", "popup", "media").
  */
 async function sendToFetchJet({ url, referer = "", fileName = "", formatId = "", variant = "", direct = false, openClip = false, review = false, audioUrl = "", playlist = null, sourceUrl = "", from = null, quiet = false }, source = "") {
+  if (source === "download") {
+    const ticket = (await sessionGet(HANDOFF_KEY))[handoffKey(from)];
+    if (ticket) return resolveHandoff(ticket);
+  }
   if (!isValidDownloadUrl(url)) return { ok: false, reason: "unsupported url" };
   const settings = await getSettings();
   const request = await buildRequest({ url, referer, fileName, formatId, variant, direct, openClip, review, audioUrl, playlist, sourceUrl, from });
@@ -687,12 +763,30 @@ async function sendToFetchJet({ url, referer = "", fileName = "", formatId = "",
     return (await openAppWith(request)) ? { ok: true } : { ok: false, reason: "could not open FetchJet" };
   }
 
-  if (settings.openDirectly && isDirectOpenLink(request)) {
+  if (source === "download" && from.recapture) return sendCapturedDownload(from, request);
+  if (source !== "download" && (await loadAppToken())) {
+    const config = await fetchAppConfig();
+    if (config?.recapture && config.handoffInstance) {
+      if (formatId || audioUrl || playlist || !matchesRecapture({ url, referrer: referer, finalUrl: sourceUrl }, config.recapture)) {
+        return { ok: false, reason: "refused" };
+      }
+      const ticket = {
+        instance: config.handoffInstance,
+        id: Date.now() + ":" + crypto.randomUUID(),
+        recapture: config.recapture.id
+      };
+      const state = await handoffDecision(ticket, "submit", request);
+      return state === "unknown" ? resolveHandoff(ticket) : { ok: state === "accepted" };
+    }
+  }
+  if (!REQUIRED_APP_VERSION && settings.openDirectly && isDirectOpenLink(request)) {
     try {
       await openProtocolTab(PROTOCOL + encodeURIComponent(request.url), true);
       return { ok: true };
     } catch (_) { return { ok: false, reason: "could not open FetchJet" }; }
   }
+
+  if (source === "download") return sendCapturedDownload(from, request);
 
   const sent = await deliverOne(request);
   if (sent.ok) return { ok: true };
@@ -729,7 +823,7 @@ async function sendBatchToFetchJet(items, referer = "", group = "", from = null)
   for (const it of unique.values()) requests.push(await buildRequest({ ...it, group, from }));
   if (ON_IOS) return { ok: await openAppWith(requests), count: requests.length };
 
-  if (requests.length <= DIRECT_BATCH_MAX && !requests.some(r => r.fileName) && (await getSettings()).openDirectly) {
+  if (!REQUIRED_APP_VERSION && requests.length <= DIRECT_BATCH_MAX && !requests.some(r => r.fileName) && (await getSettings()).openDirectly) {
     let opened = 0;
     for (const r of requests) {
       try {
@@ -780,6 +874,13 @@ async function shouldTake(item) {
   if (await takeBypass(targetUrl, item.url)) return false;      // "Download in browser instead"
   if (await consumeKey(HOLD_KEY)) return false;                 // user held the bypass key
   const forced = await consumeKey(FORCE_KEY);
+  const config = await loadAppToken() ? await fetchAppConfig() : null;
+  if (config?.recapture && config.handoffInstance) {
+    if (!matchesRecapture(item, config.recapture)) return false;
+    if (!(await hasSiteAccess(item.referrer || targetUrl))) return false;
+    item.recapture = { id: config.recapture.id, instance: config.handoffInstance };
+    return true;
+  }
   if (!forced && !settings.captureDownloads) return false;
   if (!forced && (isExcludedHost(targetUrl, settings) || isExcludedHost(item.referrer || "", settings))) return false;
   if (!(await hasSiteAccess(item.referrer || targetUrl))) return false;
@@ -795,6 +896,19 @@ async function shouldTake(item) {
   return true;
 }
 
+function matchesRecapture(item, session) {
+  function sameResource(left, right) {
+    try {
+      const a = new URL(left), b = new URL(right);
+      return a.origin === b.origin && a.pathname === b.pathname;
+    } catch (_) {
+      return false;
+    }
+  }
+  return sameResource(item.referrer, session.page) || sameResource(item.url, session.resource) ||
+    sameResource(item.finalUrl, session.resource);
+}
+
 async function hasSiteAccess(url) {
   if (!api.permissions || !api.permissions.contains) return true;
   let origin;
@@ -802,8 +916,6 @@ async function hasSiteAccess(url) {
   if (!/^https?:/i.test(origin)) return true;
   try { return await api.permissions.contains({ origins: [origin + "/*"] }); } catch (_) { return true; }
 }
-
-const HAND_OVER_MS = 20000;
 
 async function downloadNow(id) {
   try { return (await api.downloads.search({ id }))[0] || null; } catch (_) { return null; }
@@ -814,21 +926,36 @@ async function downloadNow(id) {
  * cancelled and removed here. When the app did not take it the browser's own download goes on.
  * Answers true when the app took it.
  */
-async function takeOver(item) {
+const activeHandoffs = new Map();
+
+function takeOver(item) {
+  const key = handoffKey(item);
+  const active = activeHandoffs.get(key);
+  if (active) return active;
+  const handoff = captureDownload(item).finally(() => activeHandoffs.delete(key));
+  activeHandoffs.set(key, handoff);
+  return handoff;
+}
+
+async function captureDownload(item) {
   if (!HAS_DOWNLOADS) return false;
   const targetUrl = item.finalUrl || item.url;
   const before = await downloadNow(item.id);
   if (!before || before.state !== "in_progress") return false; // finished, failed or removed meanwhile
-  let held = false;
-  try { await api.downloads.pause(item.id); held = true; } catch (_) {}
+  if (!before.paused) {
+    try { await api.downloads.pause(item.id); } catch (_) { return false; }
+  }
+  const paused = await downloadNow(item.id);
+  if (!paused || paused.state === "complete") return false;
   const fileName = baseName(item.filename);
-  const result = await Promise.race([
-    sendToFetchJet({ url: targetUrl, referer: item.referrer || "", fileName, sourceUrl: item.url || "", from: item, quiet: true }, "download")
-      .catch(() => ({ ok: false, reason: "" })),
-    new Promise(r => setTimeout(() => r({ ok: false, reason: "no answer" }), HAND_OVER_MS))
-  ]);
+  const result = await sendToFetchJet({ url: targetUrl, referer: item.referrer || "", fileName, sourceUrl: item.url || "", from: item, quiet: true }, "download")
+    .catch(() => ({ ok: false, reason: "" }));
+  if (result.unknown) {
+    await notify(fjReason("no answer"));
+    return false;
+  }
   if (!result.ok) {
-    await giveBack(item, held);
+    await giveBack(item);
     await notify(fjT("notifyKeptInBrowser", { reason: fjReason(result.reason || "refused") }));
     return false;
   }
@@ -848,8 +975,17 @@ async function takeOver(item) {
   return true;
 }
 
+async function recoverHandoffs() {
+  if (!HAS_DOWNLOADS) return;
+  const tickets = await sessionGet(HANDOFF_KEY);
+  for (const ticket of Object.values(tickets)) {
+    const item = await downloadNow(ticket.downloadId);
+    if (item?.startTime === ticket.startTime && item?.paused) await takeOver(item);
+  }
+}
+
 /** The app did not take it: the browser's download continues, or starts again when it cannot. */
-async function giveBack(item, held) {
+async function giveBack(item) {
   const targetUrl = item.finalUrl || item.url;
   const now = await downloadNow(item.id);
   if (!now || now.state === "complete") return;
@@ -858,7 +994,7 @@ async function giveBack(item, held) {
     try { await api.downloads.resume(item.id); return; } catch (_) {}
   }
   // Firefox reports its own pause as USER_CANCELED when the server gave nothing to resume from.
-  if (/USER_CANCELED/i.test(now.error || "") && !(IS_FIREFOX && held)) return;
+  if (/USER_CANCELED/i.test(now.error || "") && !IS_FIREFOX) return;
   if (item.incognito && !IS_FIREFOX) return; // Chromium would start it again in a normal window
   await addBypass(targetUrl);
   try { await api.downloads.download(item.incognito ? { url: targetUrl, incognito: true } : { url: targetUrl }); } catch (_) {}
@@ -2356,6 +2492,7 @@ api.runtime.onInstalled.addListener(() => { installMenus(); updateActionBadgeFor
 api.runtime.onStartup.addListener(() => { installMenus(); updateActionBadgeForAll(); });
 fjOnLanguage(() => installMenus());
 fetchAppConfig().catch(() => {});
+recoverHandoffs().catch(() => {});
 
 if (api.contextMenus) {
   api.contextMenus.onClicked.addListener(async (info, tab) => {
@@ -2610,6 +2747,7 @@ api.runtime.onMessage.addListener((request, sender, sendResponse) => {
         if (ON_IOS) return { online: true, ios: true, config: null };
         const online = await pingApp();
         const config = online ? await fetchAppConfig() : null;
+        if (config?.handoffInstance) recoverHandoffs().catch(() => {});
         return { online, config };
       }
       case "openPageInApp": {
@@ -2627,6 +2765,7 @@ api.runtime.onMessage.addListener((request, sender, sendResponse) => {
         let page = request.page || (sender.tab && sender.tab.url) || "";
         try { if (!/^https?:$/.test(new URL(page).protocol)) page = ""; } catch (_) { page = ""; }
         if (!page) return { ok: false, reason: "unsupported url" };
+        if (REQUIRED_APP_VERSION) return sendToFetchJet({ url: page, from: sender.tab }, "menu");
         try {
           await openProtocolTab(PROTOCOL + encodeURIComponent(page), true);
           return { ok: true };

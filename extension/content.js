@@ -940,8 +940,11 @@
     .wrap.bar[data-theme="light"] .side { background: transparent; color: #3730a3; border-color: rgba(67,56,202,.35); }
     .wrap.bar[data-theme="light"] .btn .side:hover { background: #ef4444; color: #fff; }
     /* The page above this frame shows the bar: only the menu is drawn here, under it. */
-    .wrap.remote .btn { visibility: hidden; height: 0; overflow: hidden; }
-    .wrap.remote .list { top: 4px; }`;
+    .wrap.remote { visibility: hidden; }
+    .wrap.above .list { top: auto; bottom: calc(100% + 6px); }
+    @media (pointer: coarse) {
+      .wrap.frame-overlay .btn, .wrap.frame-overlay .part, .wrap.frame-overlay .go { min-height: 44px; }
+    }`;
 
   function layer() {
     const f = document.fullscreenElement || document.webkitFullscreenElement;
@@ -1136,6 +1139,7 @@
   }
 
   function renderOne(b, note, isError, action) {
+    b.menuVersion = (b.menuVersion || 0) + 1;
     const list = itemsOf(b);
     const usable = list.filter(i => !i.disabled);
     const busy = b.loading || (!usable.length && list.some(i => i.disabled && /Getting/.test(i.label)));
@@ -1278,7 +1282,7 @@
     let y = sp ? r.top + sp[1] * r.height : above ? r.top - h - 3 : r.top + 10;
     if (!above) y = Math.max(r.top, Math.min(y, r.bottom - h));
     b.host.style.top = `${Math.max(4, Math.min(y, innerHeight - h - 4))}px`;
-    const wantsOut = bar && !TOP && !sp && !fs && !above && r.top >= -2;
+    const wantsOut = !TOP && !fs;
     if (wantsOut) {
       if (!b.out) b.out = { nonce: newNonce(), ackAt: 0, sentAt: 0, sig: "" };
       announce(b.out, r, barState(b));
@@ -1472,8 +1476,44 @@
     return {
       label: get("label").textContent, title: get("main").title, close: get("close").title,
       go: get("go") ? get("go").title : "", count: get("count").textContent, countOn: get("count").classList.contains("on"),
-      busy: !get("spin").hidden, open: !!b.open, dir: wrapEl.dir, theme: wrapEl.getAttribute("data-theme")
+      busy: !get("spin").hidden, open: !!b.open, dir: wrapEl.dir, theme: wrapEl.getAttribute("data-theme"),
+      menuVersion: b.menuVersion, menu: b.open ? exportMenu(get("list")) : null
     };
+  }
+
+  const menuActions = ".item:not(.off), .act, .cut";
+  const menuTags = new Set(["div", "span", "button", "br"]);
+  const menuAttributes = ["class", "title", "dir"];
+
+  function exportMenu(list) {
+    const actions = [...list.querySelectorAll(menuActions)];
+    const encode = (node) => {
+      if (node.nodeType === 3) return node.textContent.slice(0, 300);
+      if (!menuTags.has(node.localName)) return "";
+      const props = {};
+      for (const key of menuAttributes) if (node.hasAttribute(key)) props[key] = node.getAttribute(key);
+      return { tag: node.localName, props, action: actions.indexOf(node), children: [...node.childNodes].map(encode) };
+    };
+    return [...list.childNodes].map(encode);
+  }
+
+  function importMenu(p, list, menu) {
+    const build = (node) => {
+      if (typeof node === "string") return document.createTextNode(node);
+      if (!node || !menuTags.has(node.tag)) return document.createTextNode("");
+      const props = {};
+      for (const key of menuAttributes) if (typeof node.props?.[key] === "string") props[key] = node.props[key];
+      const item = el(node.tag, props, ...((node.children || []).map(build)));
+      if (Number.isInteger(node.action) && node.action >= 0) {
+        item.addEventListener("click", (event) => {
+          event.stopPropagation();
+          tell(p, "menu", [p.menuVersion, node.action]);
+        });
+      }
+      return item;
+    };
+    list.replaceChildren(...menu.map(build));
+    pressable(list);
   }
 
   function bubbleCommand(b, cmd, at) {
@@ -1485,6 +1525,9 @@
     }
     if (cmd === "no") { b.out.ackAt = 0; placeOne(b); return; }
     if (cmd === "toggle") clicked(b);
+    else if (cmd === "menu" && b.open && Array.isArray(at) && at[0] === b.menuVersion && Number.isInteger(at[1])) {
+      b.root.getElementById("list").querySelectorAll(menuActions)[at[1]]?.click();
+    }
     else if (cmd === "go") openInApp(b);
     else if (cmd === "close") { b.dismissed = true; b.host.remove(); return; }
     else if (cmd === "outside") { if (!b.open) return; b.open = false; renderOne(b); }
@@ -1559,7 +1602,11 @@
     const x = fr.left + (p.frame.clientLeft + (parseFloat(cs.paddingLeft) || 0)) * scale;
     const y = fr.top + (p.frame.clientTop + (parseFloat(cs.paddingTop) || 0)) * scale;
     const c = p.child;
-    return { top: y + c.top * scale, bottom: y + c.bottom * scale, left: x + c.left * scale, right: x + c.right * scale, width: c.width * scale, height: c.height * scale };
+    const top = Math.max(y, y + c.top * scale);
+    const bottom = Math.min(fr.bottom, y + c.bottom * scale);
+    const left = Math.max(x, x + c.left * scale);
+    const right = Math.min(fr.right, x + c.right * scale);
+    return right > left && bottom > top ? { top, bottom, left, right, width: right - left, height: bottom - top } : null;
   }
 
   // `asked`: the frame just spoke and waits for an answer. Otherwise it hears only of a change.
@@ -1568,7 +1615,7 @@
     if (!p.frame.isConnected || Date.now() - p.at > REMOTE_MS) return dropProxy(p);
     const fs = document.fullscreenElement || document.webkitFullscreenElement;
     const r = buttonOff() || fs ? null : rectInPage(p);
-    const room = !!r && r.top - 33 >= 4 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+    const room = TOP && !!r && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
     if (room) {
       p.out = null; p.rect = r;
       drawProxy(p);
@@ -1576,7 +1623,7 @@
       return;
     }
     removeProxyHost(p);
-    if (r && !TOP && r.top >= -2) {
+    if (r && !TOP) {
       if (!p.out) p.out = { nonce: newNonce(), ackAt: 0, sentAt: 0, sig: "" };
       announce(p.out, r, p.state);
       if (asked && isRemote(p.out)) tell(p, p.told = "ack");
@@ -1602,13 +1649,31 @@
     get("count").classList.toggle("on", !!s.countOn);
     get("spin").hidden = !s.busy;
     get("ico").style.display = s.busy ? "none" : "";
+    const list = get("list");
+    if (s.open && Array.isArray(s.menu) && p.menuVersion !== s.menuVersion) {
+      p.menuVersion = s.menuVersion;
+      importMenu(p, list, s.menu);
+    }
+    list.hidden = !s.open;
     const top = layer();
     if (p.host.parentNode !== top) top.appendChild(p.host);
     lift(p.host);
     const view = (document.documentElement && document.documentElement.clientWidth) || innerWidth;
-    p.host.style.top = `${p.rect.top - 33}px`;
+    const buttonHeight = get("main").getBoundingClientRect().height || 36;
+    const y = Math.max(4, Math.min(p.rect.top - buttonHeight - 3, innerHeight - buttonHeight - 4));
+    p.host.style.top = `${y}px`;
     p.host.style.left = "auto";
-    p.host.style.right = `${Math.max(4, view - p.rect.right)}px`;
+    const buttonWidth = Math.min(view - 8, get("main").getBoundingClientRect().width);
+    p.host.style.right = `${Math.max(4, Math.min(view - p.rect.right, view - buttonWidth - 4))}px`;
+    const below = innerHeight - y - buttonHeight - 10;
+    const above = y - 10;
+    const up = below < 180 && above > below;
+    wrapEl.classList.toggle("above", up);
+    list.style.top = up ? "auto" : `${buttonHeight + 6}px`;
+    list.style.width = `${Math.min(340, view - 12)}px`;
+    list.style.maxHeight = `${Math.max(0, Math.min(380, up ? above : below))}px`;
+    const position = p.host.getBoundingClientRect();
+    list.style.right = `${Math.min(0, position.right - Math.min(340, view - 12) - 6)}px`;
   }
 
   function makeProxy(p) {
@@ -1618,13 +1683,14 @@
     const spin = el("span", { class: "spin", id: "spin" }); spin.hidden = true;
     root.append(
       el("style", { text: STYLE }),
-      el("div", { class: "wrap bar" },
+      el("div", { class: "wrap bar frame-overlay" },
         el("div", { class: "btn", id: "main" },
           el("span", { class: "part", id: "grab" }, icon(), spin, el("span", { id: "label" })),
           el("span", { class: "go", id: "go", role: "button" }, arrowIcon()),
           el("span", { class: "count", id: "count" }),
-          el("span", { class: "side", id: "close", text: "\u2715" }))));
-    p.host = host; p.root = root;
+          el("span", { class: "side", id: "close", text: "\u2715" })),
+        el("div", { class: "list", id: "list", hidden: "" })));
+    p.host = host; p.root = root; p.menuVersion = null;
     const press = (node, cmd) => node.addEventListener("keydown", (e) => {
       if (!e.isTrusted || (e.key !== "Enter" && e.key !== " ")) return;
       e.preventDefault(); e.stopPropagation(); tell(p, cmd);
@@ -1634,7 +1700,9 @@
     go.tabIndex = 0; press(go, "go");
     go.addEventListener("click", (e) => { e.stopPropagation(); tell(p, "go"); });
     root.getElementById("close").addEventListener("click", () => { tell(p, "close"); dropProxy(p); });
-    root.getElementById("grab").addEventListener("mousedown", (e) => {
+    const grab = root.getElementById("grab");
+    if (TOUCH) grab.addEventListener("click", () => tell(p, "toggle"));
+    else grab.addEventListener("mousedown", (e) => {
       if (e.button !== 0) return;
       const hr = host.getBoundingClientRect();
       const shield = document.createElement("fetchjet-shield");

@@ -4,7 +4,7 @@ Original draft, 2026-12-02. Checked items record completed work. Use the current
 
 ## Release scope (2026-12-03)
 
-The browser handoff, HTTP integrity, manual link replacement, and performance verification work below belongs to **2.3.0**. The owner is publishing 2.2.1 now. Use 2.2.1 and the recorded measurements as the baseline for 2.3.0. The handoff must produce one accepted download per browser request, even after a late or lost reply. Manual replacement depends on safe reuse of partial files, and browser recapture also depends on the handoff contract.
+The browser handoff, HTTP integrity, manual link replacement, and performance verification work below belongs to **2.3.0**. The owner is publishing 2.2.1 now. Use 2.2.1 and the recorded measurements as the baseline for 2.3.0. The handoff must produce one accepted download per browser request, even after a late or lost reply. Manual replacement depends on safe reuse of partial files, and browser recapture also depends on the handoff contract. See the [2.3.0 test handoff](ROADMAP-2.3.0.md#release-plan-2026-12-03) for the owner-verified Edge flow and the Windows performance baseline that comes next. Firefox-specific acceptance checks are deferred to a separate extension release.
 
 ### 2.4.0 queue scope
 
@@ -106,10 +106,10 @@ IDM documents a per-task action that opens the original page and waits for the b
 
 FetchJet already persists the original source URL and captured headers in its task cache. `HttpChunkSource.fromOriginalLink` can re-resolve the original source after selected HTTP failures or an HTML response, and `HttpChunkDownloader` compares saved file identity when the result has a usable validator.
 
-- [ ] Start with one HTTP task in a paused or failed state. Provide a paste path and a separate action to reopen its original page. Preserve task ID, name, destination, and partial files while validating the candidate.
-- [ ] Probe the candidate through the existing downloader. Require valid range support and compatible file identity before reusing pieces. Test a changed validator and a same-size different file, including a new URL on another origin. When identity cannot be established, present an explicit restart choice and keep the existing partial data until the choice is made.
+- [x] Start with one HTTP task in a paused or failed state. Provide a paste path and a separate action to reopen its original page. Preserve task ID, name, destination, and partial files while validating the candidate.
+- [x] Probe the candidate through the existing downloader. Require valid range support and compatible file identity before reusing pieces. Test a changed validator and a same-size different file, including a new URL on another origin. When identity cannot be established, present an explicit restart choice and keep the existing partial data until the choice is made.
 - [ ] For browser recapture, bind the replacement to the selected task and show a confirmation when association is ambiguous. Only use request headers captured for the replacement and keep source cookies scoped to the original origin.
-- [ ] Test the same-file path with a local URL that expires mid-transfer, a replacement that reaches completion with the expected SHA-256, and server logs showing reuse of the already downloaded bytes. Cover cancellation and failed validation without changing the saved task.
+- [x] On Windows corehost, test the same-file path with a local URL that expires mid-transfer, a replacement that reaches completion with the expected SHA-256, and server logs showing reuse of the already downloaded bytes. Cover cancellation and failed validation without changing the saved task.
 
 ## P0. Browser handoff
 

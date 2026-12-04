@@ -19,6 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -87,7 +88,7 @@ class HttpChunkDownloader(
     }
 
     override suspend fun pause(taskId: String): Result<Unit> {
-        activeJobs.getAndUpdate { it - taskId }[taskId]?.cancel()
+        activeJobs.getAndUpdate { it - taskId }[taskId]?.cancelAndJoin()
         updateTaskState(taskId) {
             it.copy(
                 status = DownloadStatus.PAUSED,
@@ -127,12 +128,18 @@ class HttpChunkDownloader(
             it.copy(
                 status = DownloadStatus.CONNECTING,
                 errorMessage = null,
+                httpLinkUnavailable = false,
                 checksumVerified = null,
                 currentStepText = if (it.currentStepText == NOTE_ARCHIVE_DAMAGED) null else it.currentStepText
             )
         }
 
         try {
+            if (initialTask.restartHttpFromZero) {
+                val dir = "${pathResolver.getTempDirectory()}/task_$taskId".toPath()
+                if (AppFileSystem.exists(dir)) AppFileSystem.deleteRecursively(dir)
+                updateTaskState(taskId) { it.copy(restartHttpFromZero = false) }
+            }
             if (isFtpUrl(initialTask.url)) {
                 downloadFtp(taskId)
                 return
@@ -144,7 +151,7 @@ class HttpChunkDownloader(
             if (handedOverName.isNotBlank()) {
                 val safeName = pathResolver.sanitizeFileName(handedOverName)
                 val cp = "${pathResolver.getTempDirectory()}/task_$taskId/$safeName"
-                val localTotal = locallyCompleteTotal(cp)
+                val localTotal = locallyCompleteTotal(cp, initialTask.totalBytes)
                 if (localTotal != null) {
                     updateTaskState(taskId) {
                         it.copy(fileName = safeName, serverSupportsResume = true)
@@ -175,6 +182,7 @@ class HttpChunkDownloader(
                     503 -> "HTTP 503: Service Unavailable"
                     else -> "HTTP Error ${metadata.statusCode}: ${metadata.statusDescription}"
                 }
+                if (isHttpLinkUnavailable(metadata.statusCode)) throw HttpLinkUnavailableException(detailMsg)
                 throw Exception(detailMsg)
             }
 
@@ -188,6 +196,7 @@ class HttpChunkDownloader(
 
             val contentLength = metadata.contentLength
             val acceptRanges = metadata.acceptRanges
+            val identity = metadata.identity
 
             val rawFileName = if (initialTask.fileName.isBlank()) {
                 extractFileName(
@@ -204,7 +213,7 @@ class HttpChunkDownloader(
                 // Resume needs byte ranges and a known length (see downloadSingleStream).
                 it.copy(
                     fileName = targetFileName,
-                    serverSupportsResume = acceptRanges && contentLength > 0L
+                    serverSupportsResume = acceptRanges && contentLength > 0L && identity.strongETag != null
                 )
             }
 
@@ -212,22 +221,17 @@ class HttpChunkDownloader(
             val taskCacheDir = "$baseCacheDir/task_$taskId"
             val cachePath = "$taskCacheDir/$targetFileName"
             val finalDestPath = "${initialTask.destinationPath}/$targetFileName"
-            try {
-                AppFileSystem.createDirectories(taskCacheDir.toPath())
-            } catch (_: Exception) {
-            }
-            val identity = metadata.identity
+            val scratchDir = taskCacheDir.toPath()
             val identityPath = "$cachePath.identity".toPath()
-            if (identity.ifRange.isNotEmpty()) {
-                val saved = runCatching {
-                    if (AppFileSystem.exists(identityPath)) FileIdentity.decode(AppFileSystem.read(identityPath) { readUtf8() }) else null
-                }.getOrNull()
-                if (saved != null && !saved.sameAs(identity)) {
-                    // The file on the server is not the one these parts came from: start clean.
-                    try { deleteTaskScratchDir(taskId) } catch (_: Exception) {}
-                    try { AppFileSystem.createDirectories(taskCacheDir.toPath()) } catch (_: Exception) {}
+            val saved = runCatching {
+                if (AppFileSystem.exists(identityPath)) FileIdentity.decode(AppFileSystem.read(identityPath) { readUtf8() }) else null
+            }.getOrNull()
+            if (saved?.canResume(identity) != true) {
+                if (AppFileSystem.exists(scratchDir)) AppFileSystem.deleteRecursively(scratchDir)
+                AppFileSystem.createDirectories(scratchDir)
+                if (identity.strongETag != null) {
+                    try { AppFileSystem.write(identityPath) { writeUtf8(identity.encode()) } } catch (_: Exception) {}
                 }
-                try { AppFileSystem.write(identityPath) { writeUtf8(identity.encode()) } } catch (_: Exception) {}
             }
 
             // Enable parallel multi-connection chunked download if server supports byte ranges and file size > 2MB
@@ -236,7 +240,7 @@ class HttpChunkDownloader(
             // finished file) always goes through the chunked path so those bytes are reused and
             // assembled instead of being re-fetched - including for files under the 2 MB cutoff.
             val hasResumeManifest = AppFileSystem.exists("$cachePath.chunks".toPath())
-            if (hasResumeManifest || (contentLength > 2 * 1024 * 1024 && acceptRanges)) {
+            if (hasResumeManifest || (contentLength > 2 * 1024 * 1024 && acceptRanges && identity.strongETag != null)) {
                 try {
                     downloadParallelChunks(
                         taskId,
@@ -321,6 +325,7 @@ class HttpChunkDownloader(
                 it.copy(
                     status = DownloadStatus.ERROR,
                     errorMessage = e.message ?: LocalizationManager.Strings.sysDownloadFailed,
+                    httpLinkUnavailable = e is HttpLinkUnavailableException,
                     downloadSpeedBytesPerSec = 0L
                 )
             }
@@ -328,7 +333,7 @@ class HttpChunkDownloader(
     }
 
     /** Total bytes when every piece in the on-disk manifest is already fully present, else null. */
-    private fun locallyCompleteTotal(cachePath: String): Long? {
+    private fun locallyCompleteTotal(cachePath: String, expectedTotal: Long): Long? {
         val manifestPath = "$cachePath.chunks".toPath()
         if (!AppFileSystem.exists(manifestPath)) return null
         fun partSize(index: Int): Long {
@@ -344,7 +349,13 @@ class HttpChunkDownloader(
             )
         }.getOrNull()
         if (chunks.isNullOrEmpty() || !chunks.all { it.isCompleted }) return null
-        return chunks.sumOf { it.endByte - it.startByte + 1 }
+        if (chunks.map { it.chunkIndex }.toSet().size != chunks.size) return null
+        var next = 0L
+        for (chunk in chunks.sortedBy { it.startByte }) {
+            if (chunk.startByte != next || chunk.endByte !in chunk.startByte until Long.MAX_VALUE) return null
+            next = chunk.endByte + 1
+        }
+        return next.takeIf { expectedTotal <= 0 || it == expectedTotal }
     }
 
     internal fun taskHeaders(taskId: String, requestUrl: String = ""): Map<String, String> {
