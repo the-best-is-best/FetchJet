@@ -1,6 +1,7 @@
 package com.michelle.raouf.fetch_jet
 
 import com.michelle.raouf.fetch_jet.feature.media_extractor.canAddSubtitles
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -45,13 +46,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.michelle.raouf.fetch_jet.core.filesystem.PathResolver
+import com.michelle.raouf.fetch_jet.core.network.BrowserRequests
+import com.michelle.raouf.fetch_jet.domain.model.DownloadErrorAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
 import com.michelle.raouf.fetch_jet.core.i18n.start.localizeStep
 import com.michelle.raouf.fetch_jet.domain.model.DownloadStatus
@@ -66,6 +76,8 @@ import com.michelle.raouf.fetch_jet.theme.EngineBitTorrent
 import com.michelle.raouf.fetch_jet.theme.EngineMediaStream
 import com.michelle.raouf.fetch_jet.theme.StatusCompleted
 import com.michelle.raouf.fetch_jet.theme.StatusPaused
+import com.michelle.raouf.fetch_jet.ui.SiteLoginsCard
+import com.michelle.raouf.fetch_jet.feature.http_downloader.credentialOrigin
 import com.michelle.raouf.fetch_jet.utils.decodeUnicodeText
 import com.michelle.raouf.fetch_jet.utils.formatBytes
 import com.michelle.raouf.fetch_jet.utils.formatSpeed
@@ -92,7 +104,8 @@ internal fun DownloadTaskItem(
     clips: List<com.michelle.raouf.fetch_jet.feature.video_cut.CutClip> = emptyList(),
     onPlayClip: (com.michelle.raouf.fetch_jet.feature.video_cut.CutClip) -> Unit = {},
     onDeleteClip: (com.michelle.raouf.fetch_jet.feature.video_cut.CutClip) -> Unit = {},
-    torrentSection: (@Composable () -> Unit)? = null
+    torrentSection: (@Composable () -> Unit)? = null,
+    onRefreshLink: () -> Unit = {}
 ) {
     val rawDisplayName =
         task.fileName.ifBlank {
@@ -508,14 +521,179 @@ internal fun DownloadTaskItem(
                 )
             }
 
-            if (task.status == DownloadStatus.ERROR && !task.errorMessage.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "⚠️ ${localizeStep(task.errorMessage.orEmpty())}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    fontWeight = FontWeight.Medium
-                )
+            if (task.status == DownloadStatus.ERROR) {
+                val errorInfo = com.michelle.raouf.fetch_jet.domain.model.DownloadErrorClassifier.classify(task)
+                if (errorInfo != null) {
+                    var showErrorHelp by remember { mutableStateOf(false) }
+                    var showBrowserChoice by remember { mutableStateOf(false) }
+                    var showCredentialsHint by remember { mutableStateOf(false) }
+                    var rememberBrowserChoice by remember { mutableStateOf(false) }
+                    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+                    val openLink: (Boolean) -> Unit = { inApp ->
+                        when {
+                            inApp -> BrowserRequests.open(task.url)
+                            else -> uriHandler.openUri(task.url)
+                        }
+                    }
+                    val browserMode by com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings.linkOpenBrowserMode.collectAsState()
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.32f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(start = 12.dp, end = 4.dp),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            val warningColor = MaterialTheme.colorScheme.error
+                            Canvas(Modifier.padding(top = 16.dp).size(13.dp)) {
+                                val outline = Path().apply {
+                                    moveTo(size.width / 2f, 1.dp.toPx())
+                                    lineTo(size.width - 1.dp.toPx(), size.height - 1.dp.toPx())
+                                    lineTo(1.dp.toPx(), size.height - 1.dp.toPx())
+                                    close()
+                                }
+                                drawPath(outline, warningColor, style = Stroke(1.25.dp.toPx(), join = StrokeJoin.Round))
+                                drawLine(
+                                    warningColor,
+                                    Offset(size.width / 2f, size.height * 0.42f),
+                                    Offset(size.width / 2f, size.height * 0.57f),
+                                    1.25.dp.toPx(),
+                                    StrokeCap.Round
+                                )
+                                drawCircle(warningColor, 0.65.dp.toPx(), Offset(size.width / 2f, size.height * 0.73f))
+                            }
+                            Column(Modifier.weight(1f).padding(top = 13.dp, bottom = 4.dp)) {
+                                Text(
+                                    text = errorInfo.summary,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                val actionLabel = errorInfo.actionLabel
+                                if (actionLabel != null) {
+                                    androidx.compose.material3.TextButton(
+                                        contentPadding = PaddingValues(horizontal = 0.dp),
+                                        onClick = {
+                                            when (errorInfo.action) {
+                                                DownloadErrorAction.REFRESH_LINK -> onRefreshLink()
+                                                DownloadErrorAction.OPEN_IN_BROWSER -> when (browserMode) {
+                                                    com.michelle.raouf.fetch_jet.core.settings.LinkOpenBrowserMode.SYSTEM -> openLink(false)
+                                                    com.michelle.raouf.fetch_jet.core.settings.LinkOpenBrowserMode.IN_APP -> openLink(true)
+                                                    com.michelle.raouf.fetch_jet.core.settings.LinkOpenBrowserMode.ASK -> showBrowserChoice = true
+                                                }
+                                                DownloadErrorAction.OPEN_CREDENTIALS -> showCredentialsHint = true
+                                                DownloadErrorAction.RETRY -> onResume()
+                                                DownloadErrorAction.NONE -> Unit
+                                            }
+                                        }
+                                    ) {
+                                        Text(actionLabel)
+                                    }
+                                }
+                            }
+                            IconButton(
+                                onClick = { showErrorHelp = true },
+                                modifier = Modifier.size(48.dp).semantics { contentDescription = errorInfo.helpTitle }
+                            ) {
+                                Text(
+                                    text = "ⓘ",
+                                    fontSize = 15.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                    if (showBrowserChoice) {
+                        androidx.compose.material3.AlertDialog(
+                            onDismissRequest = { showBrowserChoice = false },
+                            title = { Text("Open link") },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Choose how to open this link:", style = MaterialTheme.typography.bodySmall)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.clickable { rememberBrowserChoice = !rememberBrowserChoice }
+                                    ) {
+                                        androidx.compose.material3.Checkbox(
+                                            checked = rememberBrowserChoice,
+                                            onCheckedChange = { rememberBrowserChoice = it }
+                                        )
+                                        Text("Make this my default (can be changed in Settings)", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            },
+                            confirmButton = {
+                                androidx.compose.material3.TextButton(onClick = {
+                                    if (rememberBrowserChoice) {
+                                        com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings.setLinkOpenBrowserMode(
+                                            com.michelle.raouf.fetch_jet.core.settings.LinkOpenBrowserMode.SYSTEM
+                                        )
+                                    }
+                                    showBrowserChoice = false
+                                    openLink(false)
+                                }) {
+                                    Text("Default browser")
+                                }
+                            },
+                            dismissButton = {
+                                androidx.compose.material3.TextButton(onClick = {
+                                    if (rememberBrowserChoice) {
+                                        com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings.setLinkOpenBrowserMode(
+                                            com.michelle.raouf.fetch_jet.core.settings.LinkOpenBrowserMode.IN_APP
+                                        )
+                                    }
+                                    showBrowserChoice = false
+                                    openLink(true)
+                                }) {
+                                    Text("In-app browser")
+                                }
+                            }
+                        )
+                    }
+                    if (showCredentialsHint) {
+                        val site = remember(task.url) { task.credentialOrigin() }
+                        androidx.compose.material3.AlertDialog(
+                            onDismissRequest = { showCredentialsHint = false },
+                            title = { Text("Credential settings") },
+                            text = {
+                                Column(Modifier.verticalScroll(rememberScrollState())) {
+                                    SiteLoginsCard(initialSite = site)
+                                }
+                            },
+                            confirmButton = {
+                                androidx.compose.material3.TextButton(onClick = { showCredentialsHint = false }) {
+                                    Text("OK")
+                                }
+                            }
+                        )
+                    }
+                    if (showErrorHelp) {
+                        androidx.compose.material3.AlertDialog(
+                            onDismissRequest = { showErrorHelp = false },
+                            title = { Text(errorInfo.helpTitle) },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    errorInfo.helpSteps.forEachIndexed { idx, step ->
+                                        Text("${idx + 1}. $step", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "Technical details: ${errorInfo.technicalDetails}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            },
+                            confirmButton = {
+                                androidx.compose.material3.TextButton(onClick = { showErrorHelp = false }) {
+                                    Text("OK")
+                                }
+                            }
+                        )
+                    }
+                }
             }
 
             if (torrentSection != null) {
@@ -983,6 +1161,7 @@ internal fun TaskDetailsPane(
                 speedDisplayUnit = speedDisplayUnit,
                 onPause = { viewModel.onEvent(DashboardUiEvent.OnPauseClicked(task.id)) },
                 onResume = { viewModel.onEvent(DashboardUiEvent.OnResumeClicked(task.id)) },
+                onRefreshLink = { viewModel.onEvent(DashboardUiEvent.OnRequestLinkRefresh(task.id)) },
                 onCancel = { viewModel.onEvent(DashboardUiEvent.OnCancelClicked(task.id)) },
                 onFileSelectionToggled = { fileIndex, selected ->
                     viewModel.onEvent(

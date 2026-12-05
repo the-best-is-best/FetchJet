@@ -345,12 +345,19 @@ fun AddDownloadModalDialog(
                     Spacer(modifier = Modifier.height(14.dp))
                 }
 
-                if (engineChoiceShown && !showsLinkList) EngineSelector(
+                val urlPath = inputUrl.trim().substringBefore('?').substringBefore('#').lowercase()
+                val isDirectFileUrl = listOf(
+                    ".bin", ".zip", ".rar", ".7z", ".tar", ".gz", ".xz",
+                    ".exe", ".msi", ".apk", ".dmg", ".iso", ".pdf",
+                    ".mp4", ".mkv", ".webm", ".mp3", ".flac", ".wav"
+                ).any { urlPath.endsWith(it) }
+
+                if (engineChoiceShown && !showsLinkList && !isDirectFileUrl) EngineSelector(
                     detectedEngine = detectedEngine,
                     onEngineSelected = onEngineSelected
                 )
 
-                if (canGrabPage || siteGrab.running) {
+                if ((canGrabPage && !isDirectFileUrl) || siteGrab.running) {
                     GrabCard(
                         grab = siteGrab,
                         showNote = true,

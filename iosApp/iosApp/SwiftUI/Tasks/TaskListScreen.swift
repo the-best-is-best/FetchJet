@@ -1,7 +1,7 @@
 import SwiftUI
 import SharedLogic
 
-private struct TaskGroup: Identifiable {
+struct TaskGroup: Identifiable {
     let key: String
     let icon: String
     let title: String
@@ -124,7 +124,7 @@ struct TaskListScreen: View {
         return out
     }
 
-    private func groups(_ tasks: [DownloadTask]) -> [TaskGroup] {
+    static func statusGroups(_ tasks: [DownloadTask], store: FJStore) -> [TaskGroup] {
         let s = store.strings
         let downloading = tasks.filter { TaskUi.matchesDownloading($0) }
         let waiting = tasks.filter { $0.waitingInQueue }
@@ -141,6 +141,7 @@ struct TaskListScreen: View {
 
     var body: some View {
         let tasks = shownTasks
+        let showSearch = !allTasks.isEmpty || !search.isEmpty
         VStack(spacing: 0) {
             TaskListHeader()
             VStack(spacing: 0) {
@@ -153,7 +154,7 @@ struct TaskListScreen: View {
                 if !foldHeader {
                     pageBar.padding(.bottom, 8)
                 }
-                if !allTasks.isEmpty && !(foldHeader && search.isEmpty) {
+                if verticalSize != .compact && showSearch {
                     TaskSearchField(text: $search)
                         .padding(.bottom, 8)
                 }
@@ -176,7 +177,7 @@ struct TaskListScreen: View {
             }
             .padding(.horizontal, 8)
 
-            if tasks.isEmpty {
+            if tasks.isEmpty && (verticalSize != .compact || !showSearch) {
                 emptyState
             } else {
                 list(tasks)
@@ -184,6 +185,8 @@ struct TaskListScreen: View {
         }
         .background(FJTheme.color.background)
         .toolbar(.hidden, for: .navigationBar)
+        .onChange(of: store.state.openPlaylistId) { _, _ in search = "" }
+        .onChange(of: openFolderGroup?.folder) { _, _ in search = "" }
         .onChange(of: store.state.allTasks.map { $0.id }) { _, ids in
             let set = Set(ids)
             if !checked.isSubset(of: set) { checked = checked.intersection(set) }
@@ -253,8 +256,20 @@ struct TaskListScreen: View {
                         .listRowSeparator(.hidden)
                         .listRowBackground(Color.clear)
                 }
-                if store.state.selectedTab == .all && !inGroupPage {
-                    let sections = groups(tasks)
+                if verticalSize == .compact {
+                    TaskSearchField(text: $search)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 8, bottom: 8, trailing: 8))
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                }
+                if tasks.isEmpty {
+                    emptyState
+                        .padding(.vertical, 16)
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                }
+                if inGroupPage || store.state.selectedTab == .all {
+                    let sections = Self.statusGroups(tasks, store: store)
                     let sectionRows: [[ListRow]] = {
                         var placed = Set<String>()
                         return sections.map { rows($0.tasks, placed: &placed) }
@@ -299,7 +314,7 @@ struct TaskListScreen: View {
                 let signal = Int(store.state.scrollToTopSignal)
                 guard signal > revealedSignal, let rowId = revealRowId(tasks) else { return }
                 revealedSignal = signal
-                for group in groups(tasks) where group.tasks.contains(where: { $0.id == store.state.revealTaskId }) {
+                for group in Self.statusGroups(tasks, store: store) where group.tasks.contains(where: { $0.id == store.state.revealTaskId }) {
                     collapsed.remove(group.key)
                 }
                 withAnimation { proxy.scrollTo(rowId, anchor: .top) }

@@ -737,6 +737,7 @@ component ToolGrid inherits Rectangle {
 
 component DetailsBody inherits VerticalLayout {
     in-out property <bool> show-files: false;
+    private property <string> error-help-task;
     padding-left: 20px;
     padding-right: 20px;
     padding-top: 8px;
@@ -988,6 +989,26 @@ component DetailsBody inherits VerticalLayout {
         font-weight: 500;
         letter-spacing: Dir.rtl ? 0px : 0.4px;
         horizontal-alignment: Dir.start;
+        wrap: word-wrap;
+    }
+    if Core.details.errorHelpTitle != "": HorizontalLayout {
+        spacing: 6px;
+        alignment: start;
+        if Core.details.errorActionLabel != "" && Core.details.errorAction != Core.details.primaryAction: OutlinedButton {
+            text: Core.details.errorActionLabel;
+            clicked => { Act.detailsAction(Core.details.errorAction, false); }
+        }
+        IconButton {
+            glyph: "ⓘ";
+            label: Core.details.errorHelpTitle;
+            size: 40px;
+            clicked => {
+                root.error-help-task = root.error-help-task == Core.details.id ? "" : Core.details.id;
+            }
+        }
+    }
+    if Core.details.errorHelp != "" && root.error-help-task == Core.details.id: T {
+        text: Core.details.errorHelpTitle + "\n\n" + Core.details.errorHelp;
         wrap: word-wrap;
     }
     if Core.torrentDetails.shown: Rectangle {

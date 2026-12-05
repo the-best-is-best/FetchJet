@@ -479,6 +479,10 @@ export struct DetailsDto {
     piecesSummary: string,
     pieceGap: int,
     error: string,
+    errorAction: int,
+    errorActionLabel: string,
+    errorHelpTitle: string,
+    errorHelp: string,
     fullPath: string,
     fullPathRtl: bool,
     links: [LinkDto],
@@ -1025,6 +1029,9 @@ export global DetailActionCode {
     out property <int> pause: 3;
     out property <int> start-now: 4;
     out property <int> resume: 5;
+    out property <int> refresh-link: 6;
+    out property <int> open-credentials: 7;
+    out property <int> open-in-browser: 8;
 }
 
 export global DetailToolCode {

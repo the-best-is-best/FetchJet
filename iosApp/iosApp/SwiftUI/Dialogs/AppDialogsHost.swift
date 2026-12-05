@@ -134,6 +134,7 @@ final class FJDialogWindow {
 struct AppDialogsHost: View {
     @EnvironmentObject var store: FJStore
     @ObservedObject private var model = FJDialogsModel.shared
+    @State private var browserWatch: IosCancelable?
     private let timer = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
 
     var body: some View {
@@ -142,10 +143,17 @@ struct AppDialogsHost: View {
             .frame(width: 0, height: 0)
             .onAppear {
                 model.start()
+                browserWatch = store.host.watchBrowser { address in
+                    FJPageBrowser.shared.page = URL(string: address)
+                }
                 FJDialogWindow.shared.install(store: store)
                 FJDialogWindow.shared.applyStyle(store.state.themeMode)
                 model.noteOffer(store.state.devicePairing as? PairingStateOffer)
                 FJDialogWindow.shared.setVisible(model.active(store) != nil)
+            }
+            .onDisappear {
+                browserWatch?.cancel()
+                browserWatch = nil
             }
             .onReceive(timer) { _ in model.poll() }
             .onChange(of: active?.id, initial: true) { _, _ in
@@ -226,16 +234,8 @@ struct FJDialogOverlay: View {
                 }
             }
         case .linkRefreshNeeded:
-            let s = store.strings
-            FJDialogFrame(title: s.refreshLinkNeededTitle, subtitle: s.refreshLinkNeededMessage, stackButtons: true) {
-                if let task = store.state.linkRefreshNeeded, !task.fileName.isEmpty { Text(task.fileName) }
-            } buttons: {
-                FJDialogButton(title: s.replaceLinkOpenSource, kind: .filled, fill: true) {
-                    store.send(DashboardUiEventOnConfirmLinkRefreshNeeded(inApp: true))
-                }
-                FJDialogButton(title: s.cancel, kind: .outlined, fill: true) {
-                    store.send(DashboardUiEventOnDismissLinkRefreshNeeded.shared)
-                }
+            if let task = store.state.linkRefreshNeeded {
+                FJLinkRefreshDialog(task: task).id(task.id)
             }
         case .clipboard(let url): FJClipboardOfferDialog(url: url)
         case .browserFallback(let url): FJBrowserFallbackDialog(url: url)
@@ -245,5 +245,37 @@ struct FJDialogOverlay: View {
         case .hiddenOpening:
             FJHiddenOpeningDialog(fraction: store.state.hidden.opening?.fraction ?? 0)
         }
+    }
+}
+
+private struct FJLinkRefreshDialog: View {
+    @EnvironmentObject var store: FJStore
+    @State private var rememberChoice = false
+    let task: DownloadTask
+
+    var body: some View {
+        let s = store.strings
+        let mode = BehaviorSettings.shared.currentLinkOpenBrowserMode()
+        FJDialogFrame(title: s.refreshLinkNeededTitle, subtitle: s.refreshLinkNeededMessage, stackButtons: true) {
+            if !task.fileName.isEmpty { Text(task.fileName) }
+            if mode == .ask {
+                Toggle("Make this my default", isOn: $rememberChoice)
+            }
+        } buttons: {
+            if mode == .ask {
+                FJDialogButton(title: "Default browser", kind: .filled, fill: true) { open(.system) }
+                FJDialogButton(title: "In-app browser", kind: .outlined, fill: true) { open(.inApp) }
+            } else {
+                FJDialogButton(title: s.replaceLinkOpenSource, kind: .filled, fill: true) { open(mode) }
+            }
+            FJDialogButton(title: s.cancel, kind: .outlined, fill: true) {
+                store.send(DashboardUiEventOnDismissLinkRefreshNeeded.shared)
+            }
+        }
+    }
+
+    private func open(_ choice: LinkOpenBrowserMode) {
+        if rememberChoice { BehaviorSettings.shared.setLinkOpenBrowserMode(mode: choice) }
+        store.send(DashboardUiEventOnConfirmLinkRefreshNeeded(inApp: choice == .inApp))
     }
 }

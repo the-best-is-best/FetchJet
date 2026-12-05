@@ -1387,7 +1387,7 @@ object EnglishProvider : AppLocalization {
     override val replaceLinkRestart = "Restart download"
     override val refreshLink = "Refresh link"
     override val refreshLinkCancel = "Cancel link refresh"
-    override val refreshLinkWaiting = "Click Download on the source page within two minutes."
+    override val refreshLinkWaiting = "Click Download on the source page."
     override val refreshLinkMismatch = "This download could not be verified as the same file."
     override val refreshLinkNeededTitle = "Download link needs refreshing"
     override val refreshLinkNeededMessage = "Open the source page and click Download again to continue this task."

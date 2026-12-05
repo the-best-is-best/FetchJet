@@ -1,6 +1,8 @@
 package com.michelle.raouf.fetch_jet.feature.http_downloader
 
 import com.michelle.raouf.fetch_jet.core.filesystem.AppFileSystem
+import com.michelle.raouf.fetch_jet.domain.model.DownloadErrorAction
+import com.michelle.raouf.fetch_jet.domain.model.DownloadErrorClassifier
 import com.michelle.raouf.fetch_jet.domain.model.DownloadStatus
 import com.michelle.raouf.fetch_jet.domain.model.DownloadTask
 import com.michelle.raouf.fetch_jet.domain.model.EngineType
@@ -17,7 +19,7 @@ fun DownloadTask.canReplaceHttpLink(): Boolean =
         (status == DownloadStatus.PAUSED || status == DownloadStatus.ERROR) && url.isPlainHttpUrl()
 
 internal fun DownloadTask.needsLinkRefresh(): Boolean =
-    status == DownloadStatus.ERROR && httpLinkUnavailable && canReplaceHttpLink()
+    DownloadErrorClassifier.classify(this)?.action == DownloadErrorAction.REFRESH_LINK
 
 fun DownloadTask.replacementSourcePage(): String? =
     (requestHeaders.entries.firstOrNull { it.key.equals("Referer", true) }?.value ?: sourceUrl)
@@ -25,6 +27,11 @@ fun DownloadTask.replacementSourcePage(): String? =
 
 fun DownloadTask.recapturePage(): String =
     replacementSourcePage() ?: Url(url).let { "${it.protocol.name}://${it.hostWithPort}/" }
+
+fun DownloadTask.credentialOrigin(): String =
+    url.takeIf { it.isPlainHttpUrl() }?.let { address ->
+        Url(address).let { "${it.protocol.name}://${it.hostWithPort}" }
+    }.orEmpty()
 
 internal fun String.isPlainHttpUrl(): Boolean {
     if (length > 8192 || any { it.isWhitespace() || it.isISOControl() } ||

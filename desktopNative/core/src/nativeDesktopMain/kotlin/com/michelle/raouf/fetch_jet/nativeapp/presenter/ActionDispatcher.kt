@@ -36,9 +36,12 @@ internal fun Presenter.dispatch(action: UiAction) {
         }
 
         is UiAction.OpenPlaylist -> openPlaylist(action.id)
-        UiAction.ClosePlaylist -> if (local.value.hiddenOpen) vm.onEvent(DashboardUiEvent.OnHiddenCloseGroup) else {
-            vm.onEvent(DashboardUiEvent.OnClosePlaylist)
-            vm.onEvent(DashboardUiEvent.OnCloseFolderGroup)
+        UiAction.ClosePlaylist -> {
+            local.update { it.copy(search = "", searchRev = it.searchRev + 1) }
+            if (local.value.hiddenOpen) vm.onEvent(DashboardUiEvent.OnHiddenCloseGroup) else {
+                vm.onEvent(DashboardUiEvent.OnClosePlaylist)
+                vm.onEvent(DashboardUiEvent.OnCloseFolderGroup)
+            }
         }
         UiAction.PlaylistPauseAll -> if (local.value.hiddenOpen) hiddenGroupEvent { p, f -> DashboardUiEvent.OnHiddenGroupPause(p, f) }
         else openFolderKey()?.let { vm.onEvent(DashboardUiEvent.OnFolderGroupPause(it)) }
@@ -374,13 +377,19 @@ private fun Presenter.openPlaylistId(): String? = vm.uiState.value.openPlaylistI
 private fun Presenter.openFolderKey(): String? = vm.uiState.value.openFolder
 
 private fun Presenter.openFolderGroup(folder: String) {
-    local.update { it.copy(selectedTaskId = null, checkedIds = emptySet(), focusId = null, anchorId = null) }
+    local.update {
+        it.copy(selectedTaskId = null, checkedIds = emptySet(), focusId = null, anchorId = null,
+            search = "", searchRev = it.searchRev + 1)
+    }
     if (local.value.hiddenOpen) return vm.onEvent(DashboardUiEvent.OnHiddenOpenFolder(folder))
     vm.onEvent(DashboardUiEvent.OnOpenFolderGroup(folder))
 }
 
 private fun Presenter.openPlaylist(id: String) {
-    local.update { it.copy(selectedTaskId = null, checkedIds = emptySet(), focusId = null, anchorId = null) }
+    local.update {
+        it.copy(selectedTaskId = null, checkedIds = emptySet(), focusId = null, anchorId = null,
+            search = "", searchRev = it.searchRev + 1)
+    }
     if (local.value.hiddenOpen) return vm.onEvent(DashboardUiEvent.OnHiddenOpenPlaylist(id))
     vm.onEvent(DashboardUiEvent.OnOpenPlaylist(id))
 }

@@ -1,5 +1,9 @@
 package com.michelle.raouf.fetch_jet.nativeapp.presenter
 
+import com.michelle.raouf.fetch_jet.domain.model.DownloadErrorAction
+import com.michelle.raouf.fetch_jet.domain.model.DownloadErrorClassifier
+import com.michelle.raouf.fetch_jet.feature.http_downloader.credentialOrigin
+
 import com.michelle.raouf.fetch_jet.feature.media_extractor.canAddSubtitles
 import com.michelle.raouf.fetch_jet.feature.file_scan.ScanOutcome
 import com.michelle.raouf.fetch_jet.feature.audio_compress.AudioCompress
@@ -380,6 +384,7 @@ private fun Presenter.publishDetails(task: DownloadTask, unit: String, clips: Li
     detailPieces.publish(pieces)
     detailConnections.publish(connections)
     detailFiles.publish(files)
+    val error = DownloadErrorClassifier.classify(task)
     details.publish(
         DetailsDto(
             open = true,
@@ -417,8 +422,19 @@ private fun Presenter.publishDetails(task: DownloadTask, unit: String, clips: Li
             piecesShown = piecesShown,
             piecePills = pills,
             piecesSummary = piecesSummary,
-            error = if (task.status == DownloadStatus.ERROR && !task.errorMessage.isNullOrBlank())
-                localizeStep(task.errorMessage.orEmpty()) else "",
+            error = error?.summary.orEmpty(),
+            errorAction = when (error?.action) {
+                DownloadErrorAction.RETRY -> DetailActionCode.RESUME
+                DownloadErrorAction.REFRESH_LINK -> DetailActionCode.REFRESH_LINK
+                DownloadErrorAction.OPEN_CREDENTIALS -> DetailActionCode.OPEN_CREDENTIALS
+                DownloadErrorAction.OPEN_IN_BROWSER -> DetailActionCode.OPEN_IN_BROWSER
+                DownloadErrorAction.NONE, null -> DetailActionCode.NONE
+            }.ordinal,
+            errorActionLabel = error?.actionLabel.orEmpty(),
+            errorHelpTitle = error?.helpTitle.orEmpty(),
+            errorHelp = error?.let {
+                (it.helpSteps + it.technicalDetails).joinToString("\n\n")
+            }.orEmpty(),
             fullPath = fullPath,
             fullPathRtl = startsRightToLeft(fullPath),
             links = links,
@@ -506,6 +522,17 @@ internal fun Presenter.detailsAction(code: Int, primary: Boolean) {
             else vm.onEvent(DashboardUiEvent.OnPauseClicked(id))
 
         DetailActionCode.START_NOW, DetailActionCode.RESUME -> vm.onEvent(DashboardUiEvent.OnResumeClicked(id))
+        DetailActionCode.REFRESH_LINK -> vm.onEvent(DashboardUiEvent.OnRefreshTaskLink(id))
+        DetailActionCode.OPEN_CREDENTIALS -> {
+            vm.onEvent(DashboardUiEvent.OnTabSelected(DashboardTab.SETTINGS))
+            settingsOpenSection(visibleSettingsSections().indexOf(SettingsSection.NETWORK))
+            settingsLocal.update {
+                if (it.section == SettingsSection.NETWORK) {
+                    it.copy(page = it.page.copy(loginSite = task.credentialOrigin(), loginUser = "", loginPassword = ""))
+                } else it
+            }
+        }
+        DetailActionCode.OPEN_IN_BROWSER -> openExternal(task.url)
         DetailActionCode.NONE, null -> Unit
     }
 }

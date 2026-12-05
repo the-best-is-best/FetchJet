@@ -108,11 +108,18 @@ struct SettingsProxyCard: View {
 struct SettingsLoginsCard: View {
     @EnvironmentObject var store: FJStore
     @ObservedObject var live: SettingsLive
-    @State private var site = ""
+    private let initialSite: String
+    @State private var site: String
     @State private var user = ""
     @State private var password = ""
     @State private var signIn: FJSignInTarget?
     @State private var removing: (name: String, action: () -> Void)?
+
+    init(live: SettingsLive, initialSite: String = "") {
+        self.live = live
+        self.initialSite = initialSite
+        _site = State(initialValue: initialSite)
+    }
 
     var body: some View {
         let s = store.strings
@@ -158,8 +165,10 @@ struct SettingsLoginsCard: View {
                     SettingsField(label: s.netUser, text: $user)
                     SettingsField(label: s.netProxyPassword, text: $password, secure: true)
                 }
-                HStack {
-                    Spacer()
+                let actions = initialSite.isEmpty
+                    ? AnyLayout(HStackLayout(spacing: 8))
+                    : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                actions {
                     Button(s.netLoginBrowser) {
                         signIn = FJSignInTarget.make(from: site)
                     }
@@ -167,12 +176,15 @@ struct SettingsLoginsCard: View {
                     .disabled(!canSignIn)
                     Button(s.netLoginAdd) {
                         NetworkSettings.shared.saveLogin(login: SiteLogin(site: site, user: user, password: password))
-                        site = ""; user = ""; password = ""
+                        site = initialSite
+                        user = ""
+                        password = ""
                         live.refresh()
                     }
                     .buttonStyle(SettingsButtonStyle(filled: true))
                     .disabled(!canAdd)
                 }
+                .frame(maxWidth: .infinity, alignment: initialSite.isEmpty ? .trailing : .leading)
             }
             .padding(16)
         }

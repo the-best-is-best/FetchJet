@@ -1237,7 +1237,7 @@ interface AppLocalization : LocalizationProvider {
     val replaceLinkRestart: String get() = "Restart download"
     val refreshLink: String get() = "Refresh link"
     val refreshLinkCancel: String get() = "Cancel link refresh"
-    val refreshLinkWaiting: String get() = "Click Download on the source page within two minutes."
+    val refreshLinkWaiting: String get() = "Click Download on the source page."
     val refreshLinkMismatch: String get() = "This download could not be verified as the same file."
     val refreshLinkNeededTitle: String get() = "Download link needs refreshing"
     val refreshLinkNeededMessage: String get() = "Open the source page and click Download again to continue this task."

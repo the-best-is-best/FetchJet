@@ -3,6 +3,7 @@ import SharedLogic
 
 struct SettingsGeneralPage: View {
     @EnvironmentObject var store: FJStore
+    @State private var browserMode = BehaviorSettings.shared.currentLinkOpenBrowserMode()
 
     var body: some View {
         let s = store.strings
@@ -26,6 +27,19 @@ struct SettingsGeneralPage: View {
                     isOn: st.clipboardVideoPages,
                     enabled: st.monitorClipboard
                 ) { store.send(DashboardUiEventOnClipboardVideoPagesChanged(on: $0)) }
+            }
+            SettingsGroupBox(title: s.sectionBrowser) {
+                SettingsRow(title: "Open links in") {
+                    Picker("Open links in", selection: $browserMode) {
+                        Text("Ask").tag(LinkOpenBrowserMode.ask)
+                        Text("Default browser").tag(LinkOpenBrowserMode.system)
+                        Text("In-app browser").tag(LinkOpenBrowserMode.inApp)
+                    }
+                    .labelsHidden()
+                    .onChange(of: browserMode) { mode in
+                        BehaviorSettings.shared.setLinkOpenBrowserMode(mode: mode)
+                    }
+                }
             }
             SettingsGroupBox(title: s.appearanceGroup) {
                 SettingsRow(title: s.themeTitle, subtitle: s.themeHint)

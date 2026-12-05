@@ -797,6 +797,7 @@ sealed interface DashboardUiEvent {
     data class OnCopyTaskLink(val taskId: String) : DashboardUiEvent
     data class OnReplaceTaskLink(val taskId: String, val pastedUrl: String? = null) : DashboardUiEvent
     data class OnRefreshTaskLink(val taskId: String, val inApp: Boolean = false) : DashboardUiEvent
+    data class OnRequestLinkRefresh(val taskId: String) : DashboardUiEvent
     data class OnCancelTaskLinkRefresh(val taskId: String) : DashboardUiEvent
     data class OnConfirmLinkRefreshNeeded(val inApp: Boolean = false) : DashboardUiEvent
     data object OnDismissLinkRefreshNeeded : DashboardUiEvent

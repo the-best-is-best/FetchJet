@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 enum class ToneCode { ON_SURFACE, MUTED, PRIMARY, COMPLETED, PAUSED, ERROR, TORRENT, MEDIA, TERTIARY, ACTIVE, CHECKSUM_OK }
 
-enum class DetailActionCode { NONE, OPEN_FILE, OPEN_FOLDER, PAUSE, START_NOW, RESUME }
+enum class DetailActionCode { NONE, OPEN_FILE, OPEN_FOLDER, PAUSE, START_NOW, RESUME, REFRESH_LINK, OPEN_CREDENTIALS, OPEN_IN_BROWSER }
 
 enum class DetailToolCode { NONE, SECONDARY, EXTRACT, SHARE, PLAY, COMPRESS, CUT, SUBTITLES, EXTRACT_AUDIO }
 
@@ -56,6 +56,10 @@ data class DetailsDto(
     val piecesSummary: String = "",
     val pieceGap: Int = 0,
     val error: String = "",
+    val errorAction: Int = 0,
+    val errorActionLabel: String = "",
+    val errorHelpTitle: String = "",
+    val errorHelp: String = "",
     val fullPath: String = "",
     val fullPathRtl: Boolean = false,
     val links: List<LinkDto> = emptyList(),

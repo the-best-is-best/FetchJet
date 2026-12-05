@@ -2,6 +2,8 @@ package com.michelle.raouf.fetch_jet.presentation.dashboard
 
 import com.michelle.raouf.fetch_jet.core.filesystem.AppFileSystem
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
+import com.michelle.raouf.fetch_jet.core.network.BrowserRecapture
+import com.michelle.raouf.fetch_jet.feature.http_downloader.needsLinkRefresh
 import com.tbib.kmp_localization.LocalizationManager
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -17,7 +19,15 @@ internal fun DashboardViewModel.handleTaskEvent(event: DashboardUiEvent) {
 
         is DashboardUiEvent.OnResumeClicked -> {
 
-            scope.launch { queueRepository.resumeTask(event.taskId) }
+            scope.launch {
+                val task = queueRepository.allTasksFlow.value.firstOrNull { it.id == event.taskId }
+                if (task != null && !task.hidden && task.needsLinkRefresh()) {
+                    BrowserRecapture.cancel(task.id)
+                    _uiState.update { it.copy(linkRefreshNeeded = task) }
+                } else {
+                    queueRepository.resumeTask(event.taskId)
+                }
+            }
 
         }
 

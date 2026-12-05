@@ -33,6 +33,11 @@ private struct TaskDetailsContent: View {
     @EnvironmentObject var store: FJStore
     let task: DownloadTask
     @State private var showFiles = false
+    @State private var showErrorHelp = false
+    @State private var showBrowserChoice = false
+    @State private var showCredentialSettings = false
+    @StateObject private var credentialSettings = SettingsLive()
+    @State private var rememberBrowserChoice = false
     @State private var confirmRestartPause = false
 
     private var fullPath: String {
@@ -71,11 +76,96 @@ private struct TaskDetailsContent: View {
                     .padding(.top, 12)
             }
 
-            if task.status == .error, let err = task.errorMessage, !err.isEmpty {
-                Label(store.host.localizeStep(text: err), systemImage: "exclamationmark.triangle")
-                    .font(.fj(12, .medium))
-                    .foregroundStyle(FJTheme.color.error)
-                    .padding(.top, 6)
+            if task.status == .error, let info = DownloadErrorClassifier.shared.classify(task: task) {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.fj(12, .semibold))
+                        .foregroundStyle(FJTheme.color.error)
+                        .padding(.top, 13)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(info.summary)
+                            .font(.fj(14, .medium))
+                            .fixedSize(horizontal: false, vertical: true)
+                        if let actionLabel = info.actionLabel {
+                            Button {
+                                let mode = BehaviorSettings.shared.currentLinkOpenBrowserMode()
+                                if info.action == .retry {
+                                    store.send(DashboardUiEventOnResumeClicked(taskId: task.id))
+                                } else if info.action == .openCredentials {
+                                    showCredentialSettings = true
+                                } else if info.action == .refreshLink {
+                                    store.send(DashboardUiEventOnRequestLinkRefresh(taskId: task.id))
+                                } else if mode == .ask {
+                                    showBrowserChoice = true
+                                } else {
+                                    openErrorLink(inApp: mode == .inApp)
+                                }
+                            } label: {
+                                Text(actionLabel)
+                                    .font(.fj(13, .semibold))
+                                    .frame(minHeight: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.borderless)
+                        }
+                    }
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Button {
+                        showErrorHelp = true
+                    } label: {
+                        Image(systemName: "info.circle")
+                            .font(.fj(14, .medium))
+                            .foregroundStyle(FJTheme.color.onSurfaceVariant)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(info.helpTitle)
+                }
+                .padding(.leading, 12)
+                .background(FJTheme.color.error.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+                .padding(.top, 10)
+                .confirmationDialog("Open link", isPresented: $showBrowserChoice, titleVisibility: .visible) {
+                    Button("Default browser") {
+                        if rememberBrowserChoice {
+                            BehaviorSettings.shared.setLinkOpenBrowserMode(mode: .system)
+                        }
+                        openErrorLink(inApp: false)
+                    }
+                    Button("In-app browser") {
+                        if rememberBrowserChoice {
+                            BehaviorSettings.shared.setLinkOpenBrowserMode(mode: .inApp)
+                        }
+                        openErrorLink(inApp: true)
+                    }
+                    Button(rememberBrowserChoice ? "✓ Make this my default" : "Make this my default") {
+                        rememberBrowserChoice.toggle()
+                        showBrowserChoice = true
+                    }
+                    Button(s.cancel, role: .cancel) {}
+                }
+                .alert(info.helpTitle, isPresented: $showErrorHelp) {
+                    Button(s.ok, role: .cancel) {}
+                } message: {
+                    let steps = info.helpSteps.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
+                    Text("\(steps)\n\nTechnical details: \(info.technicalDetails)")
+                }
+                .sheet(isPresented: $showCredentialSettings) {
+                    NavigationStack {
+                        ScrollView {
+                            SettingsLoginsCard(live: credentialSettings, initialSite: HttpLinkReplacementKt.credentialOrigin(task: task))
+                                .padding(16)
+                        }
+                            .navigationTitle("Credential settings")
+                            .toolbar {
+                                ToolbarItem(placement: .cancellationAction) {
+                                    Button(s.cancel) { showCredentialSettings = false }
+                                }
+                            }
+                    }
+                }
             }
 
             Text(s.detailsSavedTo)
@@ -104,6 +194,16 @@ private struct TaskDetailsContent: View {
             Button(s.homeKeepDownloading, role: .cancel) {}
         } message: {
             Text(task.engineType == .mediaStream ? s.homeCantResumeClipText : s.homeCantResumeServerText)
+        }
+    }
+
+    private func openErrorLink(inApp: Bool) {
+        if let url = URL(string: task.url) {
+            if inApp {
+                FJPageBrowser.shared.page = url
+            } else {
+                UIApplication.shared.open(url)
+            }
         }
     }
 

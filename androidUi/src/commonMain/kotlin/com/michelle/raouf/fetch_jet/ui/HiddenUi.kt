@@ -60,6 +60,10 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import com.michelle.raouf.fetch_jet.HiddenWorkBanner
 import com.michelle.raouf.fetch_jet.SelectionBar
 import com.michelle.raouf.fetch_jet.TaskDetailsPane
+import com.michelle.raouf.fetch_jet.TaskSearchField
+import com.michelle.raouf.fetch_jet.SectionHeader
+import com.michelle.raouf.fetch_jet.taskStateGroups
+import com.michelle.raouf.fetch_jet.scrollTaskSearchWithList
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
 import com.michelle.raouf.fetch_jet.domain.model.canResume
 import com.michelle.raouf.fetch_jet.feature.hidden.HiddenLockType
@@ -529,8 +533,10 @@ internal fun HiddenScreen(
     stillOpen: () -> Boolean = { false }
 ) {
     val s = LocalizationManager.Strings
+    var collapsed by remember { mutableStateOf(emptySet<String>()) }
     val openPlaylist = state.hiddenOpenPlaylist()
     val openFolder = state.hiddenOpenFolder()
+    var search by remember(openPlaylist?.id, openFolder?.folder) { mutableStateOf("") }
     val pageTasks = openPlaylist?.tasks ?: openFolder?.tasks
     val inPage = pageTasks != null
     val tasks = pageTasks ?: state.hidden.tasks
@@ -654,6 +660,33 @@ internal fun HiddenScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
         )
+
+        // Filter items based on search
+        val q = search.trim()
+        val filteredItems: List<TaskListItem> = remember(q, items) {
+            if (q.isEmpty()) return@remember items
+            return@remember items.filter { item ->
+                when (item) {
+                    is TaskListItem.Single -> {
+                        val task = item.task
+                        task.fileName.contains(q, ignoreCase = true) ||
+                            task.url.contains(q, ignoreCase = true) ||
+                            (task.originalUrl?.contains(q, ignoreCase = true) == true)
+                    }
+                    is TaskListItem.Group -> {
+                        val playlist = item.group
+                        playlist.title.lowercase().contains(q.lowercase()) ||
+                            playlist.summaryText.lowercase().contains(q.lowercase())
+                    }
+                    is TaskListItem.Folder -> {
+                        val folder = item.group
+                        folder.label.lowercase().contains(q.lowercase()) ||
+                            folder.summaryText.lowercase().contains(q.lowercase())
+                    }
+                }
+            }
+        }
+
         val shortScreen = isShortScreen()
         val headerInList = shortScreen && inPage && !selecting && tasks.isNotEmpty()
         val groupHeader: @Composable () -> Unit = {
@@ -699,6 +732,19 @@ internal fun HiddenScreen(
         }
         if (!selecting && !headerInList) groupHeader()
         if (state.hidden.working) HiddenWorkBanner(state.hidden)
+
+        val showSearch = tasks.isNotEmpty() || search.isNotEmpty()
+        val searchInList = showSearch && scrollTaskSearchWithList() && tasks.isNotEmpty()
+        val searchField: @Composable () -> Unit = {
+            TaskSearchField(
+                value = search,
+                onValueChange = { search = it },
+                modifier = Modifier.padding(horizontal = 12.dp)
+            )
+        }
+
+        if (showSearch && !searchInList) searchField()
+
         if (tasks.isEmpty()) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Text(s.hiddenEmpty, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -710,7 +756,11 @@ internal fun HiddenScreen(
                 contentPadding = PaddingValues(top = 4.dp, bottom = 88.dp)
             ) {
                 if (headerInList) item(key = "page-header") { groupHeader() }
-                items(items, key = { it.key }) { item ->
+                if (searchInList) item(key = "task-search") { searchField() }
+                if (q.isNotEmpty() && filteredItems.isEmpty()) item(key = "no-search-results") {
+                    Text(s.homeNoDownloadsMatch(q), modifier = Modifier.padding(12.dp))
+                }
+                val rowContent: @Composable (TaskListItem) -> Unit = row@ { item ->
                     if (item is TaskListItem.Group) {
                         val group = item.group
                         PlaylistGroupRow(
@@ -727,7 +777,7 @@ internal fun HiddenScreen(
                             onCheckedChange = { on -> checked = if (on) checked + item.key else checked - item.key },
                             onLongClick = { checked = checked + item.key }
                         )
-                        return@items
+                        return@row
                     }
                     if (item is TaskListItem.Folder) {
                         val group = item.group
@@ -745,7 +795,7 @@ internal fun HiddenScreen(
                             onCheckedChange = { on -> checked = if (on) checked + item.key else checked - item.key },
                             onLongClick = { checked = checked + item.key }
                         )
-                        return@items
+                        return@row
                     }
                     val task = (item as TaskListItem.Single).task
                     TaskRow(
@@ -781,6 +831,22 @@ internal fun HiddenScreen(
                         },
                         onPriorityChanged = { priority -> viewModel.onEvent(DashboardUiEvent.OnTaskPriorityChanged(task.id, priority)) }
                     )
+                }
+                if (inPage) {
+                    val sections = taskStateGroups(filteredItems.filterIsInstance<TaskListItem.Single>().map { it.task })
+                    for (section in sections) {
+                        val isCollapsed = section.key in collapsed
+                        item(key = "status-" + section.key) {
+                            SectionHeader(section.emoji, section.title, section.tasks.size, section.color(), isCollapsed) {
+                                collapsed = if (isCollapsed) collapsed - section.key else collapsed + section.key
+                            }
+                        }
+                        if (!isCollapsed) {
+                            items(section.tasks, key = { it.id }) { task -> rowContent(TaskListItem.Single(task)) }
+                        }
+                    }
+                } else {
+                    items(filteredItems, key = { it.key }) { rowContent(it) }
                 }
             }
         }

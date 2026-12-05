@@ -89,7 +89,9 @@ enum TaskUi {
         case .paused:
             return s.homePausedState(percent: percent(task), restartsOnResume: task.canResume()?.boolValue == false)
         case .error:
-            return s.homeFailedState(message: task.errorMessage.map { host.localizeStep(text: $0) })
+            let classified = DownloadErrorClassifier.shared.classify(task: task)?.listSummary
+            let fallback = task.errorMessage.map { host.localizeStep(text: $0) }
+            return s.homeFailedState(message: classified ?? fallback)
         case .completed:
             return s.homeCompletedState(size: task.totalBytes > 0 ? host.formatBytes(bytes: task.totalBytes) : nil)
         default:

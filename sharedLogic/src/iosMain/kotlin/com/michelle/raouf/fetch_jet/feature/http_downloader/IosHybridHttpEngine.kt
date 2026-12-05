@@ -1,6 +1,8 @@
 package com.michelle.raouf.fetch_jet.feature.http_downloader
 
 import com.michelle.raouf.fetch_jet.core.filesystem.PathResolver
+import com.michelle.raouf.fetch_jet.domain.model.DownloadErrorCategory
+import com.michelle.raouf.fetch_jet.domain.model.DownloadErrorClassifier
 import com.michelle.raouf.fetch_jet.domain.model.DownloadTask
 import com.michelle.raouf.fetch_jet.domain.model.EngineType
 import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
@@ -67,14 +69,36 @@ class IosHybridHttpEngine(
         return engineFor(task.id, create = true, url = task.url, headers = task.requestHeaders).enqueueTask(task)
     }
 
-    override suspend fun start(task: DownloadTask): Result<Unit> =
-        engineFor(task.id, create = true, url = task.url, headers = task.requestHeaders).start(task)
+    override suspend fun start(task: DownloadTask): Result<Unit> {
+        if (moveUnauthenticatedTaskToForeground(task.id)) return foreground.resume(task.id)
+        return engineFor(task.id, create = true, url = task.url, headers = task.requestHeaders).start(task)
+    }
 
     override suspend fun pause(taskId: String): Result<Unit> =
         engineFor(taskId, create = false).pause(taskId)
 
-    override suspend fun resume(taskId: String): Result<Unit> =
-        engineFor(taskId, create = false).resume(taskId)
+    override suspend fun resume(taskId: String): Result<Unit> {
+        if (moveUnauthenticatedTaskToForeground(taskId)) return foreground.resume(taskId)
+        return engineFor(taskId, create = false).resume(taskId)
+    }
+
+    private suspend fun moveUnauthenticatedTaskToForeground(taskId: String): Boolean {
+        val task = background.getAllTasksFlow().value[taskId] ?: return false
+        if (DownloadErrorClassifier.classify(task)?.category != DownloadErrorCategory.SIGN_IN_REQUIRED ||
+            !hasSiteLogin(task.url) || hasBackgroundResumeData(taskId)
+        ) return false
+
+        foreground.enqueueTask(task.copy(downloadedBytes = 0, progress = 0f, chunks = emptyList(), restartHttpFromZero = true))
+        owners[taskId] = Owner.FOREGROUND
+        background.cancel(taskId)
+        return true
+    }
+
+    private fun hasBackgroundResumeData(taskId: String): Boolean {
+        val settings = pathResolver.getSettingsDirectory()
+        return FileSystem.SYSTEM.exists("$settings/$taskId.etag.resume".toPath()) ||
+            FileSystem.SYSTEM.exists("$settings/$taskId.resume".toPath())
+    }
 
     override suspend fun cancel(taskId: String): Result<Unit> {
         val r = engineFor(taskId, create = false).cancel(taskId)
@@ -93,8 +117,7 @@ class IosHybridHttpEngine(
             // After a relaunch neither engine holds the task yet: the partial data on disk says
             // which engine was downloading it (their partial formats are not interchangeable).
             val onDisk = when {
-                FileSystem.SYSTEM.exists("${pathResolver.getSettingsDirectory()}/$taskId.etag.resume".toPath()) ||
-                    FileSystem.SYSTEM.exists("${pathResolver.getSettingsDirectory()}/$taskId.resume".toPath()) -> Owner.BACKGROUND
+                hasBackgroundResumeData(taskId) -> Owner.BACKGROUND
                 FileSystem.SYSTEM.exists("${pathResolver.getTempDirectory()}/task_$taskId".toPath()) -> Owner.FOREGROUND
                 else -> null
             }

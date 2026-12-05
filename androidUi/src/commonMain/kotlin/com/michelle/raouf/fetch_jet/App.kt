@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings
+import com.michelle.raouf.fetch_jet.core.settings.LinkOpenBrowserMode
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -163,7 +165,7 @@ fun App(
     var selectedTaskId by remember { mutableStateOf<String?>(null) }
     // Wide layout: sidebar filter and the search box in the top bar.
     var sideFilter by remember { mutableStateOf(SideFilter.ALL) }
-    var searchQuery by remember { mutableStateOf("") }
+    var searchQuery by remember(state.openPlaylistId, state.openFolder) { mutableStateOf("") }
     // A copied link was accepted as an offer: come to the front so the user sees it.
     LaunchedEffect(state.clipboardOfferUrl) {
         if (state.clipboardOfferUrl != null) com.michelle.raouf.fetch_jet.core.network.ExternalDownloadBridge.showAndFocus()
@@ -312,6 +314,7 @@ fun App(
                 val isMedium = screenWidth in 680.dp..<1100.dp
                 val sidePanel = screenWidth >= 1280.dp
                 SideEffect { wideLayout = !isCompact }
+                val scrollSearch = scrollTaskSearchWithList()
                 val groupFolded = com.michelle.raouf.fetch_jet.ui.isShortScreen() &&
                     (state.openFolder != null || state.openPlaylistId != null)
 
@@ -360,7 +363,9 @@ fun App(
                                     sortOption = state.sortOption,
                                     selectedTaskId = selectedTaskId,
                                     onSelect = { selectedTaskId = it },
-                                    showToolbar = false
+                                    showToolbar = false,
+                                    externalSearch = searchQuery,
+                                    onListSearchChange = { searchQuery = it }
                                 )
                                 // Floating "add" button (the header has no room for it).
                                 com.michelle.raouf.fetch_jet.ui.AddFab(
@@ -439,7 +444,7 @@ fun App(
                                     .padding(horizontal = 16.dp, vertical = 10.dp)
                             ) {
                                 FjTopBar(
-                                    showSearch = state.selectedTab != DashboardTab.SETTINGS && !(groupFolded && searchQuery.isEmpty()),
+                                    showSearch = state.selectedTab != DashboardTab.SETTINGS && !scrollSearch,
                                     compact = isMedium,
                                     title = if (state.selectedTab == DashboardTab.SETTINGS) LocalizationManager.Strings.moreTitle else sideFilter.label,
                                     searchQuery = searchQuery,
@@ -492,7 +497,8 @@ fun App(
                                             sortOption = state.sortOption,
                                             selectedTaskId = selectedTaskId,
                                             onSelect = { selectedTaskId = it },
-                                            externalSearch = searchQuery
+                                            externalSearch = searchQuery,
+                                            onListSearchChange = if (scrollSearch) ({ searchQuery = it }) else null
                                         )
                                     }
                                     if (!groupFolded) QueueStatusBar(
@@ -1040,13 +1046,48 @@ fun App(
             }
             state.linkRefreshNeeded?.let { task ->
                 val strings = LocalizationManager.Strings
+                val browserMode by BehaviorSettings.linkOpenBrowserMode.collectAsState()
+                var rememberChoice by remember(task.id) { mutableStateOf(false) }
+                val openSource: (LinkOpenBrowserMode) -> Unit = { choice ->
+                    if (browserMode == LinkOpenBrowserMode.ASK && rememberChoice) {
+                        BehaviorSettings.setLinkOpenBrowserMode(choice)
+                    }
+                    viewModel.onEvent(DashboardUiEvent.OnConfirmLinkRefreshNeeded(inApp = choice == LinkOpenBrowserMode.IN_APP))
+                }
                 androidx.compose.material3.AlertDialog(
                     onDismissRequest = { viewModel.onEvent(DashboardUiEvent.OnDismissLinkRefreshNeeded) },
                     title = { Text(strings.refreshLinkNeededTitle) },
-                    text = { Text(listOf(task.fileName, strings.refreshLinkNeededMessage).filter { it.isNotBlank() }.joinToString("\n\n")) },
+                    text = {
+                        Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                            Text(listOf(task.fileName, strings.refreshLinkNeededMessage).filter { it.isNotBlank() }.joinToString("\n\n"))
+                            if (browserMode == LinkOpenBrowserMode.ASK) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.clickable { rememberChoice = !rememberChoice }
+                                ) {
+                                    androidx.compose.material3.Checkbox(
+                                        checked = rememberChoice,
+                                        onCheckedChange = { rememberChoice = it }
+                                    )
+                                    Text("Make this my default (change in Settings)", style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    },
                     confirmButton = {
-                        androidx.compose.material3.TextButton(onClick = { viewModel.onEvent(DashboardUiEvent.OnConfirmLinkRefreshNeeded(inApp = true)) }) {
-                            Text(strings.replaceLinkOpenSource)
+                        if (browserMode == LinkOpenBrowserMode.ASK) {
+                            Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+                                androidx.compose.material3.TextButton(onClick = { openSource(LinkOpenBrowserMode.SYSTEM) }) {
+                                    Text("Default browser")
+                                }
+                                androidx.compose.material3.TextButton(onClick = { openSource(LinkOpenBrowserMode.IN_APP) }) {
+                                    Text("In-app browser")
+                                }
+                            }
+                        } else {
+                            androidx.compose.material3.TextButton(onClick = { openSource(browserMode) }) {
+                                Text(strings.replaceLinkOpenSource)
+                            }
                         }
                     },
                     dismissButton = {

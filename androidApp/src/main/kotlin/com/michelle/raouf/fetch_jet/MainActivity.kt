@@ -1,6 +1,7 @@
 ﻿package com.michelle.raouf.fetch_jet
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -26,6 +27,9 @@ import androidx.core.content.IntentCompat
 import androidx.core.view.WindowCompat
 import com.michelle.raouf.fetch_jet.core.filesystem.PathResolver
 import com.michelle.raouf.fetch_jet.core.i18n.start.start
+import com.michelle.raouf.fetch_jet.core.network.BrowserRequests
+import com.michelle.raouf.fetch_jet.core.network.BrowserRecapture
+import com.michelle.raouf.fetch_jet.core.network.ExternalDownloadBridge
 import com.michelle.raouf.fetch_jet.core.notification.DownloadNotificationManager
 
 class MainActivity : ComponentActivity() {
@@ -87,6 +91,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         PathResolver.appContext = applicationContext
+        val app = applicationContext
+        ExternalDownloadBridge.openRefreshPage = { url, _ ->
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                .addCategory(Intent.CATEGORY_BROWSABLE)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try {
+                app.startActivity(intent)
+            } catch (_: ActivityNotFoundException) {
+                BrowserRequests.open(url)
+            }
+        }
         com.tbib.kmp_localization.LocalizationManager.start()
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(
@@ -209,7 +224,9 @@ class MainActivity : ComponentActivity() {
                 return
             }
             val link = Regex("""(?i)\b(?:https?://|ftp(?:e?s)?://|magnet:\?)\S+""").find(text)?.value?.trimEnd('.', ',', ')', ']', '"') ?: return
-            com.michelle.raouf.fetch_jet.core.network.ExternalDownloadBridge.dispatch(link)
+            if (!BrowserRecapture.offerFromBrowser(link, "") {}) {
+                ExternalDownloadBridge.dispatch(link)
+            }
             return
         }
         if (intent?.action != Intent.ACTION_VIEW) return

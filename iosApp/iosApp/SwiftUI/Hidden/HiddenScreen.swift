@@ -45,6 +45,8 @@ struct HiddenScreen: View {
     @State private var checked: Set<String> = []
     @State private var detailId: String?
     @State private var sheet: HiddenSheetKind?
+    @State private var search = ""
+    @State private var collapsed: Set<String> = []
 
     private var actions: TaskRowActions {
         TaskRowActions(store: store, showDetails: { detailId = $0.id }, select: { checked.insert($0.id) })
@@ -73,6 +75,7 @@ struct HiddenScreen: View {
     }
 
     private func closePage() {
+        search = ""
         checked = []
         store.send(DashboardUiEventOnHiddenCloseGroup.shared)
     }
@@ -106,7 +109,7 @@ struct HiddenScreen: View {
 
     var body: some View {
         let s = store.strings
-        let rows = self.rows
+        let rows = filteredRows
         VStack(spacing: 0) {
             VStack(spacing: 8) {
                 Text(s.hiddenNoteAnyType)
@@ -116,6 +119,9 @@ struct HiddenScreen: View {
                     .padding(.horizontal, 4)
                 if !foldHeader {
                     groupBar
+                }
+                if (verticalSize != .compact || store.state.hidden.tasks.isEmpty) && (!self.rows.isEmpty || !search.isEmpty) {
+                    TaskSearchField(text: $search)
                 }
                 if selectionMode {
                     TaskSelectionBar(
@@ -228,6 +234,25 @@ struct HiddenScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    private var filteredRows: [HiddenRow] {
+        let q = search.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return rows }
+        return rows.filter { entry in
+            if let task = entry.task {
+                return task.fileName.localizedCaseInsensitiveContains(q) ||
+                    task.url.localizedCaseInsensitiveContains(q) ||
+                    (task.originalUrl?.localizedCaseInsensitiveContains(q) ?? false)
+            } else if let playlist = entry.playlist {
+                return playlist.title.localizedCaseInsensitiveContains(q) ||
+                    playlist.summaryText.localizedCaseInsensitiveContains(q)
+            } else if let folder = entry.folder {
+                return folder.label.localizedCaseInsensitiveContains(q) ||
+                    folder.summaryText.localizedCaseInsensitiveContains(q)
+            }
+            return false
+        }
+    }
+
     private func list(_ rows: [HiddenRow]) -> some View {
         List {
             if foldHeader {
@@ -236,7 +261,35 @@ struct HiddenScreen: View {
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
             }
-            ForEach(rows) { entry in rowView(entry) }
+            if verticalSize == .compact && (!self.rows.isEmpty || !search.isEmpty) {
+                TaskSearchField(text: $search)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 8, bottom: 8, trailing: 8))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+            }
+            if rows.isEmpty, !search.trimmingCharacters(in: .whitespaces).isEmpty {
+                Text(store.strings.homeNoDownloadsMatch(query: search.trimmingCharacters(in: .whitespaces)))
+                    .foregroundStyle(FJTheme.color.onSurfaceVariant)
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+            }
+            if inPage {
+                ForEach(TaskListScreen.statusGroups(rows.compactMap(\.task), store: store)) { group in
+                    let isCollapsed = collapsed.contains(group.key)
+                    TaskSectionHeader(icon: group.icon, title: group.title, count: group.tasks.count,
+                                      color: group.color, collapsed: isCollapsed) {
+                        if isCollapsed { collapsed.remove(group.key) } else { collapsed.insert(group.key) }
+                    }
+                    .listRowInsets(EdgeInsets(top: 6, leading: 8, bottom: 2, trailing: 8))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+                    if !isCollapsed {
+                        ForEach(group.tasks.map { HiddenRow(id: $0.id, task: $0) }) { entry in rowView(entry) }
+                    }
+                }
+            } else {
+                ForEach(rows) { entry in rowView(entry) }
+            }
             Color.clear.frame(height: 40)
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
@@ -263,6 +316,7 @@ struct HiddenScreen: View {
     }
 
     private func openGroup(_ ref: HiddenGroupRef) {
+        search = ""
         if ref.playlistId.isEmpty {
             store.send(DashboardUiEventOnHiddenOpenFolder(folder: ref.folder))
         } else {

@@ -334,7 +334,10 @@
    "OPEN_FOLDER",
    "PAUSE",
    "START_NOW",
-   "RESUME"
+   "RESUME",
+   "REFRESH_LINK",
+   "OPEN_CREDENTIALS",
+   "OPEN_IN_BROWSER"
   ],
   "DetailToolCode": [
    "NONE",
@@ -2111,6 +2114,22 @@
    ],
    [
     "error",
+    "String"
+   ],
+   [
+    "errorAction",
+    "Int"
+   ],
+   [
+    "errorActionLabel",
+    "String"
+   ],
+   [
+    "errorHelpTitle",
+    "String"
+   ],
+   [
+    "errorHelp",
     "String"
    ],
    [
@@ -5182,6 +5201,7 @@
   "sysCannotStartTorrentInspectionFailed",
   "sysClipEndExceedsDuration",
   "sysClipStartAfterEnd",
+  "sysAlreadyDownloading",
   "sysFailedToQueueDownload",
   "sysSelectAtLeastOnePlaylistVideo",
   "sysSelectAtLeastOneLink",

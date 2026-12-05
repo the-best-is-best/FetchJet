@@ -1,5 +1,7 @@
 # FetchJet agent instructions
 
+For feature, verification, or roadmap work, see [HANDOFF.md](HANDOFF.md) for the current state and a short prompt for new chats.
+
 ## Scope for local models
 
 For a named-file request, read only the file the user requested. For implementation that needs another file, ask for its exact path before reading it. Never scan the whole repository, recursively list files, or fetch external URLs. Use local fixtures and cached dependencies for verification. Report any check that needs network access, an unavailable file, or another platform.

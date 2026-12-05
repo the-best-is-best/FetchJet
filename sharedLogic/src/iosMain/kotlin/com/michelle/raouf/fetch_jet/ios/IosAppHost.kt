@@ -7,6 +7,8 @@ import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
 import com.michelle.raouf.fetch_jet.core.i18n.start.AppLanguage
 import com.michelle.raouf.fetch_jet.core.i18n.start.appLanguages
 import com.michelle.raouf.fetch_jet.core.i18n.start.start
+import com.michelle.raouf.fetch_jet.core.network.BrowserRequests
+import com.michelle.raouf.fetch_jet.core.network.ExternalDownloadBridge
 import com.michelle.raouf.fetch_jet.core.settings.ClipboardLinks
 import com.michelle.raouf.fetch_jet.domain.model.DownloadTask
 import com.michelle.raouf.fetch_jet.getClipboardText
@@ -18,6 +20,7 @@ import com.michelle.raouf.fetch_jet.presentation.dashboard.hiddenGroupCanPlay
 import com.michelle.raouf.fetch_jet.presentation.dashboard.hiddenGroupQueue
 import com.michelle.raouf.fetch_jet.presentation.dashboard.hiddenQueueFor
 import com.tbib.kmp_localization.LocalizationManager
+import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -27,6 +30,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import platform.Foundation.NSURL
+import platform.UIKit.UIApplication
 
 interface IosCancelable {
     fun cancel()
@@ -36,6 +41,7 @@ private class JobCancelable(private val jobs: List<Job>) : IosCancelable {
     override fun cancel() = jobs.forEach { it.cancel() }
 }
 
+@OptIn(ExperimentalForeignApi::class)
 class IosAppHost {
     private val scope = MainScope()
     val viewModel: DashboardViewModel
@@ -43,6 +49,13 @@ class IosAppHost {
     init {
         LocalizationManager.start()
         viewModel = DashboardViewModel()
+        ExternalDownloadBridge.openRefreshPage = { address, _ ->
+            NSURL.URLWithString(address)?.let { url ->
+                scope.launch(Dispatchers.Main) {
+                    UIApplication.sharedApplication.openURL(url, options = emptyMap<Any?, Any?>(), completionHandler = null)
+                }
+            }
+        }
         IosAutomationServer(scope).startIfRequested()
         watchClipboard()
     }
@@ -70,6 +83,18 @@ class IosAppHost {
     }
 
     fun send(event: DashboardUiEvent) = viewModel.onEvent(event)
+
+    fun watchBrowser(onOpen: (String) -> Unit): IosCancelable {
+        val job = scope.launch {
+            BrowserRequests.url.collect { address ->
+                if (address != null) {
+                    onOpen(address)
+                    BrowserRequests.close()
+                }
+            }
+        }
+        return JobCancelable(listOf(job))
+    }
 
     fun strings(): AppLocalization = LocalizationManager.Strings
 

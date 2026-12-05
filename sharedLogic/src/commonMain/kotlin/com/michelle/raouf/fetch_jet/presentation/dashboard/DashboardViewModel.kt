@@ -78,8 +78,16 @@ class DashboardViewModel(
             } catch (_: Exception) {
                 null
             }
-            if (candidate?.keepParts != true || !BrowserRecapture.claim(session) ||
-                !queueRepository.replaceHttpLink(candidate, restart = false)) {
+            val sameResource = candidate != null &&
+                com.michelle.raouf.fetch_jet.feature.http_downloader.httpResourceKey(candidate.url) ==
+                com.michelle.raouf.fetch_jet.feature.http_downloader.httpResourceKey(task.url)
+            if (candidate == null || (!candidate.keepParts && !sameResource) || !BrowserRecapture.claim(session)) {
+                _uiEffect.emit(DashboardUiEffect.ShowToast(LocalizationManager.Strings.refreshLinkMismatch))
+                false
+            } else if (!candidate.keepParts) {
+                promptForLinkReplacementRestart(candidate)
+                true
+            } else if (!queueRepository.replaceHttpLink(candidate, restart = false)) {
                 _uiEffect.emit(DashboardUiEffect.ShowToast(LocalizationManager.Strings.refreshLinkMismatch))
                 false
             } else {
@@ -120,12 +128,14 @@ class DashboardViewModel(
             when {
                 replacement == null -> _uiEffect.emit(DashboardUiEffect.ShowToast(strings.replaceLinkInvalid))
                 replacement.keepParts -> applyTaskLinkReplacement(replacement, restart = false)
-                else -> {
-                    pendingLinkReplacement.value = replacement
-                    _uiState.update { it.copy(linkReplacementRestartName = replacement.original.fileName) }
-                }
+                else -> promptForLinkReplacementRestart(replacement)
             }
         }
+    }
+
+    private fun promptForLinkReplacementRestart(replacement: HttpLinkReplacement) {
+        pendingLinkReplacement.value = replacement
+        _uiState.update { it.copy(linkReplacementRestartName = replacement.original.fileName) }
     }
 
     private suspend fun applyTaskLinkReplacement(replacement: HttpLinkReplacement, restart: Boolean) {
@@ -869,8 +879,6 @@ class DashboardViewModel(
     internal fun observeQueue() {
 
         scope.launch {
-            val offered = mutableMapOf<String, String>()
-
             queueRepository.allTasksFlow.collect { everything ->
 
                 com.michelle.raouf.fetch_jet.core.power.WhenDone.onTasks(everything, scope)
@@ -878,16 +886,22 @@ class DashboardViewModel(
                 askFileAccessForFailedWrites(everything)
 
                 val tasks = everything.filter { !it.hidden }
-                offered.keys.retainAll(tasks.mapTo(mutableSetOf()) { it.id })
-                var shown: DownloadTask? = null
+                BrowserRecapture.active()?.let { session ->
+                    if (tasks.none { it.id == session.taskId && it.url == session.originalUrl && it.canReplaceHttpLink() }) {
+                        BrowserRecapture.cancel(session.taskId)
+                    }
+                }
 
                 _uiState.update { state ->
                     val waiting = state.linkRefreshNeeded
-                        ?.let { prompt -> tasks.firstOrNull { it.id == prompt.id && it.url == prompt.url && it.needsLinkRefresh() } }
-                    val refresh = waiting ?: tasks.firstOrNull {
-                        it.needsLinkRefresh() && offered[it.id] != it.url && BrowserRecapture.active()?.taskId != it.id
+                        ?.let { prompt -> tasks.firstOrNull { it.id == prompt.id && it.url == prompt.url && it.canReplaceHttpLink() } }
+                    val refresh = waiting ?: tasks.firstOrNull { task ->
+                        task.needsLinkRefresh() && BrowserRecapture.active()?.taskId != task.id &&
+                            state.allTasks.any { previous ->
+                                previous.id == task.id && previous.url == task.url &&
+                                    (previous.status == DownloadStatus.CONNECTING || previous.status == DownloadStatus.DOWNLOADING)
+                            }
                     }
-                    shown = refresh
 
                     val filtered = filterTasks(tasks, state.selectedTab, state.sortOption)
 
@@ -916,7 +930,6 @@ class DashboardViewModel(
                     ).withoutEmptyHiddenGroup()
 
                 }
-                shown?.let { offered[it.id] = it.url }
 
             }
 
@@ -981,6 +994,12 @@ class DashboardViewModel(
             }
             is DashboardUiEvent.OnReplaceTaskLink -> replaceTaskLink(event.taskId, event.pastedUrl)
             is DashboardUiEvent.OnRefreshTaskLink -> refreshTaskLink(event.taskId, event.inApp)
+            is DashboardUiEvent.OnRequestLinkRefresh -> {
+                val task = queueRepository.allTasksFlow.value.firstOrNull {
+                    it.id == event.taskId && !it.hidden && it.canReplaceHttpLink()
+                }
+                if (task != null) _uiState.update { it.copy(linkRefreshNeeded = task) }
+            }
             is DashboardUiEvent.OnCancelTaskLinkRefresh -> BrowserRecapture.cancel(event.taskId)
             is DashboardUiEvent.OnConfirmLinkRefreshNeeded -> {
                 val task = _uiState.getAndUpdate { it.copy(linkRefreshNeeded = null) }.linkRefreshNeeded

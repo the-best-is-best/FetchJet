@@ -108,6 +108,26 @@ internal fun GeneralPage(
                 }
             }
         }
+        val linkBrowserMode by com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings.linkOpenBrowserMode.collectAsState()
+        SettingsGroup(title = "Browser") {
+            SettingRow(
+                "Open links in",
+                "Default browser or in-app browser"
+            ) {
+                SegmentedPicker(
+                    options = com.michelle.raouf.fetch_jet.core.settings.LinkOpenBrowserMode.entries,
+                    selected = linkBrowserMode,
+                    label = {
+                        when (it) {
+                            com.michelle.raouf.fetch_jet.core.settings.LinkOpenBrowserMode.ASK -> "Ask"
+                            com.michelle.raouf.fetch_jet.core.settings.LinkOpenBrowserMode.SYSTEM -> "Default"
+                            com.michelle.raouf.fetch_jet.core.settings.LinkOpenBrowserMode.IN_APP -> "In-app"
+                        }
+                    },
+                    onSelect = { com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings.setLinkOpenBrowserMode(it) }
+                )
+            }
+        }
         SettingsGroup(title = LocalizationManager.Strings.appearanceGroup) {
             SettingRow(
                 LocalizationManager.Strings.themeTitle,

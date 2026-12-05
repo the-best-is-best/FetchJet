@@ -1409,7 +1409,7 @@ object ArabicProvider : AppLocalization {
     override val replaceLinkRestart = "بدء التنزيل من جديد"
     override val refreshLink = "تحديث الرابط"
     override val refreshLinkCancel = "إلغاء تحديث الرابط"
-    override val refreshLinkWaiting = "اضغط زر التحميل في الصفحة الأصلية خلال دقيقتين."
+    override val refreshLinkWaiting = "اضغط زر التحميل في الصفحة الأصلية."
     override val refreshLinkMismatch = "تعذّر التأكد من أن هذا التنزيل هو نفس الملف."
     override val refreshLinkNeededTitle = "رابط التنزيل يحتاج إلى تحديث"
     override val refreshLinkNeededMessage = "افتح الصفحة الأصلية واضغط زر التحميل مرة أخرى لمتابعة هذه المهمة."

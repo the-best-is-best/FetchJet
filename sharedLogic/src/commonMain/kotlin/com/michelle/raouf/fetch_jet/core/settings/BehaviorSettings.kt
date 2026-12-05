@@ -8,6 +8,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import okio.Path.Companion.toPath
 
+enum class LinkOpenBrowserMode {
+    ASK,
+    SYSTEM,
+    IN_APP,
+}
+
 /**
  * Small on/off behaviours of the app (settings folder, behavior.properties), read anywhere
  * through the flows. Kept apart from [AppSettings] so adding one does not touch every screen.
@@ -53,6 +59,21 @@ object BehaviorSettings {
 
     fun setGroupByFolder(on: Boolean) {
         _groupByFolder.value = on; write("groupByFolder", on.toString())
+    }
+
+    private val _linkOpenBrowserMode = MutableStateFlow(
+        read("linkOpenBrowserMode")?.let { raw ->
+            LinkOpenBrowserMode.entries.firstOrNull { it.name.equals(raw, ignoreCase = true) }
+        } ?: LinkOpenBrowserMode.ASK
+    )
+
+    val linkOpenBrowserMode: StateFlow<LinkOpenBrowserMode> = _linkOpenBrowserMode.asStateFlow()
+
+    fun currentLinkOpenBrowserMode(): LinkOpenBrowserMode = _linkOpenBrowserMode.value
+
+    fun setLinkOpenBrowserMode(mode: LinkOpenBrowserMode) {
+        _linkOpenBrowserMode.value = mode
+        write("linkOpenBrowserMode", mode.name)
     }
 
     private val _taskSort = MutableStateFlow(read("taskSort").orEmpty())

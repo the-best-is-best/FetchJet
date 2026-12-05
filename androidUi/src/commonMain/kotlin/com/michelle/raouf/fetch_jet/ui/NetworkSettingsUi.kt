@@ -164,16 +164,22 @@ private fun ProxyCard(isIos: Boolean) {
 }
 
 @Composable
-private fun SiteLoginsCard() {
+internal fun SiteLoginsCard(initialSite: String = "") {
     val logins by NetworkSettings.logins.collectAsState()
     val sessions by NetworkSettings.cookies.collectAsState()
     var signInSite by remember { mutableStateOf<String?>(null) }
     var removing by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
-    var site by remember { mutableStateOf("") }
+    var site by remember(initialSite) { mutableStateOf(initialSite) }
     var user by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     val canAdd = SiteLogin.cleanSite(site).contains('.') && user.isNotBlank()
     val canSignIn = SiteLogin.cleanSite(site).contains('.')
+    val saveLogin = {
+        NetworkSettings.saveLogin(SiteLogin(site, user, password))
+        site = initialSite
+        user = ""
+        password = ""
+    }
     signInSite?.let { target ->
         SiteSignInDialog(target) { cookie ->
             if (cookie != null) NetworkSettings.saveCookie(target, cookie)
@@ -254,19 +260,28 @@ private fun SiteLoginsCard() {
                     modifier = Modifier.weight(1f)
                 )
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            if (initialSite.isNotEmpty()) {
                 OutlinedButton(
                     enabled = canSignIn,
-                    onClick = { signInSite = site.trim() }
+                    onClick = { signInSite = site.trim() },
+                    modifier = Modifier.fillMaxWidth()
                 ) { Text(LocalizationManager.Strings.netLoginBrowser) }
-                Spacer(Modifier.width(8.dp))
                 Button(
                     enabled = canAdd,
-                    onClick = {
-                        NetworkSettings.saveLogin(SiteLogin(site, user, password))
-                        site = ""; user = ""; password = ""
-                    }
+                    onClick = saveLogin,
+                    modifier = Modifier.fillMaxWidth()
                 ) { Text(LocalizationManager.Strings.netLoginAdd) }
+            } else {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    OutlinedButton(
+                        enabled = canSignIn,
+                        onClick = { signInSite = site.trim() }
+                    ) { Text(LocalizationManager.Strings.netLoginBrowser) }
+                    Spacer(Modifier.width(8.dp))
+                    Button(enabled = canAdd, onClick = saveLogin) {
+                        Text(LocalizationManager.Strings.netLoginAdd)
+                    }
+                }
             }
         }
     }

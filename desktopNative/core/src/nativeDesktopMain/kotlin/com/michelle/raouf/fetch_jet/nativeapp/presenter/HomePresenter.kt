@@ -46,6 +46,7 @@ import com.michelle.raouf.fetch_jet.presentation.dashboard.DashboardTab
 import com.michelle.raouf.fetch_jet.presentation.dashboard.DashboardUiState
 import com.michelle.raouf.fetch_jet.presentation.dashboard.HiddenUiState
 import com.michelle.raouf.fetch_jet.presentation.dashboard.TaskSortOption
+import com.michelle.raouf.fetch_jet.presentation.dashboard.sortTasks
 import com.tbib.kmp_localization.LocalizationManager
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -324,14 +325,10 @@ private fun Presenter.publishHome(slice: HomeSlice, ui: LocalUi, extra: HomeExtr
     }
     val openFolderGroup = if (openGroup != null) null else (if (hiddenScreen) slice.hidden.openFolder else slice.openFolder)?.let { folderGroup(pool, records, it) }
     val pageOpen = openGroup != null || openFolderGroup != null
-    val pageBase = if (hiddenScreen) slice.hiddenPage ?: pool.sortedByDescending { it.createdAtEpochMs } else slice.filteredTasks
     val inFilter = when {
-        openGroup != null -> pageBase.filter { it.playlistId == openGroup.id }
-        openFolderGroup != null -> {
-            val ids = openFolderGroup.tasks.mapTo(HashSet()) { it.id }
-            pageBase.filter { it.id in ids }
-        }
-        hiddenScreen -> pageBase
+        openGroup != null -> sortTasks(openGroup.tasks, slice.sortOption)
+        openFolderGroup != null -> sortTasks(openFolderGroup.tasks, slice.sortOption)
+        hiddenScreen -> slice.hiddenPage ?: pool.sortedByDescending { it.createdAtEpochMs }
         else -> slice.filteredTasks.filter { ui.sideFilter.matches(it) }
     }
     val query = ui.search.trim()
@@ -415,7 +412,7 @@ private fun Presenter.publishHome(slice: HomeSlice, ui: LocalUi, extra: HomeExtr
         else groupDownloads(tasks, pool, records, slice.groupByFolder)
             .filter { it is TaskListItem.Single || placedGroups.add(it.key) }
     cache.begin()
-    if (ui.sideFilter.groupsByState && !pageOpen && !hiddenScreen) {
+    if (pageOpen || (ui.sideFilter.groupsByState && !hiddenScreen)) {
         for (group in taskStateGroups(shown)) {
             val items = itemsOf(group.tasks)
             if (items.isEmpty()) continue

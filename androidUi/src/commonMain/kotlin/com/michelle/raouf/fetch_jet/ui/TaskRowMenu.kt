@@ -110,7 +110,7 @@ internal fun TaskRowMenu(
                             RowMenuEntry.SEND_TO_DEVICE -> viewModel.onEvent(DashboardUiEvent.OnShareTaskClicked(task.id))
                             RowMenuEntry.COPY_LINK -> viewModel.onEvent(DashboardUiEvent.OnCopyTaskLink(task.id))
                             RowMenuEntry.REPLACE_LINK -> viewModel.onEvent(DashboardUiEvent.OnReplaceTaskLink(task.id))
-                            RowMenuEntry.REFRESH_LINK -> viewModel.onEvent(DashboardUiEvent.OnRefreshTaskLink(task.id, inApp = true))
+                            RowMenuEntry.REFRESH_LINK -> viewModel.onEvent(DashboardUiEvent.OnRequestLinkRefresh(task.id))
                             RowMenuEntry.CANCEL_LINK_REFRESH -> viewModel.onEvent(DashboardUiEvent.OnCancelTaskLinkRefresh(task.id))
                             RowMenuEntry.OPEN_SOURCE -> task.replacementSourcePage()?.let {
                                 com.michelle.raouf.fetch_jet.core.network.BrowserRequests.open(it)

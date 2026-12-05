@@ -154,6 +154,7 @@ internal fun TaskListArea(
     onSelect: (String?) -> Unit = {},
     /** Search typed in the top bar (wide layouts); null = this list shows its own search box. */
     externalSearch: String? = null,
+    onListSearchChange: ((String) -> Unit)? = null,
     /** Downloading / Waiting / Paused & failed / Completed headers. */
     groupByState: Boolean = selectedTab == DashboardTab.ALL,
     /** Phone: Pause all / Resume all / Sort live in the header's ⋮ menu, not above the list. */
@@ -171,10 +172,10 @@ internal fun TaskListArea(
     } else null
     val inPage = openGroup != null || openFolder != null
     val shortScreen = com.michelle.raouf.fetch_jet.ui.isShortScreen()
-    val grouped = groupByState && !inPage
+    val grouped = inPage || groupByState
     val collapsedGroups = remember { mutableStateMapOf<String, Boolean>() }
     // Search by file name (or link) in the current view.
-    var localSearch by remember { mutableStateOf("") }
+    var localSearch by remember(openGroup?.id, openFolder?.folder) { mutableStateOf("") }
     val searchQuery = externalSearch ?: localSearch
     val allTasks = when {
         openGroup != null -> openGroup.tasks
@@ -190,6 +191,9 @@ internal fun TaskListArea(
                     (!inPage && matchesPlaylistTitle(it, records, q))
         }
     }
+    val listOwnsSearch = externalSearch == null || onListSearchChange != null
+    val showSearch = listOwnsSearch && (allTasks.isNotEmpty() || searchQuery.isNotEmpty())
+    val searchInList = showSearch && scrollTaskSearchWithList()
     val unfinished =
         remember(shownTasks) { shownTasks.filter { it.status != DownloadStatus.COMPLETED } }
     val byFolder = uiState.groupByFolder
@@ -216,7 +220,7 @@ internal fun TaskListArea(
         if (!ids.containsAll(checkedIds)) checkedIds = checkedIds.filterTo(HashSet()) { it in ids }
     }
     val selectionMode = checkedIds.isNotEmpty()
-    val headerInList = shortScreen && inPage && !selectionMode
+    val headerInList = shortScreen && inPage && !selectionMode && shownTasks.isNotEmpty()
     var hideRequest by remember { mutableStateOf<DashboardUiEvent.OnHideTargets?>(null) }
     val sendHide: (DashboardUiEvent.OnHideTargets) -> Unit = { request ->
         viewModel.onEvent(request)
@@ -332,7 +336,7 @@ internal fun TaskListArea(
             }
         }
     }
-    val typing = searchHasFocus && externalSearch == null && allTasks.isNotEmpty()
+    val typing = searchHasFocus && listOwnsSearch && allTasks.isNotEmpty()
     Column(
         modifier = Modifier.fillMaxSize()
             .focusRequester(listFocus)
@@ -440,7 +444,13 @@ internal fun TaskListArea(
 
                     e.key == Key.F && mod -> {
                         runCatching {
-                            if (externalSearch == null) searchFocus.requestFocus()
+                            if (searchInList) {
+                                scope.launch {
+                                    listState.scrollToItem(0)
+                                    androidx.compose.runtime.withFrameNanos { }
+                                    runCatching { searchFocus.requestFocus() }
+                                }
+                            } else if (listOwnsSearch && showSearch) searchFocus.requestFocus()
                             else com.michelle.raouf.fetch_jet.ui.ListShortcuts.topBarSearch.requestFocus()
                         }
                         true
@@ -479,24 +489,15 @@ internal fun TaskListArea(
         }
         if (uiState.hidden.working) HiddenWorkBanner(uiState.hidden)
         com.michelle.raouf.fetch_jet.ui.WhenDoneBanner()
-        if (allTasks.isNotEmpty() && externalSearch == null) {
-            com.michelle.raouf.fetch_jet.ui.FetchJetTextField(
+        val searchField: @Composable () -> Unit = {
+            TaskSearchField(
                 value = searchQuery,
-                onValueChange = { localSearch = it },
-                placeholder = LocalizationManager.Strings.homeSearchDownloadsByNamePlaceholder,
-                leading = { Text("🔍", fontSize = 14.sp) },
-                trailing = if (searchQuery.isNotEmpty()) {
-                    {
-                        com.michelle.raouf.fetch_jet.ui.FieldIconButton(
-                            "✕",
-                            onClick = { localSearch = "" })
-                    }
-                } else null,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
-                    .focusRequester(searchFocus)
+                onValueChange = onListSearchChange ?: { localSearch = it },
+                modifier = Modifier.focusRequester(searchFocus)
                     .onFocusChanged { searchHasFocus = it.hasFocus }
             )
         }
+        if (showSearch && !searchInList) searchField()
     val playerMode by com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings.inAppPlayer.collectAsState()
     fun playGroup(groupKey: String, groupTasks: List<DownloadTask>): (() -> Unit)? =
         if (playerMode == com.michelle.raouf.fetch_jet.feature.media_player.PlayerMode.OFF ||
@@ -585,9 +586,9 @@ internal fun TaskListArea(
             )
         }
 
-        if (tasks.isEmpty()) {
+        val emptyState: @Composable (Modifier) -> Unit = { modifier ->
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = modifier,
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -607,6 +608,9 @@ internal fun TaskListArea(
                     )
                 }
             }
+        }
+        if (tasks.isEmpty() && !searchInList) {
+            emptyState(Modifier.fillMaxSize())
             return@Column
         }
 
@@ -629,7 +633,7 @@ internal fun TaskListArea(
                 is TaskListItem.Group -> item.group.tasks.any { it.id == revealId }
                 is TaskListItem.Folder -> item.group.tasks.any { it.id == revealId }
             }
-            var index = if (headerInList) 1 else 0
+            var index = (if (headerInList) 1 else 0) + (if (searchInList) 1 else 0)
             if (grouped) {
                 val placed = HashSet<String>()
                 for (group in taskStateGroups(tasks)) {
@@ -645,7 +649,7 @@ internal fun TaskListArea(
                 }
             } else {
                 val at = itemsOf(tasks).indexOfFirst { holds(it) }
-                if (at >= 0) revealIndex = if (at == 0) 0 else index + at
+                if (at >= 0) revealIndex = index + at
             }
         }
         LaunchedEffect(uiState.scrollToTopSignal, revealIndex, revealSection) {
@@ -677,6 +681,10 @@ internal fun TaskListArea(
                     pageHeader()
                     rowsHeader()
                 }
+            }
+            if (searchInList) item(key = "task-search") { searchField() }
+            if (tasks.isEmpty()) item(key = "empty-state") {
+                emptyState(Modifier.fillMaxWidth().padding(vertical = 24.dp))
             }
             val taskItem: @Composable (DownloadTask) -> Unit = { task ->
                 TaskRow(
@@ -836,6 +844,30 @@ internal fun TaskListArea(
             )
         }
     }
+}
+
+@Composable
+internal fun scrollTaskSearchWithList(): Boolean {
+    val size = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
+    return size.width > size.height && com.michelle.raouf.fetch_jet.ui.isShortScreen()
+}
+
+@Composable
+internal fun TaskSearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    com.michelle.raouf.fetch_jet.ui.FetchJetTextField(
+        value = value,
+        onValueChange = onValueChange,
+        placeholder = LocalizationManager.Strings.homeSearchDownloadsByNamePlaceholder,
+        leading = { Text("🔍", fontSize = 14.sp) },
+        trailing = if (value.isNotEmpty()) {
+            { com.michelle.raouf.fetch_jet.ui.FieldIconButton("✕", onClick = { onValueChange("") }) }
+        } else null,
+        modifier = modifier.fillMaxWidth().padding(bottom = 8.dp)
+    )
 }
 
 @Composable

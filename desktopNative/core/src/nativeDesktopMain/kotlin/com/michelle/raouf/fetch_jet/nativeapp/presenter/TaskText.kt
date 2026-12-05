@@ -78,7 +78,11 @@ internal fun taskStateLine(task: DownloadTask, speedUnit: String): String {
         }
 
         task.status == DownloadStatus.PAUSED -> strings.homePausedState(pct, task.canResume() == false)
-        task.status == DownloadStatus.ERROR -> strings.homeFailedState(task.errorMessage?.let { localizeStep(it) })
+        task.status == DownloadStatus.ERROR -> {
+            val classified = com.michelle.raouf.fetch_jet.domain.model.DownloadErrorClassifier.classify(task)?.listSummary
+            val fallback = task.errorMessage?.let { localizeStep(it) }
+            strings.homeFailedState(classified ?: fallback)
+        }
         task.status == DownloadStatus.COMPLETED ->
             strings.homeCompletedState(if (task.totalBytes > 0) formatBytes(task.totalBytes) else null)
 

@@ -119,6 +119,9 @@ namespace DetailActionCode {
     inline constexpr int Pause = 3;
     inline constexpr int StartNow = 4;
     inline constexpr int Resume = 5;
+    inline constexpr int RefreshLink = 6;
+    inline constexpr int OpenCredentials = 7;
+    inline constexpr int OpenInBrowser = 8;
 }
 
 namespace DetailToolCode {
@@ -837,6 +840,10 @@ inline DetailsDto parse_DetailsDto(const fj::Json &j) {
     d.piecesSummary = fj::text(j, "piecesSummary");
     d.pieceGap = fj::integer(j, "pieceGap");
     d.error = fj::text(j, "error");
+    d.errorAction = fj::integer(j, "errorAction");
+    d.errorActionLabel = fj::text(j, "errorActionLabel");
+    d.errorHelpTitle = fj::text(j, "errorHelpTitle");
+    d.errorHelp = fj::text(j, "errorHelp");
     d.fullPath = fj::text(j, "fullPath");
     d.fullPathRtl = fj::flag(j, "fullPathRtl");
     d.links = fj::struct_model<LinkDto>(j, "links", parse_LinkDto);
@@ -2125,6 +2132,7 @@ inline void apply_tr(const Tr &tr, const fj::Json &j) {
     tr.set_sysCannotStartTorrentInspectionFailed(next());
     tr.set_sysClipEndExceedsDuration(next());
     tr.set_sysClipStartAfterEnd(next());
+    tr.set_sysAlreadyDownloading(next());
     tr.set_sysFailedToQueueDownload(next());
     tr.set_sysSelectAtLeastOnePlaylistVideo(next());
     tr.set_sysSelectAtLeastOneLink(next());
