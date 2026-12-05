@@ -75,6 +75,7 @@ struct FJDialogFrame<Content: View, Buttons: View>: View {
                         Text(subtitle)
                             .font(FJTheme.font.caption)
                             .foregroundStyle(FJTheme.color.onSurfaceVariant)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }

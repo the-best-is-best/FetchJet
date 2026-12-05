@@ -8,7 +8,7 @@ Use [AGENTS.md](AGENTS.md) for project rules. Follow the owner's requested task.
 | Android browser reliability | Step 11 remains open for scroll restoration in FetchJet's in-app browser. The external Firefox report is a separate section and used 2.2.1-debug. |
 | Repeat browser link | Step 22 is implemented. Windows Release corehost passed 55/55. Read its entry for browser and device verification. |
 | Windows development build | Run `pwsh -NoProfile -File .\desktopNative\build-fast.ps1` from the repo root. Output is `build/windows-fast/Release/FetchJet.exe`. See the Windows desktop build timing section for measurements and Release guidance. |
-| iOS or iPadOS tests | Deferred by the owner. |
+| iOS or iPadOS tests | Run on the Mac on 2026-12-06. Step 14 is closed (outside-app paste and background engine are not supported on the simulator, not verified). Groups in Hidden were checked by the owner. Open: a Windows build of the shared changes (Step 23). iPad is counted from iPhone results. |
 
 Before editing, check the worktree for existing changes and preserve them. Report changed files, checks passed, and checks still pending. Update the selected step in PLAN.md after verification. Update this handoff only when the starting point or a blocker changes.
 

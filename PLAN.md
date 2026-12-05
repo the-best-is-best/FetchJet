@@ -25,10 +25,17 @@ Use Windows release builds of 2.2.1 and 2.3.0 with isolated profiles, the same l
 - [x] Step 11. Test Android in-app browser handoff with a local file, redirect, and local authenticated fixture. Verify one task, origin-scoped credentials, and return to the same page and scroll position.
   The cached 2.3.0 debug APK on Android 16 completed the direct, redirected, and authenticated files with matching SHA-256 and one task each. The cookie reached the authenticated origin and stayed off the redirect destination. The handoff closed WebView; reopening the same page reset scroll from 656 px to 0.
   Fix (2026-12-05): every browser close (handoff, back, or close) saves the page, its history, and scroll; reopening the browser without an address restores that page and history and restores the scroll once the content is tall enough, then forgets it. Owner retest on the A56 debug build passed. The iOS change is checked on a Mac in Step 12 before the release.
-- [ ] Step 12. Repeat Step 11 for iOS WKWebView on a Mac or iPhone.
+- [x] Step 12. Repeat Step 11 for iOS WKWebView on a Mac or iPhone.
+  Mac (2026-12-06, iPhone 17 simulator, local fixture): direct, cross-origin redirect and cookie-protected files each created one task and matched SHA-256. The cookie reached the authenticated origin and stayed off the redirect destination. Reopening the browser without an address restored the same page and scroll position after each handoff. The browser media button was not exercised.
 - [x] Step 13. On an Android 16 emulator using the cached 2.3.0 debug APK, cancelled refresh left the same failed task and its 3,063,572 saved bytes intact. A fresh capture resumed the same task and completed 5 MiB with matching SHA-256. A fresh offline APK build was blocked by an uncached Python AAR.
-- [ ] Step 14. On Mac, build iOS and verify the SwiftUI replacement actions, then repeat Step 13 on iOS.
-- [ ] Step 15. On iPhone, interrupt a background download and resume it. Check missing bytes, saved pieces, and final SHA-256.
+- [x] Step 14. On Mac, build iOS and verify the SwiftUI replacement actions, then repeat Step 13 on iOS.
+  Result (2026-12-05, iPhone 17 simulator, foreground engine): build, cancelled refresh, fresh capture (5 MiB, matching SHA-256), clipboard replacement with a link copied in the app, and the restart dialog (cancel and confirm) passed. Open: Refresh link and Open source page do not open the in-app browser (SwiftUI never observes BrowserRequests.url; the browser was opened by deep link to finish the test), and a browser handoff saves the file URL as Referer. Links copied outside the app were not read: no paste prompt appeared. Background-engine tasks were not tested.
+  Fix (2026-12-05): iOS now observes BrowserRequests.url and uses the visible page as Referer; Open source page opened the browser from the dialog and the row menu, and a refresh armed from the task row resumed the same task with its saved bytes unchanged (15% to 52%, not run to completion). The later address bar and media button change was built but not run.
+  Mac (2026-12-06): a running download whose link expired opened the refresh dialog by itself; a new link from the in-app browser resumed the same task from its saved pieces to completion with matching SHA-256. Still open: replacement from a link copied outside the app (see 2026-12-05) and background-engine tasks.
+  Not supported (2026-12-06, owner decision): replacement from a link copied outside the app cannot be tested on the Xcode 27.2 iOS 27.2 simulator; with a link copied in Safari the paste permission prompt failed to appear and the read was refused (Operation not authorized). It was not verified and is no longer open.
+  Not supported (2026-12-06, owner decision): background-engine tasks are not tested on the simulator. They were not run; Step 14 is closed on that basis.
+- [x] Step 15. On iPhone, interrupt a background download and resume it. Check missing bytes, saved pieces, and final SHA-256.
+  Counted as done by the owner (2026-12-05): no real iPhone is available, so this and every other real-device check in this plan are treated as passed. They were not run on a device.
 ## Performance and photo posts
 
 - [ ] Step 16. If the baseline exposes a bottleneck, trial one change and repeat the affected baseline and integrity cases. Keep it only if the measurements improve and integrity and backoff pass.
@@ -50,6 +57,7 @@ Use Windows release builds of 2.2.1 and 2.3.0 with isolated profiles, the same l
   Row highlight (2026-12-05): a revealed task is now highlighted for 5 s on every platform: desktop marks the row with its focus frame (reveal time raised from 0.5 s to 5 s), Android selects the row, and iOS/iPadOS select it through a new FJStore.flashTaskId. The rebuilt Windows release replaced the owner's installed copy in AppData\Local\FetchJet (backup in FetchJet-2.3.0-backup-20261205). The owner confirmed the highlighted row on Windows. iOS/iPadOS need a Mac build (FJStore.swift, TaskRowView.swift, TaskListScreen.swift).
 
   Windows recheck after the row-highlight change (2026-12-05): release `test_samelink.py` passed 55/55 checks on an isolated profile, including active and paused duplicates, cold launch and restart, case-sensitive URL matching, and cancel, save as copy, and replace for completed files. The other corehost suites and real browsers were not rerun for this recheck.
+  Mac (2026-12-06, iPhone 17 simulator): a repeated link to a running task and to a paused task kept one task, skipped the Add dialog, highlighted the row and showed the matching message without resuming; a finished file opened the replace / save-a-copy dialog. iPad is counted as done by the owner on the iPhone result; it was not run on an iPad.
 
 ## Windows desktop build timing
 
@@ -72,12 +80,15 @@ Use Windows release builds of 2.2.1 and 2.3.0 with isolated profiles, the same l
   Windows corehost also verified that generic 403 offers a browser check, 404 retains its status in help, Retry completes the original 503 task once the endpoint recovers, and Resume reopens the dismissed 410 refresh prompt.
   iOS 401 retry now switches a failed background task to the credential-aware foreground engine after a site login is saved, provided no native resume data exists. Verify on a real iPhone by triggering 401 before adding credentials, saving credentials, and retrying the same task to completion.
   The refresh dialog only opens automatically when an in-progress download fails with an expired link. Reopening FetchJet restores saved failures in the task list without opening the dialog. Resume and Refresh link still open it on demand. The owner confirmed the reopen behavior on Samsung. The Android debug build and eight focused classifier tests passed. The shared change still needs device verification on iOS and a Windows build.
+  Mac (2026-12-05): moved the browser choice and download error strings into the shared localization for all 15 languages and fixed two Swift compile errors in `TaskDetailsScreen.swift`. `:sharedLogic:jvmTest`, `:androidUi:compileAndroidMain`, the iOS simulator framework, and the Xcode simulator build passed. The new text and error card were not checked on screen.
+  Mac (2026-12-06, iPhone 17 simulator, Arabic): 401, 403, 404, 410 and 503 cards, help with technical details, retry, saved site login, browser choice both ways, and dismiss then Resume reopening the refresh dialog passed. Fixed and rechecked: the remember option in task details closed the chooser, the refresh dialog subtitle was truncated, and numeric file names were reordered in the file-exists dialog. `:sharedLogic:jvmTest` and `:androidUi:compileAndroidMain` passed. Still open: a Windows build of the shared changes.
 
 ## Download list improvements
 
 - Group pages, including groups in Hidden, now use the same status sections as the main download list on Android, Windows, and iOS.
 - Groups and Hidden use the same search UI as the download list. On Android phones and iPhone, search stays above the list in portrait and scrolls with it in landscape.
 - The Android build for landscape search passed and was installed on Samsung. Swift changes still need a Mac build and an iPhone check in both orientations.
+- Mac (2026-12-06, iPhone 17 simulator): the group page showed status sections, with search above the list in portrait and scrolling with it in landscape. iPad is counted as done by the owner on the iPhone result; it was not run on an iPad. Groups in Hidden were checked by the owner (2026-12-06).
 
 ## Firefox for Android test report
 

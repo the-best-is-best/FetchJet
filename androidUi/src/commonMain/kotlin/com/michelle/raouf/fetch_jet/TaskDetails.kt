@@ -608,10 +608,10 @@ internal fun DownloadTaskItem(
                     if (showBrowserChoice) {
                         androidx.compose.material3.AlertDialog(
                             onDismissRequest = { showBrowserChoice = false },
-                            title = { Text("Open link") },
+                            title = { Text(LocalizationManager.Strings.linkOpenTitle) },
                             text = {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("Choose how to open this link:", style = MaterialTheme.typography.bodySmall)
+                                    Text(LocalizationManager.Strings.linkOpenChoose, style = MaterialTheme.typography.bodySmall)
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         modifier = Modifier.clickable { rememberBrowserChoice = !rememberBrowserChoice }
@@ -620,7 +620,7 @@ internal fun DownloadTaskItem(
                                             checked = rememberBrowserChoice,
                                             onCheckedChange = { rememberBrowserChoice = it }
                                         )
-                                        Text("Make this my default (can be changed in Settings)", style = MaterialTheme.typography.bodySmall)
+                                        Text(LocalizationManager.Strings.linkBrowserRemember, style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
                             },
@@ -634,7 +634,7 @@ internal fun DownloadTaskItem(
                                     showBrowserChoice = false
                                     openLink(false)
                                 }) {
-                                    Text("Default browser")
+                                    Text(LocalizationManager.Strings.linkBrowserDefault)
                                 }
                             },
                             dismissButton = {
@@ -647,7 +647,7 @@ internal fun DownloadTaskItem(
                                     showBrowserChoice = false
                                     openLink(true)
                                 }) {
-                                    Text("In-app browser")
+                                    Text(LocalizationManager.Strings.linkBrowserInApp)
                                 }
                             }
                         )
@@ -656,7 +656,7 @@ internal fun DownloadTaskItem(
                         val site = remember(task.url) { task.credentialOrigin() }
                         androidx.compose.material3.AlertDialog(
                             onDismissRequest = { showCredentialsHint = false },
-                            title = { Text("Credential settings") },
+                            title = { Text(LocalizationManager.Strings.errorCredentialSettings) },
                             text = {
                                 Column(Modifier.verticalScroll(rememberScrollState())) {
                                     SiteLoginsCard(initialSite = site)
@@ -680,7 +680,7 @@ internal fun DownloadTaskItem(
                                     }
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = "Technical details: ${errorInfo.technicalDetails}",
+                                        text = "${LocalizationManager.Strings.errorTechnicalDetails}: ${errorInfo.technicalDetails}",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

@@ -1,6 +1,10 @@
 package com.michelle.raouf.fetch_jet.domain.model
 
+import com.michelle.raouf.fetch_jet.core.i18n.data_provider.AppLocalization
+import com.michelle.raouf.fetch_jet.core.i18n.data_provider.EnglishProvider
+import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
 import com.michelle.raouf.fetch_jet.feature.http_downloader.canReplaceHttpLink
+import com.tbib.kmp_localization.LocalizationManager
 
 enum class DownloadErrorCategory {
     SIGN_IN_REQUIRED,
@@ -19,6 +23,9 @@ enum class DownloadErrorAction {
     NONE,
 }
 
+private fun errorStrings(): AppLocalization =
+    runCatching { LocalizationManager.Strings }.getOrDefault(EnglishProvider)
+
 data class DownloadErrorInfo(
     val category: DownloadErrorCategory,
     val summary: String,
@@ -30,13 +37,13 @@ data class DownloadErrorInfo(
 ) {
     val listSummary: String
         get() = when (action) {
-            DownloadErrorAction.RETRY -> "$summary Try again."
-            DownloadErrorAction.REFRESH_LINK -> "$summary Refresh the link."
-            DownloadErrorAction.OPEN_CREDENTIALS -> "$summary Open Credential settings."
+            DownloadErrorAction.RETRY -> "$summary ${errorStrings().errorHintTryAgain}"
+            DownloadErrorAction.REFRESH_LINK -> "$summary ${errorStrings().errorHintRefreshLink}"
+            DownloadErrorAction.OPEN_CREDENTIALS -> "$summary ${errorStrings().errorHintCredentials}"
             DownloadErrorAction.OPEN_IN_BROWSER -> if (category == DownloadErrorCategory.ACCESS_DENIED) {
                 summary
             } else {
-                "$summary Check the link in your browser."
+                "$summary ${errorStrings().errorHintCheckBrowser}"
             }
             DownloadErrorAction.NONE -> summary
         }
@@ -61,6 +68,7 @@ object DownloadErrorClassifier {
         canRefreshLink: Boolean = false,
         supportsCredentials: Boolean = true,
     ): DownloadErrorInfo {
+        val s = errorStrings()
         val raw = errorMessage?.trim().orEmpty()
         val lower = raw.lowercase()
         val isHttpUrl = url?.let {
@@ -76,17 +84,17 @@ object DownloadErrorClassifier {
             lower.contains("signature")
         )) {
             val action = if (canRefreshLink) DownloadErrorAction.REFRESH_LINK else DownloadErrorAction.RETRY
-            val actionLabel = if (canRefreshLink) "Refresh link" else "Retry"
+            val actionLabel = if (canRefreshLink) s.refreshLink else s.retry
             return DownloadErrorInfo(
                 category = DownloadErrorCategory.EXPIRED_LINK,
-                summary = "This download link has expired.",
+                summary = s.errorExpiredSummary,
                 action = action,
                 actionLabel = actionLabel,
-                helpTitle = "Expired download link",
+                helpTitle = s.errorExpiredTitle,
                 helpSteps = listOf(
-                    if (canRefreshLink) "Use Refresh link to fetch a fresh download URL from the source page."
-                    else "Open the source page in your browser and copy a fresh download link.",
-                    "If the site uses short-lived tokens, start the download promptly after opening the link.",
+                    if (canRefreshLink) s.errorExpiredStepRefresh
+                    else s.errorExpiredStepCopy,
+                    s.errorExpiredStepTokens,
                 ),
                 technicalDetails = raw.ifEmpty { "Expired link" },
             )
@@ -102,17 +110,17 @@ object DownloadErrorClassifier {
             lower.contains("cookies required")
         ) {
             val action = if (supportsCredentials) DownloadErrorAction.OPEN_CREDENTIALS else DownloadErrorAction.OPEN_IN_BROWSER
-            val actionLabel = if (supportsCredentials) "Credential settings" else "Open in browser"
+            val actionLabel = if (supportsCredentials) s.errorCredentialSettings else s.errorOpenInBrowser
             return DownloadErrorInfo(
                 category = DownloadErrorCategory.SIGN_IN_REQUIRED,
-                summary = "Sign-in is required to download this file.",
+                summary = s.errorSignInSummary,
                 action = action,
                 actionLabel = actionLabel,
-                helpTitle = "Sign-in required",
+                helpTitle = s.errorSignInTitle,
                 helpSteps = listOf(
-                    if (supportsCredentials) "Open Credential settings to sign in or add site credentials."
-                    else "Sign in to the website in your browser first.",
-                    "After signing in, retry or re-capture the download.",
+                    if (supportsCredentials) s.errorSignInStepCredentials
+                    else s.errorSignInStepBrowser,
+                    s.errorSignInStepAfter,
                 ),
                 technicalDetails = raw.ifEmpty { "HTTP 401 / Authentication required" },
             )
@@ -125,16 +133,16 @@ object DownloadErrorClassifier {
             lower.contains("access denied")
         ) {
             val action = if (isHttpUrl) DownloadErrorAction.OPEN_IN_BROWSER else DownloadErrorAction.NONE
-            val actionLabel = if (isHttpUrl) "Check in browser" else null
+            val actionLabel = if (isHttpUrl) s.errorCheckInBrowser else null
             return DownloadErrorInfo(
                 category = DownloadErrorCategory.ACCESS_DENIED,
-                summary = "The server refused access. Try checking the link in your browser.",
+                summary = s.errorDeniedSummary,
                 action = action,
                 actionLabel = actionLabel,
-                helpTitle = "Server refused access",
+                helpTitle = s.errorDeniedTitle,
                 helpSteps = listOf(
-                    "Open the link in your browser to see if the site shows a verification check or restriction.",
-                    "If the link works in your browser, start or re-capture the download from there.",
+                    s.errorDeniedStepOpen,
+                    s.errorDeniedStepCapture,
                 ),
                 technicalDetails = raw.ifEmpty { "HTTP 403 Forbidden" },
             )
@@ -150,16 +158,16 @@ object DownloadErrorClassifier {
             lower.contains("deleted")
         ) {
             val action = if (isHttpUrl) DownloadErrorAction.OPEN_IN_BROWSER else DownloadErrorAction.NONE
-            val actionLabel = if (isHttpUrl) "Check in browser" else null
+            val actionLabel = if (isHttpUrl) s.errorCheckInBrowser else null
             return DownloadErrorInfo(
                 category = DownloadErrorCategory.NOT_AVAILABLE,
-                summary = "This file is no longer available on the server.",
+                summary = s.errorGoneSummary,
                 action = action,
                 actionLabel = actionLabel,
-                helpTitle = "File not available",
+                helpTitle = s.errorGoneTitle,
                 helpSteps = listOf(
-                    "Check the source page in your browser to see if the file was moved or removed.",
-                    "If a new link is available, replace the download link.",
+                    s.errorGoneStepCheck,
+                    s.errorGoneStepReplace,
                 ),
                 technicalDetails = raw.ifEmpty { "HTTP 404 Not Found" },
             )
@@ -186,13 +194,13 @@ object DownloadErrorClassifier {
         ) {
             return DownloadErrorInfo(
                 category = DownloadErrorCategory.TEMPORARY_FAILURE,
-                summary = "A temporary connection or server error interrupted the download.",
+                summary = s.errorTempSummary,
                 action = DownloadErrorAction.RETRY,
-                actionLabel = "Retry",
-                helpTitle = "Temporary connection or server error",
+                actionLabel = s.retry,
+                helpTitle = s.errorTempTitle,
                 helpSteps = listOf(
-                    "Check your internet connection and try again.",
-                    "If the server is busy, wait a moment before retrying.",
+                    s.errorTempStepCheck,
+                    s.errorTempStepWait,
                 ),
                 technicalDetails = raw.ifEmpty { "Temporary network/server failure" },
             )
@@ -201,13 +209,13 @@ object DownloadErrorClassifier {
         // 6. Fallback
         return DownloadErrorInfo(
             category = DownloadErrorCategory.UNKNOWN,
-            summary = if (raw.isNotEmpty()) raw else "The download failed.",
+            summary = if (raw.isNotEmpty()) raw else s.errorUnknownSummary,
             action = DownloadErrorAction.RETRY,
-            actionLabel = "Retry",
-            helpTitle = "Download failed",
+            actionLabel = s.retry,
+            helpTitle = s.errorUnknownTitle,
             helpSteps = listOf(
-                "Try resuming or retrying the download.",
-                "If the problem persists, check the technical details or open the link in your browser.",
+                s.errorUnknownStepRetry,
+                s.errorUnknownStepDetails,
             ),
             technicalDetails = raw.ifEmpty { "Unknown error" },
         )

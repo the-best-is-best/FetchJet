@@ -158,11 +158,11 @@ final class FJPageBrowserModel: NSObject, ObservableObject, WKScriptMessageHandl
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         loading = true
-        mediaUrl = ""
         refreshNavigation()
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        mediaUrl = ""
         refreshNavigation()
     }
 
@@ -192,6 +192,7 @@ final class FJPageBrowserModel: NSObject, ObservableObject, WKScriptMessageHandl
             return
         }
         decisionHandler(.cancel)
+        address = webView.backForwardList.currentItem?.url.absoluteString ?? address
         let name = navigationResponse.response.suggestedFilename ?? ""
         send(link: link, fileName: name) { [weak self] ok in
             if ok { self?.onSent?() }
@@ -237,7 +238,7 @@ final class FJPageBrowserModel: NSObject, ObservableObject, WKScriptMessageHandl
     }
 
     func send(link: String, fileName: String, done: @escaping (Bool) -> Void) {
-        guard let target = URL(string: link), let page = webView.url else { return done(false) }
+        guard let target = URL(string: link), let page = webView.backForwardList.currentItem?.url ?? webView.url else { return done(false) }
         if BrowserRecapture.shared.offerFromBrowser(url: link, page: page.absoluteString, onResult: { accepted in
             done(accepted.boolValue)
         }) { return }

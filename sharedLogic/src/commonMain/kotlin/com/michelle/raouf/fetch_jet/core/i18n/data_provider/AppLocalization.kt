@@ -1311,6 +1311,48 @@ interface AppLocalization : LocalizationProvider {
     val scanNoScanner: String
     val fileNameNeeded: String
     val storageNeedsAllFiles: String
+    val linkBrowserSetting: String
+    val linkBrowserSettingHint: String
+    val linkBrowserAsk: String
+    val linkBrowserDefault: String
+    val linkBrowserInApp: String
+    val linkBrowserRemember: String
+    val linkOpenTitle: String
+    val linkOpenChoose: String
+    val errorCredentialSettings: String
+    val errorTechnicalDetails: String
+    val errorOpenInBrowser: String
+    val errorCheckInBrowser: String
+    val errorHintTryAgain: String
+    val errorHintRefreshLink: String
+    val errorHintCredentials: String
+    val errorHintCheckBrowser: String
+    val errorExpiredSummary: String
+    val errorExpiredTitle: String
+    val errorExpiredStepRefresh: String
+    val errorExpiredStepCopy: String
+    val errorExpiredStepTokens: String
+    val errorSignInSummary: String
+    val errorSignInTitle: String
+    val errorSignInStepCredentials: String
+    val errorSignInStepBrowser: String
+    val errorSignInStepAfter: String
+    val errorDeniedSummary: String
+    val errorDeniedTitle: String
+    val errorDeniedStepOpen: String
+    val errorDeniedStepCapture: String
+    val errorGoneSummary: String
+    val errorGoneTitle: String
+    val errorGoneStepCheck: String
+    val errorGoneStepReplace: String
+    val errorTempSummary: String
+    val errorTempTitle: String
+    val errorTempStepCheck: String
+    val errorTempStepWait: String
+    val errorUnknownSummary: String
+    val errorUnknownTitle: String
+    val errorUnknownStepRetry: String
+    val errorUnknownStepDetails: String
     fun folderNotWritable(folder: String): String
 }
 

@@ -48,4 +48,5 @@ python scripts/extension-i18n/check.py
 - Windows desktop requires Visual Studio and CMake. Use matching core and host builds. See desktopNative/README.md for Linux/macOS and corehost commands.
 - On Mac, run scripts/ios-dev-build.command all, or open iosApp/iosApp.xcodeproj in Xcode. Build :sharedLogic:compileKotlinIosSimulatorArm64 for the shared simulator target.
 - Gradle requires the packages/kmp-localization submodule. If missing in a local-only session, report it as a setup blocker.
+- Not supported on the Xcode 27 iOS simulator: pasting into the app a link copied outside it (the paste permission prompt does not appear and the read is refused), typing into the simulator from the Mac keyboard, and background-engine (background NSURLSession) download checks. Do not attempt these checks, change code for them, or list them as open.
 - Manual validation is in TESTING.md. For temporary diagnostics use FETCHJET_VERBOSE_LOGS=true. Desktop logs are at ~/.fetch_jet/logs/app.log.

@@ -28,12 +28,12 @@ struct SettingsGeneralPage: View {
                     enabled: st.monitorClipboard
                 ) { store.send(DashboardUiEventOnClipboardVideoPagesChanged(on: $0)) }
             }
-            SettingsGroupBox(title: s.sectionBrowser) {
-                SettingsRow(title: "Open links in") {
-                    Picker("Open links in", selection: $browserMode) {
-                        Text("Ask").tag(LinkOpenBrowserMode.ask)
-                        Text("Default browser").tag(LinkOpenBrowserMode.system)
-                        Text("In-app browser").tag(LinkOpenBrowserMode.inApp)
+            SettingsGroupBox(title: s.browserTitle) {
+                SettingsRow(title: s.linkBrowserSetting, subtitle: s.linkBrowserSettingHint) {
+                    Picker(s.linkBrowserSetting, selection: $browserMode) {
+                        Text(s.linkBrowserAsk).tag(LinkOpenBrowserMode.ask)
+                        Text(s.linkBrowserDefault).tag(LinkOpenBrowserMode.system)
+                        Text(s.linkBrowserInApp).tag(LinkOpenBrowserMode.inApp)
                     }
                     .labelsHidden()
                     .onChange(of: browserMode) { mode in

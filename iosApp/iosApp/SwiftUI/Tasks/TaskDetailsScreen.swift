@@ -38,6 +38,7 @@ private struct TaskDetailsContent: View {
     @State private var showCredentialSettings = false
     @StateObject private var credentialSettings = SettingsLive()
     @State private var rememberBrowserChoice = false
+    @State private var pendingBrowser: LinkOpenBrowserMode?
     @State private var confirmRestartPause = false
 
     private var fullPath: String {
@@ -77,95 +78,7 @@ private struct TaskDetailsContent: View {
             }
 
             if task.status == .error, let info = DownloadErrorClassifier.shared.classify(task: task) {
-                HStack(alignment: .top, spacing: 8) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.fj(12, .semibold))
-                        .foregroundStyle(FJTheme.color.error)
-                        .padding(.top, 13)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(info.summary)
-                            .font(.fj(14, .medium))
-                            .fixedSize(horizontal: false, vertical: true)
-                        if let actionLabel = info.actionLabel {
-                            Button {
-                                let mode = BehaviorSettings.shared.currentLinkOpenBrowserMode()
-                                if info.action == .retry {
-                                    store.send(DashboardUiEventOnResumeClicked(taskId: task.id))
-                                } else if info.action == .openCredentials {
-                                    showCredentialSettings = true
-                                } else if info.action == .refreshLink {
-                                    store.send(DashboardUiEventOnRequestLinkRefresh(taskId: task.id))
-                                } else if mode == .ask {
-                                    showBrowserChoice = true
-                                } else {
-                                    openErrorLink(inApp: mode == .inApp)
-                                }
-                            } label: {
-                                Text(actionLabel)
-                                    .font(.fj(13, .semibold))
-                                    .frame(minHeight: 44)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.borderless)
-                        }
-                    }
-                    .padding(.vertical, 10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    Button {
-                        showErrorHelp = true
-                    } label: {
-                        Image(systemName: "info.circle")
-                            .font(.fj(14, .medium))
-                            .foregroundStyle(FJTheme.color.onSurfaceVariant)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(info.helpTitle)
-                }
-                .padding(.leading, 12)
-                .background(FJTheme.color.error.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
-                .padding(.top, 10)
-                .confirmationDialog("Open link", isPresented: $showBrowserChoice, titleVisibility: .visible) {
-                    Button("Default browser") {
-                        if rememberBrowserChoice {
-                            BehaviorSettings.shared.setLinkOpenBrowserMode(mode: .system)
-                        }
-                        openErrorLink(inApp: false)
-                    }
-                    Button("In-app browser") {
-                        if rememberBrowserChoice {
-                            BehaviorSettings.shared.setLinkOpenBrowserMode(mode: .inApp)
-                        }
-                        openErrorLink(inApp: true)
-                    }
-                    Button(rememberBrowserChoice ? "✓ Make this my default" : "Make this my default") {
-                        rememberBrowserChoice.toggle()
-                        showBrowserChoice = true
-                    }
-                    Button(s.cancel, role: .cancel) {}
-                }
-                .alert(info.helpTitle, isPresented: $showErrorHelp) {
-                    Button(s.ok, role: .cancel) {}
-                } message: {
-                    let steps = info.helpSteps.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
-                    Text("\(steps)\n\nTechnical details: \(info.technicalDetails)")
-                }
-                .sheet(isPresented: $showCredentialSettings) {
-                    NavigationStack {
-                        ScrollView {
-                            SettingsLoginsCard(live: credentialSettings, initialSite: HttpLinkReplacementKt.credentialOrigin(task: task))
-                                .padding(16)
-                        }
-                            .navigationTitle("Credential settings")
-                            .toolbar {
-                                ToolbarItem(placement: .cancellationAction) {
-                                    Button(s.cancel) { showCredentialSettings = false }
-                                }
-                            }
-                    }
-                }
+                errorCard(info)
             }
 
             Text(s.detailsSavedTo)
@@ -194,6 +107,132 @@ private struct TaskDetailsContent: View {
             Button(s.homeKeepDownloading, role: .cancel) {}
         } message: {
             Text(task.engineType == .mediaStream ? s.homeCantResumeClipText : s.homeCantResumeServerText)
+        }
+    }
+
+    private func errorCard(_ info: DownloadErrorInfo) -> some View {
+        let s = store.strings
+        return errorRow(info)
+            .padding(.leading, 12)
+            .background(FJTheme.color.error.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+            .padding(.top, 10)
+            .sheet(isPresented: $showBrowserChoice, onDismiss: openPendingBrowser) { browserChoiceSheet }
+            .alert(info.helpTitle, isPresented: $showErrorHelp) {
+                Button(s.ok, role: .cancel) {}
+            } message: {
+                Text(helpText(info))
+            }
+            .sheet(isPresented: $showCredentialSettings) { credentialSheet }
+    }
+
+    private func errorRow(_ info: DownloadErrorInfo) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.fj(12, .semibold))
+                .foregroundStyle(FJTheme.color.error)
+                .padding(.top, 13)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(info.summary)
+                    .font(.fj(14, .medium))
+                    .fixedSize(horizontal: false, vertical: true)
+                if let actionLabel = info.actionLabel {
+                    Button {
+                        runErrorAction(info)
+                    } label: {
+                        Text(actionLabel)
+                            .font(.fj(13, .semibold))
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                }
+            }
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button {
+                showErrorHelp = true
+            } label: {
+                Image(systemName: "info.circle")
+                    .font(.fj(14, .medium))
+                    .foregroundStyle(FJTheme.color.onSurfaceVariant)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(info.helpTitle)
+        }
+    }
+
+    private func runErrorAction(_ info: DownloadErrorInfo) {
+        let mode = BehaviorSettings.shared.currentLinkOpenBrowserMode()
+        if info.action == .retry {
+            store.send(DashboardUiEventOnResumeClicked(taskId: task.id))
+        } else if info.action == .openCredentials {
+            showCredentialSettings = true
+        } else if info.action == .refreshLink {
+            store.send(DashboardUiEventOnRequestLinkRefresh(taskId: task.id))
+        } else if mode == .ask {
+            showBrowserChoice = true
+        } else {
+            openErrorLink(inApp: mode == .inApp)
+        }
+    }
+
+    private func chooseBrowser(_ mode: LinkOpenBrowserMode) {
+        if rememberBrowserChoice {
+            BehaviorSettings.shared.setLinkOpenBrowserMode(mode: mode)
+        }
+        openErrorLink(inApp: mode == .inApp)
+    }
+
+    private func openPendingBrowser() {
+        guard let mode = pendingBrowser else { return }
+        pendingBrowser = nil
+        chooseBrowser(mode)
+    }
+
+    private func pickBrowser(_ mode: LinkOpenBrowserMode) {
+        pendingBrowser = mode
+        showBrowserChoice = false
+    }
+
+    private var browserChoiceSheet: some View {
+        let s = store.strings
+        return ScrollView {
+            FJDialogFrame(title: s.linkOpenTitle, subtitle: s.linkOpenChoose, stackButtons: true) {
+                Toggle(s.linkBrowserRemember, isOn: $rememberBrowserChoice)
+            } buttons: {
+                FJDialogButton(title: s.linkBrowserDefault, kind: .filled, fill: true) { pickBrowser(.system) }
+                FJDialogButton(title: s.linkBrowserInApp, kind: .outlined, fill: true) { pickBrowser(.inApp) }
+                FJDialogButton(title: s.cancel, kind: .outlined, fill: true) { showBrowserChoice = false }
+            }
+            .padding(.vertical, 24)
+            .frame(maxWidth: .infinity)
+        }
+        .background(FJTheme.color.background.ignoresSafeArea())
+        .presentationDetents([.medium, .large])
+        .environment(\.layoutDirection, store.isRtl ? .rightToLeft : .leftToRight)
+    }
+
+    private func helpText(_ info: DownloadErrorInfo) -> String {
+        let steps = info.helpSteps.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
+        return "\(steps)\n\n\(store.strings.errorTechnicalDetails): \(info.technicalDetails)"
+    }
+
+    private var credentialSheet: some View {
+        let s = store.strings
+        return NavigationStack {
+            ScrollView {
+                SettingsLoginsCard(live: credentialSettings, initialSite: task.credentialOrigin())
+                    .padding(16)
+            }
+            .navigationTitle(s.errorCredentialSettings)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(s.cancel) { showCredentialSettings = false }
+                }
+            }
         }
     }
 

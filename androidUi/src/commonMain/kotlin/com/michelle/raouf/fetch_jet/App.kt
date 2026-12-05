@@ -1069,7 +1069,7 @@ fun App(
                                         checked = rememberChoice,
                                         onCheckedChange = { rememberChoice = it }
                                     )
-                                    Text("Make this my default (change in Settings)", style = MaterialTheme.typography.bodySmall)
+                                    Text(strings.linkBrowserRemember, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
@@ -1078,10 +1078,10 @@ fun App(
                         if (browserMode == LinkOpenBrowserMode.ASK) {
                             Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
                                 androidx.compose.material3.TextButton(onClick = { openSource(LinkOpenBrowserMode.SYSTEM) }) {
-                                    Text("Default browser")
+                                    Text(strings.linkBrowserDefault)
                                 }
                                 androidx.compose.material3.TextButton(onClick = { openSource(LinkOpenBrowserMode.IN_APP) }) {
-                                    Text("In-app browser")
+                                    Text(strings.linkBrowserInApp)
                                 }
                             }
                         } else {

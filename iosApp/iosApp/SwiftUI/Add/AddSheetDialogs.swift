@@ -156,7 +156,7 @@ struct AddConflictCard: View {
                 .font(FJTheme.font.caption)
                 .foregroundStyle(FJTheme.color.onSurfaceVariant)
             VStack(spacing: 8) {
-                AddDialogButton(label: "📝 \(strings.overwriteDialogSaveAsCopy(name: data.suggestedNewName))", fill: FJTheme.color.primary, textColor: FJTheme.color.onPrimary) {
+                AddDialogButton(label: "📝 \(strings.overwriteDialogSaveAsCopy(name: "\u{2068}\(data.suggestedNewName)\u{2069}"))", fill: FJTheme.color.primary, textColor: FJTheme.color.onPrimary) {
                     store.send(DashboardUiEventOnSaveAsCopyClicked(newFileName: data.suggestedNewName))
                 }
                 AddDialogButton(label: "⚠️ \(strings.overwriteDialogOverwriteExisting)", fill: FJTheme.color.error, textColor: FJTheme.color.onError) {

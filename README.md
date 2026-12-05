@@ -29,6 +29,16 @@
 | ⚡ **Fast HTTP downloads**         | Files are split into chunks and fetched in parallel, resumed after a pause or a crash, and the exact downloaded bytes are shown – no jumping sizes.                          |
 | 🎬 **Videos from 1000+ sites**     | YouTube, Vimeo, TikTok, Twitter/X, Instagram, Twitch, SoundCloud… Pick the quality (up to 4K / 8K), or just the audio as MP3.                                                |
 | ✂️ **Clip, don't download it all** | Choose a start and end time. FetchJet fetches only that part, or grabs the whole video at full speed and cuts it locally – your choice.                                      |
+| 🧠 **Picks the engine itself**     | Paste a link and FetchJet checks it once, then uses Direct, Torrent or Media. A video protected by DRM is named as such, and Google Drive file links download directly. |
+| 🔍 **Find files on this page**     | Paste a page link to list its images, files and links (also one or two pages deeper), filter by type, and save the chosen ones as a group; **Check for new files** later skips what you already have. |
+| 💬 **Subtitles**                   | Embed them in the video or save SRT / VTT files, in several languages; you can also add them to a finished video.                                                         |
+| 🎞️ **Built-in player**             | Plays finished audio and video: queues for folders and playlists, speeds, Autoplay, subtitles, resume where you stopped; on phones and tablets, swipe for volume, brightness and seeking. |
+| ✂️ **Cut, merge & extract audio**  | Cut a video on a timeline or an audio file on its sound wave, join videos of the same format and size into one without converting, or save a video's sound track.        |
+| 🎚️ **Compress audio**              | Make a smaller copy by quality level or bitrate, or fit it into 15 MB, with the expected size and sound quality shown first.                                              |
+| 📕 **PDF reader**                  | Opens PDF files inside FetchJet: zoom, fit width, go to page, and the last page is remembered.                                                                            |
+| 🔒 **Hidden downloads**            | Hide downloads, playlists or folders behind a PIN or pattern. Hidden audio and video are encrypted with a key tied to the device. A recovery code and a PIN reset (not on Linux) are included. |
+| 💾 **Backup & restore**            | One file with your download list, folders and settings (no passwords, cookies or downloaded files).                                                                       |
+| 📲 **Send to device**              | Send a finished file, or a resumable unfinished download, to another FetchJet on your local network after pairing (not torrents).                                         |
 | 📃 **Playlists & channels**        | Paste a playlist link, tick the videos you want, pick one quality for all of them.                                                                                           |
 | 🧲 **Torrents & magnets**          | Built-in libtorrent engine. Choose files inside the torrent, set priorities, disable uploading, stop sharing at a ratio. Details show trackers, peers and pieces, and let you add a tracker, check again or copy the magnet link. Torrents with web seeds (e.g. archive.org) download over HTTP at full speed. |
 | 🗂️ **Queue & schedule**            | Decide how many downloads run at once; the rest wait in line. Schedule a download for tonight at 2:00 AM.                                                                    |
@@ -50,7 +60,7 @@
 | 📦 **Extract archives**            | ZIP, TAR, TAR.GZ, TAR.XZ, GZ and XZ open by themselves when the download finishes (or with the Extract button), into a folder of their own; names that try to leave the folder and zip bombs are refused. |
 | 🛡️ **Scan after download**         | Turn it on and every finished file is checked by the antivirus Windows knows, or by your own scanner command (`clamscan [File]`); a file the antivirus blocks fails at once with a clear message. |
 | 🖱️ **Right-click menu**            | Right-click a download (long press on phones and tablets) for open, open folder, pause / resume, extract, send to device, copy link, details and delete.                       |
-| 📁 **Folders by site**             | "Everything from this site goes to this folder": a rule per site (and its sub-domains) that wins over the folder by file type – Settings → Downloads.                        |
+| 📁 **Folders by site**             | "Everything from this site goes to this folder": a rule per site (and its sub-domains) that wins over the folder by file type – Settings → Files & folders.                        |
 | 🤖 **Automation**                  | `FetchJet status`, `pause`, `start`, `remove`, `delete` from a terminal or a script, through a local API that is off until you turn it on and needs the app's token.          |
 | 🌍 **15 languages**                | English, Arabic and Persian (both right-to-left), French, German, Spanish, Portuguese, Italian, Russian, Turkish, Indonesian, Chinese, Japanese, Korean and Hindi.           |
 
@@ -64,6 +74,7 @@ platform, with the right file highlighted for your device.
 | Platform                                | File                                                                                                | Notes                                                                           |
 |-----------------------------------------|-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------|
 | Windows 10 / 11                         | [Microsoft Store](https://apps.microsoft.com/detail/9NP3HJRHMPJS) (recommended), `Setup.exe`, `.msi` or a portable `.zip` | The Store keeps it updated; the installers update themselves from GitHub; the portable copy keeps its data next to it. |
+| Windows 7 / 8 / 8.1 (64-bit)            | `-Setup-Windows-7-8-8.1.exe`                                                                        | Its own edition. Windows 7 needs SP1 and the 2016 update rollup for video downloads. |
 | macOS 12+ (Apple Silicon)               | `-arm64.dmg`                                                                                        | M1 or newer only. Drag FetchJet to Applications (in-app updates need it there). |
 | Linux                                   | `.deb` or `.tar.gz`                                                                                 | The tarball runs anywhere: unpack and start `bin/FetchJet`.                     |
 | Android 8+                              | `.apk`                                                                                              | `arm64-v8a` fits almost every phone; `armeabi-v7a` old phones, `x86_64` emulators. |
@@ -130,6 +141,12 @@ the hour and the day. Running downloads always sit on top of the list.
 3. Click it – the app comes to the front with the link, the qualities and the cookies it needs for
    sites that require a login.
 
+The arrow next to the button, or **Open in FetchJet**, sends the page link to the app so you pick the
+quality there. It also works in Firefox 115 for Windows 7 / 8 / 8.1.
+
+On Android and iOS, **More → Browser** is an in-app browser that passes the page's sign-in to the
+download.
+
 If FetchJet is not running, the extension tells you, and the plain browser download still works.
 
 ---
@@ -151,9 +168,10 @@ If FetchJet is not running, the extension tells you, and the plain browser downl
 - **Settings → General → Language** switches between 15 languages; Arabic and Persian flip the whole
   UI to right-to-left.
 - The **speed badge** in the header caps the total download speed; edit the presets in **Settings →
-  Speed**, or tap the turtle for an instant slow mode.
+  Speed limits**, or tap the turtle for an instant slow mode.
 - **Settings → Network** routes downloads through an HTTP or SOCKS5 proxy and stores per-site
-  logins.
+  logins. **Sign in with the browser** there signs in to a site once for its downloads.
+- **Files you moved or deleted** are marked with ⚠ on their finished download.
 - **FTP logins** go in the link (`ftp://user:password@host/file`) or under **Settings → Network**
   (site logins); without one, FetchJet signs in as anonymous.
 - **When downloads finish** (desktop, above the list or in the tray) can sleep, shut down or quit

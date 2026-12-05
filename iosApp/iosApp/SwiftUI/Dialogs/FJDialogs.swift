@@ -302,7 +302,7 @@ struct FJFileConflictDialog: View {
                     .foregroundStyle(FJTheme.color.onSurface)
             }
         } buttons: {
-            FJDialogButton(title: "📝 " + s.overwriteDialogSaveAsCopy(name: data.suggestedNewName), kind: .filled, fill: true) {
+            FJDialogButton(title: "📝 " + s.overwriteDialogSaveAsCopy(name: "\u{2068}\(data.suggestedNewName)\u{2069}"), kind: .filled, fill: true) {
                 store.send(DashboardUiEventOnSaveAsCopyClicked(newFileName: data.suggestedNewName))
             }
             FJDialogButton(title: "⚠️ " + s.overwriteDialogOverwriteExisting, kind: .dangerText, fill: true) {
@@ -318,7 +318,7 @@ struct FJFileConflictDialog: View {
     private func row(_ label: String, _ value: String, _ labelColor: Color, _ valueColor: Color) -> some View {
         (Text(label).font(.fj(12, .bold)).foregroundColor(labelColor)
             + Text(" ")
-            + Text(value).font(.fj(12, .semibold)).foregroundColor(valueColor))
+            + Text("\u{2068}\(value)\u{2069}").font(.fj(12, .semibold)).foregroundColor(valueColor))
             .lineLimit(2)
     }
 }

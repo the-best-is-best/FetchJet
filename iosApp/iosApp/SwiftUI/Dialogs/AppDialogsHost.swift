@@ -259,12 +259,12 @@ private struct FJLinkRefreshDialog: View {
         FJDialogFrame(title: s.refreshLinkNeededTitle, subtitle: s.refreshLinkNeededMessage, stackButtons: true) {
             if !task.fileName.isEmpty { Text(task.fileName) }
             if mode == .ask {
-                Toggle("Make this my default", isOn: $rememberChoice)
+                Toggle(s.linkBrowserRemember, isOn: $rememberChoice)
             }
         } buttons: {
             if mode == .ask {
-                FJDialogButton(title: "Default browser", kind: .filled, fill: true) { open(.system) }
-                FJDialogButton(title: "In-app browser", kind: .outlined, fill: true) { open(.inApp) }
+                FJDialogButton(title: s.linkBrowserDefault, kind: .filled, fill: true) { open(.system) }
+                FJDialogButton(title: s.linkBrowserInApp, kind: .outlined, fill: true) { open(.inApp) }
             } else {
                 FJDialogButton(title: s.replaceLinkOpenSource, kind: .filled, fill: true) { open(mode) }
             }
