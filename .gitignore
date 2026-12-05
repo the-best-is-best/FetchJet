@@ -53,3 +53,6 @@ __pycache__/
 
 # built by scripts/android-ffmpeg
 androidApp/ffmpeg-libs/
+/desktopNative/build*/
+/desktopNative/build*.log
+stats-worker/.wrangler/
