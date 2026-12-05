@@ -842,6 +842,7 @@ interface AppLocalization : LocalizationProvider {
     val sysClipEndExceedsDuration: String
     val sysClipStartAfterEnd: String
     fun sysStartedDownload(name: String): String
+    val sysAlreadyDownloading: String
     val sysFailedToQueueDownload: String
     fun sysQualitiesNotAdded(count: Int): String
     fun sysAddedQualityDownloads(count: Int, title: String): String

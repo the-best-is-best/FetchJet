@@ -954,6 +954,7 @@ object EnglishProvider : AppLocalization {
     override val sysClipEndExceedsDuration = "Clip end time exceeds video duration."
     override val sysClipStartAfterEnd = "Clip start time must be before end time."
     override fun sysStartedDownload(name: String) = "Started download: $name"
+    override val sysAlreadyDownloading = "This file is already downloading"
     override val sysFailedToQueueDownload = "Failed to queue download"
     override fun sysQualitiesNotAdded(count: Int) = "$count quality(s) could not be added."
     override fun sysAddedQualityDownloads(count: Int, title: String) =

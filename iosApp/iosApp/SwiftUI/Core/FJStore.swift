@@ -15,6 +15,7 @@ final class FJStore: ObservableObject {
     @Published private(set) var isRtl: Bool
     @Published var toast: FJToast?
     @Published var selectedTaskId: String?
+    @Published var flashTaskId: String?
     @Published var missingFileTaskId: String?
     @Published var pdf: FJPdfTarget?
     @Published var moreInSettings = false

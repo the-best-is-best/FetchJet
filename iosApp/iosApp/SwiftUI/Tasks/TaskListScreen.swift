@@ -303,6 +303,11 @@ struct TaskListScreen: View {
                     collapsed.remove(group.key)
                 }
                 withAnimation { proxy.scrollTo(rowId, anchor: .top) }
+                let flash = store.state.revealTaskId
+                store.flashTaskId = flash
+                DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+                    if store.flashTaskId == flash { store.flashTaskId = nil }
+                }
             }
         }
     }

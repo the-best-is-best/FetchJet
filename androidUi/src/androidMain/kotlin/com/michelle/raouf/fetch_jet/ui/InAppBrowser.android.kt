@@ -2,6 +2,7 @@ package com.michelle.raouf.fetch_jet.ui
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
@@ -62,6 +63,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
+import com.michelle.raouf.fetch_jet.core.network.BrowserRequests
 import com.michelle.raouf.fetch_jet.core.network.ExternalDownloadBridge
 import com.michelle.raouf.fetch_jet.core.network.ExternalDownloadRequest
 import com.michelle.raouf.fetch_jet.core.network.NetworkSettings
@@ -194,6 +196,14 @@ private class LoginBridge(private val onTyped: () -> Unit) {
     fun typed() {
         main.post { onTyped() }
     }
+}
+
+private var savedHistory: Bundle? = null
+
+private fun restoreScroll(view: WebView, y: Int, attempt: Int) {
+    val ready = view.contentHeight * view.resources.displayMetrics.density >= y + view.height
+    if (ready || attempt >= 30) view.scrollTo(0, y)
+    else view.postDelayed({ restoreScroll(view, y, attempt + 1) }, 100)
 }
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -331,6 +341,8 @@ internal actual fun InAppBrowser(startUrl: String, onClose: () -> Unit) {
                                             if (gone == "true") rememberSession(view)
                                         }
                                     }
+                                    val savedScroll = BrowserRequests.takeSavedScrollPosition(url)
+                                    if (savedScroll > 0) restoreScroll(view, savedScroll, 0)
                                 }
                             }
                             webChromeClient = object : WebChromeClient() {
@@ -363,10 +375,18 @@ internal actual fun InAppBrowser(startUrl: String, onClose: () -> Unit) {
                                 }
                             }
                             holder[0] = this
-                            loadUrl(browserAddressToUrl(startUrl).ifEmpty { "https://www.google.com" })
+                            val history = savedHistory
+                            if (startUrl.isNotBlank() || history == null || restoreState(history) == null) {
+                                loadUrl(browserAddressToUrl(startUrl).ifEmpty { BrowserRequests.lastPage() ?: "https://www.google.com" })
+                            }
                         }
                     },
                     onRelease = {
+                        val page = it.url.orEmpty()
+                        if (page.startsWith("http")) {
+                            BrowserRequests.saveScrollPosition(page, it.scrollY)
+                            savedHistory = Bundle().also { state -> it.saveState(state) }
+                        }
                         popups.toList().forEach { p -> p.destroy() }
                         popups.clear()
                         it.destroy()

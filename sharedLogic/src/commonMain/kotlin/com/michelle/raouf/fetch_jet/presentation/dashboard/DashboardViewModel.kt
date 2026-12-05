@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.first
 import okio.Path.Companion.toPath
 
 class DashboardViewModel(
@@ -381,6 +382,19 @@ class DashboardViewModel(
             showCourseReading(request)
             return
         }
+        if (request.playlist == null) {
+            val tasks = queueRepository.currentVisibleTasks().filter { it.engineType != EngineType.MEDIA_STREAM }
+            val existing = unfinishedTaskFor(tasks, request.url)
+            if (existing != null) {
+                showExistingTask(existing)
+                return
+            }
+            val finished = finishedTaskFor(tasks, request.url)
+            if (finished != null) {
+                showFileConflict(request, finished)
+                return
+            }
+        }
         if (pendingExternalConflict == null) {
             _uiState.update { it.copy(fileConflictAlert = null, duplicateTaskAlert = null) }
         }
@@ -541,39 +555,24 @@ class DashboardViewModel(
             // The same video + quality already downloading or queued (a double click in the
             // popup, the page sending twice): do not start it a second time.
             val wantedFormat = selected?.formatId
-            val sameLink = queueRepository.visibleTasksFlow.value.filter { t ->
+            val sameLink = queueRepository.currentVisibleTasks().filter { t ->
                 (sameFileLink(t.url, request.url) || sameFileLink(t.originalUrl.orEmpty(), request.url)) &&
                         (wantedFormat == null || t.formatId == wantedFormat)
             }
-            val finished = sameLink.firstOrNull { t ->
-                t.status == DownloadStatus.COMPLETED && t.fileName.isNotBlank() &&
-                        AppFileSystem.exists("${t.destinationPath}/${t.fileName}".toPath())
-            }
+            val finished = finishedTaskFor(sameLink, request.url)
             if (finished != null && !forceOverwrite && overrideFileName == null) {
-                pendingExternalConflict = request
-                _uiState.update {
-                    it.copy(
-                        fileConflictAlert = FileConflictData(
-                            fileName = finished.fileName,
-                            destinationPath = finished.destinationPath,
-                            suggestedNewName = getUniqueFileName(finished.destinationPath, finished.fileName)
-                        )
-                    )
-                }
-                com.michelle.raouf.fetch_jet.core.network.ExternalDownloadBridge.showAndFocus()
+                showFileConflict(request, finished)
                 return@launch
             }
-            val same = sameLink.firstOrNull { t ->
-                t.status != DownloadStatus.COMPLETED && t.status != DownloadStatus.ERROR
-            }
+            val same = unfinishedTaskFor(sameLink, request.url)
             if (same != null) {
                 // Paused → continue it; running / queued → just show it. Never a silent no-op.
                 if (same.status == DownloadStatus.PAUSED) {
                     queueRepository.resumeTask(same.id)
-                }
-                _uiState.update { it.copy(selectedTab = DashboardTab.ALL) }
-                revealTask(same.id)
-                com.michelle.raouf.fetch_jet.core.network.ExternalDownloadBridge.showAndFocus()
+                    _uiState.update { it.copy(selectedTab = DashboardTab.ALL) }
+                    revealTask(same.id)
+                    com.michelle.raouf.fetch_jet.core.network.ExternalDownloadBridge.showAndFocus()
+                } else showExistingTask(same)
                 return@launch
             }
             if (engine == EngineType.MEDIA_STREAM && qualities.isEmpty() && !paired) {
@@ -618,6 +617,54 @@ class DashboardViewModel(
                     )
                 )
             }
+        }
+    }
+
+    private fun unfinishedTaskFor(tasks: List<DownloadTask>, url: String): DownloadTask? {
+        val unfinished = tasks.filter { t ->
+            t.status != DownloadStatus.COMPLETED && t.status != DownloadStatus.ERROR &&
+                    (sameFileLink(t.url, url) || sameFileLink(t.originalUrl.orEmpty(), url))
+        }
+        return unfinished.firstOrNull { it.status != DownloadStatus.PAUSED && it.status != DownloadStatus.IDLE }
+            ?: unfinished.firstOrNull()
+    }
+
+    private fun finishedTaskFor(tasks: List<DownloadTask>, url: String): DownloadTask? =
+        tasks.filter { t ->
+            t.status == DownloadStatus.COMPLETED && t.fileName.isNotBlank() &&
+                    (sameFileLink(t.url, url) || sameFileLink(t.originalUrl.orEmpty(), url)) &&
+                    AppFileSystem.exists("${t.destinationPath}/${t.fileName}".toPath())
+        }.maxByOrNull { it.createdAtEpochMs }
+
+    private fun showFileConflict(request: com.michelle.raouf.fetch_jet.core.network.ExternalDownloadRequest, task: DownloadTask) {
+        pendingExternalConflict = request
+        _uiState.update {
+            it.copy(
+                isAddDialogVisible = false,
+                duplicateTaskAlert = null,
+                fileConflictAlert = FileConflictData(
+                    fileName = task.fileName,
+                    destinationPath = task.destinationPath,
+                    suggestedNewName = getUniqueFileName(task.destinationPath, task.fileName)
+                )
+            )
+        }
+        com.michelle.raouf.fetch_jet.core.network.ExternalDownloadBridge.showAndFocus()
+    }
+
+    private fun showExistingTask(task: DownloadTask) {
+        _uiState.update { it.copy(selectedTab = DashboardTab.ALL) }
+        scope.launch {
+            com.michelle.raouf.fetch_jet.core.network.ExternalDownloadBridge.showAndFocus()
+            _uiEffect.subscriptionCount.first { it > 0 }
+            _uiState.update { it.copy(selectedTab = DashboardTab.ALL) }
+            showGroupOf(task)
+            revealTask(task.id)
+            val strings = LocalizationManager.Strings
+            val message =
+                if (task.status == DownloadStatus.PAUSED || task.status == DownloadStatus.IDLE) strings.duplicateDialogSubtitle
+                else strings.sysAlreadyDownloading
+            _uiEffect.emit(DashboardUiEffect.ShowToast(message))
         }
     }
 
@@ -1232,12 +1279,8 @@ class DashboardViewModel(
 
     internal fun isSameDownload(task: DownloadTask, newUrl: String): Boolean {
         val trimmed = newUrl.trim()
-        if (task.url.equals(trimmed, ignoreCase = true)) return true
-        if (!task.originalUrl.isNullOrBlank() && task.originalUrl.equals(
-                trimmed,
-                ignoreCase = true
-            )
-        ) return true
+        if (sameAddress(task.url, trimmed)) return true
+        if (!task.originalUrl.isNullOrBlank() && sameAddress(task.originalUrl.orEmpty(), trimmed)) return true
 
         if (trimmed.contains("xt=urn:btih:", ignoreCase = true) && task.url.contains(
                 "xt=urn:btih:",

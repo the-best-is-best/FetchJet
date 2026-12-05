@@ -254,7 +254,7 @@ struct TaskRowView: View {
 
     var body: some View {
         let tag = TaskUi.kindTag(task)
-        let selected = store.selectedTaskId == task.id
+        let selected = store.selectedTaskId == task.id || store.flashTaskId == task.id
         let missing = store.state.missingFiles.contains(task.id)
         let accent = FJTheme.color.primary
         VStack(alignment: .leading, spacing: 0) {

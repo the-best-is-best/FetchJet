@@ -972,6 +972,7 @@ object ArabicProvider : AppLocalization {
     override val sysClipEndExceedsDuration = "وقت نهاية المقطع يتجاوز مدة الفيديو."
     override val sysClipStartAfterEnd = "يجب أن يكون وقت بداية المقطع قبل وقت نهايته."
     override fun sysStartedDownload(name: String) = "بدأ التنزيل: $name"
+    override val sysAlreadyDownloading = "الملف ده بيتحمّل بالفعل"
     override val sysFailedToQueueDownload = "تعذّرت إضافة التنزيل إلى قائمة الانتظار"
     override fun sysQualitiesNotAdded(count: Int) =
         "تعذّرت إضافة " + arCount(count, "جودة واحدة", "جودتين", "جودات", "جودةً", "جودة") + "."

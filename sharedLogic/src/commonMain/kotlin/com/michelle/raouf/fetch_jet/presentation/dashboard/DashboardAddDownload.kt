@@ -781,10 +781,10 @@ private val SCRIPT_PAGES = setOf("php", "asp", "aspx", "jsp", "cgi", "pl", "py",
  */
 internal fun sameFileLink(a: String, b: String): Boolean {
     if (a.isBlank() || b.isBlank()) return false
-    if (a.trim().equals(b.trim(), ignoreCase = true)) return true
-    fun path(u: String) = u.trim().substringBefore('#').substringBefore('?')
+    if (sameAddress(a, b)) return true
+    fun path(u: String) = normalizedAddress(u).substringBefore('#').substringBefore('?')
     val pa = path(a)
-    if (!pa.equals(path(b), ignoreCase = true) || !pa.contains("://")) return false
+    if (pa != path(b) || !pa.contains("://")) return false
     val host = pa.substringAfter("://").substringBefore('/').lowercase()
     if (SIGNED_CDNS.none { host == it || host.endsWith(".$it") }) return false
     val last = pa.substringAfter("://").substringAfter('/', "").substringAfterLast('/')
@@ -793,3 +793,20 @@ internal fun sameFileLink(a: String, b: String): Boolean {
 }
 
 private val SIGNED_CDNS = listOf("fbcdn.net", "cdninstagram.com")
+
+internal fun sameAddress(a: String, b: String): Boolean {
+    if (a.trim().startsWith("magnet:", ignoreCase = true)) return a.trim().equals(b.trim(), ignoreCase = true)
+    return normalizedAddress(a) == normalizedAddress(b)
+}
+
+private fun normalizedAddress(url: String): String {
+    val clean = url.trim()
+    val schemeEnd = clean.indexOf("://")
+    if (schemeEnd < 0) return clean
+    val start = schemeEnd + 3
+    val end = clean.indexOfAny(charArrayOf('/', '?', '#'), start).let { if (it < 0) clean.length else it }
+    val authority = clean.substring(start, end)
+    val hostStart = authority.lastIndexOf('@') + 1
+    return clean.substring(0, start).lowercase() + authority.substring(0, hostStart) +
+            authority.substring(hostStart).lowercase() + clean.substring(end)
+}

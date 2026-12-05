@@ -961,6 +961,7 @@ object PersianProvider : AppLocalization {
     override val sysClipEndExceedsDuration = "زمان پایان کلیپ از مدت ویدیو بیشتر است."
     override val sysClipStartAfterEnd = "زمان شروع کلیپ باید قبل از زمان پایان باشد."
     override fun sysStartedDownload(name: String) = "دانلود شروع شد: $name"
+    override val sysAlreadyDownloading = "این فایل هم‌اکنون در حال دانلود است"
     override val sysFailedToQueueDownload = "افزودن دانلود به صف ناموفق بود"
     override fun sysQualitiesNotAdded(count: Int) = "$count کیفیت اضافه نشد."
     override fun sysAddedQualityDownloads(count: Int, title: String) =

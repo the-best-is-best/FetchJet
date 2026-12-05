@@ -439,6 +439,19 @@ class QueueManagerRepository(
         .map { tasks -> tasks.filter { !it.hidden } }
         .stateIn(scope = scope, started = SharingStarted.Eagerly, initialValue = emptyList())
 
+    fun currentVisibleTasks(): List<DownloadTask> {
+        val waiting = pendingTasks.value
+        val resuming = resumeQueue.value
+        val hiddenState = HiddenStore.state.value
+        return (waiting.values + getAllCurrentTasks()).distinctBy { it.id }
+            .filter { !it.hidden && !hiddenState.hides(it) }
+            .map {
+                if (it.id in resuming && (it.status == DownloadStatus.PAUSED || it.status == DownloadStatus.ERROR))
+                    it.copy(status = DownloadStatus.QUEUED)
+                else it
+            }
+    }
+
     private val _archiveEvents = kotlinx.coroutines.flow.MutableSharedFlow<com.michelle.raouf.fetch_jet.feature.archive_extract.ArchiveEvent>(extraBufferCapacity = 16)
 
     /** One event per archive the app opened (or failed to open) after its download finished. */

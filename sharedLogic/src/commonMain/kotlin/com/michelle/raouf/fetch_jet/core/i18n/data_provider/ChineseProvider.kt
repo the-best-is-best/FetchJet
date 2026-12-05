@@ -922,6 +922,7 @@ object ChineseProvider : AppLocalization {
     override val sysClipEndExceedsDuration = "片段结束时间超出视频时长。"
     override val sysClipStartAfterEnd = "片段开始时间必须早于结束时间。"
     override fun sysStartedDownload(name: String) = "已开始下载：${name}"
+    override val sysAlreadyDownloading = "此文件已在下载中"
     override val sysFailedToQueueDownload = "无法加入下载队列"
     override fun sysQualitiesNotAdded(count: Int) = "有 ${count} 个画质无法添加。"
     override fun sysAddedQualityDownloads(count: Int, title: String) =

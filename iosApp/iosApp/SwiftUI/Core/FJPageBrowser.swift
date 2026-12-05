@@ -119,7 +119,13 @@ final class FJPageBrowserModel: NSObject, ObservableObject, WKScriptMessageHandl
         webView.configuration.userContentController.removeAllScriptMessageHandlers()
     }
 
+    static var savedHistory: Any?
+
     func shutDown() {
+        if let page = webView.url?.absoluteString, page.hasPrefix("http") {
+            BrowserRequests.shared.saveScrollPosition(url: page, position: Int32(webView.scrollView.contentOffset.y))
+            Self.savedHistory = webView.interactionState
+        }
         webView.stopLoading()
         webView.pauseAllMediaPlayback()
         webView.configuration.userContentController.removeAllScriptMessageHandlers()
@@ -164,6 +170,7 @@ final class FJPageBrowserModel: NSObject, ObservableObject, WKScriptMessageHandl
         loading = false
         title = webView.title ?? ""
         refreshNavigation()
+        restoreScrollPosition()
         if loginTyped {
             webView.evaluateJavaScript("document.querySelector('input[type=password]') === null") { [weak self] gone, _ in
                 if (gone as? Bool) == true { self?.rememberSession() }
@@ -254,6 +261,23 @@ final class FJPageBrowserModel: NSObject, ObservableObject, WKScriptMessageHandl
             }
         }
     }
+
+    private func restoreScrollPosition() {
+        guard let url = webView.url?.absoluteString else { return }
+        let saved = BrowserRequests.shared.takeSavedScrollPosition(url: url)
+        if saved > 0 { restoreScroll(to: CGFloat(saved), attempt: 0) }
+    }
+
+    private func restoreScroll(to y: CGFloat, attempt: Int) {
+        let scroll = webView.scrollView
+        if scroll.contentSize.height >= y + scroll.bounds.height || attempt >= 30 {
+            scroll.setContentOffset(CGPoint(x: 0, y: y), animated: false)
+            return
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            self?.restoreScroll(to: y, attempt: attempt + 1)
+        }
+    }
 }
 
 private struct FJPageWebView: UIViewRepresentable {
@@ -263,7 +287,11 @@ private struct FJPageWebView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         model.webView.scrollView.contentInset.bottom = 80
         model.webView.scrollView.verticalScrollIndicatorInsets.bottom = 80
-        model.webView.load(URLRequest(url: url))
+        if url.absoluteString == BrowserRequests.shared.lastPage(), let history = FJPageBrowserModel.savedHistory {
+            model.webView.interactionState = history
+        } else {
+            model.webView.load(URLRequest(url: url))
+        }
         return model.webView
     }
 

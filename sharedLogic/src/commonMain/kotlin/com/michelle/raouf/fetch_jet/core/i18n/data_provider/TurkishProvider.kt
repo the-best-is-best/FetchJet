@@ -958,6 +958,7 @@ object TurkishProvider : AppLocalization {
     override val sysClipEndExceedsDuration = "Klip bitiş zamanı video süresini aşıyor."
     override val sysClipStartAfterEnd = "Klip başlangıcı bitişten önce olmalı."
     override fun sysStartedDownload(name: String) = "İndirme başladı: $name"
+    override val sysAlreadyDownloading = "Bu dosya zaten indiriliyor"
     override val sysFailedToQueueDownload = "İndirme kuyruğa eklenemedi"
     override fun sysQualitiesNotAdded(count: Int) = "$count kalite eklenemedi."
     override fun sysAddedQualityDownloads(count: Int, title: String) =

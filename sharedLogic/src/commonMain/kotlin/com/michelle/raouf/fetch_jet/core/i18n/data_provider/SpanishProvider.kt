@@ -973,6 +973,7 @@ object SpanishProvider : AppLocalization {
     override val sysClipEndExceedsDuration = "El final del fragmento supera la duración del vídeo."
     override val sysClipStartAfterEnd = "El inicio del fragmento debe ser anterior al final."
     override fun sysStartedDownload(name: String) = "Descarga iniciada: $name"
+    override val sysAlreadyDownloading = "Este archivo ya se está descargando"
     override val sysFailedToQueueDownload = "No se pudo poner la descarga en cola"
     override fun sysQualitiesNotAdded(count: Int) =
         if (count == 1) "No se pudo añadir 1 calidad." else "No se pudieron añadir $count calidades."

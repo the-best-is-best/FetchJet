@@ -950,6 +950,7 @@ object HindiProvider : AppLocalization {
     override val sysClipEndExceedsDuration = "क्लिप का अंतिम समय वीडियो की अवधि से ज़्यादा है।"
     override val sysClipStartAfterEnd = "क्लिप का शुरुआती समय अंतिम समय से पहले होना चाहिए।"
     override fun sysStartedDownload(name: String) = "डाउनलोड शुरू हुआ: $name"
+    override val sysAlreadyDownloading = "यह फ़ाइल पहले से डाउनलोड हो रही है"
     override val sysFailedToQueueDownload = "डाउनलोड कतार में नहीं जोड़ा जा सका"
     override fun sysQualitiesNotAdded(count: Int) = "$count क्वालिटी नहीं जोड़ी जा सकीं।"
     override fun sysAddedQualityDownloads(count: Int, title: String) =

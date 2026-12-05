@@ -237,6 +237,6 @@ internal class Presenter(notifier: ChangeNotifier, val headless: Boolean) {
     companion object {
         const val TOAST_MS = 4000L
         const val TOAST_GAP_MS = 200L
-        const val REVEAL_MS = 500L
+        const val REVEAL_MS = 5000L
     }
 }

@@ -500,7 +500,7 @@ private fun Presenter.publishHome(slice: HomeSlice, ui: LocalUi, extra: HomeExtr
             whenDoneBannerShown = extra.whenDone != WhenDoneAction.NOTHING,
             whenDoneBannerText = if (extra.whenDone != WhenDoneAction.NOTHING) strings.whenDoneBanner(whenDoneLabel(extra.whenDone)) else "",
             detailsOpen = detailsOpen,
-            focusId = if (ui.revealId != null || focusRow > 0) ui.focusId.orEmpty() else "",
+            focusId = ui.revealId?.takeIf { focusRow > 0 } ?: if (ui.revealId != null || focusRow > 0) ui.focusId.orEmpty() else "",
             focusRev = ui.focusRev,
             focusRow = focusRow,
             focusHeads = focusHeads,

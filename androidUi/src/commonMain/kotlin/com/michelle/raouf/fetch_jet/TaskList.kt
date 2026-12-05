@@ -655,10 +655,13 @@ internal fun TaskListArea(
                 viewModel.taskRevealed(revealId)
             }
         }
+        var flashId by remember { mutableStateOf<String?>(null) }
         LaunchedEffect(uiState.scrollToTopSignal) {
             if (revealId.isNotEmpty()) {
+                flashId = revealId
                 delay(5000)
                 viewModel.taskRevealed(revealId)
+                if (flashId == revealId) flashId = null
             }
         }
         Box(modifier = Modifier.fillMaxSize()) {
@@ -678,7 +681,7 @@ internal fun TaskListArea(
             val taskItem: @Composable (DownloadTask) -> Unit = { task ->
                 TaskRow(
                     task = task,
-                    selected = task.id == selectedTaskId || task.id == cursorId,
+                    selected = task.id == selectedTaskId || task.id == cursorId || task.id == flashId,
                     speedDisplayUnit = speedDisplayUnit,
                     fileMissing = task.id in uiState.missingFiles,
                     onClick = {

@@ -913,6 +913,7 @@ object KoreanProvider : AppLocalization {
     override val sysClipEndExceedsDuration = "클립 종료 시간이 동영상 길이를 넘습니다."
     override val sysClipStartAfterEnd = "클립 시작 시간은 종료 시간보다 앞이어야 합니다."
     override fun sysStartedDownload(name: String) = "다운로드 시작: $name"
+    override val sysAlreadyDownloading = "이 파일은 이미 다운로드 중입니다"
     override val sysFailedToQueueDownload = "다운로드를 대기열에 추가하지 못했습니다"
     override fun sysQualitiesNotAdded(count: Int) = "화질 ${count}개를 추가하지 못했습니다."
     override fun sysAddedQualityDownloads(count: Int, title: String) =

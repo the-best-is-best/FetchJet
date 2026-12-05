@@ -1,6 +1,6 @@
 # FetchJet 2.3.0 plan
 
-Updated from the 2026-12-03 release handoff. **Next is Step 1.** Execute one selected step per task. Mark it done after its acceptance check and record the result in one line. Promote any reproducible file loss ahead of tuning.
+Updated from the 2026-12-03 release handoff. **Next unchecked is Step 11.** Execute one selected step per task. Mark it done after its acceptance check and record the result in one line. Promote any reproducible file loss ahead of tuning.
 
 Already implemented and checked on Windows: resume integrity after shutdown and file changes, manual link replacement, and Edge recapture (owner verified). Browser handoff simulation and bridge checks passed. Real-browser restart behavior and mobile verification are pending.
 
@@ -8,25 +8,27 @@ Already implemented and checked on Windows: resume integrity after shutdown and 
 
 Use Windows release builds of 2.2.1 and 2.3.0 with isolated profiles, the same local fixture, identical settings, and a fresh fixture request key per run. For each case repeat the runs and record median completion time and spread, first-byte and merge time, peak memory, active connections, refused requests, and final SHA-256.
 
-- [ ] Step 1. Compare a small direct file on both builds with cold host tuning. Both hashes must match the fixture.
-- [ ] Step 2. Repeat the comparison for a large direct file with cold host tuning.
-- [ ] Step 3. Repeat the large-file comparison with a local one-connection limit (maxconn=1) and cold host tuning.
-- [ ] Step 4. Repeat Step 3 with the host limit learned in the same session. Record the measured bottleneck or lack of one.
+- [x] Step 1. Windows Release, 1 MiB local direct download, five cold-profile runs per build: 2.2.1 median 973.79 ms (886.75–987.28) and 2.3.0 median 1007.44 ms (982.36–1011.66), measured from CLI launch to the readable final file (+3.46%). Median first body 947.17/965.49 ms, last body to file 1.96/2.87 ms, peak working set 69.71/70.50 MiB. Both peaked at one active request with zero refusals and no multipart merge. All ten SHA-256 hashes matched the fixture.
+- [x] Step 2. Windows Release, 64 MiB local direct download, five cold-profile runs per build: 2.2.1 median 1216.12 ms (1207.71–1236.31) and 2.3.0 median 1241.12 ms (1214.76–1343.17) from CLI launch to readable file (+2.06%). Median first body 859.44/851.63 ms, first body to file 356.36/370.19 ms, last body to file 162.13/139.51 ms (includes finalization), peak working set 72.46/72.91 MiB. Both peaked at four active requests with zero refusals. All ten SHA-256 hashes matched the fixture.
+- [x] Step 3. Windows Release, 64 MiB local direct download with maxconn=1, five cold-profile runs per build: 2.2.1 median 2231.66 ms (2209.67–2321.83) and 2.3.0 median 2233.50 ms (2217.90–2368.53) from CLI launch to readable file (+0.08%). Median first body 854.52/844.24 ms, first body to file 1372.82/1389.11 ms, last body to file 289.14/284.51 ms (includes finalization), peak working set 72.84/72.52 MiB. Both peaked at one admitted request and recovered from three HTTP 429 refusals per run. All ten SHA-256 hashes matched the fixture.
+- [x] Step 4. Windows Release, 64 MiB and maxconn=1, five warm handoffs per build in their training processes: 2.2.1 median 1034.32 ms (1009.35–1330.28) and 2.3.0 median 1009.16 ms (1002.89–1037.62), measured from the CLI handoff to readable file. Median first body 32.21/31.56 ms, first body to file 1002.48/977.28 ms, last body to file 192.22/150.49 ms (includes finalization), peak working set 72.36/72.41 MiB (session peak). Both peaked at one active request and went from three HTTP 429 responses per training download to zero per measured run. Transfer under the one-request cap dominated at 829.93/855.57 ms median from first to last body. All 20 training and measured SHA-256 hashes matched.
 
 ## Reliability checks
 
-- [ ] Step 5. Verify Edge handoff from a closed app. One accepted request must create one task.
-- [ ] Step 6. Verify Edge handoff with pairing refused. The original browser download must have a usable recovery path.
-- [ ] Step 7. Repeat Edge handoff with a late reply, then a lost reply and retry. Replaying the same request ID must not create another task.
-- [ ] Step 8. Restart the app while an Edge handoff is unresolved. Verify there is no duplicate task and that the browser state and recovery action are clear.
-- [ ] Step 9. Re-run Windows corehost resume checks with missing or truncated parts, an older manifest, and invalid Range responses. Require a matching SHA-256 or a clear recovery path.
-- [ ] Step 10. Interrupt hide/unhide on Windows and reopen the app. Verify task state and files agree in both directions. Fix any reproduced loss before continuing.
-- [ ] Step 11. Test Android in-app browser handoff with a local file, redirect, and local authenticated fixture. Verify one task, origin-scoped credentials, and return to the same page and scroll position.
+- [x] Step 5. Owner verified on Windows that Edge opened the closed app and the accepted handoff started one download.
+  The extension simulation passed the cold-start and single-submit checks, and the Windows 2.3.0 release core passed all 33 launch checks. Windows has fetchjet:// registered to an installed 2.3.0 executable. In isolated Edge 158 profiles, both the headless and visible-window trials failed to start FetchJet from its closed state. The accepted-request task count could not be verified on that path.
+- [x] Step 6. In an isolated Edge 158 profile, invoked the extension's takeover for an actual 8 MiB browser download and denied pairing in the Windows 2.3.0 release core. Edge completed the same download with matching SHA-256 and zero FetchJet tasks.
+- [x] Step 7. Isolated Edge 158 with the 2.3.0 release bridge passed injected late and lost submit replies. Lost reply triggered a resolve; replay reused the same ID, each case produced one completed task with a matching SHA-256, and Edge removed the handed-off download.
+- [x] Step 8. Restarted the Windows 2.3.0 release core while the isolated Edge 158 handoff reply was held. Replaying the old ID returned unknown, exactly one completed app task survived, and the original paused Edge download resumed manually with matching SHA-256.
+- [x] Step 9. Windows 2.3.0 release core resumed after a missing part, a truncated part, and a saved 2.2.1 manifest, each with the expected SHA-256. The malformed Content-Range was retried and verified. The full robustness and resume-integrity suites passed.
+- [x] Step 10. Interrupted both encrypted hide and unhide mid-copy on the Windows 2.3.0 release core. After reopening, the task was recoverable in both directions and the restored file matched SHA-256. One temporary file remained after each interruption, including an incomplete plaintext .fjpart after unhide.
+- [x] Step 11. Test Android in-app browser handoff with a local file, redirect, and local authenticated fixture. Verify one task, origin-scoped credentials, and return to the same page and scroll position.
+  The cached 2.3.0 debug APK on Android 16 completed the direct, redirected, and authenticated files with matching SHA-256 and one task each. The cookie reached the authenticated origin and stayed off the redirect destination. The handoff closed WebView; reopening the same page reset scroll from 656 px to 0.
+  Fix (2026-12-05): every browser close (handoff, back, or close) saves the page, its history, and scroll; reopening the browser without an address restores that page and history and restores the scroll once the content is tall enough, then forgets it. Owner retest on the A56 debug build passed. The iOS change is checked on a Mac in Step 12 before the release.
 - [ ] Step 12. Repeat Step 11 for iOS WKWebView on a Mac or iPhone.
-- [ ] Step 13. Test Android recapture with the local expiring-link fixture (desktopNative/tools/testserver/expiring.py). Verify an accepted capture updates the same task and a cancelled or mismatched capture leaves it intact.
+- [x] Step 13. On an Android 16 emulator using the cached 2.3.0 debug APK, cancelled refresh left the same failed task and its 3,063,572 saved bytes intact. A fresh capture resumed the same task and completed 5 MiB with matching SHA-256. A fresh offline APK build was blocked by an uncached Python AAR.
 - [ ] Step 14. On Mac, build iOS and verify the SwiftUI replacement actions, then repeat Step 13 on iOS.
 - [ ] Step 15. On iPhone, interrupt a background download and resume it. Check missing bytes, saved pieces, and final SHA-256.
-
 ## Performance and photo posts
 
 - [ ] Step 16. If the baseline exposes a bottleneck, trial one change and repeat the affected baseline and integrity cases. Keep it only if the measurements improve and integrity and backoff pass.
@@ -35,6 +37,43 @@ Use Windows release builds of 2.2.1 and 2.3.0 with isolated profiles, the same l
 - [ ] Step 19. Repeat the extractor check for a locally supplied Pinterest photo post.
 - [ ] Step 20. Repeat the extractor check for a locally supplied Reddit single-photo post and gallery.
 - [ ] Step 21. For one confirmed site per task, reuse the TikTok photo-post flow and verify Windows and Android download every image and preserve normal video handling. Live-site acceptance needs a separate owner check.
+
+## Edge follow-up
+
+- [x] Step 22. When Edge opens the same link again while its FetchJet task is active, show the existing task and tell the user that the file is already downloading. Reproduce by starting a download, closing FetchJet, and clicking the same link in Edge. Verify that FetchJet highlights or opens the existing task, skips the Add Download dialog, and keeps exactly one task. The owner observed the dialog with Start Download; a duplicate task was not observed.
+  Implemented (2026-12-05): a repeated browser link to an unfinished HTTP or torrent task skips the Add dialog, brings the app forward and scrolls the list to the task, without resuming or otherwise changing it. A running or queued task shows "This file is already downloading" (15 languages); a paused one shows the existing "already in your download queue" text. Video page links without a chosen quality keep the Add dialog. Direct "download now" handoffs still resume a paused task as before. URL matching ignores case in the scheme and host only; path and query are case sensitive. The task lookup reads the restored queue directly, so a link that starts the app finds it.
+  Verified: Windows 2.3.0 release core and host built offline. tests/corehost/test_samelink.py passed 38/38 on an isolated profile with the local server: running, paused, full restart with the link as launch argument and again over the bridge; one task each time; another link with the same file name, a path differing in case and a query differing in case opened the Add dialog. test_bridge, test_add, test_launch, test_links and test_samename passed.
+  Verified after fetching the missing dependencies (about 180 MB, owner approved): :sharedLogic:jvmTest passed 611/611 including the new case-matching test; :androidApp:assembleDebug built. On a headless Android 16 emulator with that debug APK, fetchjet://download links to a local server: a repeat while downloading (from home, and after removing the activity with the process alive) showed the message and kept one task; after force-stop the link showed the paused task and the queue message without resuming, again on a warm repeat; another link with the same file name and a path differing in case opened Add New Download.
+  Finished files (owner report 2026-12-05: a completed GitHub link reopened Add link and saved "name (1)", "name (2)"): a repeated link whose finished file still exists now opens the existing replace / save-a-copy dialog instead of the Add dialog. test_samelink.py covers cancel, save a copy and replace.
+  Real Edge check: headless Edge 158 in an isolated profile with this extension (bridge port and launch scheme changed only in a scratch copy) against the rebuilt 2.3.0 release core, local server, real browser download clicks. App open: new link opened Add New Download; the same link twice more showed "This file is already downloading" with one running task; another link with the same file name and a link differing only in path case opened Add New Download; a finished file clicked again showed the existing-file dialog with nothing queued. App closed (core shut down, started while the extension waited for it): the same link showed the paused task with "already in your download queue", no Add dialog, one task; a finished file showed the existing-file dialog. 27/27 passed. test_samelink, test_bridge, test_add and test_samename also passed.
+  Owner confirmed that Edge opens the closed app from its protocol prompt. Galaxy A56 (FetchJet Debug 2.3.0, local server over adb): the owner saw Add New Download for a finished file because the installed APK predated that fix; after reinstalling, a finished file shows the replace / save-a-copy dialog, also after a force-stop. Android now highlights the revealed row for 5 s; the reveal waits until the UI is ready, so after a force-stop the folder opens on the paused task with the message. A repeat while running shows "This file is already downloading" with the row highlighted. iOS and iPadOS deferred.
+  Row highlight (2026-12-05): a revealed task is now highlighted for 5 s on every platform: desktop marks the row with its focus frame (reveal time raised from 0.5 s to 5 s), Android selects the row, and iOS/iPadOS select it through a new FJStore.flashTaskId. The rebuilt Windows release replaced the owner's installed copy in AppData\Local\FetchJet (backup in FetchJet-2.3.0-backup-20261205). The owner confirmed the highlighted row on Windows. iOS/iPadOS need a Mac build (FJStore.swift, TaskRowView.swift, TaskListScreen.swift).
+
+  Windows recheck after the row-highlight change (2026-12-05): release `test_samelink.py` passed 55/55 checks on an isolated profile, including active and paused duplicates, cold launch and restart, case-sensitive URL matching, and cancel, save as copy, and replace for completed files. The other corehost suites and real browsers were not rerun for this recheck.
+
+## Windows desktop build timing
+
+- For local Windows development, run `pwsh -NoProfile -File .\desktopNative\build-fast.ps1` from the repository root. It links the Kotlin/Native Debug DLL offline and builds the C++ host incrementally in `build/windows-fast`. Run `build/windows-fast/Release/FetchJet.exe` to test the result. Use the existing Release build for performance benchmarks and publishing.
+- On 2026-12-05, linking the Debug DLL with compilation already up to date took 97.69 s. The first build of the separate host took 92.45 s with the Debug DLL ready. Repeating the full development command with both outputs up to date took 3.19 s. The command replaced a deliberately stale DLL in the development output. The resulting executable downloaded 1 MiB from the local fixture and matched its SHA-256.
+- On 2026-12-05, two offline runs of `:desktopNativeCore:linkReleaseSharedMingwX64 -Pfetchjet.nativeDesktop=true` took 2.13 s and 1.47 s wall time with the existing cache. Gradle reported both compilation and linking up to date in both runs.
+- Two CMake Release builds from the existing `desktopNative/build-release` directory took 1.05 s and 1.13 s. The host's packaged `fjcore.dll` matched the Gradle output by SHA-256.
+- The earlier release-core build took 8 min 13 s with dependency resolution and native compilation/linking. A separate compiler run that stopped at the then-current Step 22 error took 27 s. These observations have different scopes. Fresh cached-dependency build time and rebuild time after a source edit remain unmeasured.
+
+## Download error messages and help
+
+- [ ] Step 23. Show a plain-language download error and a next action in the task list and task details. Distinguish sign-in required, access denied, expired links, files no longer available, and temporary connection or server failures using the evidence available. For a generic HTTP 403, say the server refused access and suggest checking the link in the browser. Offer site sign-in or a shortcut to the relevant credential settings when the site requires authentication and FetchJet supports that method. Offer link refresh when available for an expired link, and retry for temporary failures. Add an accessible information button (ⓘ) that opens help for the specific error with steps to recover. Keep the HTTP status in technical details. Verify that a generic 403 does not automatically prompt for credentials, and test that each supported action leads to the correct screen or recovery flow.
+
+## Firefox for Android test report
+
+Tested Firefox 161.0.1 with the installed FetchJet 2.2.1-debug on a real Samsung Galaxy A56 using local fixtures. The external browser results do not close the in-app WebView check in Step 11 or validate 2.3.0.
+
+- Cold handoff passed. With FetchJet stopped, clicking the direct link in Firefox and confirming Open in App opened FetchJet Debug. Starting the download produced one completed 1 MiB task with matching SHA-256.
+- Repeated link reproduced the Step 22 symptom on mobile. The first 16 MiB task was downloading when the repeat started; Firefox opened Add New Download for the same URL. Closing the form left one task, and its completed file matched SHA-256.
+- Returning to Firefox preserved the same test page and link position. The direct link's visible bounds were identical before and after the transfer.
+- Cross-origin redirect stayed in Firefox and showed its native download prompt. The fixture cookie was absent at the destination host. The prompt was dismissed without saving a browser copy.
+- Protected-file handoff failed. The fixture received the cookie from Firefox, but the FetchJet Debug task had no stored cookie and the app requests returned HTTP 403. The existing local file was preserved by choosing Save as Copy.
+
+The owner deferred iOS and iPadOS testing. Steps 12 and 14 remain open for Mac/iOS verification, and Step 15 remains open for a real iPhone test. Step 16 is deferred during the test-only pass. Steps 17–21 require the supplied photo-post fixtures and the reliability gate.
 
 2.2.1 publishing is owner-managed per the handoff. 2.2.2 is reserved for urgent fixes if needed. Firefox extension release checks are separate. Named queues and scheduling belong to 2.4.0. Public Hugging Face model downloads belong to 2.5.0.
 

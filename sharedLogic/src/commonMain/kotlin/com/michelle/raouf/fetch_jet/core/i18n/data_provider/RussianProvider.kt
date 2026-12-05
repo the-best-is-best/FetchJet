@@ -969,6 +969,7 @@ object RussianProvider : AppLocalization {
     override val sysClipEndExceedsDuration = "Конец фрагмента больше длительности видео."
     override val sysClipStartAfterEnd = "Начало фрагмента должно быть раньше конца."
     override fun sysStartedDownload(name: String) = "Загрузка начата: $name"
+    override val sysAlreadyDownloading = "Этот файл уже скачивается"
     override val sysFailedToQueueDownload = "Не удалось добавить загрузку в очередь"
     override fun sysQualitiesNotAdded(count: Int) = "Не удалось добавить варианты качества: $count."
     override fun sysAddedQualityDownloads(count: Int, title: String) =

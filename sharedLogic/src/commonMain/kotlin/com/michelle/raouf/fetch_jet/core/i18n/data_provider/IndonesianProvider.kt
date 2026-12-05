@@ -964,6 +964,7 @@ object IndonesianProvider : AppLocalization {
     override val sysClipEndExceedsDuration = "Waktu akhir klip melebihi durasi video."
     override val sysClipStartAfterEnd = "Waktu mulai klip harus sebelum waktu akhir."
     override fun sysStartedDownload(name: String) = "Unduhan dimulai: $name"
+    override val sysAlreadyDownloading = "File ini sudah sedang diunduh"
     override val sysFailedToQueueDownload = "Gagal menambahkan unduhan ke antrean"
     override fun sysQualitiesNotAdded(count: Int) = "$count kualitas tidak dapat ditambahkan."
     override fun sysAddedQualityDownloads(count: Int, title: String) =

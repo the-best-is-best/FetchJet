@@ -30,4 +30,14 @@ class FacebookFileNameTest {
         kotlin.test.assertTrue(com.michelle.raouf.fetch_jet.presentation.dashboard.sameFileLink(a, b))
         kotlin.test.assertFalse(com.michelle.raouf.fetch_jet.presentation.dashboard.sameFileLink("https://x.com/download.php?id=5", "https://x.com/download.php?id=6"))
     }
+
+    @Test
+    fun sameFileLinkKeepsPathAndQueryCase() {
+        val same = { a: String, b: String -> com.michelle.raouf.fetch_jet.presentation.dashboard.sameFileLink(a, b) }
+        kotlin.test.assertTrue(same("HTTPS://Example.COM/A.zip", "https://example.com/A.zip"))
+        kotlin.test.assertFalse(same("https://example.com/A.zip", "https://example.com/a.zip"))
+        kotlin.test.assertFalse(same("https://example.com/f.zip?k=Ab", "https://example.com/f.zip?k=ab"))
+        kotlin.test.assertFalse(same("https://video.fbcdn.net/v/A.mp4?oh=1", "https://video.fbcdn.net/v/a.mp4?oh=2"))
+        kotlin.test.assertFalse(same("https://one.example.com/A.zip", "https://two.example.com/A.zip"))
+    }
 }
