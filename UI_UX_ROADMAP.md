@@ -1,0 +1,160 @@
+# خارطة تطوير واجهات FetchJet
+
+مراجعة سورس ٣ ديسمبر ٢٠٢٦. خط الأساس هو شغل 2.2.1 اللي اتفتح منه `release-2.3.0`. تطبيق Windows وLinux وmacOS بيستخدم Slint مع C++ host وKotlin/Native. SwiftUI هو واجهة iPhone وiPad. مشروع Xcode الحالي بيستهدف iOS وiOS Simulator، وMac Catalyst مقفول. تشغيل نسخة iOS على Mac يفيد كاختبار إضافي، وبناء macOS الرسمي له مسار Slint مستقل. Android بيستخدم Jetpack Compose.
+
+الملاحظات الجاية مبنية على الكود ومكوّنات الشاشات ومسارات عرضها. البنود المكتوب فيها «راجع» محتاجة تجربة فعلية قبل اعتبارها عيب. مرجع الألوان والتفاعل هو [DESIGN_GUIDELINES.md](DESIGN_GUIDELINES.md)، ومعاه قواعد الإتاحة والتركيز والرجوع واستقرار التخطيط من مهارة `ui-ux-pro-max`.
+
+## أولوية الـroadmaps الحالية
+
+| الأولوية | الارتباط بخطة الإصدار |
+| --- | --- |
+| 2.2.1 / 2.2.2 | 2.2.1 للنشر، و2.2.2 للإصلاحات العاجلة عند الحاجة. |
+| 2.3.0 P0 | تسليم طلب المتصفح مرة واحدة، وبعده سلامة الاستئناف والقطع. واجهة حالة الطلب تعتمد على القرار المسجل من مسار التسليم. أي فقد ملفات قابل لإعادة الإنتاج يتصلح بأولوية. |
+| 2.3.0 P1 | لصق رابط بديل للمهمة الحالية بعد سلامة الاستئناف، ثم إعادة التقاطه من المتصفح بعد تثبيت التسليم والاستبدال، ثم قياسات الأداء. بوستات الصور من مواقع أخرى تيجي بعد الاعتمادية. |
+| مراحل المتصفح | الأساس في 2.3 هو التسليم والتعافي والرجوع للصفحة. نقل المدخل لـ«إضافة تحميل» يتبني على الأساس. التبويبات والتاريخ والمفضلة والخصوصية ليها مراحل في الخطة المشتركة وميعادها يتحدد بعد اختبار الأساس. |
+| 2.4.0 | قوائم انتظار باسم وترتيب وحدود مستقلة، وسقف تنزيل عام وجدولة تشغيل وإيقاف. |
+| 2.5.0 | Hugging Face للنماذج العامة، اختيار نسخة أو quantization، تجميع الملفات وإظهار التحقق لو الـSHA-256 متاح. |
+
+المراجع بالترتيب [خطة الإصدارات المشتركة](.dev/docs/final-roadmap.md)، [قائمة 2.3.0](ROADMAP-2.3.0.md)، [ترتيب تنفيذ الاعتمادية](ROADMAP-2.4.0.md#implementation-order)، [قوائم الانتظار](ROADMAP-2.4.0.md#240-queue-scope). تحسينات الشكل المستقلة تتنفذ بعد بوابات الاعتمادية أو في دفعات صغيرة مع عزل اختباراتها عن الإصلاحات الحرجة.
+
+## جرد الشاشات
+
+اختصارات المسارات في الجرد والخطة
+
+- **D/** = `desktopNative/ui/`.
+- **I/** = `iosApp/iosApp/SwiftUI/`.
+- **A/** = `androidUi/src/commonMain/kotlin/com/michelle/raouf/fetch_jet/`.
+- **AN/** = `androidUi/src/androidMain/kotlin/com/michelle/raouf/fetch_jet/`.
+
+### Desktop · Slint على Windows وLinux وmacOS
+
+| الشاشة | الملفات والملاحظة |
+| --- | --- |
+| الرئيسية والتنقل والبحث | D/app.slint وD/pages/TopBar.slint وSidebar.slint وRail.slint وStatusBar.slint. الواجهة بتغيّر طريقة عرض التفاصيل حسب العرض. راجع وصول الكيبورد للإضافة والفلاتر عند الانتقال للشريط الضيق. |
+| قائمة التحميلات والصفوف والمجموعات | D/pages/TaskList.slint وTaskRow.slint. التقدّم والسرعة موجودين. راجع ثبات أعمدة الأرقام مع التحديث وإتاحة الاسم العربي الطويل من الكيبورد. |
+| تفاصيل التحميل | D/pages/Details.slint وD/app.slint. لوحة أو sheet حسب المساحة. افحص وضوح الخطأ والإجراء وقراءة القطع والتورنت مع العرض الضيق. |
+| إضافة رابط | D/pages/AddDialog.slint. الحقل فيه لصق وإعدادات الجدولة والاتصالات ظاهرة ضمن النموذج. كثرة الحقول تستاهل ترتيب حسب الأولوية مع إبقاء الإعدادات النشطة واضحة. |
+| ميديا وجودات وترجمات وPlaylist | D/pages/AddMedia.slint. راجع تمييز اختيار الجودة والحجم المجهول، والاختيار المتعدد، وحالة فشل الفحص. |
+| روابط متعددة وGrabber | D/pages/AddLinks.slint. راجع وضوح عدد المختار ونتيجة محاولة كل صف مع القائمة الطويلة. |
+| إضافة تورنت | D/pages/AddTorrent.slint. راجع الفرق بين جلب البيانات، صفر ملفات مختارة، وخطأ تحميل البيانات. |
+| الإعدادات | D/pages/Settings.slint. راجع التسلسل داخل الأقسام، والوحدات، وحالة الحفظ أو التطبيق في الشبكة والسرعة والمجلدات والإعدادات المتقدمة. |
+| الأجهزة والإقران | D/pages/DeviceSheet.slint. راجع تمييز البحث والانتظار والرفض من غير فقد اختيار الملف أو الجهاز. |
+| الاختصارات | D/pages/Shortcuts.slint. راجع الوصول من الكيبورد وإظهار مفاتيح النظام المناسبة. |
+| التحديث | D/pages/UpdateDialog.slint. راجع الفرق بين فحص الإصدار وتنزيله وتثبيته والفشل. |
+| التأكيدات والأخطاء | D/pages/ChoiceDialogs.slint وAlerts.slint. راجع عودة التركيز، والإلغاء، والفصل بين حذف المهمة وحذف الملف. |
+| المشغل | D/pages/Player.slint. راجع الوصول لشريط الزمن والطابور والترجمات من الكيبورد، وثبات الموضع مع فتح وإغلاق الألواح. |
+| قارئ PDF | D/pages/PdfReader.slint. راجع إعلان رقم الصفحة والتكبير، والوصول لإعادة المحاولة والفتح الخارجي. |
+| ضغط الصوت | D/pages/AudioCompress.slint. راجع وضوح حجم الهدف وحالات المعالجة واسم الناتج. |
+| قص الفيديو | D/pages/VideoCut.slint. راجع إدخال البداية والنهاية بالكيبورد بجانب السحب، وإظهار سبب النطاق المرفوض. |
+| دمج الفيديو | D/pages/VideoMerge.slint. راجع ترتيب المصادر ببديل للسحب وفصل مرحلة التحضير عن التصدير. |
+| تنزيل الترجمات | D/pages/SubtitlesPage.slint. راجع تمييز اللغة والمصدر والاختيار وحالة تعذّر التنزيل. |
+
+### Android · Jetpack Compose
+
+| الشاشة | الملفات والملاحظة |
+| --- | --- |
+| الرئيسية والبحث والفلاتر | A/App.kt وHomeNavigation.kt وui/AddFab.kt. اختبر ترتيب التركيز وبقاء زر الإضافة متاح مع الكيبورد والاتجاهين. |
+| قائمة التحميلات والتحديد والمجموعات | A/TaskList.kt وui/TaskRows.kt وTaskRowMenu.kt وPlaylistGroupUi.kt. راجع بديل ظاهر للضغط المطوّل وثبات التمرير أثناء تحديث السرعات. |
+| تفاصيل التحميل والقطع والتورنت | A/TaskDetails.kt وui/PiecesBar.kt وTorrentDetailsSection.kt. راجع قراءة السرعة وحالة الخطأ ووصف القطع من TalkBack. |
+| إضافة رابط وميديا وPlaylist وتورنت وروابط متعددة | A/ui/AddDownloadModalDialog.kt وAddDownloadSections.kt وAddDownloadMedia.kt وAddDownloadLinkList.kt وAddDownloadTorrent.kt وAudioConvertSection.kt وPlaylistScheduleUi.kt. زر اللصق بيستخدم emoji. راجع ظهور الحقل وخطأ الفحص والإجراء الرئيسي فوق الكيبورد والاختيارات الكتيرة مع تكبير الخط. |
+| المزيد والمتصفح | A/SettingsContent.kt وui/MorePage.kt وAN/ui/InAppBrowser.android.kt. مدخل المتصفح في المزيد. الالتقاط بيرسل الطلب ويقفل المتصفح، ورجوع النظام يمشي في تاريخ الصفحة أولًا. |
+| إعدادات عامة وتنزيلات وسرعة وملفات وأجهزة وتورنت وإضافة المتصفح | A/ui/FdmSettingsPanel.kt وSettingsPages.kt وBrowserInstallSection.kt وSpeedPresetUi.kt وTrafficLimitSelector.kt. راجع كثافة الأقسام وإظهار القيم والوحدات والفرق بين توفر الإضافة وحالة اتصالها. |
+| الشبكة وأدوات الميديا والتقرير والتحديث | A/ui/NetworkSettingsUi.kt وSettingsMediaToolsPage.kt وSettingsReportPage.kt وUpdateUi.kt. راجع خطأ البروكسي، حالة جاهزية الأدوات، وحدات التقرير، وتنزيل التحديث. راجع ظهور التقرير حسب إعدادات المنتج. |
+| اختيار المجلد والجدولة والطابور وما بعد الانتهاء | A/ui/DirectoryPickerDialog.kt وTimeRangePickerDialog.kt وQueueUi.kt وWhenDoneUi.kt. راجع عرض المسار كاملًا عند الطلب، وإظهار الحدود المختارة والأوقات غير الصالحة. |
+| الملفات المخفية والحماية | A/ui/HiddenUi.kt وPatternPad.kt وAN/ui/SecureWindow.android.kt. راجع الإتاحة لمسار الاستعادة مع الحفاظ على الحماية الحالية. |
+| إرسال للأجهزة وتسجيل دخول المواقع | A/ui/DeviceSendDialog.kt وAN/ui/SiteSignIn.android.kt. راجع توضيح الفرق بين انتظار اتصال الجهاز وانتظار تسجيل الدخول. |
+| تنبيهات وصلاحيات وحذف وملف مفقود واختصارات | A/HomeDialogs.kt وui/RemoveConfirmationDialog.kt وDuplicateDownloadDialog.kt وFileOverwriteDialog.kt وMissingFileDialog.kt وShortcutsDialog.kt وStartupUi.kt. راجع وضوح الإجراء المتوقع وعودة التركيز عند الإغلاق. |
+| المشغل والطابور والترجمات | AN/ui/MediaPlayerScreen.android.kt وPlayerSubtitleSheet.android.kt وA/ui/PlayerTimeline.kt. راجع عناصر التحكم اللي بتختفي، وقيمة موضع التشغيل، ومطابقة الحالة بعد الرجوع من الخلفية. |
+| قارئ PDF | AN/ui/PdfReaderScreen.android.kt. راجع الوصول لرقم الصفحة والتحكم في التكبير من غير الاعتماد على الإيماءات وحدها. |
+| ضغط صوت وقص ودمج وترجمات | A/ui/AudioCompressDialog.kt وVideoCutDialogs.kt وVideoMergeDialog.kt وSubtitlesDialog.kt وAN/ui/VideoTrimScreen.android.kt. راجع حدود القص، وترتيب الملفات، وحالة الانتظار والإلغاء، وقراءة خيارات الصيغة واللغة. |
+
+### iOS وiPadOS · SwiftUI
+
+| الشاشة | الملفات والملاحظة |
+| --- | --- |
+| الرئيسية والتنقل والقائمة والتحديد | I/Core/FJRoot.swift وI/Tasks/TaskListScreen.swift وTaskRowView.swift. راجع بديل ظاهر للضغط المطوّل، وثبات الفلتر والتمرير بعد الرجوع من المودال. |
+| التفاصيل والتورنت والقطع | I/Tasks/TaskDetailsScreen.swift وTaskTorrentDetailsSection.swift وTaskPiecesBar.swift. راجع ترتيب VoiceOver وإظهار حالة القطع كملخص مقروء. |
+| إضافة رابط وميديا وGrabber وتورنت وجدولة | I/Add/AddDownloadSheet.swift وAddSections.swift وAddMediaSection.swift وAddGrabSection.swift وAddTorrentSection.swift وAddScheduleSection.swift وAddSheetDialogs.swift. زر اللصق بيستخدم emoji. راجع ازدحام النموذج والكيبورد والنص الكبير عند عرض الجودة والجدولة. |
+| المزيد والمتصفح | I/Settings/MoreScreen.swift وI/Core/FJPageBrowser.swift. المتصفح بيقفل بعد نجاح الإرسال والـWebView بيتوقف عند اختفاء الشاشة. زر الإغلاق المرسوم 36 pt، وبعض أزرار التصفح أيقونات داخل أزرار من غير تسمية صريحة في الكود. |
+| عامة وتنزيلات وسرعة وملفات | I/Settings/SettingsScreen.swift وSettingsGeneralPage.swift وSettingsDownloadsPage.swift وSettingsOtherPages.swift. راجع التفاف وصف الإعدادات ووضوح الوحدات وتعقيب الحفظ. |
+| متصفح وأجهزة وشبكة وميديا وتورنت وتحديثات وتقرير | I/Settings/SettingsScreen.swift وSettingsNetworkPage.swift وSettingsOtherPages.swift وSettingsReportPage.swift. راجع وصف حالة الأدوات والأجهزة والاتصال، وحالات الصفحات المحكومة بتوفر الميزة. |
+| تسجيل دخول وإرسال وإقران وتنبيهات | I/Settings/FJSiteSignIn.swift وI/Devices/DeviceSendSheet.swift وI/Dialogs/AppDialogsHost.swift وFJDialogs.swift. راجع الأولوية بين المودالات المتزامنة وعرض الإلغاء والخطأ. |
+| الملفات المخفية | I/Hidden/HiddenScreen.swift وHiddenKit.swift. راجع الإتاحة ومراحل القفل والاستعادة مع نفس حماية البيانات. |
+| المشغل والترجمات | I/Core/FJPlayer.swift وFJPlayerSubtitles.swift. راجع قراءة الأزرار وزمن التشغيل، والعودة من الخلفية، وتفاعل قائمة الترجمات مع عناصر التحكم. |
+| قارئ PDF | I/Core/FJPdfReader.swift. راجع الوصول للصفحة والتكبير والفتح الخارجي مع النص الكبير. |
+| قص ودمج وضغط صوت وتنزيل ترجمات | I/Tasks/VideoCutSheet.swift وVideoMergeSheet.swift وAudioCompressSheet.swift وSubtitlesSheet.swift وFJTrimView.swift وFJTrimTimeline.swift. راجع أزرار بديلة للسحب ورسائل المدى الخاطئ وحالة الإلغاء. |
+
+## أوامر التحقق
+
+من جذر المشروع، استخدم الأمر المشار إليه في كل خطوة. اختبارات corehost بتفحص العقود والحالة، وتجربة الواجهة الفعلية مطلوبة للتركيز والكيبورد والمقاسات.
+
+| الرمز | الأمر |
+| --- | --- |
+| **A** | Windows: `.\gradlew.bat :androidApp:assembleDebug`. على Mac/Linux استخدم `./gradlew :androidApp:assembleDebug`. |
+| **K** | Windows: `.\gradlew.bat :sharedLogic:jvmTest`. على Mac/Linux استخدم `./gradlew :sharedLogic:jvmTest`. |
+| **I** | Apple Silicon Mac: `bash scripts/ios-dev-build.command all`. بيبني SharedLogic للمحاكي، وبعده Xcode بمشروع `iosApp/iosApp.xcodeproj` وscheme `iosApp`. اختبر WebKit وShare وتشغيل الخلفية على iPhone كمان. |
+| **W** | `.\gradlew.bat :desktopNativeCore:linkReleaseSharedMingwX64 -Pfetchjet.nativeDesktop=true`، ثم `cmake -S desktopNative -B desktopNative/build-release -A x64 -DFJ_CORE_KIND=releaseShared -DSLINT_DIR=E:/tools/slint`، ثم `cmake --build desktopNative/build-release --config Release`. مسار SDK مثال من CI. |
+| **M** | على Apple Silicon Mac: `bash desktopNative/packaging/mac/make-dmg.sh` مع `FJ_SLINT_DIR` إذا الـSDK في مسار مختلف. |
+| **L** | `./gradlew :desktopNativeCore:linkReleaseSharedLinuxX64 -Pfetchjet.nativeDesktop=true`، ثم `cmake -S desktopNative -B desktopNative/build-linux -DCMAKE_BUILD_TYPE=Release -DFJ_CORE_KIND=releaseShared -DSLINT_DIR="$FJ_SLINT_DIR"`، ثم `cmake --build desktopNative/build-linux`. جهّز مكتبات الـhost والـSDK حسب CI. |
+| **D** | شغّل **W + M + L** حسب الأنظمة المتأثرة. بناء Slint في المشروع ده بـCMake، مع Gradle لكور Kotlin/Native. |
+
+أوامر `python desktopNative/tests/corehost/test_*.py` تستخدم كور المنصة. اضبط `FJ_TEST_RELEASE=1` لو بتستخدم كور Release. للاختبارات اللي بتحتاج HTTP محلي، شغّل `bash desktopNative/tools/testserver/servers.sh start` حسب [دليل السيرفر](desktopNative/tools/testserver/README.md). تفاصيل الكور والأدوات الوهمية في [corehost.py](desktopNative/tests/corehost/corehost.py). لباقي التحقق اليدوي راجع [TESTING.md](TESTING.md).
+
+## مراحل التنفيذ
+
+### Phase 0 · بوابة الاعتمادية 2.3.0
+
+| المنصة | الملفات والتعديل المقترح | أمر التحقق وقبول الـState |
+| --- | --- | --- |
+| Desktop وAndroid · تسليم خارجي | `extension/background.js` و`extension/test/capture.sim.js` و`BridgeServer.kt` و`ExtensionBridgeServer.kt` و`ExternalDownloadBridge.kt`. نفّذ دفعات 1A–1C. اربط الاستجابة بمعرّف الطلب وقرار القبول، واعرض إعادة المحاولة عند نتيجة غير محسومة من غير إنشاء مهمة تانية. | `node extension/test/capture.sim.js` و**D + A + K** و`python desktopNative/tests/corehost/test_bridge.py`. افتح التطبيق من متصفح، جرّب pairing، فقد الرد والتكرار، وتأكد من مهمة واحدة. |
+| كل المنصات · استئناف | `HttpChunkDownloader.kt` و`HttpChunkLayout.kt` و`HttpChunkWorkers.kt`. نفّذ بوابة سلامة الاستئناف قبل واجهة الاستبدال. اعرض حالة فشل واضحة من نموذج المهمة الحالي عند تعذّر الاستئناف. | **K + D + A + I** و`python desktopNative/tests/corehost/test_robust.py` و`python desktopNative/tests/corehost/test_integrity.py`. قارن SHA-256 بعد وقف وقتل العملية، وجرّب أجزاء ناقصة وRange غير صالح ومهمة من إصدار قديم. |
+| كل المنصات · استبدال رابط | D/pages/Details.slint وA/TaskDetails.kt وI/Tasks/TaskDetailsScreen.swift مع `HttpChunkSource.kt` و`QueueManagerRepository.kt` و`TaskCache.kt`. اعرض لصق رابط بديل للمهمة HTTP المتوقفة أو الفاشلة، مع فحص ثم تأكيد ورسالة سببية. نفّذ إعادة الالتقاط بعد المرحلتين السابقتين واربطها بهوية المهمة. | **K + D + A + I** و`python desktopNative/tests/corehost/test_details_links.py` و`python desktopNative/tests/corehost/test_integrity.py`. اختبر اللينك غير الصالح والإلغاء، وثبات ID والوجهة والقطع الصالحة، ورفض ملف تاني بنفس الحجم. |
+| Desktop مع تدقيق المنصات المتأثرة · قياسات | `desktopNative/tools/testserver/` و`desktopNative/tests/corehost/test_slowtail.py` و`test_slots.py` في نفس المجلد. سجّل السرعة والذاكرة والطلبات المرفوضة والـSHA-256 بحدود زمنية متطابقة قبل اعتماد أي ضبط. | **W** و`python desktopNative/tests/corehost/test_slowtail.py` و`python desktopNative/tests/corehost/test_slots.py`. كرّر بملف صغير وكبير وبحد مضيف بارد ومتعلّم. |
+
+### Phase 1 · تحسينات واجهة صغيرة ومستقلة
+
+| المنصة | الملفات والتعديل المقترح | أمر التحقق وقبول الـState |
+| --- | --- | --- |
+| Desktop | D/theme.slint وD/widgets/Buttons.slint وTextField.slint وD/pages/ChoiceDialogs.slint وAlerts.slint وShortcuts.slint. اضبط لون الزر الفاتح من `#0284C7` لـ`#0369A1` بعد مراجعة الاستخدامات، وأضف مؤشّر تركيز ظاهر وترتيب Tab منطقي وإعادة التركيز بعد الإغلاق. | **D** و`python desktopNative/tests/corehost/test_keys.py`. جرّب Enter وEsc والتنقل في نافذة ضيقة، وقِس تباين النص في الثيمين. |
+| Android | A/ui/AddDownloadSections.kt وFetchJetTextField.kt وSettingsKit.kt وAddFab.kt وAN/ui/InAppBrowser.android.kt. استبدل emoji اللصق بأيقونة، واحفظ تسمية النص، واضبط أهداف اللمس 48dp وأسماء أزرار المتصفح. | **A**. اختبر لصق ومسح وكتابة رابط وتكبير الخط مع TalkBack والكيبورد. |
+| iOS | I/Core/FJPageBrowser.swift وFJTheme.swift وI/Add/AddSections.swift وAddKit.swift. كبّر مساحة لمس الإغلاق إلى 44pt، سمِّ الرجوع والتقديم وإعادة التحميل لـVoiceOver، ووصّل أيقونة التنزيل بلون `onPrimary` المناسب، واستبدل emoji اللصق. | **I**. اختبر VoiceOver وDynamic Type والوضع الداكن، وتأكد إن رجوع الصفحة وإرسال رابطها شغالين زي المسار الحالي. |
+
+### Phase 2 · الإضافة والمتصفح
+
+| المنصة | الملفات والتعديل المقترح | أمر التحقق وقبول الـState |
+| --- | --- | --- |
+| Android | A/App.kt وSettingsContent.kt وui/MorePage.kt وAddDownloadModalDialog.kt وAN/ui/InAppBrowser.android.kt. بعد ثبات التسليم، أضف «رابط / متصفح» في الإضافة اليدوية، والافتراضي رابط. اعرض مراجعة الالتقاط من جلسة المتصفح وارجع لنفس الـWebView عند الإلغاء. انقل مدخل التصفح العام من المزيد عند جاهزية المسار. | **A + K**. جرّب رابط مباشر وميديا وRedirect وجلسة دخول، ثم إلغاء وتكرار وإضافة خارجية وAndroid Back. تأكد من استعادة الرابط والصفحة والتمرير. |
+| iOS | I/Core/FJRoot.swift وFJPageBrowser.swift وI/Add/AddDownloadSheet.swift وI/Settings/MoreScreen.swift. نسّق تقديم شاشة الإضافة والمتصفح والمراجعة بحالة تنقّل واحدة للمسار اليدوي، وأجّل إنهاء جلسة WebKit لحد الخروج منها. انقل مدخل التصفح العام بعد تجربة المسار. | **I + K**. اختبر Share وdeep link وSafari extension حيث مدعومة، وVoiceOver، وإلغاء المراجعة وتبديل التطبيق والرجوع. اختبر جلسة دخول على iPhone. |
+| Desktop | D/pages/AddDialog.slint وAddMedia.slint وAddTorrent.slint وAddLinks.slint. حافظ على الإضافة المباشرة وخلّي خيار استعادة الفحص جنب الخطأ. اجمع الحقول المتقدمة مع ملخص ظاهر لأي اختيار نشط، بعد بوابة الاعتمادية. | **D** و`python desktopNative/tests/corehost/test_add.py` و`python desktopNative/tests/corehost/test_media.py` و`python desktopNative/tests/corehost/test_links.py` و`python desktopNative/tests/corehost/test_torrent.py`. جرّب الطلب الخارجي والـplaylist والوجهة والجدولة. |
+| كل المنصات · بوستات الصور | D/pages/AddMedia.slint وAddLinks.slint وA/ui/AddDownloadMedia.kt وAddDownloadLinkList.kt وI/Add/AddMediaSection.swift وAddGrabSection.swift. بعد اعتماد الكشف في بند 2.3.0، اعرض الصور المكتشفة بقائمة اختيار وحالة فاضية واضحة، وثبّت مكان المعاينة. | **D + A + I + K** و`python desktopNative/tests/corehost/test_media.py`. جرّب بوست صورة واحدة وأكتر من صورة وفشل جزئي حسب قائمة المواقع وحالات القبول في بند 10. |
+
+### Phase 3 · وضوح القوائم والتفاصيل والأدوات
+
+| المنصة | الملفات والتعديل المقترح | أمر التحقق وقبول الـState |
+| --- | --- | --- |
+| Desktop · القائمة والإعدادات | D/pages/TaskList.slint وTaskRow.slint وDetails.slint وTopBar.slint وSettings.slint وDeviceSheet.slint وUpdateDialog.slint. ثبّت عرض الأرقام، وأتح إظهار الاسم الكامل، واربط حالة الإعداد أو الإقران أو التحديث بنص وإجراء. | **D** و`python desktopNative/tests/corehost/test_home.py` و`python desktopNative/tests/corehost/test_settings.py` و`python desktopNative/tests/corehost/test_devices.py`. جرّب التحديد مع تغيّر العرض والفلتر والسرعة. |
+| Android · القائمة والإعدادات | A/TaskList.kt وTaskDetails.kt وui/TaskRows.kt وFdmSettingsPanel.kt وSettingsPages.kt وNetworkSettingsUi.kt وSettingsMediaToolsPage.kt وSettingsReportPage.kt وUpdateUi.kt وDeviceSendDialog.kt. ثبّت مساحة السرعة والوقت وأضف وصفًا للحالة، وقرّب الرسائل من القيمة أو الإجراء المتأثر. | **A**. جرّب قائمة كبيرة، بحث وفلتر وتحديد، إعداد محفوظ بعد إعادة فتح التطبيق، وإقران فاشل مع TalkBack. |
+| iOS · القائمة والإعدادات | I/Tasks/TaskListScreen.swift وTaskRowView.swift وTaskDetailsScreen.swift وTaskPiecesBar.swift وI/Settings/SettingsScreen.swift وSettingsNetworkPage.swift وSettingsOtherPages.swift وSettingsReportPage.swift وI/Devices/DeviceSendSheet.swift. اعرض الحالة كنص وأيقونة، ثبّت موضع الأرقام، واجمع الإحصاءات في قراءة VoiceOver مفهومة. | **I**. جرّب iPhone وiPad في الاتجاهين وRTL، وعود من التفاصيل لنفس التحديد والفلتر والتمرير. |
+| Desktop · إخفاء وتأكيد | D/pages/ChoiceDialogs.slint وAlerts.slint وD/widgets/PatternPad.slint. وضّح الفرق بين إخفاء المهمة وحذف الملف، واعرض خطأ استعادة قابل للقراءة مع رجوع التركيز. | **D** و`python desktopNative/tests/corehost/test_hidden.py` و`python desktopNative/tests/corehost/test_hidden_recovery.py` و`python desktopNative/tests/corehost/test_delete_original.py`. |
+| Android · تنبيهات وحماية ومجلدات | A/HomeDialogs.kt وui/HiddenUi.kt وRemoveConfirmationDialog.kt وDirectoryPickerDialog.kt وAN/ui/SiteSignIn.android.kt. افصل صياغة الإزالة عن حذف الملف، اعرض المسار الكامل عند الطلب، وضّح إلغاء تسجيل الدخول واستعادة الملف المخفي من غير كشف بياناته. | **A**. جرّب الإلغاء ورفض الصلاحية واختيار مجلد، ووقف التطبيق أثناء الإخفاء أو الاستعادة، وراجع الملفات بعد إعادة التشغيل. |
+| iOS · تنبيهات وحماية | I/Dialogs/AppDialogsHost.swift وFJDialogs.swift وI/Hidden/HiddenScreen.swift وHiddenKit.swift وI/Settings/FJSiteSignIn.swift. خفّف تزاحم التنبيهات، وسمِّ الأفعال بوضوح، واحفظ سياق القائمة بعد الإلغاء أو الرجوع من تسجيل الدخول. | **I**. جرّب تنبيهين متتابعين وVoiceOver، ووقف التطبيق أثناء الإخفاء أو الاستعادة، ثم راجع الملفات بعد إعادة التشغيل. |
+| Desktop · أدوات الملفات | D/pages/Player.slint وPdfReader.slint وVideoCut.slint وVideoMerge.slint وAudioCompress.slint وSubtitlesPage.slint. أضف بديل كيبورد للسحب، ووحد الوصف المرئي للتحميل والمعالجة والإلغاء. | **D** و`python desktopNative/tests/corehost/test_player_resume.py` و`python desktopNative/tests/corehost/test_pdf_reader.py` و`python desktopNative/tests/corehost/test_cut.py` و`python desktopNative/tests/corehost/test_merge.py` و`python desktopNative/tests/corehost/test_compress.py` و`python desktopNative/tests/corehost/test_subtitles.py`. |
+| Android · أدوات الملفات | AN/ui/MediaPlayerScreen.android.kt وPlayerSubtitleSheet.android.kt وPdfReaderScreen.android.kt وVideoTrimScreen.android.kt وA/ui/AudioCompressDialog.kt وVideoMergeDialog.kt وSubtitlesDialog.kt. أضف تسميات للزمن وحدود القص والصفحة، وبديل لمسار السحب، وحالة واضحة للإلغاء. | **A**. اختبر استرجاع موضع الفيديو والخلفية والترجمة، وصفحة PDF، وقص ودمج وضغط مع الإلغاء وإعادة الفتح. |
+| iOS · أدوات الملفات | I/Core/FJPlayer.swift وFJPlayerSubtitles.swift وFJPdfReader.swift وI/Tasks/FJTrimTimeline.swift وVideoCutSheet.swift وVideoMergeSheet.swift وAudioCompressSheet.swift وSubtitlesSheet.swift. أضف إجراءات قابلة للقراءة لضبط الزمن وصفحة PDF وترتيب الملفات، واستعمل حالات تحميل ثابتة. | **I**. جرّب VoiceOver وتكبير النص وتعطيل الحركة، والطابور والخلفية على الجهاز، والناتج بعد القص والدمج. |
+
+### Phase 4 · القدرات المرتبطة بالإصدارات التالية
+
+| المنصة | الملفات والتعديل المقترح | أمر التحقق وقبول الـState |
+| --- | --- | --- |
+| Android وiOS · المتصفح الموسّع | AN/ui/InAppBrowser.android.kt وA/App.kt وI/Core/FJPageBrowser.swift وFJRoot.swift. بعد اعتماد الأساس، ابدأ بشريط تبويبات واستعادة الجلسة، ثم تاريخ ومفضلة. نفّذ عزل الجلسات الخاصة وحذف بياناتها بعد اختبار إمكانيات كل WebView حسب الخطة المشتركة. | **A + I**. اختبر تبديل التبويبات وقت الفحص، قتل WebView، استعادة التمرير، وعزل cookies وstorage على جهاز فعلي. |
+| Desktop · قوائم 2.4 | D/pages/Sidebar.slint وRail.slint وTaskList.slint وSettings.slint. اعرض أسماء القوائم وعدد المهام ومؤشر الحد العام، وحرّر الجدول في صفحة إدارة واضحة. | **D + K** و`python desktopNative/tests/corehost/test_automation.py` و`python desktopNative/tests/corehost/test_slots.py`. جرّب ترحيل القوائم القديمة وتداخل الجداول وحد التنزيل العام. |
+| Android · قوائم 2.4 | A/ui/QueueUi.kt وSettingsPages.kt وTimeRangePickerDialog.kt وA/TaskList.kt. أضف اختيار القائمة ونقل المهمة وحالة تشغيل الجدول، وحافظ على اكتمال التحديد أثناء التحديث. | **A + K**. اختبر ترتيب المهام وإعادة فتح التطبيق داخل نافذة الجدولة وخارجها. |
+| iOS · قوائم 2.4 | I/Tasks/TaskListScreen.swift وI/Settings/SettingsDownloadsPage.swift وI/Add/AddScheduleSection.swift. أضف اختيار القائمة وتحرير ترتيبها وحدودها بأسلوب SwiftUI، واعرض الموعد القادم. | **I + K**. اختبر ترحيل مهام قديمة، وتداخل الجداول، وعودة التطبيق من الخلفية. |
+| كل المنصات · Hugging Face 2.5 | D/pages/AddLinks.slint وA/ui/AddDownloadLinkList.kt وI/Add/AddGrabSection.swift. بعد اعتماد تمثيل ملفات النموذج، اعرض الإصدار أو quantization والحجم الكلي وقائمة الملفات ونتيجة SHA-256 لما تكون متاحة. | **D + A + I + K** و`python desktopNative/tests/corehost/test_links.py`. غطِّ اختيار مجموعة وإلغاءها، وتكرار تأكيدها، وتطابق ملفات وحجم المجموعة. |
+
+## بوابة المراجعة قبل دمج أي دفعة
+
+- الإتاحة تشمل نص عادي 4.5:1، وحدود وأيقونات دالّة وتركيز 3:1، وأهداف لمس 48dp على Android و44pt على iOS. جرّب الثيمين، وRTL، وأكبر خط، وReduce Motion، وVoiceOver وTalkBack والكيبورد على Desktop.
+- اختبر الحالة من نقطة الدخول المعتادة ومع مسارات قادمة من برّه. قارن ID المهمة والوجهة والفلتر والتمرير والجودة والاختيار قبل وبعد الرجوع أو إعادة الفتح، حسب الشاشة.
+- جرّب موبايل صغير وتابلت في الوضعين، ونافذة Desktop ضيقة وموسّعة، وقائمة بتتحدّث أثناء التمرير. قِس أثر التحسين قبل تغيير معدل تحديث الحالة.
+- وثّق نتيجة اختبارات الدفعة في قائمة الإصدار وحدّث الخطوة الجاية في الخارطة المشتركة عند التنفيذ. أوامر البناء والاختبارات هنا خطة قبول مستقبلية.
