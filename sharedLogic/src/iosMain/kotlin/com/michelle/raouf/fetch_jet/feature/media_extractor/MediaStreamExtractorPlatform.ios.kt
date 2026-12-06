@@ -22,6 +22,8 @@ internal fun requireIosMediaEngine() {
     iosEjsCacheReady
 }
 
+internal actual suspend fun resolveRedditShareInBrowser(url: String): String? = null
+
 actual suspend fun resolvePlatformStream(url: String): String? = withContext(Dispatchers.IO) {
     requireIosMediaEngine()
     val args = mutableListOf("-g", "--no-warnings", "--no-playlist", "--geo-bypass")

@@ -105,7 +105,7 @@ Anything else in sharedLogic is directly callable too (e.g. `PathResolver()`, `A
 store.send(DashboardUiEventOnUrlChanged(url: text))
 store.send(DashboardUiEventOnPauseClicked(taskId: task.id))
 store.send(DashboardUiEventOnResumeAllClicked.shared)
-store.send(DashboardUiEventOnTabSelected(tab: .completed))   // or store.selectTab(.completed)
+store.selectTab(.completed)
 store.send(DashboardUiEventOnSortChanged(sort: .sizeDesc))
 store.send(DashboardUiEventOnConfirmRemoveClicked(deleteFile: true))
 store.send(DashboardUiEventOnMonitorClipboardChanged(on: true))

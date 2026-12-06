@@ -134,6 +134,31 @@ class DashboardHiddenTest {
     }
 
     @Test
+    fun selectingADownloadFilterExitsBothKindsOfGroup() = runBlocking {
+        val folder = File(work, "Pictures")
+        val image = add("photo.jpg", folder)
+        waitFor("picture visible") { vm.uiState.value.allTasks.any { it.id == image } }
+        val folderKey = HiddenStore.folderKeyOf(folder.absolutePath)
+        for (tab in DashboardTab.entries.filter { it != DashboardTab.SETTINGS }) {
+            vm.onEvent(DashboardUiEvent.OnOpenFolderGroup(folderKey))
+            assertEquals(folderKey, vm.uiState.value.openFolder)
+            vm.onEvent(DashboardUiEvent.OnTabSelected(tab, closeGroup = true))
+            assertEquals(tab, vm.uiState.value.selectedTab)
+            assertNull(vm.uiState.value.openFolder)
+            assertEquals(
+                tab == DashboardTab.ALL || tab == DashboardTab.COMPLETED,
+                vm.uiState.value.filteredTasks.any { it.id == image }
+            )
+
+            vm._uiState.value = vm.uiState.value.copy(openPlaylistId = "photos")
+            vm.onEvent(DashboardUiEvent.OnTabSelected(DashboardTab.SETTINGS, closeGroup = true))
+            assertEquals("photos", vm.uiState.value.openPlaylistId)
+            vm.onEvent(DashboardUiEvent.OnTabSelected(tab, closeGroup = true))
+            assertNull(vm.uiState.value.openPlaylistId)
+        }
+    }
+
+    @Test
     fun theFirstTimeNoticeHoldsTheHideUntilItIsAccepted() = runBlocking {
         HiddenStore.resetForTest(File(home, "hidden-fresh.json").absolutePath)
         assertTrue(HiddenStore.setPin("1234"))

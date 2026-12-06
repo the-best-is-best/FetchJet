@@ -466,7 +466,20 @@ class MediaStreamDownloader(
     }
 
     suspend fun resolveEffectiveMediaUrl(url: String): String {
-        val current = normalizeYouTubeUrl(url.trim())
+        val current = redditPostUrl(url) ?: normalizeYouTubeUrl(url.trim())
+        if (isRedditShareUrl(current)) {
+            val redirect = try {
+                kotlinx.coroutines.withTimeoutOrNull(8_000) {
+                    val response = client.get(current) { header(HttpHeaders.UserAgent, desktopUserAgent) }
+                    canonicalRedditShareTarget(response.call.request.url.toString())
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            return redirect ?: resolveRedditShareInBrowser(current) ?: current
+        }
         // Facebook share links: yt-dlp follows them itself (with the right cookies/headers).
         // Resolving them here got a 400 or a generic /watch/live/ page from Facebook, and
         // yt-dlp then saw an "Unsupported URL".
@@ -694,6 +707,7 @@ class MediaStreamDownloader(
                 if (MediaDrm.errorSaysDrm(refusal)) lastInspectDrm = true else lastInspectRefused = true
                 return emptyList()
             }
+            if (redditPostUrl(effectiveUrl) != null) return emptyList()
 
             currentIndex = if (isYouTubeUrl(effectiveUrl)) {
                 inspectYouTubeFallbacks(effectiveUrl, list, currentIndex)

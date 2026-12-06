@@ -1154,13 +1154,34 @@ class DashboardViewModel(
 
     }
 
+    private fun showInspectedPlaylist(playlist: com.michelle.raouf.fetch_jet.feature.media_extractor.MediaPlaylist) {
+        _uiState.update {
+            it.copy(
+                isInspectingMedia = false,
+                inspectedPlaylist = markPlaylist(playlist),
+                playlistOldestFirst = false,
+                inspectedMediaQualities = emptyList(),
+                inspectedSubtitles = emptyList(),
+                inspectedMediaTitle = playlist.title,
+                inspectMediaError = null,
+                inspectMediaSignInSite = null,
+                isClipRangeEnabled = false
+            )
+        }
+        startPlaylistSizes()
+    }
+
     private suspend fun tikTokPhotoLink(url: String): String? {
+        com.michelle.raouf.fetch_jet.feature.media_extractor.redditPostUrl(url)?.let {
+            return queueRepository.mediaEngine.resolveEffectiveMediaUrl(it)
+        }
         val link = if (com.michelle.raouf.fetch_jet.feature.media_extractor.isTikTokShortUrl(url))
             queueRepository.mediaEngine.resolveEffectiveMediaUrl(url) else url
         return link.takeIf {
             com.michelle.raouf.fetch_jet.feature.media_extractor.isTikTokPhotoUrl(it) ||
                 com.michelle.raouf.fetch_jet.feature.media_extractor.isInstagramPostUrl(it) ||
-                com.michelle.raouf.fetch_jet.feature.media_extractor.isXPostUrl(it)
+                com.michelle.raouf.fetch_jet.feature.media_extractor.isXPostUrl(it) ||
+                com.michelle.raouf.fetch_jet.feature.media_extractor.isPinterestPostUrl(it)
         }
     }
 
@@ -1232,18 +1253,7 @@ class DashboardViewModel(
                     return@launch
                 }
                 if (playlist != null && (playlist.entries.size >= 2 || playlist.fromBrowser) && _uiState.value.inputUrl == url) {
-                    _uiState.update {
-                        it.copy(
-                            isInspectingMedia = false,
-                            inspectedPlaylist = markPlaylist(playlist),
-                            playlistOldestFirst = false,
-                            inspectedMediaQualities = emptyList(),
-                            inspectedMediaTitle = playlist.title,
-                            inspectMediaError = null,
-                            isClipRangeEnabled = false
-                        )
-                    }
-                    startPlaylistSizes()
+                    showInspectedPlaylist(playlist)
                     return@launch
                 }
                 // The link was changed meanwhile: its own inspection takes over.
@@ -1255,7 +1265,9 @@ class DashboardViewModel(
             try {
                 val qualities = withTimeoutOrNull(120_000L) {
                     queueRepository.inspectMediaQualities(
-                        url,
+                        photoPost?.takeIf {
+                            com.michelle.raouf.fetch_jet.feature.media_extractor.redditPostUrl(url) != null
+                        } ?: url,
                         headersForLink(url)
                     )
                 } ?: emptyList()
@@ -1267,6 +1279,17 @@ class DashboardViewModel(
                 }
                 if (qualities.isEmpty()) {
                     val reason = com.michelle.raouf.fetch_jet.feature.media_extractor.lastMediaInspectionError()
+                    if (photoPost != null &&
+                        com.michelle.raouf.fetch_jet.feature.media_extractor.redditPostUrl(url) != null &&
+                        reason?.contains("unable to access the Reddit API", ignoreCase = true) == true
+                    ) {
+                        val browserPost = com.michelle.raouf.fetch_jet.feature.media_extractor.inspectRedditPostWithSession(photoPost)
+                        if (_uiState.value.inputUrl != url) return@launch
+                        if (browserPost != null) {
+                            showInspectedPlaylist(browserPost)
+                            return@launch
+                        }
+                    }
                     // Instagram shows a logged-out visitor an empty page, so "no formats" there
                     // means "sign in".
                     val signIn = !queueRepository.lastInspectDrm && (
@@ -1280,7 +1303,9 @@ class DashboardViewModel(
                             inspectedMediaQualities = emptyList(),
                             inspectedSubtitles = emptyList(),
                             inspectedPlaylist = null,
-                            inspectMediaSignInSite = if (signIn) signInSiteOf(url) else null,
+                            inspectMediaSignInSite = if (signIn) signInSiteOf(
+                                com.michelle.raouf.fetch_jet.feature.media_extractor.redditPostUrl(url) ?: url
+                            ) else null,
                             inspectMediaError = if (queueRepository.lastInspectDrm) LocalizationManager.Strings.sysDrmProtected
                             else if (queueRepository.lastInspectRefused) LocalizationManager.Strings.sysSiteRefused
                             else if (signIn) LocalizationManager.Strings.errorSignInSummary

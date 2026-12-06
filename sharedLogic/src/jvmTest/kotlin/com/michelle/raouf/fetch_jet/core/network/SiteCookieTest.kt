@@ -1,6 +1,7 @@
 package com.michelle.raouf.fetch_jet.core.network
 
 import com.michelle.raouf.fetch_jet.core.filesystem.PathResolver
+import com.michelle.raouf.fetch_jet.feature.media_extractor.ytDlpHeaderArgs
 import com.sun.net.httpserver.HttpServer
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
@@ -38,6 +39,7 @@ class SiteCookieTest {
 
     @AfterTest
     fun tearDown() {
+        NetworkSettings.removeCookie("reddit.com")
         NetworkSettings.removeCookie("127.0.0.1")
         server.stop(0)
         oldHome?.let { System.setProperty("user.home", it) }
@@ -77,5 +79,33 @@ class SiteCookieTest {
         NetworkSettings.saveCookie("127.0.0.1", "session=verysecretvalue")
         val file = File("${PathResolver().getSettingsDirectory()}/network.json")
         assertFalse(file.readText().contains("verysecretvalue"), "the cookie is stored encrypted")
+    }
+
+    @Test
+    fun redditMediaUsesTheSavedBrowserSessionOnlyOnItsSecureOrigin() {
+        val post = "https://www.reddit.com/r/example/comments/abc123/"
+        NetworkSettings.saveCookie("www.reddit.com", "reddit_session=test")
+        assertEquals(listOf("--add-headers", "Cookie:reddit_session=test"), ytDlpHeaderArgs(emptyMap(), post))
+        assertEquals(
+            listOf("--add-headers", "Cookie:reddit_session=browser"),
+            ytDlpHeaderArgs(mapOf("cookie" to "loid=guest"), post, "reddit_session=browser")
+        )
+        assertEquals(
+            listOf("--add-headers", "Cookie:reddit_session=test"),
+            ytDlpHeaderArgs(mapOf("cookie" to "reddit_session=; loid=guest"), post, "loid=browser")
+        )
+        assertEquals(
+            listOf("--add-headers", "cookie:reddit_session=captured"),
+            ytDlpHeaderArgs(mapOf("cookie" to "reddit_session=captured"), post)
+        )
+        for (url in listOf(
+            "http://www.reddit.com/",
+            "https://www.reddit.com:8443/",
+            "https://preview.redd.it/image.jpg",
+            "https://www.reddit.com.example.org/",
+            "https://www.reddit.com@example.org/",
+        )) {
+            assertEquals(emptyList(), ytDlpHeaderArgs(emptyMap(), url, "reddit_session=browser"), url)
+        }
     }
 }

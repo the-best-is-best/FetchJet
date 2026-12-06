@@ -383,7 +383,7 @@ fun App(
                             torrentCount = state.allTasks.count { it.engineType == EngineType.BITTORRENT },
                             mediaCount = state.allTasks.count { it.engineType == EngineType.MEDIA_STREAM },
                             onTabSelected = { tab ->
-                                viewModel.onEvent(DashboardUiEvent.OnTabSelected(tab))
+                                viewModel.onEvent(DashboardUiEvent.OnTabSelected(tab, closeGroup = true))
                             }
                         )
                     }
@@ -398,7 +398,7 @@ fun App(
                                 settingsSelected = state.selectedTab == DashboardTab.SETTINGS,
                                 onSelect = { f ->
                                     sideFilter = f
-                                    viewModel.onEvent(DashboardUiEvent.OnTabSelected(DashboardTab.ALL))
+                                    viewModel.onEvent(DashboardUiEvent.OnTabSelected(DashboardTab.ALL, closeGroup = true))
                                 },
                                 onSettings = {
                                     viewModel.onEvent(
@@ -416,7 +416,7 @@ fun App(
                                 onSelect = { f ->
                                     sideFilter = f
                                     // the sidebar filters by itself: the list behind it is "All"
-                                    viewModel.onEvent(DashboardUiEvent.OnTabSelected(DashboardTab.ALL))
+                                    viewModel.onEvent(DashboardUiEvent.OnTabSelected(DashboardTab.ALL, closeGroup = true))
                                 },
                                 onSettings = {
                                     viewModel.onEvent(

@@ -145,11 +145,15 @@ internal fun DashboardViewModel.handleSettingsEvent(event: DashboardUiEvent) {
 
             _uiState.update { state ->
 
+                val closeGroup = event.closeGroup && event.tab != DashboardTab.SETTINGS
                 state.copy(
 
                     selectedTab = event.tab,
 
-                    filteredTasks = filterTasks(state.allTasks, event.tab, state.sortOption)
+                    filteredTasks = filterTasks(state.allTasks, event.tab, state.sortOption),
+                    openPlaylistId = if (closeGroup) null else state.openPlaylistId,
+                    openFolder = if (closeGroup) null else state.openFolder,
+                    playlistLanguages = state.playlistLanguages.takeUnless { closeGroup && it?.adding != true }
 
                 )
 

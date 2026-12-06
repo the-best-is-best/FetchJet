@@ -1,6 +1,8 @@
 package com.michelle.raouf.fetch_jet.feature.queue_manager
 
 import com.michelle.raouf.fetch_jet.domain.model.EngineType
+import com.michelle.raouf.fetch_jet.feature.media_extractor.isPinterestPostUrl
+import com.michelle.raouf.fetch_jet.feature.media_extractor.redditPostUrl
 
 class DetectLinkTypeUseCase {
     operator fun invoke(url: String): EngineType {
@@ -42,6 +44,6 @@ class DetectLinkTypeUseCase {
         // HTTP download (chunked, resumable) - except on media hosts, where yt-dlp knows better.
         val playlistExtensions = listOf(".m3u8", ".mpd")
         val isPlaylist = playlistExtensions.any { cleanUrl.endsWith(it) }
-        return isMediaHost || isPlaylist || LearnedMediaHosts.knows(host)
+        return isMediaHost || isPlaylist || isPinterestPostUrl(url) || redditPostUrl(url) != null || LearnedMediaHosts.knows(host)
     }
 }

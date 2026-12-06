@@ -12,6 +12,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 
+internal actual suspend fun resolveRedditShareInBrowser(url: String): String? = null
+
 actual suspend fun resolvePlatformStream(url: String): String? =
     runYtDlp(ytDlpRuntimeArgs() + listOf("-g", "--no-warnings", "--no-playlist", "--", url))
 

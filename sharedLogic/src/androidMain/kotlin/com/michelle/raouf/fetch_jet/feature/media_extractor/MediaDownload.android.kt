@@ -82,7 +82,7 @@ actual suspend fun downloadMediaWithPlatformTool(
 
     val outputTemplate = File(outDir, "$cleanName.%(ext)s").absolutePath
     request.addOption("-o", File(outDir, cleanName).absolutePath.replace("%", "%%") + ".%(ext)s")
-    ytDlpHeaderArgs(requestHeaders, url).chunked(2).forEach { (k, v) -> request.addOption(k, v) }
+    androidYtDlpHeaderArgs(requestHeaders, url).chunked(2).forEach { (k, v) -> request.addOption(k, v) }
     request.addOption("--no-playlist") // a watch?v=...&list=... link is one video, not the whole mix
 
     if (isAudio) {
@@ -137,9 +137,7 @@ actual suspend fun downloadMediaWithPlatformTool(
         "--progress-template",
         "download:[download] %(progress._default_template)s FJBYTES=%(progress.downloaded_bytes)s"
     )
-    FileUtil.getCookieFile(context) { cookiePath ->
-        request.addOption("--cookies", cookiePath)
-    }
+    addAndroidCookies(context, request, requestHeaders, url)
 
     // Progress is read the clip way (ffmpeg "time=") only in section mode; a cut-afterwards
     // clip downloads like a normal video and the cut shows on the post-processing line.

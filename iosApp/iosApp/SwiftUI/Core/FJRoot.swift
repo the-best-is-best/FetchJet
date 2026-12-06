@@ -37,7 +37,7 @@ extension FJStore {
 
     func selectTab(_ tab: DashboardTab) {
         selectedTaskId = nil
-        send(DashboardUiEventOnTabSelected(tab: tab))
+        send(DashboardUiEventOnTabSelected(tab: tab, closeGroup: true))
     }
 }
 

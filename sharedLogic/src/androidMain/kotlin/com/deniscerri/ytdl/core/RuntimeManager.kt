@@ -543,7 +543,9 @@ object RuntimeManager {
             )
 
             if (!successCodes.contains(exitCode)) {
-                com.michelle.raouf.fetch_jet.core.log.AppLog.e("process exit $exitCode: ${err.takeLast(600)} ${out.takeLast(300)}")
+                val safeError = com.michelle.raouf.fetch_jet.core.log.LogRedact.redact(err).takeLast(600)
+                val safeOutput = com.michelle.raouf.fetch_jet.core.log.LogRedact.redact(out).takeLast(300)
+                com.michelle.raouf.fetch_jet.core.log.AppLog.e("process exit $exitCode: $safeError $safeOutput")
                 // Check if process was manually killed (removed from map)
                 if (processId != null && !idProcessMap.containsKey(processId)) throw CanceledException()
                 throw ExecuteException(err)

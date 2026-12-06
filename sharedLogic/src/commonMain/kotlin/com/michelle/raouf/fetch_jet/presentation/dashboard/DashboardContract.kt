@@ -702,7 +702,7 @@ sealed interface DashboardUiEvent {
     data class OnSaveAsCopyClicked(val newFileName: String) : DashboardUiEvent
     data object OnDismissFileConflictDialog : DashboardUiEvent
 
-    data class OnTabSelected(val tab: DashboardTab) : DashboardUiEvent
+    data class OnTabSelected(val tab: DashboardTab, val closeGroup: Boolean = false) : DashboardUiEvent
     data class OnSortChanged(val sort: TaskSortOption) : DashboardUiEvent
     data object OnConfirmBrowserFallback : DashboardUiEvent
     data object OnDismissBrowserFallback : DashboardUiEvent

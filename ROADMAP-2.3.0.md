@@ -1073,7 +1073,8 @@ work; it does not change that order. **None of the sites below was tried yet.**
       - No code changed on the Mac.
   - [ ] X (Twitter)
   - [ ] Pinterest
-  - [ ] Reddit (single picture and gallery)
+  - [ ] Reddit (single picture and gallery). Deferred 2026-12-06: Reddit blocks yt-dlp and app requests ("blocked by network security"); see PLAN.md Step 20.
+  - [ ] YouTube Community posts with images. Image downloads from Community post links are currently unsupported. Reuse the photo-post file list for single-image and multi-image posts, and verify both with real links.
 - [ ] For each site that can be read: reuse the TikTok flow (`MediaPlaylist.photoPost`, the same list and texts), link
   detection in the app and the extension (`VIDEO_PAGE`), picture file types from the real answer (not always `.jpg`).
 - [ ] Done when: a real post of each added site downloads all its pictures on Windows and Android, and a post that

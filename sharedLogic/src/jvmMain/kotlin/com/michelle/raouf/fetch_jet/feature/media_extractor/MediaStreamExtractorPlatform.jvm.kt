@@ -5,6 +5,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 
+internal actual suspend fun resolveRedditShareInBrowser(url: String): String? = null
+
 actual suspend fun resolvePlatformStream(url: String): String? {
 
     return runYtDlp(

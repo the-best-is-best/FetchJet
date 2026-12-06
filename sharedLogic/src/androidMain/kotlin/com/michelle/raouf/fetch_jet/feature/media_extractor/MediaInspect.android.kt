@@ -5,6 +5,7 @@ import com.deniscerri.ytdl.core.models.YTDLRequest
 import com.deniscerri.ytdl.util.FileUtil
 import com.michelle.raouf.fetch_jet.core.filesystem.PathResolver
 import com.michelle.raouf.fetch_jet.core.log.AppLog
+import com.michelle.raouf.fetch_jet.core.log.LogRedact
 import com.michelle.raouf.fetch_jet.domain.model.MediaQualityEntry
 import com.michelle.raouf.fetch_jet.domain.model.SubtitleTrack
 import kotlinx.coroutines.Dispatchers
@@ -169,11 +170,9 @@ actual suspend fun inspectPlatformQualities(
         request.addOption("-j")
         request.addOption("--no-warnings")
         request.addOption("--no-playlist")
-        ytDlpHeaderArgs(requestHeaders, url).chunked(2)
+        androidYtDlpHeaderArgs(requestHeaders, url).chunked(2)
             .forEach { (k, v) -> request.addOption(k, v) }
-        FileUtil.getCookieFile(context) { cookiePath ->
-            request.addOption("--cookies", cookiePath)
-        }
+        addAndroidCookies(context, request, requestHeaders, url)
 
         val timed = AppLog.verbose
         if (timed) request.addOption("-v")
@@ -183,14 +182,10 @@ actual suspend fun inspectPlatformQualities(
                 AppLog.d { "Inspect: yt-dlp start $trimmedUrl" }
                 RuntimeManager.getInstance()
                     .execute(request, redirectErrorStream = true) { _, _, line ->
-                        if (!line.startsWith("{")) {
+                        if (!line.startsWith("{") && !line.contains("Command-line config")) {
                             AppLog.d {
-                                "Inspect +${System.currentTimeMillis() - startedAt}ms ${
-                                    if (line.contains(
-                                            "Command-line config"
-                                        )
-                                    ) line else line.take(300)
-                                }"
+                                val safe = LogRedact.redact(line)
+                                "Inspect +${System.currentTimeMillis() - startedAt}ms ${safe.take(300)}"
                             }
                         }
                     }
@@ -201,11 +196,8 @@ actual suspend fun inspectPlatformQualities(
             lastYtDlpError = ytDlpErrorLine(e.message)
             com.michelle.raouf.fetch_jet.feature.media_extractor.MediaRefusal.note(e.message)
             if (timed) AppLog.d {
-                "Inspect: yt-dlp failed after ${System.currentTimeMillis() - startedAt}ms: ${
-                    e.message?.take(
-                        300
-                    )
-                }"
+                val safe = LogRedact.redact(e.message.orEmpty())
+                "Inspect: yt-dlp failed after ${System.currentTimeMillis() - startedAt}ms: ${safe.take(300)}"
             }
             null
         } ?: return@withContext emptyList()
