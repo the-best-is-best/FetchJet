@@ -62,6 +62,7 @@ data class AddMediaDto(
     val bannerTitle: String = "",
     val bannerHint: String = "",
     val error: String = "",
+    val retryHidden: Boolean = false,
     val enginePreparing: Boolean = false,
     val engineTitle: String = "",
     val engineStatus: String = "",

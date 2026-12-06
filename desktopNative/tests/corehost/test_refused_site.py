@@ -45,6 +45,8 @@ def run():
         add = core.snapshot("add")
         core.check("the media card shows the same message", media(core).get("error") == strings["sysSiteRefused"], media(core).get("error"))
 
+        core.check("no retry button for a refused site", media(core).get("retryHidden") is True, media(core).get("retryHidden"))
+
         print("a DRM site")
         core.action("SetUrl", text="https://open.spotify.com/track/abc")
         core.action("SetEngine", engine=ENGINE["MEDIA_STREAM"])

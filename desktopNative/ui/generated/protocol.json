@@ -1011,6 +1011,10 @@
     "String"
    ],
    [
+    "retryHidden",
+    "Boolean"
+   ],
+   [
     "enginePreparing",
     "Boolean"
    ],

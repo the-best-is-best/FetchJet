@@ -201,6 +201,7 @@ struct AddFailureCard: View {
     let title: String
     let message: String
     var signInSite: String? = nil
+    var showRetry: Bool = true
     let retryLabel: String
     let onRetry: () -> Void
     var body: some View {
@@ -208,7 +209,7 @@ struct AddFailureCard: View {
             Text(title).font(.fj(13, .bold)).foregroundStyle(FJTheme.color.error)
             Text(message).font(FJTheme.font.small).foregroundStyle(FJTheme.color.onSurfaceVariant)
             if let site = signInSite { AddSignInButton(site: site, onClosed: onRetry) }
-            HStack {
+            if showRetry { HStack {
                 Spacer()
                 Button(action: onRetry) {
                     Text(retryLabel)
@@ -219,7 +220,7 @@ struct AddFailureCard: View {
                         .background(FJTheme.color.error, in: RoundedRectangle(cornerRadius: 8))
                 }
                 .buttonStyle(.plain)
-            }
+            } }
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)

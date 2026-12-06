@@ -1038,6 +1038,7 @@ work; it does not change that order. **None of the sites below was tried yet.**
       on this page", "Test the link" and the Media inspection all give the same plain message (DRM: "protected").
       Tests: jvm `RefusedSitesTest`; corehost `test_refused_site.py` (6 checks, fake yt-dlp installed). Windows:
       `test_grab` 75, `test_grab_access` 8, `test_signin` 16, `test_media` 31, `test_add` 33, `test_links` 22 pass.
+      The "Retry Inspection" button is gone for these sites (Android, desktop `retryHidden`, iOS unbuilt); installed on the A56.
       on Windows and Linux. Not done: iOS (the button; low priority), a real Suno page (it may answer the check with
       200 and refuse only the real GET: not checked, the scan page needs the network), the 404 / 410 wording (it
       says "refused").

@@ -100,7 +100,7 @@ component InspectError inherits Rectangle {
             height: 48px;
             alignment: end;
             cross-axis-alignment: center;
-            FilledButton {
+            if !Core.addMedia.retryHidden: FilledButton {
                 text: "🔄 " + Tr.addRetryInspection;
                 border-radius: 8px;
                 font-size: 12px;

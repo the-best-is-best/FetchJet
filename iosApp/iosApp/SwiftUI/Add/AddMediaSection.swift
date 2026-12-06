@@ -17,7 +17,7 @@ struct AddMediaSection: View {
             } else if s.isInspectingMedia {
                 AddLoadingBanner(title: strings.inspectingVideoQualities, subtitle: strings.inspectingVideoQualitiesHint)
             } else if let err = s.inspectMediaError {
-                AddFailureCard(title: strings.videoInspectionFailed, message: err, signInSite: s.inspectMediaSignInSite, retryLabel: "🔄 \(strings.addRetryInspection)") {
+                AddFailureCard(title: strings.videoInspectionFailed, message: err, signInSite: s.inspectMediaSignInSite, showRetry: RefusedSites.shared.reasonFor(url: s.inputUrl) == nil, retryLabel: "🔄 \(strings.addRetryInspection)") {
                     store.send(DashboardUiEventOnInspectMediaClicked.shared)
                 }
             } else if !s.isYtDlpInstalled {

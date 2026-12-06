@@ -605,18 +605,20 @@ internal fun MediaInspectionSection(
                         SignInSiteButton(inspectMediaSignInSite, onInspectMedia)
                         Spacer(modifier = Modifier.height(8.dp))
                     }
-                    Button(
-                        onClick = onInspectMedia,
-                        shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                        modifier = Modifier.align(Alignment.End)
-                    ) {
-                        Text(
-                            "🔄 ${LocalizationManager.Strings.addRetryInspection}",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onError
-                        )
+                    if (com.michelle.raouf.fetch_jet.feature.media_extractor.RefusedSites.reasonFor(inputUrl) == null) {
+                        Button(
+                            onClick = onInspectMedia,
+                            shape = RoundedCornerShape(8.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                            modifier = Modifier.align(Alignment.End)
+                        ) {
+                            Text(
+                                "🔄 ${LocalizationManager.Strings.addRetryInspection}",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onError
+                            )
+                        }
                     }
                 }
             }

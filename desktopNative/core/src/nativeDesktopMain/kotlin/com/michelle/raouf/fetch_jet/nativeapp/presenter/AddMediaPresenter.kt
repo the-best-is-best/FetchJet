@@ -311,6 +311,7 @@ private fun Presenter.publishMedia(s: MediaSlice) {
                 else -> ""
             },
             error = if (state == MediaStateCode.ERROR) s.error.orEmpty() else "",
+            retryHidden = com.michelle.raouf.fetch_jet.feature.media_extractor.RefusedSites.reasonFor(s.inputUrl) != null,
             enginePreparing = preparing,
             engineTitle = if (preparing) strings.mediaEngineStarting else strings.mediaEngineNotReady,
             engineStatus = localizeStep(s.ytDlpStatus).ifBlank { strings.mediaEngineRequiresYtDlp },

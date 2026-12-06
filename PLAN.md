@@ -1,6 +1,6 @@
 # FetchJet 2.3.0 plan
 
-Updated from the 2026-12-03 release handoff. **Next unchecked is Step 11.** Execute one selected step per task. Mark it done after its acceptance check and record the result in one line. Promote any reproducible file loss ahead of tuning.
+Updated from the 2026-12-03 release handoff. **Next unchecked is Step 18 (Step 23 has one part left: see its last line).** Steps 11 and 17 are done; the 2.3.0 work after them is in `ROADMAP-2.3.0.md` section 10. Execute one selected step per task. Mark it done after its acceptance check and record the result in one line. Promote any reproducible file loss ahead of tuning.
 
 Already implemented and checked on Windows: resume integrity after shutdown and file changes, manual link replacement, and Edge recapture (owner verified). Browser handoff simulation and bridge checks passed. Real-browser restart behavior and mobile verification are pending.
 
@@ -40,7 +40,8 @@ Use Windows release builds of 2.2.1 and 2.3.0 with isolated profiles, the same l
 
 - [x] Step 16. If the baseline exposes a bottleneck, trial one change and repeat the affected baseline and integrity cases. Keep it only if the measurements improve and integrity and backoff pass.
   Reviewed the five-run Windows Release baselines for 2.2.1 and 2.3.0. The completion-time ranges overlap in all four cases. Time to first body dominated the cold runs without a consistent increase, and transfer dominated the warm run under the fixture's one-request cap. The recorded SHA-256 checks and HTTP 429 recovery passed. The baseline did not isolate an actionable bottleneck, so no change or rerun was needed.
-- [ ] Step 17. After reliability passes, inspect a locally supplied Instagram single-photo and carousel fixture with the bundled extractor.
+- [x] Step 17. After reliability passes, inspect a locally supplied Instagram single-photo and carousel fixture with the bundled extractor.
+  Done differently: a yt-dlp plugin (`InstagramPosts.kt`) reads Instagram posts (photos, videos, carousels) as a list like TikTok, on Android and desktop. The owner picked real posts, listed them and downloaded them (2026-12). Details in `ROADMAP-2.3.0.md`.
 - [ ] Step 18. Repeat the extractor check for a locally supplied X photo post.
 - [ ] Step 19. Repeat the extractor check for a locally supplied Pinterest photo post.
 - [ ] Step 20. Repeat the extractor check for a locally supplied Reddit single-photo post and gallery.
@@ -83,6 +84,7 @@ Use Windows release builds of 2.2.1 and 2.3.0 with isolated profiles, the same l
   The refresh dialog only opens automatically when an in-progress download fails with an expired link. Reopening FetchJet restores saved failures in the task list without opening the dialog. Resume and Refresh link still open it on demand. The owner confirmed the reopen behavior on Samsung. The Android debug build and eight focused classifier tests passed. The shared change still needs device verification on iOS and a Windows build.
   Mac (2026-12-05): moved the browser choice and download error strings into the shared localization for all 15 languages and fixed two Swift compile errors in `TaskDetailsScreen.swift`. `:sharedLogic:jvmTest`, `:androidUi:compileAndroidMain`, the iOS simulator framework, and the Xcode simulator build passed. The new text and error card were not checked on screen.
   Mac (2026-12-06, iPhone 17 simulator, Arabic): 401, 403, 404, 410 and 503 cards, help with technical details, retry, saved site login, browser choice both ways, and dismiss then Resume reopening the refresh dialog passed. Fixed and rechecked: the remember option in task details closed the chooser, the refresh dialog subtitle was truncated, and numeric file names were reordered in the file-exists dialog. `:sharedLogic:jvmTest` and `:androidUi:compileAndroidMain` passed. Still open: a Windows build of the shared changes.
+  Windows (2026-12-06, 2.3.0 shared code): built and ran the corehost suites `test_signin` 16, `test_grab_access` 8, `test_add` 33, `test_media` 31, `test_download` 29. They cover the 401 sign-in step (Credential popup, check runs again by itself) and plain error texts for Direct, Media and Torrent, plus new refusal of sites yt-dlp never supports (`test_refused_site` 7). Not rerun on the new build: the 403, 404, 410 and 503 cards, help and Retry/refresh (no saved corehost test for them; they were checked by hand before). That is what keeps Step 23 open.
 
 ## Download list improvements
 

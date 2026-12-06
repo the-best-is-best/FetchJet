@@ -496,6 +496,7 @@ inline AddMediaDto parse_AddMediaDto(const fj::Json &j) {
     d.bannerTitle = fj::text(j, "bannerTitle");
     d.bannerHint = fj::text(j, "bannerHint");
     d.error = fj::text(j, "error");
+    d.retryHidden = fj::flag(j, "retryHidden");
     d.enginePreparing = fj::flag(j, "enginePreparing");
     d.engineTitle = fj::text(j, "engineTitle");
     d.engineStatus = fj::text(j, "engineStatus");
