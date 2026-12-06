@@ -1040,8 +1040,31 @@ work; it does not change that order. **None of the sites below was tried yet.**
       `PageLinks.allOf` (2.2.0, 27 Nov) lists every candidate, so `50KB.png` shows up next to `300KB.png`. The test
       follows the code now (6 files on depth 1, 7 and 8 on the next levels, Images 3): 75 checks pass on Windows and
       Linux. If listing every `srcset` picture is not wanted, the rule is the thing to change, not the test.
-    - Not run: a real login-needing .torrent link on the phone, iOS / iPad (low priority, needs the Mac), the macOS window (the Mac session runs `test_signin.py`; the
-      fake yt-dlp for it needs `tests/fakes/build.sh`).
+    - Not run: a real login-needing .torrent link on the phone, iOS / iPad (low priority, needs the Mac).
+    - **macOS, 2026-12-06 (Mac session, commit `985da72`, scratch home and local test server only, no
+      `~/.fetch_jet`, no internet):**
+      - Built: `:sharedLogic:compileKotlinMacosArm64`, `:desktopNativeCore:linkDebugSharedMacosArm64` (both
+        `-Pfetchjet.nativeDesktop=true`), the fake yt-dlp (`tests/fakes/build.sh`), the Slint host with
+        `-DFJ_CORE_KIND=debugShared` in `desktopNative/build-mac-dbg` (not in git).
+      - corehost, all pass with the expected counts: `test_signin` 16, `test_signin_torrent` 5 (with
+        `FETCHJET_TORRENT_DLL` set to `libfjtorrent.dylib`), `test_grab_access` 8, `test_grab` 75, `test_add` 33,
+        `test_addname` 17, `test_links` 22, `test_media` 31. Earlier files: `test_download` 29, `test_launch` 33,
+        `test_devices` 43 pass. `test_home` 41 and `test_settings` 101 pass only without `FETCHJET_TORRENT_DLL`
+        (with it set, 1 and 8 checks fail because they expect the torrent backend to be missing: not a bug).
+      - Real macOS window, steps 1-7 of the handoff: (1) 401 link: red "The server asks for a login (401)", the
+        "Credential settings" button, no Download Engine / "Find files" section. (2) popup centered with the site,
+        user name, password, Cancel, Add; Add is off until a user name is typed. (3) `site` / `pw`, Add: popup closes
+        by itself, check repeats "OK · 1.0 KB · resumable", button gone. (4) `/site/gated.html`: first scan lists 1
+        file, note says one needs a sign-in and one is refused, button shown; after `gate` / `pw` the scan repeats
+        and lists 2 of 2, only the refused note left. (5) light theme and Arabic: popup centered, nothing clipped,
+        mirrored (title and fields right-aligned, buttons swapped). (6) Cmd+Q (menu Quit) and start again: language,
+        theme and the saved login (127.0.0.1, user `gate`) are there in Settings > Network; one login per site, so
+        the second one replaced `site`. (7) `logs/app.log` has no error lines, no `native-crash.log`.
+      - Not checked: Esc and a click outside the popup (a key sent to a background window did not close it; this is
+        most likely the test tool, not the app, so it stays open for the owner to press by hand), Return in the
+        password field, dark theme popup with Arabic. The passwords were typed by the owner (the tool cannot fill a
+        password field).
+      - No code changed on the Mac.
   - [ ] X (Twitter)
   - [ ] Pinterest
   - [ ] Reddit (single picture and gallery)
