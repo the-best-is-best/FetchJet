@@ -1026,6 +1026,19 @@ work; it does not change that order. **None of the sites below was tried yet.**
       now. Note: a link is a torrent only when it ends with `.torrent` (a query after it makes it a Direct link).
     - Media with a login on the phone: covered by the owner's Instagram sign-in (his own check) and `test_signin.py`
       (fake yt-dlp `needlogin`).
+    - "Find files on this page" checks what the server will hand over (2026-12-06, owner found it on a Suno page: the
+      listed MP4 failed with "The server refused a..." after Download). After the scan every found file (the first
+      150) gets a ranged HEAD / GET (`PageFetcher.check`, `FileCheck`); files that answer 401 / 407 (sign-in),
+      403 (refused) or 404 / 410 (gone) are taken out of the list, and the note says how many and why
+      (`grabNeedLogin`, `grabFilesRefused`, 15 languages). For the 401 ones `SiteGrabUi.signInSite` shows the
+      "Credential settings" button (Android `GrabCard`, desktop popup); saving a login runs the page scan again.
+      Tests: corehost `test_grab_access.py` (page `/site/gated.html` with an open, a 403 and a 401 file; 8 checks)
+      on Windows and Linux. Not done: iOS (the button; low priority), a real Suno page (it may answer the check with
+      200 and refuse only the real GET: not checked, the scan page needs the network), the 404 / 410 wording (it
+      says "refused").
+    - `test_grab.py` fails 12 checks on Windows and was already stale before this work: it expects one picture of a
+      `srcset`, and `PageLinks.allOf` (2.2.0, 27 Nov) lists every candidate (`50KB.png` shows up). Not changed here;
+      the test or the rule needs the owner's decision.
     - Not run: a real login-needing .torrent link on the phone, iOS / iPad (low priority, needs the Mac), the macOS window (the Mac session runs `test_signin.py`; the
       fake yt-dlp for it needs `tests/fakes/build.sh`).
   - [ ] X (Twitter)

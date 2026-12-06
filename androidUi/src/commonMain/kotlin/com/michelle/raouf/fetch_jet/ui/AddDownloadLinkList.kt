@@ -333,6 +333,10 @@ internal fun GrabCard(
                 if (showNote && grab.note.isNotBlank()) {
                     GrabNote(grab.note, Modifier.padding(top = 8.dp))
                 }
+                grab.signInSite?.let { site ->
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SignInSiteButton(site, onFind)
+                }
             }
         }
     }

@@ -685,6 +685,8 @@ object JapaneseProvider : AppLocalization {
     override val grabFound = "見つかったファイル：%1 · 読み込んだページ：%2"
     override val grabNothing = "このページにファイルは見つかりませんでした"
     override val grabRefused = "%1 ページが開けませんでした：サイトが拒否したか確認を求めました"
+    override val grabNeedLogin = "%1 個のファイルはログインが必要なため、リストから除外しました"
+    override val grabFilesRefused = "%1 個のファイルはサイトに拒否されたため、リストから除外しました"
     override val grabScript = "%1 ページはJavaScriptでリンクを作っています：ブラウザで開き、拡張機能の「すべてのリンクをダウンロード」を使ってください"
     override val grabLimit = "上限で停止しました（60ページ、3000ファイル）"
     override val grabStop = "読み込みを停止"

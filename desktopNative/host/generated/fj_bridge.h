@@ -1940,6 +1940,8 @@ inline void apply_tr(const Tr &tr, const fj::Json &j) {
     tr.set_grabFound(next());
     tr.set_grabNothing(next());
     tr.set_grabRefused(next());
+    tr.set_grabNeedLogin(next());
+    tr.set_grabFilesRefused(next());
     tr.set_grabScript(next());
     tr.set_grabLimit(next());
     tr.set_grabStop(next());

@@ -62,6 +62,30 @@ class HttpPageFetcher(private val extraHeaders: Map<String, String> = emptyMap()
         }.getOrNull()
     }
 
+    override suspend fun check(url: String): FileCheck {
+        val headers = headersFor(url)
+        var status = 0
+        val head = runCatching {
+            clients.current.prepareRequest(url) {
+                method = HttpMethod.Head
+                applyBrowserHeaders(url, headers)
+            }.execute { response -> describe(response) to response.status.value }
+        }.getOrNull()
+        if (head != null) {
+            status = head.second
+            if (head.first.second) return FileCheck(status, head.first.first)
+        }
+        // Some servers refuse HEAD but serve the file: the ranged GET has the last word.
+        val got = runCatching {
+            clients.current.prepareGet(url) {
+                applyBrowserHeaders(url, headers)
+                header(HttpHeaders.Range, "bytes=0-0")
+            }.execute { response -> describe(response) to response.status.value }
+        }.getOrNull()
+        if (got != null) return FileCheck(got.second, got.first.first.takeIf { got.first.second })
+        return FileCheck(status, null)
+    }
+
     private fun describe(response: HttpResponse): Pair<FileProbe, Boolean> {
         val status = response.status.value
         val type = response.headers[HttpHeaders.ContentType].orEmpty()

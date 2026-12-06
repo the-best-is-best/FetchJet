@@ -7,6 +7,7 @@ import com.michelle.raouf.fetch_jet.domain.model.EngineType
 import com.michelle.raouf.fetch_jet.feature.site_grabber.GrabOptions
 import com.michelle.raouf.fetch_jet.feature.site_grabber.GrabResult
 import com.michelle.raouf.fetch_jet.feature.site_grabber.HttpPageFetcher
+import com.michelle.raouf.fetch_jet.feature.site_grabber.PageFetcher
 import com.michelle.raouf.fetch_jet.feature.site_grabber.PageLinks
 import com.michelle.raouf.fetch_jet.feature.site_grabber.SiteGrabber
 import kotlinx.coroutines.CancellationException
@@ -80,8 +81,8 @@ internal fun DashboardViewModel.stopPageGrab() {
             )
         )
     }
-    val wanted = _uiState.value.linkList.filter { it.folder.isNotBlank() && it.sizeBytes < 0 }.take(SIZE_PROBES)
-    if (wanted.isNotEmpty()) siteGrabJob = scope.launch { fillSizes(HttpPageFetcher(headersForLink(url)), url, wanted) }
+    val wanted = _uiState.value.linkList.filter { it.folder.isNotBlank() }.take(SIZE_PROBES)
+    if (wanted.isNotEmpty()) siteGrabJob = scope.launch { checkGrabbed(HttpPageFetcher(headersForLink(url)), url, wanted) }
 }
 
 internal fun DashboardViewModel.startPageGrab() {
@@ -95,7 +96,7 @@ internal fun DashboardViewModel.startPageGrab() {
         it.copy(
             linkList = emptyList(),
             linkListFolder = "",
-            siteGrab = it.siteGrab.copy(running = true, pagesRead = 0, note = "", title = "", hiddenKinds = emptySet()),
+            siteGrab = it.siteGrab.copy(running = true, pagesRead = 0, note = "", title = "", hiddenKinds = emptySet(), signInSite = null),
             errorMessage = null
         )
     }
@@ -150,8 +151,8 @@ internal fun DashboardViewModel.startPageGrab() {
                     siteGrab = it.siteGrab.copy(running = false, pagesRead = result.pagesRead, note = grabNote(result), title = result.title)
                 )
             }
-            val wanted = _uiState.value.linkList.filter { it.folder.isNotBlank() && it.sizeBytes < 0 }.take(SIZE_PROBES)
-            fillSizes(fetcher, url, wanted)
+            val wanted = _uiState.value.linkList.filter { it.folder.isNotBlank() }.take(SIZE_PROBES)
+            checkGrabbed(fetcher, url, wanted)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -164,21 +165,52 @@ internal fun DashboardViewModel.startPageGrab() {
 
 private const val SIZE_PROBES = 150
 
-private suspend fun DashboardViewModel.fillSizes(fetcher: HttpPageFetcher, pageUrl: String, wanted: List<LinkListEntry>) {
+/**
+ * Asks the server about the found files: fills in sizes as they come, then leaves out the files it will not hand
+ * over (a sign-in, a refusal, gone) and says why in the note, so they do not fail after Download is pressed.
+ */
+private suspend fun DashboardViewModel.checkGrabbed(fetcher: PageFetcher, pageUrl: String, wanted: List<LinkListEntry>) {
     if (wanted.isEmpty()) return
     val gate = Semaphore(6)
-    coroutineScope {
+    val answers = coroutineScope {
         wanted.map { entry ->
             async {
                 gate.withPermit {
-                    val size = runCatching { fetcher.probe(entry.url) }.getOrNull()?.size ?: -1L
-                    if (size >= 0) _uiState.update { st ->
+                    val check = runCatching { fetcher.check(entry.url) }.getOrNull()
+                    val size = check?.probe?.size ?: -1L
+                    if (size >= 0 && entry.sizeBytes < 0) _uiState.update { st ->
                         if (st.inputUrl.trim() != pageUrl) st
                         else st.copy(linkList = st.linkList.map { if (it.url == entry.url) it.copy(sizeBytes = size) else it })
                     }
+                    entry.url to check
                 }
             }
         }.awaitAll()
+    }
+    val unusable = answers.filter { it.second?.unusable == true }
+    if (unusable.isEmpty()) return
+    val gone = unusable.mapTo(HashSet()) { it.first }
+    val needLogin = unusable.filter { it.second?.needsLogin == true }
+    val refused = unusable.size - needLogin.size
+    val s = LocalizationManager.Strings
+    val lines = listOfNotNull(
+        s.grabNeedLogin.replace("%1", needLogin.size.toString()).takeIf { needLogin.isNotEmpty() },
+        s.grabFilesRefused.replace("%1", refused.toString()).takeIf { refused > 0 },
+    )
+    val signIn = needLogin.firstOrNull()?.first?.let { signInSiteOf(it) }?.takeIf { it.isNotBlank() }
+    _uiState.update { st ->
+        if (st.inputUrl.trim() != pageUrl) st
+        else {
+            val left = st.linkList.filterNot { it.url in gone }
+            st.copy(
+                linkList = left,
+                linkListFolder = if (left.none { it.folder.isNotBlank() }) "" else st.linkListFolder,
+                siteGrab = st.siteGrab.copy(
+                    note = (listOf(st.siteGrab.note).filter { it.isNotBlank() } + lines).joinToString("\n"),
+                    signInSite = signIn
+                )
+            )
+        }
     }
 }
 

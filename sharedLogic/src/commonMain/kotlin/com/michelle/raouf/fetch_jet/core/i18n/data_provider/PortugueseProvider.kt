@@ -697,6 +697,8 @@ object PortugueseProvider : AppLocalization {
     override val grabFound = "Arquivos encontrados: %1 · páginas lidas: %2"
     override val grabNothing = "Nenhum arquivo encontrado nesta página"
     override val grabRefused = "%1 páginas não abriram: o site recusou ou pediu uma verificação"
+    override val grabNeedLogin = "%1 arquivos exigem login e foram retirados da lista"
+    override val grabFilesRefused = "%1 arquivos são recusados pelo site e foram retirados da lista"
     override val grabScript = "%1 páginas criam os links com JavaScript: abra-as no navegador e use “Baixar todos os links” da extensão"
     override val grabLimit = "Parou no limite (60 páginas, 3000 arquivos)"
     override val grabStop = "Parar a leitura"

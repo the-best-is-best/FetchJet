@@ -13,9 +13,19 @@ data class FetchedPage(val status: Int, val finalUrl: String, val contentType: S
 
 data class FileProbe(val name: String?, val size: Long, val contentType: String)
 
+/** What the server answered for a file link: [status] is 0 when it did not answer at all. */
+data class FileCheck(val status: Int, val probe: FileProbe?) {
+    /** The server will not hand this file over (needs a login, refuses it, or it is gone). */
+    val unusable: Boolean get() = status == 401 || status == 407 || status == 403 || status == 404 || status == 410
+    val needsLogin: Boolean get() = status == 401 || status == 407
+}
+
 interface PageFetcher {
     suspend fun page(url: String): FetchedPage
     suspend fun probe(url: String): FileProbe?
+
+    /** The probe with the server's status, so a file it refuses can be told from one it did not answer for. */
+    suspend fun check(url: String): FileCheck = probe(url).let { FileCheck(if (it != null) 200 else 0, it) }
 }
 
 data class GrabbedFile(

@@ -688,6 +688,8 @@ object PersianProvider : AppLocalization {
     override val grabFound = "فایل‌های پیدا شده: %1 · صفحه‌های خوانده شده: %2"
     override val grabNothing = "در این صفحه فایلی پیدا نشد"
     override val grabRefused = "%1 صفحه باز نشد: سایت رد کرد یا تأیید خواست"
+    override val grabNeedLogin = "%1 فایل نیاز به ورود دارند و از فهرست حذف شدند"
+    override val grabFilesRefused = "%1 فایل را سایت نمی‌دهد و از فهرست حذف شدند"
     override val grabScript = "%1 صفحه پیوندهایش را با جاوااسکریپت می‌سازد: آن‌ها را در مرورگر باز کنید و از «دانلود همه پیوندها» در افزونه استفاده کنید"
     override val grabLimit = "در حد مجاز متوقف شد (60 صفحه، 3000 فایل)"
     override val grabStop = "توقف خواندن"

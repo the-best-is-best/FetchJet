@@ -708,6 +708,8 @@ object ArabicProvider : AppLocalization {
     override val grabFound = "الملفات المعثور عليها: %1 · الصفحات المقروءة: %2"
     override val grabNothing = "لم يُعثر على ملفات في هذه الصفحة"
     override val grabRefused = "تعذّر فتح %1 صفحة: رفضها الموقع أو طلب تحققًا"
+    override val grabNeedLogin = "%1 ملفات تحتاج إلى تسجيل الدخول، لذلك تم استبعادها من القائمة"
+    override val grabFilesRefused = "%1 ملفات يرفض الموقع تقديمها، لذلك تم استبعادها من القائمة"
     override val grabScript = "%1 صفحة تبني روابطها بالجافاسكربت: افتحها في المتصفح واستخدم «تنزيل كل الروابط» من الإضافة"
     override val grabLimit = "توقفنا عند الحد (60 صفحة، 3000 ملف)"
     override val grabStop = "إيقاف القراءة"

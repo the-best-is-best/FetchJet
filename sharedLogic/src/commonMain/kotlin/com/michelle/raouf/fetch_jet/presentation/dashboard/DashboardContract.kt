@@ -92,7 +92,9 @@ data class SiteGrabUi(
     val pagesRead: Int = 0,
     val note: String = "",
     val title: String = "",
-    val hiddenKinds: Set<String> = emptySet()
+    val hiddenKinds: Set<String> = emptySet(),
+    /** Some found files answered "sign in": the site to sign in to (the files were left out of the list). */
+    val signInSite: String? = null
 )
 
 /** One type of file among the files found on a page (Video, Images...), how many, and whether its type filter is on (its rows are listed). */

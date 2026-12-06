@@ -686,6 +686,8 @@ object TurkishProvider : AppLocalization {
     override val grabFound = "Bulunan dosyalar: %1 · okunan sayfalar: %2"
     override val grabNothing = "Bu sayfada dosya bulunamadı"
     override val grabRefused = "%1 sayfa açılamadı: site reddetti veya doğrulama istedi"
+    override val grabNeedLogin = "%1 dosya için oturum açmak gerekiyor, bu yüzden listeden çıkarıldı"
+    override val grabFilesRefused = "%1 dosya site tarafından reddediliyor, bu yüzden listeden çıkarıldı"
     override val grabScript = "%1 sayfa bağlantılarını JavaScript ile oluşturuyor: tarayıcınızda açın ve eklentinin “Tüm bağlantıları indir” özelliğini kullanın"
     override val grabLimit = "Sınırda durdu (60 sayfa, 3000 dosya)"
     override val grabStop = "Okumayı durdur"

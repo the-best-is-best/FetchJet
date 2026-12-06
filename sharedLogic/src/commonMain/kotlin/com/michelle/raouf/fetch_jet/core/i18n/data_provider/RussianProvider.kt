@@ -696,6 +696,8 @@ object RussianProvider : AppLocalization {
     override val grabFound = "Найдено файлов: %1 · прочитано страниц: %2"
     override val grabNothing = "На этой странице файлов не найдено"
     override val grabRefused = "Не открылось страниц: %1 — сайт отказал или запросил проверку"
+    override val grabNeedLogin = "Для %1 файлов нужен вход, поэтому они убраны из списка"
+    override val grabFilesRefused = "Сайт отказывает в выдаче %1 файлов, поэтому они убраны из списка"
     override val grabScript = "Страниц, строящих ссылки через JavaScript: %1. Откройте их в браузере и используйте «Скачать все ссылки» расширения"
     override val grabLimit = "Остановлено на пределе (60 страниц, 3000 файлов)"
     override val grabStop = "Остановить чтение"

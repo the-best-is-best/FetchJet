@@ -663,6 +663,8 @@ object KoreanProvider : AppLocalization {
     override val grabFound = "찾은 파일: %1 · 읽은 페이지: %2"
     override val grabNothing = "이 페이지에서 파일을 찾지 못했습니다"
     override val grabRefused = "%1개 페이지를 열지 못했습니다: 사이트가 거부했거나 확인을 요구했습니다"
+    override val grabNeedLogin = "%1개 파일은 로그인이 필요해 목록에서 제외했습니다"
+    override val grabFilesRefused = "%1개 파일은 사이트가 거부해 목록에서 제외했습니다"
     override val grabScript = "%1개 페이지는 JavaScript로 링크를 만듭니다: 브라우저에서 열고 확장 프로그램의 ‘모든 링크 다운로드’를 사용하세요"
     override val grabLimit = "한도에서 멈춤(60페이지, 3000파일)"
     override val grabStop = "읽기 중지"

@@ -519,6 +519,7 @@ class Handler(BaseHTTPRequestHandler):
                 '<a href="http://localhost:%d/site/other.html">Elsewhere</a>'
                 '</body></html>' % self.server.server_address[1]
             ),
+            "gated.html": '<html><head><title>Gated</title><base href="/site/"></head><body><a href="../file/1KB.zip?key=gated-ok">Open file</a><a href="../file/2KB.zip?status=403&key=gated-403">Refused file</a><a href="../file/3KB.zip?auth=gate:pw&key=gated-401">Login file</a></body></html>',
             "page2.html": '<html><body><a href="../file/3MB.mp3">Song</a><a href="page3.html">Next</a></body></html>',
             "page3.html": '<html><body><a href="../file/4MB.mkv">Film</a></body></html>',
             "other.html": '<html><body><a href="/file/7MB.mp4">Other site</a></body></html>',

@@ -5038,6 +5038,8 @@
   "grabFound",
   "grabNothing",
   "grabRefused",
+  "grabNeedLogin",
+  "grabFilesRefused",
   "grabScript",
   "grabLimit",
   "grabStop",

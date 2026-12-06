@@ -672,6 +672,8 @@ object ChineseProvider : AppLocalization {
     override val grabFound = "找到的文件：%1 · 已读页面：%2"
     override val grabNothing = "此页面上没有找到文件"
     override val grabRefused = "%1 个页面无法打开：网站拒绝或要求验证"
+    override val grabNeedLogin = "%1 个文件需要登录，已从列表中移除"
+    override val grabFilesRefused = "%1 个文件被网站拒绝，已从列表中移除"
     override val grabScript = "%1 个页面用 JavaScript 生成链接：请在浏览器中打开，并使用扩展的“下载所有链接”"
     override val grabLimit = "已达上限（60 个页面，3000 个文件）"
     override val grabStop = "停止读取"

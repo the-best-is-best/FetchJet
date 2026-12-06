@@ -689,6 +689,8 @@ object IndonesianProvider : AppLocalization {
     override val grabFound = "File ditemukan: %1 · halaman dibaca: %2"
     override val grabNothing = "Tidak ada file di halaman ini"
     override val grabRefused = "%1 halaman tidak terbuka: situs menolak atau meminta verifikasi"
+    override val grabNeedLogin = "%1 file memerlukan masuk (sign-in), jadi dikeluarkan dari daftar"
+    override val grabFilesRefused = "%1 file ditolak oleh situs, jadi dikeluarkan dari daftar"
     override val grabScript = "%1 halaman membuat tautannya dengan JavaScript: buka di browser dan gunakan “Unduh semua tautan” dari ekstensi"
     override val grabLimit = "Berhenti di batas (60 halaman, 3000 file)"
     override val grabStop = "Hentikan pembacaan"

@@ -617,6 +617,8 @@ interface AppLocalization : LocalizationProvider {
     val grabFound: String
     val grabNothing: String
     val grabRefused: String
+    val grabNeedLogin: String
+    val grabFilesRefused: String
     val grabScript: String
     val grabLimit: String
     val grabStop: String

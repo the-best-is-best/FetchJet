@@ -493,7 +493,7 @@ internal fun Presenter.addApplyScheduleTime() {
 private fun DashboardUiState.addSignInSite(): String = when (detectedEngine) {
     EngineType.BITTORRENT -> inspectSignInSite.takeIf { inspectError != null }
     EngineType.MEDIA_STREAM -> inspectMediaSignInSite.takeIf { inspectMediaError != null } ?: testLink?.signInSite
-    else -> testLink?.signInSite
+    else -> testLink?.signInSite ?: siteGrab.signInSite
 }.orEmpty()
 
 internal fun Presenter.addSaveSignIn() {
@@ -505,7 +505,11 @@ internal fun Presenter.addSaveSignIn() {
         com.michelle.raouf.fetch_jet.core.network.SiteLogin(site, ui.signInUser, ui.signInPassword)
     )
     addLocal.update { it.copy(signInOpen = false, signInUser = "", signInPassword = "", signInRev = it.signInRev + 1) }
-    if (state.testLink?.signInSite != null) vm.onEvent(DashboardUiEvent.OnTestLinkClicked) else addRetryInspect()
+    when {
+        state.testLink?.signInSite != null -> vm.onEvent(DashboardUiEvent.OnTestLinkClicked)
+        state.siteGrab.signInSite != null -> vm.onEvent(DashboardUiEvent.OnGrabPageClicked)
+        else -> addRetryInspect()
+    }
 }
 
 internal fun Presenter.addRetryInspect() {

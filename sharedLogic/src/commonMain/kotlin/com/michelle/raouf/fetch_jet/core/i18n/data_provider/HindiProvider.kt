@@ -681,6 +681,8 @@ object HindiProvider : AppLocalization {
     override val grabFound = "मिली फ़ाइलें: %1 · पढ़े गए पेज: %2"
     override val grabNothing = "इस पेज पर कोई फ़ाइल नहीं मिली"
     override val grabRefused = "%1 पेज नहीं खुले: साइट ने मना किया या जाँच माँगी"
+    override val grabNeedLogin = "%1 फ़ाइलों के लिए साइन-इन ज़रूरी है, इसलिए उन्हें सूची से हटा दिया गया"
+    override val grabFilesRefused = "%1 फ़ाइलें साइट ने देने से मना कर दीं, इसलिए उन्हें सूची से हटा दिया गया"
     override val grabScript = "%1 पेज अपने लिंक JavaScript से बनाते हैं: उन्हें अपने ब्राउज़र में खोलें और एक्सटेंशन का “सभी लिंक डाउनलोड करें” इस्तेमाल करें"
     override val grabLimit = "सीमा पर रुक गया (60 पेज, 3000 फ़ाइलें)"
     override val grabStop = "पढ़ना रोकें"
