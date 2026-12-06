@@ -53,6 +53,7 @@ python3 desktopNative/tests/corehost/<name>.py
 | `test_signin_torrent.py` | 5 | `.torrent` link answering 401; needs `FETCHJET_TORRENT_DLL`; fresh core on purpose |
 | `test_grab_access.py` | 8 | page `/site/gated.html`: 401 and 403 files left out, sign-in, files come back |
 | `test_grab.py` | 75 | page scan (updated for every `srcset` picture) |
+| `test_refused_site.py` | 6 | Suno / DRM link refused at once (needs the fake yt-dlp built) |
 | `test_add.py` | 33 | Add dialog |
 | `test_addname.py` | 17 | file names (torrent parts need `FETCHJET_TORRENT_DLL`) |
 | `test_links.py` | 22 | link list |

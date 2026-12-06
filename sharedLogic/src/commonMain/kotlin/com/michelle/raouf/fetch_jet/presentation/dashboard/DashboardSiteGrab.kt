@@ -89,6 +89,17 @@ internal fun DashboardViewModel.startPageGrab() {
     val state = _uiState.value
     val url = state.inputUrl.trim()
     if (!state.canGrabPage || state.siteGrab.running) return
+    com.michelle.raouf.fetch_jet.feature.media_extractor.RefusedSites.reasonFor(url)?.let { reason ->
+        // The site will never be served: say so instead of listing files that fail at Download.
+        _uiState.update {
+            it.copy(
+                linkList = emptyList(),
+                linkListFolder = "",
+                siteGrab = it.siteGrab.copy(pagesRead = 0, note = refusedSiteText(reason), title = "", signInSite = null)
+            )
+        }
+        return
+    }
     siteGrabJob?.cancel()
     val known = queueRepository.allTasksFlow.value.flatMap { listOfNotNull(it.url, it.originalUrl) }
         .map { it.trim().lowercase() }.toSet()

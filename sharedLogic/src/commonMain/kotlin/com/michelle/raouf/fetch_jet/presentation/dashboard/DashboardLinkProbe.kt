@@ -43,6 +43,11 @@ internal fun DashboardViewModel.scheduleLinkProbe() {
     linkProbeJob?.cancel()
     linkProbeJob = null
     if (!state.grabShape || state.siteGrab.running) return
+    // A site yt-dlp will never support is known from its own list: no request to learn what it is.
+    if (com.michelle.raouf.fetch_jet.feature.media_extractor.RefusedSites.reasonFor(url) != null) {
+        _uiState.update { if (it.inputUrl.trim() == url) it.copy(linkKind = LinkKind.PAGE, linkProbeUrl = url) else it }
+        return
+    }
     linkProbeJob = scope.launch {
         if (linkProbeCache[url] == null) delay(LINK_PROBE_SETTLE_MS)
         val kind = LinkKinds.of(probedLink(url))

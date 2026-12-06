@@ -1167,6 +1167,20 @@ class DashboardViewModel(
 
         val url = _uiState.value.inputUrl
         if (com.michelle.raouf.fetch_jet.feature.http_downloader.isFtpLink(url)) return
+        com.michelle.raouf.fetch_jet.feature.media_extractor.RefusedSites.reasonFor(url)?.let { reason ->
+            inspectMediaJob?.cancel()
+            _uiState.update {
+                it.copy(
+                    isInspectingMedia = false,
+                    inspectedMediaQualities = emptyList(),
+                    inspectedSubtitles = emptyList(),
+                    inspectedPlaylist = null,
+                    inspectMediaSignInSite = null,
+                    inspectMediaError = refusedSiteText(reason)
+                )
+            }
+            return
+        }
 
         if (url.isBlank()) {
 

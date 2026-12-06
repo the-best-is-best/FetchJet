@@ -26,9 +26,21 @@ data class TestLinkUi(
 fun DashboardUiState.canTestLink(): Boolean =
     linkList.isEmpty() && canProbeLink(inputUrl)
 
+/** What to say about a site yt-dlp will never support (DRM, or refused for good). */
+internal fun refusedSiteText(reason: com.michelle.raouf.fetch_jet.feature.media_extractor.RefusedSites.Reason): String =
+    if (reason == com.michelle.raouf.fetch_jet.feature.media_extractor.RefusedSites.Reason.DRM) LocalizationManager.Strings.sysDrmProtected
+    else LocalizationManager.Strings.sysSiteRefused
+
 internal fun DashboardViewModel.testLink() {
     val state = _uiState.value
     if (!state.canTestLink() || state.testLink?.testing == true) return
+    com.michelle.raouf.fetch_jet.feature.media_extractor.RefusedSites.reasonFor(state.inputUrl)?.let { reason ->
+        testLinkJob?.cancel()
+        _uiState.update {
+            it.copy(testLink = TestLinkUi(url = state.inputUrl.trim(), testing = false, mediaText = refusedSiteText(reason), mediaGood = false))
+        }
+        return
+    }
     if (state.detectedEngine == EngineType.MEDIA_STREAM) {
         testMediaLink(state.inputUrl.trim())
         return
