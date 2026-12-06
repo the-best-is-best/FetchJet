@@ -1018,8 +1018,15 @@ work; it does not change that order. **None of the sites below was tried yet.**
       `test_media` 31, `test_add` 33, `test_addname` 17 (with `FETCHJET_TORRENT_DLL` set), `test_links` 22: all
       pass. `test_signin` waits for the second inspection now (a fixed 3 s was too short on Linux). Not run: a window
       picture on Linux.
-    - Not run: a real login-needing link on the phone for Media / Torrent (the Instagram sign-in is already saved
-      there), iOS / iPad (low priority, needs the Mac), the macOS window (the Mac session runs `test_signin.py`; the
+    - Torrent with a login (desktop core, local server, Windows and Linux): `test_signin_torrent.py` (fresh core, 5
+      checks): a `.torrent` link that answers 401 says "Sign-in is required to download this file." and offers the
+      site's button; with the saved login the file is fetched (the .torrent download uses the saved site logins). A
+      first run failed only because the same core had already saved that login. Found by it: a file that is not a
+      torrent showed "expected digit in bencoded string"; it shows the existing "Failed to parse torrent metadata"
+      now. Note: a link is a torrent only when it ends with `.torrent` (a query after it makes it a Direct link).
+    - Media with a login on the phone: covered by the owner's Instagram sign-in (his own check) and `test_signin.py`
+      (fake yt-dlp `needlogin`).
+    - Not run: a real login-needing .torrent link on the phone, iOS / iPad (low priority, needs the Mac), the macOS window (the Mac session runs `test_signin.py`; the
       fake yt-dlp for it needs `tests/fakes/build.sh`).
   - [ ] X (Twitter)
   - [ ] Pinterest

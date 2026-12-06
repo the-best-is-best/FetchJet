@@ -1140,7 +1140,8 @@ class DashboardViewModel(
 
                             inspectSignInSite = if (signIn) signInSiteOf(url).ifBlank { null } else null,
 
-                            inspectError = (if (known) info?.summary else raw)
+                            // A page or a text that is not a .torrent file reads as bencode noise: say so plainly.
+                            inspectError = (if (known) info?.summary else raw?.takeUnless { it.contains("bencode", ignoreCase = true) })
                                 ?: LocalizationManager.Strings.sysFailedToParseTorrentMetadata
 
                         )

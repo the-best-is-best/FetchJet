@@ -79,6 +79,7 @@ def run():
         add = core.snapshot("add")
         core.check("the real reason is shown without the tag", "This video is not available" in add.get("error", "") and "[fake]" not in add.get("error", ""), add.get("error"))
         core.check("no sign-in button for it", not add.get("signInSite"), add.get("signInSite"))
+
         core.action("ShowAddDialog", show=False)
         core.pump(0.3)
     except CheckFailed as failure:
