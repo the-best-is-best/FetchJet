@@ -635,6 +635,10 @@
     "Boolean"
    ],
    [
+    "fileNameHasExtension",
+    "Boolean"
+   ],
+   [
     "checksumShown",
     "Boolean"
    ],
@@ -661,6 +665,22 @@
    [
     "testLinkText",
     "String"
+   ],
+   [
+    "signInSite",
+    "String"
+   ],
+   [
+    "signInOpen",
+    "Boolean"
+   ],
+   [
+    "signInCanSave",
+    "Boolean"
+   ],
+   [
+    "signInRev",
+    "Int"
    ],
    [
     "destination",
@@ -4224,6 +4244,20 @@
    ]
   ],
   "RetryInspect": [],
+  "ToggleSignIn": [],
+  "SetSignInUser": [
+   [
+    "value",
+    "String"
+   ]
+  ],
+  "SetSignInPassword": [
+   [
+    "value",
+    "String"
+   ]
+  ],
+  "SaveSignIn": [],
   "InspectMedia": [],
   "DownloadTools": [],
   "ToggleQuality": [
@@ -5616,6 +5650,49 @@
   "scanFailedState",
   "scanNoScanner",
   "fileNameNeeded",
-  "storageNeedsAllFiles"
+  "fileNameNoExtension",
+  "storageNeedsAllFiles",
+  "linkBrowserSetting",
+  "linkBrowserSettingHint",
+  "linkBrowserAsk",
+  "linkBrowserDefault",
+  "linkBrowserInApp",
+  "linkBrowserRemember",
+  "linkOpenTitle",
+  "linkOpenChoose",
+  "errorCredentialSettings",
+  "errorTechnicalDetails",
+  "errorOpenInBrowser",
+  "errorCheckInBrowser",
+  "errorHintTryAgain",
+  "errorHintRefreshLink",
+  "errorHintCredentials",
+  "errorHintCheckBrowser",
+  "errorExpiredSummary",
+  "errorExpiredTitle",
+  "errorExpiredStepRefresh",
+  "errorExpiredStepCopy",
+  "errorExpiredStepTokens",
+  "errorSignInSummary",
+  "errorSignInTitle",
+  "errorSignInStepCredentials",
+  "errorSignInStepBrowser",
+  "errorSignInStepAfter",
+  "errorDeniedSummary",
+  "errorDeniedTitle",
+  "errorDeniedStepOpen",
+  "errorDeniedStepCapture",
+  "errorGoneSummary",
+  "errorGoneTitle",
+  "errorGoneStepCheck",
+  "errorGoneStepReplace",
+  "errorTempSummary",
+  "errorTempTitle",
+  "errorTempStepCheck",
+  "errorTempStepWait",
+  "errorUnknownSummary",
+  "errorUnknownTitle",
+  "errorUnknownStepRetry",
+  "errorUnknownStepDetails"
  ]
 }

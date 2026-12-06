@@ -1310,6 +1310,7 @@ interface AppLocalization : LocalizationProvider {
     fun scanFailed(name: String, detail: String): String
     val scanNoScanner: String
     val fileNameNeeded: String
+    val fileNameNoExtension: String
     val storageNeedsAllFiles: String
     val linkBrowserSetting: String
     val linkBrowserSettingHint: String

@@ -87,7 +87,16 @@ actual suspend fun inspectPlatformPlaylist(
         parsePlaylistJson(response.out)
     }
 
-actual fun lastMediaInspectionError(): String? = null
+/** Last "ERROR:" line yt-dlp printed while inspecting, so the Add dialog can say why it failed. */
+@Volatile
+internal var lastYtDlpError: String? = null
+
+actual fun lastMediaInspectionError(): String? = lastYtDlpError
+
+internal fun ytDlpErrorLine(text: String?): String? = text?.lineSequence()
+    ?.lastOrNull { it.contains("ERROR", ignoreCase = true) }
+    ?.take(400)
+    ?: text?.lineSequence()?.lastOrNull { it.isNotBlank() }?.take(400)
 
 actual suspend fun runYtDlpJson(
     url: String,

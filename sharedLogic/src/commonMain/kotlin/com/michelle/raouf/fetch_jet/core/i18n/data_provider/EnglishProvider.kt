@@ -1460,6 +1460,7 @@ object EnglishProvider : AppLocalization {
     override fun scanFailed(name: String, detail: String) = "Could not scan ${name}: ${detail}"
     override val scanNoScanner = "No virus scanner found: add a scanner command in Settings"
     override val fileNameNeeded = "Type a file name to start"
+    override val fileNameNoExtension = "This field does not support a file extension. Type the name only."
     override val storageNeedsAllFiles = "To save here, allow “All files access” for FetchJet (the settings page just opened), then try again."
     override val linkBrowserSetting = "Open links in"
     override val linkBrowserSettingHint = "Default browser or in-app browser"

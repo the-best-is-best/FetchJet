@@ -44,6 +44,8 @@ internal fun DashboardViewModel.addDownload(
         }
     }
 
+    if (currentState.fileNameHasExtension) return
+
     if (currentState.detectedEngine == EngineType.BITTORRENT) {
         if (currentState.inspectError != null || currentState.inspectedTorrentFiles.isEmpty() || !currentState.inspectedTorrentFiles.any { it.isSelected }) {
             _uiState.update { it.copy(errorMessage = LocalizationManager.Strings.sysCannotStartTorrentInspectionFailed) }
@@ -86,7 +88,7 @@ internal fun DashboardViewModel.addDownload(
         if (currentState.detectedEngine == EngineType.MEDIA_STREAM) {
             val quality = currentState.inspectedMediaQualities.firstOrNull { it.isSelected }
             com.michelle.raouf.fetch_jet.feature.media_extractor.withMediaExtension(
-                typed, ext.ifBlank { mediaExt(quality, currentState.audioConvertFormat) }
+                typed, if (quality != null) mediaExt(quality, currentState.audioConvertFormat) else ext
             )
         } else if (!typed.contains('.') && ext.isNotBlank()) "$typed.$ext" else typed
     }
@@ -255,7 +257,8 @@ internal fun DashboardViewModel.addSeveralQualities(
     val destDir =
         state.destinationPath.ifBlank { queueRepository.pathResolver.getDownloadsDirectory() }
     val title =
-        state.inspectedMediaTitle ?: qualities.firstNotNullOfOrNull { it.videoTitle } ?: "video"
+        state.fileNameOverride.trim().ifBlank { null }
+            ?: state.inspectedMediaTitle ?: qualities.firstNotNullOfOrNull { it.videoTitle } ?: "video"
     val baseName = queueRepository.pathResolver.sanitizeFileName(title)
     _uiState.update { it.copy(isLoading = true, errorMessage = null) }
     scope.launch {

@@ -73,7 +73,11 @@ actual suspend fun inspectPlatformPlaylist(
         output?.let { parsePlaylistJson(it) }
     }
 
-actual fun lastMediaInspectionError(): String? = null
+/** Last error line yt-dlp printed while inspecting, so the Add dialog can say why it failed. */
+@Volatile
+internal var lastYtDlpError: String? = null
+
+actual fun lastMediaInspectionError(): String? = lastYtDlpError
 
 actual suspend fun runYtDlpJson(
     url: String,

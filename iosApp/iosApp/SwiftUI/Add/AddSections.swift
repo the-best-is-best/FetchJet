@@ -74,6 +74,15 @@ struct AddUrlSection: View {
     }
 
     private var testLinkRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            testLinkResultRow
+            if let site = store.state.testLink?.signInSite, store.state.testLink?.testing != true {
+                AddSignInButton(site: site) { store.send(DashboardUiEventOnTestLinkClicked.shared) }
+            }
+        }
+    }
+
+    private var testLinkResultRow: some View {
         let s = store.state
         let testing = s.testLink?.testing == true
         let result = DashboardTestLinkKt.testLinkText(
@@ -166,7 +175,7 @@ struct AddFileNameSection: View {
             let inspecting = s.isInspectingMedia || s.isInspectingTorrent
             let shown = inspecting && s.fileNameOverride.isEmpty
                 ? store.strings.findingName
-                : (s.fileNameOverride.isEmpty ? s.suggestedFileName : s.fileNameOverride)
+                : (s.fileNameOverride.isEmpty ? s.shownFileName : s.fileNameOverride)
             let binding = Binding(
                 get: { shown },
                 set: { store.send(DashboardUiEventOnFileNameChanged(name: $0)) }
@@ -178,11 +187,16 @@ struct AddFileNameSection: View {
                     placeholder: (s.needsFileName && !inspecting) ? store.strings.fileNameNeeded : "",
                     text: binding,
                     enabled: !inspecting,
-                    trailing: (!s.fileNameOverride.isEmpty && s.fileNameOverride != s.suggestedFileName)
+                    trailing: (!s.fileNameOverride.isEmpty && s.fileNameOverride != s.shownFileName)
                         ? AnyView(AddFieldIcon(symbol: "↺") { store.send(DashboardUiEventOnFileNameChanged(name: "")) })
                         : nil,
-                    hasError: s.needsFileName && !inspecting
+                    hasError: s.fileNameHasExtension || (s.needsFileName && !inspecting)
                 )
+                if s.fileNameHasExtension {
+                    Text(store.strings.fileNameNoExtension)
+                        .font(.fj(12))
+                        .foregroundStyle(FJTheme.color.error)
+                }
             }
         }
     }
@@ -353,6 +367,7 @@ struct AddActions: View {
         if !v.isUrlValid { return strings.addEnterUrl }
         if linkCount > 0 { return s.scheduleStartMs > 0 ? strings.scheduleLinks(n: linkCount) : strings.downloadLinks(n: linkCount) }
         if s.needsFileName && s.detectedEngine == .mediaStream { return strings.fileNameNeeded }
+        if s.fileNameHasExtension { return strings.fileNameNoExtension }
         if !v.isInspectionComplete && s.detectedEngine == .mediaStream { return strings.inspectVideoFirst }
         if !v.isInspectionComplete && s.detectedEngine == .bittorrent { return strings.inspectTorrentFirst }
         if !v.isClipRangeValid { return strings.invalidTimeRange }

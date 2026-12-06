@@ -571,6 +571,22 @@ sealed interface UiAction {
     data object RetryInspect : UiAction
 
     @Serializable
+    @SerialName("ToggleSignIn")
+    data object ToggleSignIn : UiAction
+
+    @Serializable
+    @SerialName("SetSignInUser")
+    data class SetSignInUser(val value: String = "") : UiAction
+
+    @Serializable
+    @SerialName("SetSignInPassword")
+    data class SetSignInPassword(val value: String = "") : UiAction
+
+    @Serializable
+    @SerialName("SaveSignIn")
+    data object SaveSignIn : UiAction
+
+    @Serializable
     @SerialName("InspectMedia")
     data object InspectMedia : UiAction
 

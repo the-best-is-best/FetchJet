@@ -949,7 +949,78 @@ work; it does not change that order. **None of the sites below was tried yet.**
 
 - [ ] For each site, first check with a real public post what the bundled yt-dlp returns for a picture-only post and
   whether it needs a login (cookies); write the result here before coding.
-  - [ ] Instagram (single picture and carousel; a login is likely needed, to verify)
+  - [x] Instagram (single picture, carousel, photos and videos mixed) - **done on Android (2026-12-06)**. Checked
+    first: the plain page of a post is an empty shell for a visitor without a login (no `og:image`, no post data), so
+    the `og:image` fallback in `MediaPageScraping.kt` can't help, and yt-dlp's `InstagramBaseIE._extract_product_media`
+    builds each item from `video_versions` only, so a picture ended as "No video formats found". Instagram's own answer
+    does list `image_versions2`. `InstagramPosts.kt`: our yt-dlp plugin `fetchjet_instagram_post.py` (installed next to
+    the TikTok one) wraps `_extract_product`; a post with any picture becomes a list of files (largest picture, best
+    video of each item) flagged `fetchjet_photo_post`, so the TikTok list, texts and file downloads are reused. A post of
+    videos only still goes through yt-dlp's own code. A `/p/` link is read as a list first (`isInstagramPostUrl`), and a
+    single video falls back to the normal quality list. Plugin logic checked offline on made-up carousel data (picture,
+    video, picture: 3 items, best picture and best video chosen); jvmTest `InstagramPostsTest`. A56 (debug): the owner
+    opened a real post link and it worked. Not run: a video-only `/p/` post after the change, Windows, iOS (needs a
+    Mac), macOS, Linux, the browser extension. It patches yt-dlp's private `_extract_product`, so a yt-dlp update can
+    break it.
+  - Add dialog changes made while doing this (all engines, Android only so far): "Test the link" in Media now reports
+    from the video inspection (OK + title, or the real reason) instead of probing the page as a file; a failed
+    inspection shows the real yt-dlp reason without its bug-report text (`DownloadErrorClassifier.plainMediaReason`);
+    when the site needs a login (`mediaNeedsSignIn`; Instagram "no video formats" counts) or a Direct test returns 401
+    or a `.torrent` link needs one, a "Credential settings" button opens the site-login card and closes itself and
+    re-checks once a login is saved. **iOS code written, not built or run (needs the Mac):** `AddSignInButton` /
+    `AddSignInSheet` in `AddKit.swift` (the existing `SettingsLoginsCard` in a sheet; it closes when a login is
+    saved and the check runs again), `AddFailureCard.signInSite` used by the media and torrent cards, the button
+    under "Test the link" in `AddSections.swift`, and the yt-dlp error line kept in `lastYtDlpError` (iosMain) so
+    the real reason shows. To check on the Mac: Instagram post link in Media (list of files), a link that needs a
+    login (button shows, sheet closes after sign-in, check repeats), "Test the link" in Media.
+  - Native desktop (done 2026-12-06, no in-app browser yet, so user name + password only): the "Credential
+    settings" button sits under "Test the link" whenever the check says the site wants a login
+    (`AddDto.signInSite`); it opens a popup like the Android card (`SignInPopup` in `AddDialog.slint`: site, user,
+    password, Cancel / Add; Add is off until a user name is typed; Esc or a click outside closes it; actions
+    `ToggleSignIn`, `SetSignInUser`, `SetSignInPassword`, `SaveSignIn`). It has no list of saved logins and no browser
+    button (Settings > Network has the list). Add saves the login
+    (`NetworkSettings.saveLogin`), clears the form and runs the check again. The password is only held in the
+    presenter until saved, never in a DTO. `gen.py` run; `fjcore.dll` and the Slint UI build; corehost
+    `test_signin.py` (new: a Direct link answering 401 shows the button, the form opens, saving a login makes the
+    re-run check pass, a link without a login need shows no button) 10 checks pass; `test_add.py` 33 and
+    `test_addname.py` 17 pass. Not run: the Media / Torrent paths on desktop (they use the same shared state),
+    the real window, Linux.
+  - **Test round, 2026-12-06 (all run here, nothing on the owner's data):**
+    - jvmTest, the whole `sharedLogic` set: 100 suites, 627 tests, 0 failures. New: `MediaSignInTest` (yt-dlp login
+      wording, bug-report text and `[Site] id:` tag removal, the Media test answers, the sign-in site without the
+      default port), `InstagramPostsTest`.
+    - Desktop core with the fake yt-dlp (`test_signin.py`, now 16 checks: the Direct 401 flow and a Media link that
+      needs a sign-in: plain text, button for the video site, saving a login runs the inspection again, a plain
+      "not available" failure shows its reason with no tag and no button), `test_media.py` 31, `test_add.py` 33,
+      `test_addname.py` 17: all pass. The fake yt-dlp got a `needlogin` link (`fake_ytdlp.cpp`, rebuilt).
+    - Desktop picture of the Add dialog (`shots_signin.py`, the `shot` tool): the button sits under "Test the link"
+      and opens the form (user, password, Add). Found by this: the button was at the bottom of the dialog, far from
+      the error, so it moved up; and a Slint component must be declared before it is used.
+    - A56, Debug build only (not the real app): Direct link answering 401 through `adb reverse` to the local test
+      server: "Test the link" says the server asks for a login (401), the "Credential settings" button shows, the
+      card opens with the site filled in, user and password typed, Add closes the card by itself and the check
+      repeats: "OK · 1.0 KB · resumable", button gone. The Instagram post (the owner's own sign-in kept in the Debug
+      app) lists "Photo post · 10 files · 10 selected" with JPG rows; "Test the link" on it says the same. Found by
+      this: it said "Playlist · 10 videos" for a photo post, fixed to use the photo wording.
+    - Found by the tests and fixed: a yt-dlp message with a site tag but no id (`[generic] Unable...`) kept its tag.
+    - The owner then picked an Instagram post and a TikTok photo post on the phone himself, saw both as lists and
+      downloaded them: all fine (his check, 2026-12-06).
+    - Download Engine / "Find files on this page" were shown on the desktop for a link that names a file, and hidden
+      on Android by a list of endings written inside the Android dialog. The rule is now one shared function
+      (`PageLinks.namesAFile`, used by `engineChoiceShown` and `grabShape`); the Android copy is removed; jvmTest
+      `NamesAFileTest` checks every ending the Android list had. Picture of the real Windows window after it: the
+      section is gone for a `.bin` link.
+    - Windows, real EXE (built fresh: the first "UI built" check had read an old `build.log`, `build.cmd` must be run
+      as `.uild.cmd` from the folder): `tests/host/test_shell.py` 8 checks pass (start with a link, bridge, second
+      instance); picture of the real window on a hidden desktop with the sign-in popup (`deskrun --script`).
+    - Linux in WSL (Ubuntu): `linkDebugSharedLinuxX64` built (about 5 MB of Linux klibs had to be downloaded: the
+      offline cache lacked them), the host (Slint) built, the fake yt-dlp rebuilt. corehost: `test_signin` 16,
+      `test_media` 31, `test_add` 33, `test_addname` 17 (with `FETCHJET_TORRENT_DLL` set), `test_links` 22: all
+      pass. `test_signin` waits for the second inspection now (a fixed 3 s was too short on Linux). Not run: a window
+      picture on Linux.
+    - Not run: a real login-needing link on the phone for Media / Torrent (the Instagram sign-in is already saved
+      there), iOS / iPad (low priority, needs the Mac), the macOS window (the Mac session runs `test_signin.py`; the
+      fake yt-dlp for it needs `tests/fakes/build.sh`).
   - [ ] X (Twitter)
   - [ ] Pinterest
   - [ ] Reddit (single picture and gallery)

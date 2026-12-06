@@ -93,6 +93,10 @@ static int run(const std::vector<std::string> &args) {
         std::fputs("ERROR: [fake] This video is not available\n", stderr);
         return 1;
     }
+    if (url.find("needlogin") != std::string::npos) {
+        std::fputs("ERROR: [fake] needlogin: Sign in to confirm you're not a bot. Use --cookies-from-browser or --cookies for the authentication\n", stderr);
+        return 1;
+    }
     if (big_j || flat) {
         if (url.find("PLgone") != std::string::npos && print_file("playlist-gone.json"))
             return 0;

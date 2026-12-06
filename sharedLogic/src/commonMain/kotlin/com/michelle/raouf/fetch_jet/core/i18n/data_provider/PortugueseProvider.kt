@@ -1489,6 +1489,7 @@ object PortugueseProvider : AppLocalization {
     override fun scanFailed(name: String, detail: String) = "Não foi possível verificar ${name}: ${detail}"
     override val scanNoScanner = "Nenhum antivírus encontrado: adicione um comando de verificação nas Configurações"
     override val fileNameNeeded = "Digite um nome de arquivo para começar"
+    override val fileNameNoExtension = "Este campo não aceita extensão de arquivo. Digite apenas o nome."
     override val storageNeedsAllFiles = "Para salvar aqui, permita «Acesso a todos os arquivos» ao FetchJet (a página de ajustes foi aberta) e tente de novo."
     override val linkBrowserSetting = "Abrir links em"
     override val linkBrowserSettingHint = "Navegador padrão ou do app"

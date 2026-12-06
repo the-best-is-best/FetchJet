@@ -178,6 +178,99 @@ component AddHeader inherits Rectangle {
     }
 }
 
+component SignInSection inherits VerticalLayout {
+    spacing: 0px;
+    HBox {
+        alignment: start;
+        OutlinedButton {
+            text: "🔑 " + Tr.errorCredentialSettings;
+            border-radius: 10px;
+            font-size: 12px;
+            ink: Theme.on-surface;
+            clicked => { Act.toggleSignIn(); }
+        }
+    }
+}
+
+component SignInPopup inherits Rectangle {
+    background: #00000099;
+    init => { user.focus-field(); }
+    TouchArea {
+        clicked => { Act.toggleSignIn(); }
+    }
+    FocusScope {
+        key-pressed(e) => {
+            if e.text == Key.Escape {
+                Act.toggleSignIn();
+                return accept;
+            }
+            reject
+        }
+    }
+    Rectangle {
+        width: clamp(0.94 * min(460px, root.width), min(300px, root.width), root.width);
+        height: card.preferred-height + 2px;
+        border-radius: 20px;
+        border-width: 1px;
+        border-color: Theme.outline-variant.with-alpha(0.6);
+        background: Theme.surface;
+        TouchArea { }
+        card := VerticalLayout {
+            padding: 21px;
+            spacing: 12px;
+            Text {
+                text: Tr.errorCredentialSettings;
+                color: Theme.on-surface;
+                font-family: Theme.font;
+                font-size: 18px;
+                font-weight: 600;
+                horizontal-alignment: Dir.start;
+                wrap: word-wrap;
+            }
+            Text {
+                text: Core.add.signInSite;
+                color: Theme.on-surface-variant;
+                font-family: Theme.font;
+                font-size: 12px;
+                horizontal-alignment: Dir.start;
+                wrap: word-wrap;
+            }
+            user := TextField {
+                placeholder: Tr.netUser;
+                value: "";
+                rev: Core.add.signInRev;
+                edited(text) => { Act.setSignInUser(text); }
+            }
+            TextField {
+                placeholder: Tr.netProxyPassword;
+                value: "";
+                rev: Core.add.signInRev;
+                input-type: InputType.password;
+                edited(text) => { Act.setSignInPassword(text); }
+                accepted(text) => { if Core.add.signInCanSave { Act.saveSignIn(); } }
+            }
+            HBox {
+                alignment: end;
+                spacing: 10px;
+                OutlinedButton {
+                    text: Tr.cancel;
+                    border-radius: 10px;
+                    font-size: 13px;
+                    ink: Theme.on-surface;
+                    clicked => { Act.toggleSignIn(); }
+                }
+                FilledButton {
+                    text: Tr.netLoginAdd;
+                    border-radius: 10px;
+                    font-size: 13px;
+                    enabled: Core.add.signInCanSave;
+                    clicked => { Act.saveSignIn(); }
+                }
+            }
+        }
+    }
+}
+
 component UrlSection inherits VerticalLayout {
     spacing: 0px;
     HBox {
@@ -283,6 +376,10 @@ component UrlSection inherits VerticalLayout {
             wrap: word-wrap;
         }
     }
+    if Core.add.signInSite != "": Gap {
+        size: 8px;
+    }
+    if Core.add.signInSite != "": SignInSection { }
 }
 
 component ScheduleSection inherits VerticalLayout {
@@ -634,7 +731,7 @@ component AddBody inherits VerticalLayout {
     if Core.add.fileNameShown: TextField {
         leading-emoji: Core.add.fileNameBusy ? "⏳" : "📝";
         enabled: !Core.add.fileNameBusy;
-        has-error: Core.add.fileNameNeeded;
+        has-error: Core.add.fileNameNeeded || Core.add.fileNameHasExtension;
         placeholder: Core.add.fileNameNeeded ? Tr.fileNameNeeded : "";
         has-trailing: Core.add.fileNameCanReset;
         value: Core.add.fileName;
@@ -649,6 +746,15 @@ component AddBody inherits VerticalLayout {
                 clicked => { Act.resetFileName(); }
             }
         }
+    }
+    if Core.add.fileNameHasExtension: Gap {
+        size: 4px;
+    }
+    if Core.add.fileNameHasExtension: Text {
+        text: Tr.fileNameNoExtension;
+        color: Theme.error;
+        font-size: 12px;
+        wrap: word-wrap;
     }
     if Core.add.fileNameShown: Gap { }
     if Core.add.checksumShown: SectionLabel {
@@ -788,4 +894,5 @@ export component AddDialog inherits Rectangle {
             body := AddBody { }
         }
     }
+    if Core.add.signInOpen: SignInPopup { }
 }

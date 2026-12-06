@@ -67,7 +67,9 @@ fun AddDownloadModalDialog(
     onToggleEmbedSubtitles: (Boolean) -> Unit = {},
     subtitleFormat: String = "srt",
     onSubtitleFormat: (String) -> Unit = {},
+    inspectSignInSite: String? = null,
     inspectMediaError: String?,
+    inspectMediaSignInSite: String? = null,
     isYtDlpInstalled: Boolean,
     ytDlpStatus: String = "",
     isDownloadingYtDlp: Boolean = false,
@@ -272,11 +274,13 @@ fun AddDownloadModalDialog(
     val needsFileName = !pageScanShown && com.michelle.raouf.fetch_jet.presentation.dashboard.addNeedsFileName(
         detectedEngine, inputUrl, suggestedFileName, fileNameOverride, showsLinkList || inspectedPlaylist != null
     )
+    val fileNameHasExtension = !showsLinkList && inspectedPlaylist == null && !pageScanShown &&
+            com.michelle.raouf.fetch_jet.presentation.dashboard.typedNameHasExtension(detectedEngine, fileNameOverride)
     val listInspecting = showsLinkList && linkList.any { it.isSelected && it.isBeingInspected }
     val isInspectionComplete =
         if (showsLinkList) linkList.any { it.isSelected } && !listInspecting && linkList.none { it.isSelected && it.needsRetry } else when (detectedEngine) {
         EngineType.BITTORRENT -> inspectedTorrentFiles.isNotEmpty() && inspectedTorrentFiles.any { it.isSelected } && inspectError == null
-        EngineType.MEDIA_STREAM -> inspectMediaError == null && !needsFileName && (
+        EngineType.MEDIA_STREAM -> inspectMediaError == null && !needsFileName && !fileNameHasExtension && (
                 inspectedPlaylist?.entries?.any { it.isSelected } == true ||
                         (inspectedMediaQualities.isNotEmpty() && inspectedMediaQualities.any { it.isSelected }))
         EngineType.HTTP_DIRECT -> !needsFileName
@@ -345,19 +349,12 @@ fun AddDownloadModalDialog(
                     Spacer(modifier = Modifier.height(14.dp))
                 }
 
-                val urlPath = inputUrl.trim().substringBefore('?').substringBefore('#').lowercase()
-                val isDirectFileUrl = listOf(
-                    ".bin", ".zip", ".rar", ".7z", ".tar", ".gz", ".xz",
-                    ".exe", ".msi", ".apk", ".dmg", ".iso", ".pdf",
-                    ".mp4", ".mkv", ".webm", ".mp3", ".flac", ".wav"
-                ).any { urlPath.endsWith(it) }
-
-                if (engineChoiceShown && !showsLinkList && !isDirectFileUrl) EngineSelector(
+                if (engineChoiceShown && !showsLinkList) EngineSelector(
                     detectedEngine = detectedEngine,
                     onEngineSelected = onEngineSelected
                 )
 
-                if ((canGrabPage && !isDirectFileUrl) || siteGrab.running) {
+                if (canGrabPage || siteGrab.running) {
                     GrabCard(
                         grab = siteGrab,
                         showNote = true,
@@ -406,6 +403,7 @@ fun AddDownloadModalDialog(
                     inputUrl = inputUrl,
                     isInspectingTorrent = isInspectingTorrent,
                     inspectError = inspectError,
+                    inspectSignInSite = inspectSignInSite,
                     inspectedTorrentName = inspectedTorrentName,
                     inspectedTorrentFiles = inspectedTorrentFiles,
                     onInspectTorrent = onInspectTorrent,
@@ -421,6 +419,7 @@ fun AddDownloadModalDialog(
                     courseReading = courseReading,
                     inspectedMediaQualities = inspectedMediaQualities,
                     inspectMediaError = inspectMediaError,
+                    inspectMediaSignInSite = inspectMediaSignInSite,
                     isYtDlpInstalled = isYtDlpInstalled,
                     ytDlpStatus = ytDlpStatus,
                     isDownloadingYtDlp = isDownloadingYtDlp,
@@ -508,8 +507,9 @@ fun AddDownloadModalDialog(
                 )
 
                 if (!showsLinkList && inspectedPlaylist == null && !pageScanShown) FileNameSection(
-                    suggestedFileName = suggestedFileName,
+                    suggestedFileName = com.michelle.raouf.fetch_jet.presentation.dashboard.shownSuggestedName(detectedEngine, suggestedFileName),
                     fileNameOverride = fileNameOverride,
+                    hasExtension = fileNameHasExtension,
                     isInspectingMedia = isInspectingMedia,
                     isInspectingTorrent = isInspectingTorrent,
                     needsFileName = needsFileName,
@@ -565,6 +565,7 @@ fun AddDownloadModalDialog(
                     scheduleStartMs = scheduleStartMs,
                     linkCount = if (showsLinkList) linkList.count { it.isSelected } else 0,
                     needsName = needsFileName,
+                    nameHasExtension = fileNameHasExtension,
                     onInspectTorrent = onInspectTorrent,
                     onInspectMedia = onInspectMedia,
                     onAddDownload = onAddDownload,

@@ -1447,6 +1447,7 @@ object TurkishProvider : AppLocalization {
     override fun scanFailed(name: String, detail: String) = "${name} taranamadı: ${detail}"
     override val scanNoScanner = "Virüs tarayıcı bulunamadı: Ayarlar'a bir tarama komutu ekleyin"
     override val fileNameNeeded = "Başlamak için bir dosya adı yazın"
+    override val fileNameNoExtension = "Bu alan dosya uzantısını desteklemez. Yalnızca adı yazın."
     override val storageNeedsAllFiles = "Buraya kaydetmek için FetchJet'e «Tüm dosyalara erişim» izni verin (ayarlar sayfası açıldı) ve tekrar deneyin."
     override val linkBrowserSetting = "Bağlantıları şurada aç"
     override val linkBrowserSettingHint = "Varsayılan tarayıcı veya uygulama içi tarayıcı"

@@ -1091,7 +1091,7 @@ class DashboardViewModel(
         inspectTorrentJob?.cancel()
         inspectTorrentJob = scope.launch {
 
-            _uiState.update { it.copy(isInspectingTorrent = true, inspectError = null) }
+            _uiState.update { it.copy(isInspectingTorrent = true, inspectError = null, inspectSignInSite = null, testLink = it.testLink?.takeIf { t -> t.testing }) }
             awaitUrlSettled()
 
             val parsedResult = queueRepository.torrentEngine.fetchAndParseTorrent(url)
@@ -1120,6 +1120,17 @@ class DashboardViewModel(
                 }
 
                 .onFailure { err ->
+                    val raw = err.message
+                    val info = raw?.let {
+                        com.michelle.raouf.fetch_jet.domain.model.DownloadErrorClassifier.classify(
+                            errorMessage = it, url = url, supportsCredentials = true
+                        )
+                    }
+                    val known = info != null &&
+                        info.category != com.michelle.raouf.fetch_jet.domain.model.DownloadErrorCategory.UNKNOWN
+                    val signIn = known &&
+                        info?.category == com.michelle.raouf.fetch_jet.domain.model.DownloadErrorCategory.SIGN_IN_REQUIRED &&
+                        url.trim().startsWith("http", ignoreCase = true)
 
                     _uiState.update {
 
@@ -1127,7 +1138,9 @@ class DashboardViewModel(
 
                             isInspectingTorrent = false,
 
-                            inspectError = err.message
+                            inspectSignInSite = if (signIn) signInSiteOf(url).ifBlank { null } else null,
+
+                            inspectError = (if (known) info?.summary else raw)
                                 ?: LocalizationManager.Strings.sysFailedToParseTorrentMetadata
 
                         )
@@ -1143,7 +1156,10 @@ class DashboardViewModel(
     private suspend fun tikTokPhotoLink(url: String): String? {
         val link = if (com.michelle.raouf.fetch_jet.feature.media_extractor.isTikTokShortUrl(url))
             queueRepository.mediaEngine.resolveEffectiveMediaUrl(url) else url
-        return link.takeIf { com.michelle.raouf.fetch_jet.feature.media_extractor.isTikTokPhotoUrl(it) }
+        return link.takeIf {
+            com.michelle.raouf.fetch_jet.feature.media_extractor.isTikTokPhotoUrl(it) ||
+                com.michelle.raouf.fetch_jet.feature.media_extractor.isInstagramPostUrl(it)
+        }
     }
 
     internal fun inspectMedia() {
@@ -1161,7 +1177,7 @@ class DashboardViewModel(
 
         inspectMediaJob?.cancel()
         inspectMediaJob = scope.launch {
-            _uiState.update { it.copy(isInspectingMedia = true, inspectMediaError = null) }
+            _uiState.update { it.copy(isInspectingMedia = true, inspectMediaError = null, inspectMediaSignInSite = null, testLink = it.testLink?.takeIf { t -> t.testing }) }
             awaitUrlSettled()
             // A playlist / channel link: list its videos (unless the user chose "only this video").
             if (_uiState.value.courseReading != null && pendingExternalUrl == url) return@launch
@@ -1234,21 +1250,27 @@ class DashboardViewModel(
                     return@launch
                 }
                 if (qualities.isEmpty()) {
+                    val reason = com.michelle.raouf.fetch_jet.feature.media_extractor.lastMediaInspectionError()
+                    // Instagram shows a logged-out visitor an empty page, so "no formats" there
+                    // means "sign in".
+                    val signIn = !queueRepository.lastInspectDrm && (
+                        com.michelle.raouf.fetch_jet.domain.model.DownloadErrorClassifier.mediaNeedsSignIn(reason) ||
+                            (url.contains("instagram.com", ignoreCase = true) &&
+                                reason?.contains("no video formats", ignoreCase = true) == true)
+                        )
                     _uiState.update {
                         it.copy(
                             isInspectingMedia = false,
                             inspectedMediaQualities = emptyList(),
                             inspectedSubtitles = emptyList(),
                             inspectedPlaylist = null,
+                            inspectMediaSignInSite = if (signIn) signInSiteOf(url) else null,
                             inspectMediaError = if (queueRepository.lastInspectDrm) LocalizationManager.Strings.sysDrmProtected
-                            else com.michelle.raouf.fetch_jet.feature.media_extractor
-                                .lastMediaInspectionError()
-                                ?.removePrefix("ERROR:")?.trim()
-                                ?.let {
-                                    LocalizationManager.Strings.sysUnableToFetchFormatsWithReason(
-                                        it
-                                    )
-                                }
+                            else if (signIn) LocalizationManager.Strings.errorSignInSummary
+                            else reason
+                                ?.let(com.michelle.raouf.fetch_jet.domain.model.DownloadErrorClassifier::plainMediaReason)
+                                ?.takeIf { it.isNotBlank() }
+                                ?.let { LocalizationManager.Strings.sysUnableToFetchFormatsWithReason(it) }
                                 ?: LocalizationManager.Strings.sysUnableToFetchFormats
                         )
                     }
@@ -1287,6 +1309,7 @@ class DashboardViewModel(
                         isInspectingMedia = false,
                         inspectedMediaQualities = emptyList(),
                         inspectedPlaylist = null,
+                        inspectMediaSignInSite = null,
                         inspectMediaError = e.message
                             ?: LocalizationManager.Strings.sysFailedToInspectMediaQualities
                     )

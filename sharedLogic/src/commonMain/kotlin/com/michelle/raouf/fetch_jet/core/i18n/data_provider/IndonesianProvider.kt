@@ -1452,6 +1452,7 @@ object IndonesianProvider : AppLocalization {
     override fun scanFailed(name: String, detail: String) = "Tidak dapat memindai ${name}: ${detail}"
     override val scanNoScanner = "Tidak ada pemindai virus: tambahkan perintah pemindai di Pengaturan"
     override val fileNameNeeded = "Ketik nama file untuk memulai"
+    override val fileNameNoExtension = "Kolom ini tidak mendukung ekstensi file. Ketik namanya saja."
     override val storageNeedsAllFiles = "Untuk menyimpan di sini, izinkan «Akses semua file» untuk FetchJet (halaman pengaturan terbuka), lalu coba lagi."
     override val linkBrowserSetting = "Buka tautan di"
     override val linkBrowserSettingHint = "Browser bawaan atau browser dalam aplikasi"

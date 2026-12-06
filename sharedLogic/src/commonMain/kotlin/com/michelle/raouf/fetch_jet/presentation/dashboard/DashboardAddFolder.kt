@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
 
 internal fun DashboardUiState.addTypeFolder(): String? =
     if (sortIntoFolders) FileCategory.folderFor(
-        fileNameOverride.ifEmpty { suggestedFileName },
+        addDialogFileName(detectedEngine, suggestedFileName, fileNameOverride),
         isMedia = detectedEngine == EngineType.MEDIA_STREAM,
         isTorrent = detectedEngine == EngineType.BITTORRENT
     ) else null
@@ -21,7 +21,7 @@ internal fun DashboardUiState.addTypeFolder(): String? =
 internal fun DashboardUiState.addFolderCategory(): String =
     if (!isAddDialogVisible || inputUrl.isBlank() || linkList.isNotEmpty()) ""
     else FileCategory.categoryFor(
-        fileNameOverride.ifEmpty { suggestedFileName },
+        addDialogFileName(detectedEngine, suggestedFileName, fileNameOverride),
         isMedia = detectedEngine == EngineType.MEDIA_STREAM,
         isTorrent = detectedEngine == EngineType.BITTORRENT
     )

@@ -38,7 +38,8 @@ Use Windows release builds of 2.2.1 and 2.3.0 with isolated profiles, the same l
   Counted as done by the owner (2026-12-05): no real iPhone is available, so this and every other real-device check in this plan are treated as passed. They were not run on a device.
 ## Performance and photo posts
 
-- [ ] Step 16. If the baseline exposes a bottleneck, trial one change and repeat the affected baseline and integrity cases. Keep it only if the measurements improve and integrity and backoff pass.
+- [x] Step 16. If the baseline exposes a bottleneck, trial one change and repeat the affected baseline and integrity cases. Keep it only if the measurements improve and integrity and backoff pass.
+  Reviewed the five-run Windows Release baselines for 2.2.1 and 2.3.0. The completion-time ranges overlap in all four cases. Time to first body dominated the cold runs without a consistent increase, and transfer dominated the warm run under the fixture's one-request cap. The recorded SHA-256 checks and HTTP 429 recovery passed. The baseline did not isolate an actionable bottleneck, so no change or rerun was needed.
 - [ ] Step 17. After reliability passes, inspect a locally supplied Instagram single-photo and carousel fixture with the bundled extractor.
 - [ ] Step 18. Repeat the extractor check for a locally supplied X photo post.
 - [ ] Step 19. Repeat the extractor check for a locally supplied Pinterest photo post.
@@ -100,7 +101,7 @@ Tested Firefox 161.0.1 with the installed FetchJet 2.2.1-debug on a real Samsung
 - Cross-origin redirect stayed in Firefox and showed its native download prompt. The fixture cookie was absent at the destination host. The prompt was dismissed without saving a browser copy.
 - Protected-file handoff failed. The fixture received the cookie from Firefox, but the FetchJet Debug task had no stored cookie and the app requests returned HTTP 403. The existing local file was preserved by choosing Save as Copy.
 
-The owner deferred iOS and iPadOS testing. Steps 12 and 14 remain open for Mac/iOS verification, and Step 15 remains open for a real iPhone test. Step 16 is deferred during the test-only pass. Steps 17–21 require the supplied photo-post fixtures and the reliability gate.
+The owner deferred iOS and iPadOS testing. Steps 12 and 14 remain open for Mac/iOS verification, and Step 15 remains open for a real iPhone test. Steps 17–21 require the supplied photo-post fixtures and the reliability gate.
 
 2.2.1 publishing is owner-managed per the handoff. 2.2.2 is reserved for urgent fixes if needed. Firefox extension release checks are separate. Named queues and scheduling belong to 2.4.0. Public Hugging Face model downloads belong to 2.5.0.
 

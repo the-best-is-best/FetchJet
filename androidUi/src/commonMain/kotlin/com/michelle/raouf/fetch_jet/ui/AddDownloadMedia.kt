@@ -7,6 +7,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -37,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -505,6 +508,7 @@ internal fun MediaInspectionSection(
     courseReading: Pair<Int, Int>?,
     inspectedMediaQualities: List<MediaQualityEntry>,
     inspectMediaError: String?,
+    inspectMediaSignInSite: String? = null,
     isYtDlpInstalled: Boolean,
     ytDlpStatus: String,
     isDownloadingYtDlp: Boolean,
@@ -597,6 +601,10 @@ internal fun MediaInspectionSection(
                         fontSize = 11.sp
                     )
                     Spacer(modifier = Modifier.height(10.dp))
+                    if (inspectMediaSignInSite != null) {
+                        SignInSiteButton(inspectMediaSignInSite, onInspectMedia)
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
                     Button(
                         onClick = onInspectMedia,
                         shape = RoundedCornerShape(8.dp),
@@ -976,4 +984,41 @@ internal fun MediaInspectionSection(
         }
     }
 
+}
+
+/** "Credential settings" for a link whose site wants a sign-in; retries when the card is closed. */
+@Composable
+internal fun SignInSiteButton(site: String, onClosed: () -> Unit) {
+    var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    OutlinedButton(
+        onClick = { open = true },
+        shape = RoundedCornerShape(8.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(
+            "🔑 ${LocalizationManager.Strings.errorCredentialSettings}",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+    if (open) {
+        val close = { open = false; onClosed() }
+        // A saved sign-in (browser or user + password) ends the step: close and check again.
+        val saved = com.michelle.raouf.fetch_jet.core.network.NetworkSettings.cookies.collectAsState().value.hashCode() +
+            com.michelle.raouf.fetch_jet.core.network.NetworkSettings.logins.collectAsState().value.hashCode()
+        val before = androidx.compose.runtime.remember { saved }
+        androidx.compose.runtime.LaunchedEffect(saved) { if (saved != before) close() }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = close,
+            title = { Text(LocalizationManager.Strings.errorCredentialSettings) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    SiteLoginsCard(initialSite = site)
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = close) { Text("OK") }
+            }
+        )
+    }
 }

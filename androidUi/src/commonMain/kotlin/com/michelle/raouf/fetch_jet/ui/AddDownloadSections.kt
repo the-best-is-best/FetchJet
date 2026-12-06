@@ -264,6 +264,11 @@ internal fun UrlInputSection(
                 )
             }
         }
+        val signInSite = testLink?.signInSite
+        if (signInSite != null && !testing) {
+            Spacer(modifier = Modifier.height(6.dp))
+            SignInSiteButton(signInSite, onTestLink)
+        }
     }
 }
 
@@ -305,6 +310,7 @@ internal fun FileNameSection(
     isInspectingMedia: Boolean,
     isInspectingTorrent: Boolean,
     needsFileName: Boolean = false,
+    hasExtension: Boolean = false,
     onFileNameChanged: (String) -> Unit
 ) {
     // File name: what FetchJet will call the file, editable.
@@ -322,7 +328,11 @@ internal fun FileNameSection(
             value = if (inspecting && fileNameOverride.isEmpty()) LocalizationManager.Strings.findingName else fileNameOverride.ifEmpty { suggestedFileName },
             onValueChange = { onFileNameChanged(it) },
             enabled = !inspecting,
-            error = if (needsFileName && !inspecting) LocalizationManager.Strings.fileNameNeeded else null,
+            error = when {
+                hasExtension -> LocalizationManager.Strings.fileNameNoExtension
+                needsFileName && !inspecting -> LocalizationManager.Strings.fileNameNeeded
+                else -> null
+            },
             modifier = Modifier.fillMaxWidth(),
             leading = { Text(if (inspecting) "⏳" else "📝", fontSize = 16.sp) },
             trailing = if (fileNameOverride.isNotBlank() && fileNameOverride != suggestedFileName) {
@@ -479,6 +489,7 @@ internal fun AddDialogActions(
     scheduleStartMs: Long,
     linkCount: Int = 0,
     needsName: Boolean = false,
+    nameHasExtension: Boolean = false,
     onInspectTorrent: () -> Unit,
     onInspectMedia: () -> Unit,
     onAddDownload: () -> Unit,
@@ -568,6 +579,7 @@ internal fun AddDialogActions(
                     ) else LocalizationManager.Strings.downloadLinks(linkCount)
 
                     needsName && detectedEngine == EngineType.MEDIA_STREAM -> LocalizationManager.Strings.fileNameNeeded
+                    nameHasExtension -> LocalizationManager.Strings.fileNameNoExtension
                     !isInspectionComplete && detectedEngine == EngineType.MEDIA_STREAM -> LocalizationManager.Strings.inspectVideoFirst
                     !isInspectionComplete && detectedEngine == EngineType.BITTORRENT -> LocalizationManager.Strings.inspectTorrentFirst
                     !isClipRangeValid -> LocalizationManager.Strings.invalidTimeRange

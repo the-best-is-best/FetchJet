@@ -1452,6 +1452,7 @@ object PersianProvider : AppLocalization {
     override fun scanFailed(name: String, detail: String) = "اسکن ${name} ممکن نشد: ${detail}"
     override val scanNoScanner = "اسکنر ویروس پیدا نشد: در تنظیمات یک دستور اسکن اضافه کنید"
     override val fileNameNeeded = "برای شروع نام فایل را بنویسید"
+    override val fileNameNoExtension = "این کادر پسوند فایل را نمی‌پذیرد. فقط نام را بنویسید."
     override val storageNeedsAllFiles = "برای ذخیره در اینجا، «دسترسی به همه فایل‌ها» را برای FetchJet روشن کنید (صفحهٔ تنظیمات باز شد) و دوباره تلاش کنید."
     override val linkBrowserSetting = "باز کردن پیوندها در"
     override val linkBrowserSettingHint = "مرورگر پیش‌فرض یا مرورگر داخل برنامه"

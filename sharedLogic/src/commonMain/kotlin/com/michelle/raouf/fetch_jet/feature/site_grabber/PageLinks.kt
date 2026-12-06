@@ -111,6 +111,12 @@ object PageLinks {
         return FileCategory.folderFor(name) != null
     }
 
+    /** The link names a file by its ending (a download, not a page), so the Direct / Media choice and "Find files" have nothing to say. */
+    fun namesAFile(url: String): Boolean {
+        val u = url.trim()
+        return isFileUrl(u) || u.substringBefore('?').substringBefore('#').lowercase().endsWith(".bin")
+    }
+
     fun looksLikeDownload(url: String): Boolean {
         val lower = url.lowercase()
         return downloadWords.any { it in lower }

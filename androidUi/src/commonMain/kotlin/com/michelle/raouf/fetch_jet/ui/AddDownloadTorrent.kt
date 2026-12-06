@@ -53,6 +53,7 @@ internal fun TorrentInspectionSection(
     inputUrl: String,
     isInspectingTorrent: Boolean,
     inspectError: String?,
+    inspectSignInSite: String? = null,
     inspectedTorrentName: String?,
     inspectedTorrentFiles: List<TorrentFileEntry>,
     onInspectTorrent: () -> Unit,
@@ -100,6 +101,10 @@ internal fun TorrentInspectionSection(
                         fontSize = 11.sp
                     )
                     Spacer(modifier = Modifier.height(10.dp))
+                    if (inspectSignInSite != null) {
+                        SignInSiteButton(inspectSignInSite, onInspectTorrent)
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
                     Button(
                         onClick = onInspectTorrent,
                         shape = RoundedCornerShape(8.dp),

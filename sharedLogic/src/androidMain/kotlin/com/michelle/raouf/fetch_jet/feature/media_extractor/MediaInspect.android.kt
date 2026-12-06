@@ -156,6 +156,7 @@ actual suspend fun inspectPlatformQualities(
     withContext(Dispatchers.IO) {
         val trimmedUrl = url.trim()
         val initStarted = System.currentTimeMillis()
+        lastYtDlpError = null
         if (trimmedUrl.isEmpty() || !ensureRuntimeInitialized()) {
             return@withContext emptyList()
         }
@@ -197,6 +198,7 @@ actual suspend fun inspectPlatformQualities(
                 RuntimeManager.getInstance().execute(request)
             }
         } catch (e: Exception) {
+            lastYtDlpError = ytDlpErrorLine(e.message)
             if (timed) AppLog.d {
                 "Inspect: yt-dlp failed after ${System.currentTimeMillis() - startedAt}ms: ${
                     e.message?.take(
@@ -209,7 +211,10 @@ actual suspend fun inspectPlatformQualities(
         if (timed) AppLog.d { "Inspect: yt-dlp done in ${System.currentTimeMillis() - startedAt}ms (exit ${response.exitCode})" }
 
         val output = response.out.trim()
-        if (output.isBlank()) return@withContext emptyList()
+        if (output.isBlank()) {
+            lastYtDlpError = ytDlpErrorLine(response.err)
+            return@withContext emptyList()
+        }
         if (ytDlpSaysTooManyRequests(output) && output.lineSequence().none { it.startsWith("{") }) throw SiteBusyException(linkHost(url))
 
         // Parse JSON output line-by-line (matching Desktop logic)

@@ -1446,6 +1446,7 @@ object HindiProvider : AppLocalization {
     override fun scanFailed(name: String, detail: String) = "${name} स्कैन नहीं हो सकी: ${detail}"
     override val scanNoScanner = "कोई वायरस स्कैनर नहीं मिला: सेटिंग्स में स्कैन कमांड जोड़ें"
     override val fileNameNeeded = "शुरू करने के लिए फ़ाइल का नाम लिखें"
+    override val fileNameNoExtension = "इस फ़ील्ड में फ़ाइल एक्सटेंशन जोड़ना समर्थित नहीं है। केवल नाम लिखें।"
     override val storageNeedsAllFiles = "यहाँ सहेजने के लिए FetchJet को «सभी फ़ाइलों का एक्सेस» दें (सेटिंग्स पेज खुल गया है), फिर दोबारा कोशिश करें।"
     override val linkBrowserSetting = "लिंक इसमें खोलें"
     override val linkBrowserSettingHint = "डिफ़ॉल्ट ब्राउज़र या ऐप के अंदर का ब्राउज़र"

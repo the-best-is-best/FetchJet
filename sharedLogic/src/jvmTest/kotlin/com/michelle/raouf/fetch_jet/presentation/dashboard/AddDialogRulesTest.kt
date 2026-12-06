@@ -55,4 +55,24 @@ class AddDialogRulesTest {
         assertFalse(file.canGrabPage)
         assertTrue(file.fileNameShown)
     }
+
+    @Test
+    fun aMediaNameIsShownWithoutItsExtensionAndATypedOneIsRefused() {
+        val media = DashboardUiState(
+            isAddDialogVisible = true,
+            inputUrl = "https://example.com/watch",
+            detectedEngine = EngineType.MEDIA_STREAM,
+            suggestedFileName = "Video by v1.5.mp4"
+        )
+        assertEquals("Video by v1.5", media.shownFileName)
+        assertFalse(media.fileNameHasExtension)
+        assertFalse(media.copy(fileNameOverride = "Ep. 3 final").fileNameHasExtension)
+        for (typed in listOf("clip.mp4", "clip.M4A", "clip.txt", "clip.mp4.", "clip.", "clip.mp43", "clip v1.5")) {
+            assertTrue(media.copy(fileNameOverride = typed).fileNameHasExtension, typed)
+        }
+        val direct = media.copy(detectedEngine = EngineType.HTTP_DIRECT, fileNameOverride = "a.zip")
+        assertFalse(direct.fileNameHasExtension)
+        assertEquals("Video by v1.5.mp4", direct.shownFileName)
+        assertEquals("song.m4a", addDialogFileName(EngineType.MEDIA_STREAM, "x.m4a", "song"))
+    }
 }

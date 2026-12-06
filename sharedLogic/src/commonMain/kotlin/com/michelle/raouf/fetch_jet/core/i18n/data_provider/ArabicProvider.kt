@@ -1482,6 +1482,7 @@ object ArabicProvider : AppLocalization {
     override fun scanFailed(name: String, detail: String) = "تعذّر فحص ${name}: ${detail}"
     override val scanNoScanner = "لا يوجد برنامج فحص: أضف أمر فحص في الإعدادات"
     override val fileNameNeeded = "اكتب اسم الملف للبدء"
+    override val fileNameNoExtension = "الخانة دي مش بتقبل امتداد في اسم الملف. اكتب الاسم بس."
     override val storageNeedsAllFiles = "للحفظ هنا، فعّل «الوصول إلى كل الملفات» لـ FetchJet (فُتحت صفحة الإعدادات) ثم حاول مجددًا."
     override val linkBrowserSetting = "فتح الروابط في"
     override val linkBrowserSettingHint = "متصفح الجهاز أو المتصفح الداخلي"

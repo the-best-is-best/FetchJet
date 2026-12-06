@@ -58,6 +58,26 @@ def run():
                    not add.get("fileNameShown", False) and not add.get("fileNameNeeded", False) and add.get("primaryEnabled", False),
                    (add.get("fileNameShown"), add.get("fileNameNeeded"), add.get("primaryEnabled")))
 
+        print("a media name takes no extension")
+        core.action("SetUrl", text=SERVER + "/live/index.m3u8")
+        core.action("SetEngine", engine=ENGINE["MEDIA_STREAM"])
+        core.pump(1.0)
+        core.action("SetFileName", name="clip.mp4")
+        core.pump(0.5)
+        add = core.snapshot("add")
+        core.check("a typed extension is flagged and start is off",
+                   add.get("fileNameHasExtension") and not add.get("primaryEnabled", False) and add.get("primaryLabel") != "",
+                   (add.get("fileName"), add.get("fileNameHasExtension"), add.get("primaryEnabled"), add.get("primaryLabel")))
+        core.action("SetFileName", name="my.clip final")
+        core.pump(0.5)
+        add = core.snapshot("add")
+        core.check("a dot followed by a space is accepted", not add.get("fileNameHasExtension", False) and add.get("fileName") == "my.clip final",
+                   (add.get("fileName"), add.get("fileNameHasExtension")))
+        core.action("ResetFileName")
+        core.pump(0.5)
+        add = core.snapshot("add")
+        core.check("the suggested media name has no extension", not add.get("fileName", "").lower().endswith((".mp4", ".m3u8")), add.get("fileName"))
+
         print("engine switch while a magnet is inspected")
         core.action("SetUrl", text=MAGNET)
         core.pump(1.0)

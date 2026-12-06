@@ -200,12 +200,14 @@ struct AddInlineError: View {
 struct AddFailureCard: View {
     let title: String
     let message: String
+    var signInSite: String? = nil
     let retryLabel: String
     let onRetry: () -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.fj(13, .bold)).foregroundStyle(FJTheme.color.error)
             Text(message).font(FJTheme.font.small).foregroundStyle(FJTheme.color.onSurfaceVariant)
+            if let site = signInSite { AddSignInButton(site: site, onClosed: onRetry) }
             HStack {
                 Spacer()
                 Button(action: onRetry) {
@@ -223,6 +225,45 @@ struct AddFailureCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(FJTheme.color.errorContainer.opacity(0.25), in: RoundedRectangle(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(FJTheme.color.error.opacity(0.6), lineWidth: 1))
+    }
+}
+
+/// "Credential settings" for a link whose site wants a sign-in; the check runs again when the card closes.
+struct AddSignInButton: View {
+    @EnvironmentObject var store: FJStore
+    let site: String
+    let onClosed: () -> Void
+    @State private var open = false
+
+    var body: some View {
+        AddOutlineButton(label: "🔑 \(store.strings.errorCredentialSettings)") { open = true }
+            .sheet(isPresented: $open, onDismiss: onClosed) {
+                AddSignInSheet(site: site) { open = false }
+                    .environmentObject(store)
+            }
+    }
+}
+
+private struct AddSignInSheet: View {
+    @EnvironmentObject var store: FJStore
+    @StateObject private var live = SettingsLive()
+    let site: String
+    let onSaved: () -> Void
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                SettingsLoginsCard(live: live, initialSite: site).padding(16)
+            }
+            .navigationTitle(store.strings.errorCredentialSettings)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(store.strings.cancel) { onSaved() }
+                }
+            }
+        }
+        // A saved sign-in (browser or user + password) ends the step.
+        .onChange(of: live.logins.count + live.sessions.count) { _, _ in onSaved() }
     }
 }
 

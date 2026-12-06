@@ -1394,6 +1394,7 @@ object ChineseProvider : AppLocalization {
     override fun scanFailed(name: String, detail: String) = "无法扫描 ${name}：${detail}"
     override val scanNoScanner = "未找到病毒扫描程序：请在设置中添加扫描命令"
     override val fileNameNeeded = "输入文件名即可开始"
+    override val fileNameNoExtension = "此字段不支持在文件名中添加扩展名，请只输入名称。"
     override val storageNeedsAllFiles = "要保存到这里，请为 FetchJet 开启“所有文件访问权限”（设置页面已打开），然后重试。"
     override val linkBrowserSetting = "链接打开方式"
     override val linkBrowserSettingHint = "默认浏览器或应用内浏览器"

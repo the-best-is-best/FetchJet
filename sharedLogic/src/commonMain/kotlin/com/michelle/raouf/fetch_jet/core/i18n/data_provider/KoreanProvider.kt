@@ -1383,6 +1383,7 @@ object KoreanProvider : AppLocalization {
     override fun scanFailed(name: String, detail: String) = "${name}을(를) 검사할 수 없습니다: ${detail}"
     override val scanNoScanner = "바이러스 검사 프로그램이 없습니다: 설정에서 검사 명령을 추가하세요"
     override val fileNameNeeded = "시작하려면 파일 이름을 입력하세요"
+    override val fileNameNoExtension = "이 칸에는 파일 확장자를 넣을 수 없습니다. 이름만 입력하세요."
     override val storageNeedsAllFiles = "여기에 저장하려면 FetchJet에 '모든 파일 액세스'를 허용하세요(설정 페이지가 열렸습니다). 그런 다음 다시 시도하세요."
     override val linkBrowserSetting = "링크 열기 방식"
     override val linkBrowserSettingHint = "기본 브라우저 또는 앱 내 브라우저"

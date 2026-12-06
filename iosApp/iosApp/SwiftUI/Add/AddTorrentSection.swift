@@ -10,7 +10,7 @@ struct AddTorrentSection: View {
         if s.isInspectingTorrent {
             AddLoadingBanner(title: strings.inspectingTorrent, subtitle: strings.inspectingTorrentHint)
         } else if let err = s.inspectError {
-            AddFailureCard(title: strings.torrentInspectionFailed, message: err, retryLabel: "🔄 \(strings.addRetryInspection)") {
+            AddFailureCard(title: strings.torrentInspectionFailed, message: err, signInSite: s.inspectSignInSite, retryLabel: "🔄 \(strings.addRetryInspection)") {
                 store.send(DashboardUiEventOnInspectTorrentClicked.shared)
             }
         } else if s.inspectedTorrentFiles.isEmpty {

@@ -1463,6 +1463,7 @@ object JapaneseProvider : AppLocalization {
     override fun scanFailed(name: String, detail: String) = "${name} をスキャンできませんでした: ${detail}"
     override val scanNoScanner = "ウイルススキャナーが見つかりません: 設定でスキャンコマンドを追加してください"
     override val fileNameNeeded = "ファイル名を入力すると開始できます"
+    override val fileNameNoExtension = "この欄では拡張子を付けられません。名前だけを入力してください。"
     override val storageNeedsAllFiles = "ここに保存するには、FetchJet に「すべてのファイルへのアクセス」を許可してください（設定画面を開きました）。その後もう一度お試しください。"
     override val linkBrowserSetting = "リンクを開く方法"
     override val linkBrowserSettingHint = "既定のブラウザまたはアプリ内ブラウザ"

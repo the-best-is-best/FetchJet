@@ -306,6 +306,10 @@ internal fun Presenter.dispatch(action: UiAction) {
 
         is UiAction.SetLeech -> vm.onEvent(DashboardUiEvent.OnDisableTorrentUploadToggled(action.on))
         UiAction.RetryInspect -> addRetryInspect()
+        UiAction.ToggleSignIn -> addLocal.update { it.copy(signInOpen = !it.signInOpen, signInUser = "", signInPassword = "") }
+        is UiAction.SetSignInUser -> addLocal.update { it.copy(signInUser = action.value) }
+        is UiAction.SetSignInPassword -> addLocal.update { it.copy(signInPassword = action.value) }
+        UiAction.SaveSignIn -> addSaveSignIn()
         UiAction.TestLink -> vm.onEvent(DashboardUiEvent.OnTestLinkClicked)
         UiAction.InspectMedia -> vm.onEvent(DashboardUiEvent.OnInspectMediaClicked)
         UiAction.DownloadTools -> vm.onEvent(DashboardUiEvent.OnDownloadYtDlpClicked)

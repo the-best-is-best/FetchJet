@@ -1482,6 +1482,7 @@ object RussianProvider : AppLocalization {
     override fun scanFailed(name: String, detail: String) = "Не удалось проверить ${name}: ${detail}"
     override val scanNoScanner = "Антивирус не найден: добавьте команду проверки в настройках"
     override val fileNameNeeded = "Введите имя файла, чтобы начать"
+    override val fileNameNoExtension = "В этом поле нельзя указывать расширение файла. Введите только имя."
     override val storageNeedsAllFiles = "Чтобы сохранять здесь, разрешите FetchJet «Доступ ко всем файлам» (страница настроек открыта) и повторите."
     override val linkBrowserSetting = "Открывать ссылки в"
     override val linkBrowserSettingHint = "Браузер по умолчанию или встроенный"

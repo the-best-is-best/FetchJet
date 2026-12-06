@@ -1,5 +1,8 @@
 package com.michelle.raouf.fetch_jet.nativeapp.presenter
 
+import com.michelle.raouf.fetch_jet.presentation.dashboard.typedNameHasExtension
+import com.michelle.raouf.fetch_jet.presentation.dashboard.shownSuggestedName
+import com.michelle.raouf.fetch_jet.presentation.dashboard.addDialogFileName
 import com.michelle.raouf.fetch_jet.core.edition.AppFeatures
 import com.michelle.raouf.fetch_jet.core.filesystem.TextFilePicker
 import com.michelle.raouf.fetch_jet.core.filesystem.TorrentFilePicker
@@ -46,6 +49,10 @@ internal data class AddLocal(
     val pm: Boolean = false,
     val dayOffset: Int = 0,
     val timeError: String? = null,
+    val signInOpen: Boolean = false,
+    val signInUser: String = "",
+    val signInPassword: String = "",
+    val signInRev: Int = 0,
 )
 
 internal class EchoField {
@@ -110,6 +117,7 @@ private data class AddSlice(
     val playlist: com.michelle.raouf.fetch_jet.feature.media_extractor.MediaPlaylist?,
     val hasPlaylist: Boolean,
     val inspectMediaError: String?,
+    val signInSite: String,
     val isYtDlpInstalled: Boolean,
     val suggestedFileName: String,
     val fileNameOverride: String,
@@ -160,6 +168,7 @@ private fun DashboardUiState.addSlice() = AddSlice(
     playlist = inspectedPlaylist,
     hasPlaylist = inspectedPlaylist != null,
     inspectMediaError = inspectMediaError,
+    signInSite = addSignInSite(),
     isYtDlpInstalled = isYtDlpInstalled,
     suggestedFileName = suggestedFileName,
     fileNameOverride = fileNameOverride,
@@ -195,12 +204,15 @@ private val AddSlice.showsLinkList: Boolean get() = linkCount > 0
 private val AddSlice.isInspectionComplete: Boolean
     get() = if (showsLinkList) linkSelected > 0 && !linkBusy && !linkNeedsRetry else when (detectedEngine) {
         EngineType.BITTORRENT -> torrentFilesReady && torrentFileSelected && inspectError == null
-        EngineType.MEDIA_STREAM -> inspectMediaError == null && !needsFileName && (playlistCount > 0 || (qualitiesReady && qualitySelected))
+        EngineType.MEDIA_STREAM -> inspectMediaError == null && !needsFileName && !fileNameHasExtension && (playlistCount > 0 || (qualitiesReady && qualitySelected))
         EngineType.HTTP_DIRECT -> !needsFileName
     }
 
 private val AddSlice.needsFileName: Boolean
     get() = !(canGrab || grabRunning) && addNeedsFileName(detectedEngine, inputUrl, suggestedFileName, fileNameOverride, showsLinkList || hasPlaylist)
+
+private val AddSlice.fileNameHasExtension: Boolean
+    get() = !showsLinkList && !hasPlaylist && !canGrab && !grabRunning && typedNameHasExtension(detectedEngine, fileNameOverride)
 
 private val AddSlice.isInspecting: Boolean get() = isInspectingTorrent || isInspectingMedia || (showsLinkList && linkBusy)
 
@@ -208,14 +220,14 @@ private val AddSlice.hasActiveError: Boolean get() = errorMessage != null || ins
 
 private fun AddSlice.typeFolder(): String? =
     if (sortIntoFolders) FileCategory.folderFor(
-        fileNameOverride.ifEmpty { suggestedFileName },
+        addDialogFileName(detectedEngine, suggestedFileName, fileNameOverride),
         isMedia = detectedEngine == EngineType.MEDIA_STREAM,
         isTorrent = detectedEngine == EngineType.BITTORRENT,
     ) else null
 
 private fun AddSlice.folderCategory(): String =
     if (!visible || inputUrl.isBlank() || showsLinkList) "" else FileCategory.categoryFor(
-        fileNameOverride.ifEmpty { suggestedFileName },
+        addDialogFileName(detectedEngine, suggestedFileName, fileNameOverride),
         isMedia = detectedEngine == EngineType.MEDIA_STREAM,
         isTorrent = detectedEngine == EngineType.BITTORRENT,
     )
@@ -277,7 +289,8 @@ private fun Presenter.buildAdd(s: AddSlice, ui: AddLocal): AddDto {
         }
     }
     val fileNameShown = !s.showsLinkList && !s.hasPlaylist && !s.canGrab && !s.grabRunning && (s.suggestedFileName.isNotBlank() || s.fileNameOverride.isNotBlank() || s.needsFileName)
-    val fileName = if (inspecting && s.fileNameOverride.isEmpty()) strings.findingName else s.fileNameOverride.ifEmpty { s.suggestedFileName }
+    val shownName = shownSuggestedName(s.detectedEngine, s.suggestedFileName)
+    val fileName = if (inspecting && s.fileNameOverride.isEmpty()) strings.findingName else s.fileNameOverride.ifEmpty { shownName }
     val downloads = pathResolver.getDownloadsDirectory()
     val documents = pathResolver.getDocumentsDirectory()
     val desktop = pathResolver.getDesktopDirectory()
@@ -290,6 +303,7 @@ private fun Presenter.buildAdd(s: AddSlice, ui: AddLocal): AddDto {
             if (s.scheduleStartMs > 0L) strings.scheduleLinks(s.linkSelected) else strings.downloadLinks(s.linkSelected)
 
         s.needsFileName && s.detectedEngine == EngineType.MEDIA_STREAM -> strings.fileNameNeeded
+        s.fileNameHasExtension -> strings.fileNameNoExtension
         !complete && s.detectedEngine == EngineType.MEDIA_STREAM -> strings.inspectVideoFirst
         !complete && s.detectedEngine == EngineType.BITTORRENT -> strings.inspectTorrentFirst
         !s.clipValid -> strings.invalidTimeRange
@@ -342,8 +356,9 @@ private fun Presenter.buildAdd(s: AddSlice, ui: AddLocal): AddDto {
         fileName = fileName,
         fileNameRev = addFields.fileName.rev(fileName),
         fileNameBusy = inspecting,
-        fileNameCanReset = s.fileNameOverride.isNotBlank() && s.fileNameOverride != s.suggestedFileName,
+        fileNameCanReset = s.fileNameOverride.isNotBlank() && s.fileNameOverride != shownName,
         fileNameNeeded = s.needsFileName && !inspecting,
+        fileNameHasExtension = s.fileNameHasExtension,
         checksumShown = !s.showsLinkList && !s.hasPlaylist && s.detectedEngine == EngineType.HTTP_DIRECT,
         checksum = s.checksumInput,
         checksumRev = addFields.checksum.rev(s.checksumInput),
@@ -351,6 +366,10 @@ private fun Presenter.buildAdd(s: AddSlice, ui: AddLocal): AddDto {
         testLinkBusy = s.testLink?.testing == true,
         testLinkOk = s.testLink?.ok == true,
         testLinkText = com.michelle.raouf.fetch_jet.presentation.dashboard.testLinkText(s.testLink, s.detectedEngine, s.suggestedFileName) { formatBytes(it) },
+        signInSite = s.signInSite,
+        signInOpen = ui.signInOpen && s.signInSite.isNotEmpty(),
+        signInCanSave = ui.signInUser.isNotBlank(),
+        signInRev = ui.signInRev,
         destination = s.destinationPath,
         destinationRev = addFields.destination.rev(s.destinationPath),
         folderRule = if (s.addFolderRuleSite.isBlank()) "" else LocalizationManager.Strings.addFolderFromRule + " " + s.addFolderRuleSite,
@@ -468,6 +487,25 @@ internal fun Presenter.addApplyScheduleTime() {
         )
     }
     if (!passed) vm.onEvent(DashboardUiEvent.OnScheduleChanged(at))
+}
+
+/** The site to sign in to when the link's check says it needs a login ("" when it does not). */
+private fun DashboardUiState.addSignInSite(): String = when (detectedEngine) {
+    EngineType.BITTORRENT -> inspectSignInSite.takeIf { inspectError != null }
+    EngineType.MEDIA_STREAM -> inspectMediaSignInSite.takeIf { inspectMediaError != null } ?: testLink?.signInSite
+    else -> testLink?.signInSite
+}.orEmpty()
+
+internal fun Presenter.addSaveSignIn() {
+    val state = vm.uiState.value
+    val ui = addLocal.value
+    val site = state.addSignInSite()
+    if (site.isBlank() || ui.signInUser.isBlank()) return
+    com.michelle.raouf.fetch_jet.core.network.NetworkSettings.saveLogin(
+        com.michelle.raouf.fetch_jet.core.network.SiteLogin(site, ui.signInUser, ui.signInPassword)
+    )
+    addLocal.update { it.copy(signInOpen = false, signInUser = "", signInPassword = "", signInRev = it.signInRev + 1) }
+    if (state.testLink?.signInSite != null) vm.onEvent(DashboardUiEvent.OnTestLinkClicked) else addRetryInspect()
 }
 
 internal fun Presenter.addRetryInspect() {

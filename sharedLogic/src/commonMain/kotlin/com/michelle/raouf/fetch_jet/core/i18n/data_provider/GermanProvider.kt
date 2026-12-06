@@ -1504,6 +1504,7 @@ object GermanProvider : AppLocalization {
     override fun scanFailed(name: String, detail: String) = "${name} konnte nicht geprüft werden: ${detail}"
     override val scanNoScanner = "Kein Virenscanner gefunden: Fügen Sie in den Einstellungen einen Prüfbefehl hinzu"
     override val fileNameNeeded = "Dateinamen eingeben, um zu starten"
+    override val fileNameNoExtension = "Dieses Feld unterstützt keine Dateiendung. Geben Sie nur den Namen ein."
     override val storageNeedsAllFiles = "Zum Speichern hier erlauben Sie FetchJet den „Zugriff auf alle Dateien“ (die Einstellungsseite wurde geöffnet) und versuchen es erneut."
     override val linkBrowserSetting = "Links öffnen in"
     override val linkBrowserSettingHint = "Standardbrowser oder In-App-Browser"

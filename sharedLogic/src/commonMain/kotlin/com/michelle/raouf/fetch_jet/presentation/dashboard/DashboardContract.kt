@@ -178,6 +178,10 @@ data class DashboardUiState(
     val subtitleFormat: String = "srt",
 
     val inspectMediaError: String? = null,
+    /** Torrent: set with [inspectError] when the .torrent link wants a sign-in. */
+    val inspectSignInSite: String? = null,
+    /** Set with [inspectMediaError] when the site wants a sign-in: the site to sign in to. */
+    val inspectMediaSignInSite: String? = null,
 
     val removeConfirmationTaskId: String? = null,
     val removeConfirmationTaskIds: List<String> = emptyList(),
@@ -298,7 +302,7 @@ data class DashboardUiState(
         get() = isAddDialogVisible && linkList.all { it.folder.isNotBlank() } && inspectedPlaylist == null &&
                 (detectedEngine == EngineType.HTTP_DIRECT || (detectedEngine == EngineType.MEDIA_STREAM && com.michelle.raouf.fetch_jet.feature.queue_manager.LearnedMediaHosts.knows(com.michelle.raouf.fetch_jet.feature.queue_manager.LearnedMediaHosts.hostOf(inputUrl)))) && inputUrl.trim().let { u ->
             (u.startsWith("http://", true) || u.startsWith("https://", true)) && u.none { it.isWhitespace() } &&
-                    !com.michelle.raouf.fetch_jet.feature.site_grabber.PageLinks.isFileUrl(u)
+                    !com.michelle.raouf.fetch_jet.feature.site_grabber.PageLinks.namesAFile(u)
         }
 
     /** What the probe of the link in the box found; [LinkKind.UNKNOWN] while it has not answered for this exact link. */
@@ -324,6 +328,7 @@ data class DashboardUiState(
     val engineChoiceShown: Boolean
         get() = showsEngineChoice && linkList.isEmpty() && detectedEngine != EngineType.BITTORRENT &&
                 com.michelle.raouf.fetch_jet.core.edition.AppFeatures.mediaExtractor &&
+                !com.michelle.raouf.fetch_jet.feature.site_grabber.PageLinks.namesAFile(inputUrl) &&
                 probedAs.let { it == LinkKind.VIDEO_PAGE || it == LinkKind.UNSURE || it == LinkKind.PAGE }
 
     /** Reading depth is a choice only for pages crawled link by link (a release page of a known site is read directly). */
@@ -414,6 +419,12 @@ data class DashboardUiState(
     val fileNameShown: Boolean
         get() = linkList.isEmpty() && inspectedPlaylist == null && !pageScanShown &&
                 (suggestedFileName.isNotBlank() || fileNameOverride.isNotBlank() || needsFileName)
+
+    val shownFileName: String
+        get() = shownSuggestedName(detectedEngine, suggestedFileName)
+
+    val fileNameHasExtension: Boolean
+        get() = fileNameShown && typedNameHasExtension(detectedEngine, fileNameOverride)
 }
 
 /** The torrent tab of a task's details: refreshed every 2 s while it is open. */

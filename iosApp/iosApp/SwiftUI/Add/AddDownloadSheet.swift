@@ -107,7 +107,7 @@ struct AddValidity {
         } else if s.detectedEngine == .bittorrent {
             isInspectionComplete = s.inspectedTorrentFiles.contains { $0.isSelected } && s.inspectError == nil
         } else if s.detectedEngine == .mediaStream {
-            isInspectionComplete = s.inspectMediaError == nil && !s.needsFileName && (
+            isInspectionComplete = s.inspectMediaError == nil && !s.needsFileName && !s.fileNameHasExtension && (
                 (s.inspectedPlaylist?.entries.contains { $0.isSelected } ?? false)
                 || s.inspectedMediaQualities.contains { $0.isSelected })
         } else {

@@ -6,15 +6,21 @@ import com.michelle.raouf.fetch_jet.feature.http_downloader.LinkProbeCode
 import com.michelle.raouf.fetch_jet.feature.http_downloader.LinkProbeResult
 import com.michelle.raouf.fetch_jet.feature.http_downloader.canProbeLink
 import com.tbib.kmp_localization.LocalizationManager
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class TestLinkUi(
     val url: String,
     val testing: Boolean = true,
-    val result: LinkProbeResult? = null
+    val result: LinkProbeResult? = null,
+    /** Media mode: the answer comes from reading the video page, not from probing a file. */
+    val mediaText: String? = null,
+    val mediaGood: Boolean = false,
+    /** Media mode: the site wants a sign-in; the site to sign in to. */
+    val signInSite: String? = null
 ) {
-    val ok: Boolean get() = result is LinkProbeResult.Ok
+    val ok: Boolean get() = if (mediaText != null) mediaGood else result is LinkProbeResult.Ok
 }
 
 fun DashboardUiState.canTestLink(): Boolean =
@@ -23,6 +29,10 @@ fun DashboardUiState.canTestLink(): Boolean =
 internal fun DashboardViewModel.testLink() {
     val state = _uiState.value
     if (!state.canTestLink() || state.testLink?.testing == true) return
+    if (state.detectedEngine == EngineType.MEDIA_STREAM) {
+        testMediaLink(state.inputUrl.trim())
+        return
+    }
     val shown = state.inputUrl
     val url = com.michelle.raouf.fetch_jet.feature.queue_manager.codeHostRawUrl(shown.trim())
     testLinkJob?.cancel()
@@ -36,7 +46,14 @@ internal fun DashboardViewModel.testLink() {
         _uiState.update { st ->
             val current = st.testLink
             if (current != null && current.testing && current.url == url) {
-                st.copy(testLink = current.copy(testing = false, result = result))
+                val needsLogin = result is LinkProbeResult.Failed && result.code == LinkProbeCode.LOGIN_NEEDED
+                st.copy(
+                    testLink = current.copy(
+                        testing = false,
+                        result = result,
+                        signInSite = if (needsLogin) signInSiteOf(url).ifBlank { null } else null
+                    )
+                )
             } else st
         }
         val serverName = (result as? LinkProbeResult.Ok)?.fileName.orEmpty()
@@ -44,6 +61,55 @@ internal fun DashboardViewModel.testLink() {
             probedNameUrl = shown.trim()
             probedName = serverName
             refreshSuggestedFileName()
+        }
+    }
+}
+
+/** "https://host" of a link: what the sign-in card is opened for. */
+internal fun signInSiteOf(url: String): String = runCatching {
+    if (!url.trim().startsWith("http", ignoreCase = true)) return@runCatching ""
+    io.ktor.http.Url(url.trim()).let {
+        val port = if (it.specifiedPort in 1..65535 && it.specifiedPort != it.protocol.defaultPort) ":${it.specifiedPort}" else ""
+        "${it.protocol.name}://${it.host}$port"
+    }
+}.getOrDefault("")
+
+/** Media mode: a video page is not a file, so the answer is whether the video could be read. */
+private fun DashboardViewModel.testMediaLink(url: String) {
+    testLinkJob?.cancel()
+    _uiState.update { it.copy(testLink = TestLinkUi(url = url)) }
+    testLinkJob = scope.launch {
+        val s0 = _uiState.value
+        if (!s0.isInspectingMedia && s0.inspectMediaError == null &&
+            s0.inspectedMediaQualities.isEmpty() && s0.inspectedPlaylist == null
+        ) {
+            inspectMedia()
+            kotlinx.coroutines.delay(150)
+        }
+        val s = _uiState.first { !it.isInspectingMedia }
+        if (s.inputUrl.trim() != url) return@launch
+        val strings = LocalizationManager.Strings
+        val playlist = s.inspectedPlaylist
+        val signInSite = if (s.inspectMediaError != null) s.inspectMediaSignInSite else null
+        val (text, good) = when {
+            s.inspectMediaError != null -> s.inspectMediaError to false
+            playlist != null ->
+                "${strings.testLinkOk} · ${
+                    playlist.entries.size.let { total ->
+                        val picked = playlist.entries.count { it.isSelected }
+                        if (playlist.photoPost) strings.photoPostSummary(total, picked) else strings.playlistSummary(total, picked)
+                    }
+                }" to true
+            s.inspectedMediaQualities.isNotEmpty() ->
+                listOfNotNull(strings.testLinkOk, s.inspectedMediaTitle?.takeIf { it.isNotBlank() })
+                    .joinToString(" · ") to true
+            else -> strings.sysUnableToFetchFormats to false
+        }
+        _uiState.update { st ->
+            val current = st.testLink
+            if (current != null && current.testing && current.url == url) {
+                st.copy(testLink = current.copy(testing = false, mediaText = text, mediaGood = good, signInSite = signInSite))
+            } else st
         }
     }
 }
@@ -71,6 +137,7 @@ internal fun DashboardViewModel.clearTestLink() {
 
 fun testLinkText(test: TestLinkUi?, engine: EngineType, suggestedFileName: String, formatSize: (Long) -> String): String {
     if (test == null || test.testing) return ""
+    test.mediaText?.let { return it }
     val strings = LocalizationManager.Strings
     return when (val result = test.result) {
         null -> ""

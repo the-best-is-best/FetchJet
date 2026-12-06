@@ -119,6 +119,7 @@ actual suspend fun inspectPlatformQualities(
     withContext(Dispatchers.IO) {
         requireIosMediaEngine()
         val trimmedUrl = url.trim()
+        lastYtDlpError = null
         if (trimmedUrl.isEmpty()) return@withContext emptyList()
 
         val args = mutableListOf(
@@ -145,6 +146,7 @@ actual suspend fun inspectPlatformQualities(
                 ?.map { it.trim() }
                 ?.lastOrNull { it.isNotBlank() }
             if (reason != null && ytDlpSaysTooManyRequests(reason)) throw SiteBusyException(linkHost(trimmedUrl))
+            lastYtDlpError = reason
             throw Exception(reason ?: "yt-dlp returned no metadata")
         }
 
@@ -165,6 +167,7 @@ actual suspend fun inspectPlatformQualities(
         }
 
         if (parsedRoot == null) {
+            lastYtDlpError = output.lineSequence().lastOrNull { it.contains("ERROR", ignoreCase = true) }?.trim()?.take(400)
             throw Exception("yt-dlp returned no video metadata for this URL")
         }
 

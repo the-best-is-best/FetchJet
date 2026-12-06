@@ -50,6 +50,33 @@ data class DownloadErrorInfo(
 }
 
 object DownloadErrorClassifier {
+    /**
+     * True when a media-inspection failure (yt-dlp's last "ERROR:" line) means the site wants
+     * the user signed in. yt-dlp words this differently per site, so it is broader than [classify].
+     */
+    /** yt-dlp's "ERROR:" line without its bug-report boilerplate and internal "[Site] id:" tag. */
+    fun plainMediaReason(raw: String): String {
+        val text = raw
+            .removePrefix("ERROR:").trim()
+            .replace(Regex(""";?\s*please report this issue.*$""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)), "")
+            .trim()
+        // "[Site] id: message" or "[Site] message": drop the tag, and the id after it when there is one.
+        val tag = Regex("""^\[[^\]]+]\s*""").find(text)
+        val untagged = if (tag == null) text else text.removePrefix(tag.value).replace(Regex("""^[\w.-]{5,}:\s+"""), "")
+        return untagged.trim().trimEnd('!', ';', '.')
+    }
+
+    fun mediaNeedsSignIn(reason: String?): Boolean {
+        val lower = reason?.lowercase().orEmpty()
+        if (lower.isBlank()) return false
+        return listOf(
+            "login required", "log in", "logged-in", "logged in", "sign in", "sign-in",
+            "--cookies", "cookies-from-browser", "use cookies", "authentication required",
+            "private video", "this video is private", "members-only", "members only",
+            "empty media response", "rate-limit reached or login", "confirm your age", "age-restricted",
+        ).any { it in lower } || containsHttpCode(lower, 401)
+    }
+
     fun classify(task: DownloadTask): DownloadErrorInfo? {
         if (task.status != DownloadStatus.ERROR) return null
         val isHttp = task.url.startsWith("http://", ignoreCase = true) ||
