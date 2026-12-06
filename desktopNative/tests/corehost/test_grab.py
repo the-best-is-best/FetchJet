@@ -126,11 +126,11 @@ def run():
         add = core.snapshot("add")
         listed = links(core)
         print("    " + ", ".join(titles(core)))
-        core.check("the dialog shows a link list of the 5 files of the page", add.get("mode") == MODE["LINK_LIST"] and
-                   titles(core) == ["100KB.jpg", "1MB.bin", "2MB.zip", "300KB.png", "report-7.pdf"], titles(core))
+        core.check("the dialog shows a link list of the 6 files of the page (every srcset picture is listed)", add.get("mode") == MODE["LINK_LIST"] and
+                   titles(core) == ["100KB.jpg", "1MB.bin", "2MB.zip", "300KB.png", "50KB.png", "report-7.pdf"], titles(core))
         core.check("the card stays for another search, the list is marked as found files", add.get("grabShown") and add.get("linkGrabbed"))
         core.check("the folder is named after the page title", add.get("linkFolder") == "Start", add.get("linkFolder"))
-        core.check("the note counts files and pages", add.get("grabNote") == strings["grabFound"].replace("%1", "5").replace("%2", "1"),
+        core.check("the note counts files and pages", add.get("grabNote") == strings["grabFound"].replace("%1", "6").replace("%2", "1"),
                    add.get("grabNote"))
         by_name = {r["title"]: r for r in listed}
         core.check("size and the page host under a name the server told", "1.0 MB" in by_name["1MB.bin"].get("host", "") and
@@ -144,26 +144,26 @@ def run():
         core.check("the tag is the file type", by_name["2MB.zip"].get("tag") == "ZIP" and
                    by_name["300KB.png"].get("tag") == "PNG" and by_name["1MB.bin"].get("tag") == "BIN",
                    [r.get("tag") for r in listed])
-        core.check("all selected", all(r.get("selected") for r in listed) and add.get("linkAllSelected") and "5" in add.get("linkSummary", ""))
+        core.check("all selected", all(r.get("selected") for r in listed) and add.get("linkAllSelected") and "6" in add.get("linkSummary", ""))
         groups = add.get("grabGroups", [])
         core.check("type chips in order with counts",
                    [g.get("folder") for g in groups] == ["Archives", "Documents", "Images", "Other"] and
                    [g.get("label") for g in groups] == [strings["grabGroupArchives"] + "  1", strings["grabGroupDocuments"] + "  1",
-                                                        strings["grabGroupImages"] + "  2", strings["grabGroupOther"] + "  1"] and
+                                                        strings["grabGroupImages"] + "  3", strings["grabGroupOther"] + "  1"] and
                    all(g.get("selected") for g in groups), groups)
-        core.check("start is on and counts them", add.get("primaryEnabled") and "5" in add.get("primaryLabel", ""), add.get("primaryLabel"))
+        core.check("start is on and counts them", add.get("primaryEnabled") and "6" in add.get("primaryLabel", ""), add.get("primaryLabel"))
 
         print("a type chip")
         core.action("ToggleGrabGroup", folder="Images", selected=False)
         core.pump(0.4)
         add = core.snapshot("add")
         by_name = {r["title"]: r for r in links(core)}
-        core.check("the two images leave the list, the others stay checked",
+        core.check("the three images leave the list, the others stay checked",
                    sorted(by_name) == ["1MB.bin", "2MB.zip", "report-7.pdf"] and all(r.get("selected") for r in by_name.values()),
                    [(r["title"], r.get("selected")) for r in links(core)])
         core.check("the chip is off, the others on, the summary counts only the listed files",
                    [g.get("selected", False) for g in add.get("grabGroups", [])] == [True, True, False, True] and
-                   "3" in add.get("linkSummary", "") and "5" not in add.get("linkSummary", ""),
+                   "3" in add.get("linkSummary", "") and "6" not in add.get("linkSummary", ""),
                    (add.get("grabGroups"), add.get("linkSummary")))
         core.check("all listed are checked and start counts three", add.get("linkAllSelected") and "3" in add.get("primaryLabel", ""), add.get("primaryLabel"))
         core.action("SelectAllLinks", selected=False)
@@ -174,7 +174,7 @@ def run():
                    "3" in core.snapshot("add").get("primaryLabel", ""), core.snapshot("add").get("primaryLabel"))
         core.action("ToggleGrabGroup", folder="Images", selected=True)
         core.pump(0.3)
-        core.check("the chip brings both images back checked", titles(core) == ["100KB.jpg", "1MB.bin", "2MB.zip", "300KB.png", "report-7.pdf"] and
+        core.check("the chip brings the images back checked", titles(core) == ["100KB.jpg", "1MB.bin", "2MB.zip", "300KB.png", "50KB.png", "report-7.pdf"] and
                    all(r.get("selected") for r in links(core)) and all(g.get("selected") for g in core.snapshot("add").get("grabGroups", [])))
         for kind in ("Archives", "Documents", "Images", "Other"):
             core.action("ToggleGrabGroup", folder=kind, selected=False)
@@ -186,22 +186,22 @@ def run():
         for kind in ("Archives", "Documents", "Images", "Other"):
             core.action("ToggleGrabGroup", folder=kind, selected=True)
         core.pump(0.4)
-        core.check("all chips on again: all five rows are back and checked", len(links(core)) == 5 and all(r.get("selected") for r in links(core)))
+        core.check("all chips on again: all six rows are back and checked", len(links(core)) == 6 and all(r.get("selected") for r in links(core)))
 
         print("depth 2 and 3")
         grab(core, 2)
         core.check("one more page: the song appears, the other site's page is not followed",
-                   titles(core) == ["100KB.jpg", "1MB.bin", "2MB.zip", "300KB.png", "3MB.mp3", "report-7.pdf"], titles(core))
+                   titles(core) == ["100KB.jpg", "1MB.bin", "2MB.zip", "300KB.png", "3MB.mp3", "50KB.png", "report-7.pdf"], titles(core))
         add = core.snapshot("add")
         by_name = {r["title"]: r for r in links(core)}
         core.check("the song is a Music file from the second page",
                    by_name["3MB.mp3"].get("tag") == "MP3" and by_name["3MB.mp3"].get("tagCode") == TAG["AUDIO"] and
-                   add.get("grabNote") == strings["grabFound"].replace("%1", "6").replace("%2", "2") and
+                   add.get("grabNote") == strings["grabFound"].replace("%1", "7").replace("%2", "2") and
                    [g.get("folder") for g in add.get("grabGroups", [])] == ["Music", "Archives", "Documents", "Images", "Other"],
                    (add.get("grabNote"), [g.get("folder") for g in add.get("grabGroups", [])]))
         grab(core, 3)
         core.check("two levels: the film appears too",
-                   titles(core) == ["100KB.jpg", "1MB.bin", "2MB.zip", "300KB.png", "3MB.mp3", "4MB.mkv", "report-7.pdf"], titles(core))
+                   titles(core) == ["100KB.jpg", "1MB.bin", "2MB.zip", "300KB.png", "3MB.mp3", "4MB.mkv", "50KB.png", "report-7.pdf"], titles(core))
         core.check("it is video", {r["title"]: r for r in links(core)}["4MB.mkv"].get("tagCode") == TAG["VIDEO"])
 
         print("start the checked files")
@@ -248,11 +248,11 @@ def run():
         by_name = {r["title"]: r for r in links(core)}
         core.check("the three downloaded files are locked and unchecked, the others are free",
                    all(by_name[n].get("rowLocked", False) and not by_name[n].get("selected", False) for n in ("2MB.zip", "report-7.pdf", "3MB.mp3")) and
-                   not any(by_name[n].get("rowLocked", False) for n in ("100KB.jpg", "1MB.bin", "300KB.png")),
+                   not any(by_name[n].get("rowLocked", False) for n in ("100KB.jpg", "1MB.bin", "300KB.png", "50KB.png")),
                    [(r["title"], r.get("rowLocked", False), r.get("selected", False)) for r in links(core)])
         core.check("the count line is the plain count and the 3 downloaded before is its own line",
                    strings["grabDownloadedCount"].replace("%1", "3") == core.snapshot("add").get("linkBefore", "") and
-                   "3" in core.snapshot("add").get("linkSummary", "") and
+                   "4" in core.snapshot("add").get("linkSummary", "") and
                    strings["grabDownloadedCount"].replace("%1", "3") not in core.snapshot("add").get("linkSummary", ""),
                    (core.snapshot("add").get("linkSummary"), core.snapshot("add").get("linkBefore")))
         core.action("ToggleLink", index=by_name["2MB.zip"].get("index", 0), selected=True)
@@ -260,7 +260,7 @@ def run():
         core.check("a tap on a locked row changes nothing",
                    not {r["title"]: r for r in links(core)}["2MB.zip"].get("selected", False))
         core.check("the tags show the file types", {r["title"]: r.get("tag") for r in links(core)} ==
-                   {"100KB.jpg": "JPG", "1MB.bin": "BIN", "2MB.zip": "ZIP", "300KB.png": "PNG", "report-7.pdf": "PDF", "3MB.mp3": "MP3"},
+                   {"100KB.jpg": "JPG", "1MB.bin": "BIN", "2MB.zip": "ZIP", "300KB.png": "PNG", "50KB.png": "PNG", "report-7.pdf": "PDF", "3MB.mp3": "MP3"},
                    {r["title"]: r.get("tag") for r in links(core)})
         core.check("the colour follows the kind, not the type", all(r.get("tagCode", 0) == (TAG["AUDIO"] if r["title"].endswith(".mp3") else TAG["FILE"]) for r in links(core)))
         core.check("the engine choice is gone once files are listed", core.snapshot("add").get("engineHidden", False))

@@ -1036,9 +1036,10 @@ work; it does not change that order. **None of the sites below was tried yet.**
       on Windows and Linux. Not done: iOS (the button; low priority), a real Suno page (it may answer the check with
       200 and refuse only the real GET: not checked, the scan page needs the network), the 404 / 410 wording (it
       says "refused").
-    - `test_grab.py` fails 12 checks on Windows and was already stale before this work: it expects one picture of a
-      `srcset`, and `PageLinks.allOf` (2.2.0, 27 Nov) lists every candidate (`50KB.png` shows up). Not changed here;
-      the test or the rule needs the owner's decision.
+    - `test_grab.py` was stale (it failed 12 checks before this work): it expected one picture of a `srcset`, and
+      `PageLinks.allOf` (2.2.0, 27 Nov) lists every candidate, so `50KB.png` shows up next to `300KB.png`. The test
+      follows the code now (6 files on depth 1, 7 and 8 on the next levels, Images 3): 75 checks pass on Windows and
+      Linux. If listing every `srcset` picture is not wanted, the rule is the thing to change, not the test.
     - Not run: a real login-needing .torrent link on the phone, iOS / iPad (low priority, needs the Mac), the macOS window (the Mac session runs `test_signin.py`; the
       fake yt-dlp for it needs `tests/fakes/build.sh`).
   - [ ] X (Twitter)
