@@ -199,6 +199,7 @@ actual suspend fun inspectPlatformQualities(
             }
         } catch (e: Exception) {
             lastYtDlpError = ytDlpErrorLine(e.message)
+            com.michelle.raouf.fetch_jet.feature.media_extractor.MediaRefusal.note(e.message)
             if (timed) AppLog.d {
                 "Inspect: yt-dlp failed after ${System.currentTimeMillis() - startedAt}ms: ${
                     e.message?.take(

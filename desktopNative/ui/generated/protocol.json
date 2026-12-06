@@ -5246,6 +5246,7 @@
   "sysEnterMediaUrlFirst",
   "sysUnableToFetchFormats",
   "sysDrmProtected",
+  "sysSiteRefused",
   "sysFailedToInspectMediaQualities",
   "sysMediaToolsDownloaded",
   "sysMediaToolsDownloadFailed",

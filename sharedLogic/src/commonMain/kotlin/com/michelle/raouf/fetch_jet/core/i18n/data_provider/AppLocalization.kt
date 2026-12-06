@@ -861,6 +861,7 @@ interface AppLocalization : LocalizationProvider {
     fun sysUnableToFetchFormatsWithReason(reason: String): String
     val sysUnableToFetchFormats: String
     val sysDrmProtected: String
+    val sysSiteRefused: String
     val sysFailedToInspectMediaQualities: String
     fun sysTorrentEngineError(message: String): String
     fun sysTorrentEngineInstallFailed(message: String): String

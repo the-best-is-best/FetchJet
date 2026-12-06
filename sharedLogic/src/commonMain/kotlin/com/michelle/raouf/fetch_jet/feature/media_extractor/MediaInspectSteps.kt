@@ -73,6 +73,7 @@ internal suspend fun MediaStreamDownloader.inspectPlatformWithCookieRetry(
             throw e
         } catch (e: Exception) {
             com.michelle.raouf.fetch_jet.core.log.AppLog.d { "MediaStream: inspect failed with headers ${requestHeaders.keys}: ${e.message}" }
+            MediaRefusal.note(e.message)
             emptyList()
         }
         com.michelle.raouf.fetch_jet.core.log.AppLog.d {

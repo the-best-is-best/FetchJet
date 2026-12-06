@@ -59,6 +59,10 @@ class MediaStreamDownloader(
     var lastInspectDrm: Boolean = false
         internal set
 
+    /** The last [inspectMediaQualities] found nothing because the downloader refuses this site for good. */
+    var lastInspectRefused: Boolean = false
+        internal set
+
     /** HTTP/1.1-only client for piece downloads (googlevideo rejects ranged requests over h2). */
     private val streamClients =
         NetworkClient { com.michelle.raouf.fetch_jet.core.network.createStreamHttpClient() }
@@ -631,6 +635,8 @@ class MediaStreamDownloader(
     ): List<MediaQualityEntry> {
         lastSubtitles = emptyList()
         lastInspectDrm = false
+        lastInspectRefused = false
+        MediaRefusal.clear()
         if (com.michelle.raouf.fetch_jet.feature.http_downloader.isFtpLink(url)) return emptyList()
         if (FACEBOOK_STORY.containsMatchIn(url)) return emptyList()
         SiteBusy.check(url)
@@ -679,6 +685,15 @@ class MediaStreamDownloader(
                 sizesOfWhatDownloads(platformQualities, effectiveUrl, requestHeaders),
                 resolvedTitle
             )
+
+            // The extractor named this site as one it will never serve: reading the page for a
+            // stream would only invent a quality that fails when the download starts.
+            val refusal = listOf(lastMediaInspectionError(), MediaRefusal.lastError())
+                .firstOrNull { MediaRefusal.errorSaysRefused(it) }
+            if (refusal != null) {
+                if (MediaDrm.errorSaysDrm(refusal)) lastInspectDrm = true else lastInspectRefused = true
+                return emptyList()
+            }
 
             currentIndex = if (isYouTubeUrl(effectiveUrl)) {
                 inspectYouTubeFallbacks(effectiveUrl, list, currentIndex)

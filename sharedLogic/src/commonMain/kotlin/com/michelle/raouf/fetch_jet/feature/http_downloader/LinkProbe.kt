@@ -19,6 +19,7 @@ object LinkProbeCode {
     const val SERVER_ERROR = "server error"
     const val HTTP_ERROR = "http error"
     const val WEB_PAGE = "web page"
+    const val SITE_REFUSED = "site refused"
     const val ROBOT = "robot check"
     const val TIMEOUT = "timeout"
     const val NO_CONNECTION = "no connection"

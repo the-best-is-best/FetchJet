@@ -1006,6 +1006,7 @@ object ItalianProvider : AppLocalization {
     override val sysUnableToFetchFormats =
         "Impossibile ottenere i formati video. Controlla l'URL o la connessione a Internet."
     override val sysDrmProtected = "Questo video è protetto (DRM) e non può essere scaricato."
+    override val sysSiteRefused = "Il motore di download non supporterà questo sito, quindi non può essere scaricato qui."
     override val sysFailedToInspectMediaQualities = "Impossibile analizzare le qualità del video"
     override fun sysTorrentEngineError(message: String) = "Errore del motore BitTorrent: $message"
     override fun sysTorrentEngineInstallFailed(message: String) =

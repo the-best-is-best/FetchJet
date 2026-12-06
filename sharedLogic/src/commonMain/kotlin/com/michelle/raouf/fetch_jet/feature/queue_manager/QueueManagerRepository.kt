@@ -832,6 +832,10 @@ class QueueManagerRepository(
                     com.michelle.raouf.fetch_jet.feature.media_extractor.lastMediaInspectionError()
                 )
 
+    /** The last [inspectMediaQualities] gave nothing because the extractor refuses this site for good. */
+    val lastInspectRefused: Boolean
+        get() = mediaEngine.lastInspectRefused
+
     /** Subtitle tracks the last [inspectMediaQualities] found (for the Add dialog). */
     val lastMediaSubtitles: List<com.michelle.raouf.fetch_jet.domain.model.SubtitleTrack>
         get() = mediaEngine.lastSubtitles

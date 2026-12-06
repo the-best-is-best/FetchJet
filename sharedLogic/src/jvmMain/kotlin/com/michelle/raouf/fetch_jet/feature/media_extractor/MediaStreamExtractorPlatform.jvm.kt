@@ -66,6 +66,7 @@ internal fun runYtDlp(args: List<String>, timeoutSec: Long = 25L): String? {
         readerThread.join(2000)
         val output = outputBuilder.toString().trim()
         if (process.exitValue() == 0 && output.isNotBlank()) {
+            lastYtDlpError = null
             output
         } else {
             // Keep the reason (yt-dlp prints "ERROR: ..." on its output) for the Add dialog.

@@ -1267,6 +1267,7 @@ class DashboardViewModel(
                             inspectedPlaylist = null,
                             inspectMediaSignInSite = if (signIn) signInSiteOf(url) else null,
                             inspectMediaError = if (queueRepository.lastInspectDrm) LocalizationManager.Strings.sysDrmProtected
+                            else if (queueRepository.lastInspectRefused) LocalizationManager.Strings.sysSiteRefused
                             else if (signIn) LocalizationManager.Strings.errorSignInSummary
                             else reason
                                 ?.let(com.michelle.raouf.fetch_jet.domain.model.DownloadErrorClassifier::plainMediaReason)

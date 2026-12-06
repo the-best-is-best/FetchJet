@@ -59,6 +59,7 @@ private suspend fun runYtDlpOnce(args: List<String>, timeoutSec: Long): String? 
         AppLog.d { "yt-dlp finished in ${started.elapsedNow().inWholeMilliseconds} ms" }
         val output = result.stdout.trim()
         if (result.exitCode == 0 && output.isNotBlank()) {
+            lastYtDlpError = null
             output
         } else {
             val err = output.lineSequence().lastOrNull { it.contains("ERROR", ignoreCase = true) }
