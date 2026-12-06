@@ -186,6 +186,16 @@ Verify FetchJet's existing Edge first-run registration first, then Chrome and Fi
 
 Public feature references for the resume, queue, and grabber checks. [Refresh download address](https://secure.internetdownloadmanager.com/register/new_faq/sites2_3.html) · [IDM Scheduler](https://www.internetdownloadmanager.com/support/idm-scheduler/idm_scheduler.html) · [Grabber Wizard](https://www.internetdownloadmanager.com/support/idm-grabber/grabber_wizard.html) · [Grabber Scheduler](https://www.internetdownloadmanager.com/support/idm-grabber/grabber_scheduler.html)
 
+## Backlog: gallery-dl as the picture engine (idea of 2026-12-06; not 2.3.0, version not chosen)
+
+Idea: gallery-dl reads the picture list of a post (X, Pinterest, Instagram, TikTok photos and more) and yt-dlp stays for video and as the fallback. It replaces our own yt-dlp picture plugins (`XPosts.kt`, `PinterestPosts.kt`, `InstagramPosts.kt`, the TikTok photo plugin) where gallery-dl covers the site.
+
+Measured on Windows (2026-12-06, no sign-in, list only, original size on both): X post 1.7 s vs 2.6 s, Pinterest pin 1.2 s vs 2.1 s (gallery-dl vs yt-dlp with our plugins). About 1 s faster per link; the phone was not measured. Package size: about 0.8 MB zipped alone, about 1.4 MB with the `requests` libraries it needs (yt-dlp is about 2.9 MB); the standalone gallery-dl `.exe` is much larger and was not measured, so desktop should reuse the Python that already runs yt-dlp.
+
+Does not help: Reddit. gallery-dl is blocked the same way ("blocked by network security", PLAN.md Step 20). Not tested: gallery-dl with an authenticated Reddit account (`oauth:reddit`), sites that need a sign-in, the real phone.
+
+Before choosing a version: measure the same links on the Galaxy A56; check file names and picture order against the current plugins; decide how its sign-in cookies are passed on each platform; decide who updates it when a site changes (a second engine to maintain). Acceptance: a real post of each moved site downloads every picture on Android and Windows with the same names and order as today, and a failure falls back to the current plugin.
+
 ## Release verification
 
 - [ ] Run shared JVM tests, desktop core/host checks on Windows, macOS, and Linux, and an Android build plus download smoke test.
