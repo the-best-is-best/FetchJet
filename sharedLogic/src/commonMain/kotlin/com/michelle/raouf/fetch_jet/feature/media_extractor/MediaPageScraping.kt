@@ -300,6 +300,30 @@ internal fun MediaStreamDownloader.extractMultipleWebQualities(
         }
     }
 
+    if (list.isEmpty() && domain.contains("instagram.com")) {
+        val imagePattern = Regex(
+            """<meta\s+property=["']og:image["']\s+content=["']([^"']+)["']""",
+            RegexOption.IGNORE_CASE
+        )
+        for (m in imagePattern.findAll(body)) {
+            val url = cleanEscapedUrl(m.groupValues[1])
+            if (url.startsWith("http") && seenUrls.add(url)) {
+                list.add(
+                    MediaQualityEntry(
+                        index = list.size,
+                        qualityLabel = "Image (JPG)",
+                        directUrl = url,
+                        format = "jpg",
+                        size = -1L,
+                        isSelected = list.isEmpty(),
+                        originalUrl = pageUrl,
+                        videoTitle = videoTitle
+                    )
+                )
+            }
+        }
+    }
+
     return list
 }
 
