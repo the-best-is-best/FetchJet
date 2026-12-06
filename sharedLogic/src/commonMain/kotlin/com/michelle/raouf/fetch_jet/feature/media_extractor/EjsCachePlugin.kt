@@ -16,6 +16,7 @@ fun ensureEjsCachePluginDir(pluginDirsRoot: String): String? =
 fun ensureTikTokPhotoPluginDir(pluginDirsRoot: String): String? =
     writePlugin(pluginDirsRoot, "fetchjet_tiktok_photo.py", FETCHJET_TIKTOK_PHOTO_PLUGIN_PY)
         .also { writePlugin(pluginDirsRoot, "fetchjet_instagram_post.py", FETCHJET_INSTAGRAM_POST_PLUGIN_PY) }
+        .also { writePlugin(pluginDirsRoot, "fetchjet_x_post.py", FETCHJET_X_POST_PLUGIN_PY) }
 
 private fun writePlugin(pluginDirsRoot: String, name: String, text: String): String? = try {
     val root = pluginDirsRoot.trimEnd('/', '\\').toPath()

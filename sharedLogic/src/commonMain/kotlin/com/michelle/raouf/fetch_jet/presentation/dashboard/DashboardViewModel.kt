@@ -1159,7 +1159,8 @@ class DashboardViewModel(
             queueRepository.mediaEngine.resolveEffectiveMediaUrl(url) else url
         return link.takeIf {
             com.michelle.raouf.fetch_jet.feature.media_extractor.isTikTokPhotoUrl(it) ||
-                com.michelle.raouf.fetch_jet.feature.media_extractor.isInstagramPostUrl(it)
+                com.michelle.raouf.fetch_jet.feature.media_extractor.isInstagramPostUrl(it) ||
+                com.michelle.raouf.fetch_jet.feature.media_extractor.isXPostUrl(it)
         }
     }
 

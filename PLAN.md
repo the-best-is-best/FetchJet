@@ -1,6 +1,6 @@
 # FetchJet 2.3.0 plan
 
-Updated from the 2026-12-03 release handoff. **Next unchecked is Step 18 (Step 23 has one part left: see its last line).** Steps 11 and 17 are done; the 2.3.0 work after them is in `ROADMAP-2.3.0.md` section 10. Execute one selected step per task. Mark it done after its acceptance check and record the result in one line. Promote any reproducible file loss ahead of tuning.
+Updated from the 2026-12-03 release handoff. **Next unchecked is Step 19 (Step 23 has one part left: see its last line).** Steps 11, 17 and 18 are done; the 2.3.0 work after them is in `ROADMAP-2.3.0.md` section 10. Execute one selected step per task. Mark it done after its acceptance check and record the result in one line. Promote any reproducible file loss ahead of tuning.
 
 Already implemented and checked on Windows: resume integrity after shutdown and file changes, manual link replacement, and Edge recapture (owner verified). Browser handoff simulation and bridge checks passed. Real-browser restart behavior and mobile verification are pending.
 
@@ -42,7 +42,8 @@ Use Windows release builds of 2.2.1 and 2.3.0 with isolated profiles, the same l
   Reviewed the five-run Windows Release baselines for 2.2.1 and 2.3.0. The completion-time ranges overlap in all four cases. Time to first body dominated the cold runs without a consistent increase, and transfer dominated the warm run under the fixture's one-request cap. The recorded SHA-256 checks and HTTP 429 recovery passed. The baseline did not isolate an actionable bottleneck, so no change or rerun was needed.
 - [x] Step 17. After reliability passes, inspect a locally supplied Instagram single-photo and carousel fixture with the bundled extractor.
   Done differently: a yt-dlp plugin (`InstagramPosts.kt`) reads Instagram posts (photos, videos, carousels) as a list like TikTok, on Android and desktop. The owner picked real posts, listed them and downloaded them (2026-12). Details in `ROADMAP-2.3.0.md`.
-- [ ] Step 18. Repeat the extractor check for a locally supplied X photo post.
+- [x] Step 18. Repeat the extractor check for a locally supplied X photo post.
+  Done differently: yt-dlp has no pictures for X ("No video could be found"), so a plugin (`XPosts.kt`, `fetchjet_x_post.py`) turns a picture post into a list like TikTok (original size, `/photo/N` gives one). `python tools/test-x-post-plugin.py` checks the plugin's logic on invented fixtures (8 checks) and `XPostsTest` passes; that proves nothing about the real X. The owner then downloaded real X videos on the A56 (debug build) and confirmed X works (2026-12-06); a real picture post was not named in that check.
 - [ ] Step 19. Repeat the extractor check for a locally supplied Pinterest photo post.
 - [ ] Step 20. Repeat the extractor check for a locally supplied Reddit single-photo post and gallery.
 - [ ] Step 21. For one confirmed site per task, reuse the TikTok photo-post flow and verify Windows and Android download every image and preserve normal video handling. Live-site acceptance needs a separate owner check.

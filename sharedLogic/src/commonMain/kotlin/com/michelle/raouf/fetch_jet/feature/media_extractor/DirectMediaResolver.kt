@@ -10,6 +10,8 @@ data class ResolvedStream(
     val url: String,
     val ext: String,
     val size: Long,
+    /** False when [size] is yt-dlp's estimate (`filesize_approx`): the real length must be asked from the server. */
+    val sizeExact: Boolean = true,
     val hasVideo: Boolean,
     val hasAudio: Boolean,
     val headers: Map<String, String>,
@@ -141,6 +143,7 @@ object DirectMediaResolver {
                 url = u,
                 ext = f.getString("ext") ?: "mp4",
                 size = f.getLong("filesize") ?: f.getLong("filesize_approx") ?: -1L,
+                sizeExact = f.getLong("filesize") != null,
                 hasVideo = !vcodec.equals("none", true),
                 hasAudio = !acodec.equals("none", true),
                 headers = if (cookie == null) hdrs else hdrs + ("Cookie" to cookie),

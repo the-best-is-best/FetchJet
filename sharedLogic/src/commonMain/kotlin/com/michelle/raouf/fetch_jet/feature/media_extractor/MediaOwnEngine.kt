@@ -89,7 +89,7 @@ internal suspend fun MediaStreamDownloader.downloadWithOwnEngine(
         "MediaStream: own engine · ${streams.size} stream(s) · $connections connections · " +
                 streams.joinToString { "${if (it.hasVideo) "video" else "audio"} ${it.ext} ${it.size / 1048576} MB" }
     }
-    val knownSizes = LongArray(streams.size) { streams[it].size.coerceAtLeast(0L) }
+    val knownSizes = LongArray(streams.size) { if (streams[it].sizeExact) streams[it].size.coerceAtLeast(0L) else 0L }
     val doneBytes = LongArray(streams.size)
     val files = ArrayList<String>()
     try {

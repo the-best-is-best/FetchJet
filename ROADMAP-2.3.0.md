@@ -1079,3 +1079,8 @@ work; it does not change that order. **None of the sites below was tried yet.**
 - [ ] Done when: a real post of each added site downloads all its pictures on Windows and Android, and a post that
   can't be read says why. Name in the release notes only the sites that passed.
 
+## 11. X posts and the media size bug (2026-12-06)
+
+- [x] X picture posts: yt-dlp answers "No video could be found" for them; plugin `XPosts.kt` (written next to the TikTok and Instagram ones by `EjsCachePlugin.kt`) reads them as a list; X links (`x.com`, `twitter.com`, `mobile.twitter.com`) are read as a list first (`isXPostUrl`). Test: `tools/test-x-post-plugin.py` (8), jvm `XPostsTest`.
+- [x] Bug found on the A56 (owner): an X video hung at 84% and then fell back to yt-dlp after 192 s ("own engine failed: No data for 192s · HTTP 416"). Cause: yt-dlp's `filesize_approx` (431 KB) was passed to the piece downloader as the exact length while the real file was 373,772 bytes, so it asked for bytes past the end. Fix: `ResolvedStream.sizeExact`; an estimate is no longer used as the length (`MediaOwnEngine.kt`, `DirectMediaResolver.kt`), the server is asked. Checked on the A56 debug build: the stuck task finished, file 373,772 bytes, no 416. Shared code, so it also covers iOS and desktop (not run there).
+
