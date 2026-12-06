@@ -1172,6 +1172,7 @@ class DashboardViewModel(
     }
 
     private suspend fun tikTokPhotoLink(url: String): String? {
+        com.michelle.raouf.fetch_jet.feature.media_extractor.youtubeCommunityPostUrl(url)?.let { return it }
         com.michelle.raouf.fetch_jet.feature.media_extractor.redditPostUrl(url)?.let {
             return queueRepository.mediaEngine.resolveEffectiveMediaUrl(it)
         }

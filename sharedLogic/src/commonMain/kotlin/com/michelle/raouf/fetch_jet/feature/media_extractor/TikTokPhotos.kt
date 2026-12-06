@@ -46,11 +46,14 @@ internal fun photoPostPlaylist(root: Map<String, Any?>, entries: List<Any?>): Me
         @Suppress("UNCHECKED_CAST")
         val entry = raw as? Map<String, Any?> ?: return@mapNotNull null
         val link = entry.getString("url")?.takeIf { it.startsWith("https://", true) } ?: return@mapNotNull null
-        link to (entry.getString("fetchjet_ext") ?: "jpg")
+        val youtubeVideo = entry.getString("ie_key") == "Youtube" &&
+            link.startsWith("https://www.youtube.com/watch?v=") && MediaUrls.youTubeVideoId(link) != null
+        link to if (youtubeVideo) null else (entry.getString("fetchjet_ext") ?: "jpg")
     }.mapIndexed { index, (link, extension) ->
+        if (extension == null) return@mapIndexed PlaylistEntry(index, "${title}_${index + 1}", link)
         val name = if (extension == "mp3" || extension == "m4a") "$title.$extension" else "${title}_${index + 1}.$extension"
         PlaylistEntry(index = index, title = name, url = link, fileName = name)
     }
     if (files.isEmpty()) return null
-    return MediaPlaylist(title, files, fromBrowser = true, photoPost = true)
+    return MediaPlaylist(title, files, fromBrowser = true, photoPost = files.any { it.isFile })
 }

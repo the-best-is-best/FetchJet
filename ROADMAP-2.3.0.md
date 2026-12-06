@@ -1074,7 +1074,8 @@ work; it does not change that order. **None of the sites below was tried yet.**
   - [ ] X (Twitter)
   - [ ] Pinterest
   - [ ] Reddit (single picture and gallery). Deferred 2026-12-06: Reddit blocks yt-dlp and app requests ("blocked by network security"); see PLAN.md Step 20.
-  - [ ] YouTube Community posts with images. Image downloads from Community post links are currently unsupported. Reuse the photo-post file list for single-image and multi-image posts, and verify both with real links.
+  - [x] YouTube Community posts with images. The owner confirmed that FetchJet displayed and downloaded the images from a real Community post (2026-12-06). The shared yt-dlp plugin routes `/post/` links to the existing photo-post file list. The Android Debug build and JVM tests passed, along with offline extraction checks for single-image and multi-image posts, an alternate renderer, protocol-relative image URLs, and exclusion of video thumbnails.
+    - Mixed posts also list attached or explicitly linked YouTube videos alongside photos. Videos use the media engine. Offline tests cover image-only, mixed, video-only, and text-only posts. The owner's mixed post still needs a live retest.
 - [ ] For each site that can be read: reuse the TikTok flow (`MediaPlaylist.photoPost`, the same list and texts), link
   detection in the app and the extension (`VIDEO_PAGE`), picture file types from the real answer (not always `.jpg`).
 - [ ] Done when: a real post of each added site downloads all its pictures on Windows and Android, and a post that
