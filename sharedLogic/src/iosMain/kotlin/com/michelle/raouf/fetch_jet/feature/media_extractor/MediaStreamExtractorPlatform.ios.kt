@@ -6,6 +6,7 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
+import kotlin.concurrent.Volatile
 
 /**
  * iOS cannot spawn processes, so yt-dlp only works through the Swift bridge once it runs
