@@ -1494,4 +1494,18 @@ object HindiProvider : AppLocalization {
     override val errorUnknownStepRetry = "डाउनलोड फिर शुरू करने या दोबारा कोशिश करने को आज़माएँ।"
     override val errorUnknownStepDetails = "समस्या बनी रहे तो तकनीकी विवरण देखें या लिंक ब्राउज़र में खोलें।"
     override fun folderNotWritable(folder: String) = "इस फ़ोल्डर में सहेज नहीं सकते: $folder"
+
+    override val replaceLinkFromClipboard = "क्लिपबोर्ड से लिंक बदलें"
+    override val replaceLinkOpenSource = "स्रोत पेज खोलें"
+    override val replaceLinkChecking = "नया लिंक जाँचा जा रहा है…"
+    override val replaceLinkInvalid = "नए लिंक की पुष्टि नहीं हो सकी।"
+    override val replaceLinkRestartTitle = "इस लिंक से दोबारा शुरू करें?"
+    override val replaceLinkRestartMessage = "FetchJet पुष्टि नहीं कर सका कि सहेजे गए हिस्से इस लिंक से मेल खाते हैं। दोबारा शुरू करने पर वे हिस्से हट जाएँगे।"
+    override val replaceLinkRestart = "डाउनलोड दोबारा शुरू करें"
+    override val refreshLink = "लिंक रीफ़्रेश करें"
+    override val refreshLinkCancel = "लिंक रीफ़्रेश रद्द करें"
+    override val refreshLinkWaiting = "स्रोत पेज पर डाउनलोड पर क्लिक करें।"
+    override val refreshLinkMismatch = "पुष्टि नहीं हो सकी कि यह वही फ़ाइल है।"
+    override val refreshLinkNeededTitle = "डाउनलोड लिंक रीफ़्रेश करना होगा"
+    override val refreshLinkNeededMessage = "इस कार्य को जारी रखने के लिए स्रोत पेज खोलें और डाउनलोड पर फिर क्लिक करें।"
 }

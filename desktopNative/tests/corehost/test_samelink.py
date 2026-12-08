@@ -18,7 +18,7 @@ EFFECT = {name: index for index, name in enumerate(ENUMS["EffectKind"])}
 
 
 def pair(core):
-    headers = {"X-FetchJet": "1", "Origin": ORIGIN, "User-Agent": EDGE, "X-FetchJet-Ext": "3.8.0"}
+    headers = {"X-FetchJet": "1", "Origin": ORIGIN, "User-Agent": EDGE, "X-FetchJet-Ext": "3.9.0"}
     asked = {}
 
     def allow():

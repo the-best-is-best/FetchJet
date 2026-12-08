@@ -1431,4 +1431,18 @@ object KoreanProvider : AppLocalization {
     override val errorUnknownStepRetry = "다운로드를 이어받거나 다시 시도해 보세요."
     override val errorUnknownStepDetails = "문제가 계속되면 기술 세부 정보를 확인하거나 브라우저에서 링크를 여세요."
     override fun folderNotWritable(folder: String) = "이 폴더에는 저장할 수 없습니다: ${folder}"
+
+    override val replaceLinkFromClipboard = "클립보드의 링크로 바꾸기"
+    override val replaceLinkOpenSource = "원본 페이지 열기"
+    override val replaceLinkChecking = "새 링크 확인 중…"
+    override val replaceLinkInvalid = "새 링크를 확인할 수 없습니다."
+    override val replaceLinkRestartTitle = "이 링크로 다시 시작할까요?"
+    override val replaceLinkRestartMessage = "저장된 조각이 이 링크와 일치하는지 확인할 수 없습니다. 다시 시작하면 저장된 조각이 삭제됩니다."
+    override val replaceLinkRestart = "다운로드 다시 시작"
+    override val refreshLink = "링크 새로 고침"
+    override val refreshLinkCancel = "링크 새로 고침 취소"
+    override val refreshLinkWaiting = "원본 페이지에서 다운로드를 클릭하세요."
+    override val refreshLinkMismatch = "같은 파일인지 확인할 수 없습니다."
+    override val refreshLinkNeededTitle = "다운로드 링크를 새로 고쳐야 합니다"
+    override val refreshLinkNeededMessage = "원본 페이지를 열고 다운로드를 다시 클릭하면 이 작업이 이어집니다."
 }

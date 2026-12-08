@@ -1442,4 +1442,18 @@ object ChineseProvider : AppLocalization {
     override val errorUnknownStepRetry = "尝试继续或重试下载。"
     override val errorUnknownStepDetails = "如果问题仍然存在，请查看技术详情或在浏览器中打开链接。"
     override fun folderNotWritable(folder: String) = "无法保存到此文件夹：${folder}"
+
+    override val replaceLinkFromClipboard = "用剪贴板中的链接替换"
+    override val replaceLinkOpenSource = "打开来源页面"
+    override val replaceLinkChecking = "正在检查新链接…"
+    override val replaceLinkInvalid = "无法验证新链接。"
+    override val replaceLinkRestartTitle = "用此链接重新下载？"
+    override val replaceLinkRestartMessage = "FetchJet 无法确认已保存的分块与此链接匹配。重新下载将丢弃这些分块。"
+    override val replaceLinkRestart = "重新下载"
+    override val refreshLink = "刷新链接"
+    override val refreshLinkCancel = "取消刷新链接"
+    override val refreshLinkWaiting = "请在来源页面点击下载。"
+    override val refreshLinkMismatch = "无法确认这是同一个文件。"
+    override val refreshLinkNeededTitle = "下载链接需要刷新"
+    override val refreshLinkNeededMessage = "打开来源页面并再次点击下载，以继续此任务。"
 }

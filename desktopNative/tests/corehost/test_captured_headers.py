@@ -61,7 +61,7 @@ def run():
     core = Core("captured-headers", before_start=install_fake_ytdlp, config={"bridge": True, "bridgePort": test_bridge.PORT})
     try:
         core.pump(1.5)
-        ext = {"X-FetchJet": "1", "Origin": ORIGIN, "User-Agent": EDGE, "X-FetchJet-Ext": "3.8.0", "X-FetchJet-Pairing": "1"}
+        ext = {"X-FetchJet": "1", "Origin": ORIGIN, "User-Agent": EDGE, "X-FetchJet-Ext": "3.9.0", "X-FetchJet-Pairing": "1"}
 
         answered = []
 

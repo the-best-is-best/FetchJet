@@ -1,7 +1,7 @@
 ## Neu in 2.3.0
 
 **Abgelaufene und defekte Links**
-- **Neu:** **Refresh link**: Läuft ein Link ab, öffne die Quellseite, hole einen neuen Link, und derselbe Download läuft weiter. Kann FetchJet nicht bestätigen, dass es dieselbe Datei ist, fragt es vor einem Neustart.
+- **Neu:** **Link aktualisieren**: Läuft ein Link ab, öffne die Quellseite, hole einen neuen Link, und derselbe Download läuft weiter. Kann FetchJet nicht bestätigen, dass es dieselbe Datei ist, fragt es vor einem Neustart.
 - **Klare Fehler:** Ein fehlgeschlagener Download sagt, was passiert ist (Anmeldung nötig, Zugriff verweigert, Link abgelaufen, Datei weg, Server ausgelastet) und was du tun kannst, mit Hilfe hinter **ⓘ**.
 - **Anmeldung:** Braucht ein Link ein Login, sind die **Anmeldedaten-Einstellungen** direkt dort.
 

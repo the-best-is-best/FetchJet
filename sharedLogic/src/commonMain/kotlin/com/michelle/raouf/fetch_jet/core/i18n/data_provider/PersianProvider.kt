@@ -1500,4 +1500,18 @@ object PersianProvider : AppLocalization {
     override val errorUnknownStepRetry = "ادامه دادن یا تلاش دوبارهٔ دانلود را امتحان کنید."
     override val errorUnknownStepDetails = "اگر مشکل ادامه داشت، جزئیات فنی را ببینید یا پیوند را در مرورگر باز کنید."
     override fun folderNotWritable(folder: String) = "ذخیره در این پوشه ممکن نیست: $folder"
+
+    override val replaceLinkFromClipboard = "جایگزینی پیوند از کلیپ‌بورد"
+    override val replaceLinkOpenSource = "باز کردن صفحهٔ منبع"
+    override val replaceLinkChecking = "در حال بررسی پیوند جدید…"
+    override val replaceLinkInvalid = "پیوند جدید تأیید نشد."
+    override val replaceLinkRestartTitle = "با این پیوند دوباره شروع شود؟"
+    override val replaceLinkRestartMessage = "FetchJet نتوانست تأیید کند که بخش‌های ذخیره‌شده با این پیوند مطابقت دارند. شروع دوباره آن بخش‌ها را دور می‌ریزد."
+    override val replaceLinkRestart = "شروع دوبارهٔ دانلود"
+    override val refreshLink = "تازه‌سازی پیوند"
+    override val refreshLinkCancel = "لغو تازه‌سازی پیوند"
+    override val refreshLinkWaiting = "در صفحهٔ منبع روی دانلود بزنید."
+    override val refreshLinkMismatch = "تأیید نشد که همان فایل است."
+    override val refreshLinkNeededTitle = "پیوند دانلود باید تازه شود"
+    override val refreshLinkNeededMessage = "صفحهٔ منبع را باز کنید و دوباره روی دانلود بزنید تا این کار ادامه یابد."
 }

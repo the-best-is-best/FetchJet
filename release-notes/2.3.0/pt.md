@@ -1,7 +1,7 @@
 ## Novidades da 2.3.0
 
 **Links expirados e erros**
-- **Novo:** **Refresh link**: quando um link expira, abra a página de origem, pegue um link novo e o mesmo download continua. Se o FetchJet não conseguir confirmar que é o mesmo arquivo, ele pergunta antes de recomeçar.
+- **Novo:** **Atualizar link**: quando um link expira, abra a página de origem, pegue um link novo e o mesmo download continua. Se o FetchJet não conseguir confirmar que é o mesmo arquivo, ele pergunta antes de recomeçar.
 - **Erros claros:** um download com falha diz o que aconteceu (é preciso entrar, acesso negado, link expirado, arquivo removido, servidor ocupado) e o que fazer, com ajuda no **ⓘ**.
 - **Login:** quando um link exige login, **Configurações de login** está ali mesmo.
 

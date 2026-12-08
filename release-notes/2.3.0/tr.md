@@ -1,7 +1,7 @@
 ## 2.3.0'daki yenilikler
 
 **Süresi dolan bağlantılar ve hatalar**
-- **Yeni:** **Refresh link**: bir bağlantının süresi dolduğunda kaynak sayfayı açın, yeni bağlantıyı alın; aynı indirme devam eder. FetchJet aynı dosya olduğunu doğrulayamazsa baştan başlamadan önce sorar.
+- **Yeni:** **Bağlantıyı yenile**: bir bağlantının süresi dolduğunda kaynak sayfayı açın, yeni bağlantıyı alın; aynı indirme devam eder. FetchJet aynı dosya olduğunu doğrulayamazsa baştan başlamadan önce sorar.
 - **Anlaşılır hatalar:** başarısız indirme ne olduğunu (giriş gerekli, erişim reddedildi, bağlantı süresi doldu, dosya yok, sunucu meşgul) ve ne yapabileceğinizi söyler; yardım **ⓘ** altında.
 - **Giriş:** bir bağlantı giriş istediğinde **Kimlik bilgisi ayarları** hemen orada.
 

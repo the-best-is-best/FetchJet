@@ -1534,4 +1534,18 @@ object ItalianProvider : AppLocalization {
     override val errorUnknownStepRetry = "Prova a riprendere o riavviare il download."
     override val errorUnknownStepDetails = "Se il problema persiste, controlla i dettagli tecnici o apri il link nel browser."
     override fun folderNotWritable(folder: String) = "Impossibile salvare in questa cartella: $folder"
+
+    override val replaceLinkFromClipboard = "Sostituisci il link dagli appunti"
+    override val replaceLinkOpenSource = "Apri la pagina di origine"
+    override val replaceLinkChecking = "Verifica del nuovo link…"
+    override val replaceLinkInvalid = "Non è stato possibile verificare il nuovo link."
+    override val replaceLinkRestartTitle = "Ricominciare con questo link?"
+    override val replaceLinkRestartMessage = "FetchJet non ha potuto verificare che le parti salvate corrispondano a questo link. Ricominciando verranno eliminate."
+    override val replaceLinkRestart = "Ricomincia il download"
+    override val refreshLink = "Aggiorna link"
+    override val refreshLinkCancel = "Annulla l’aggiornamento del link"
+    override val refreshLinkWaiting = "Fai clic su Scarica nella pagina di origine."
+    override val refreshLinkMismatch = "Non è stato possibile verificare che sia lo stesso file."
+    override val refreshLinkNeededTitle = "Il link di download va aggiornato"
+    override val refreshLinkNeededMessage = "Apri la pagina di origine e fai di nuovo clic su Scarica per continuare questa attività."
 }

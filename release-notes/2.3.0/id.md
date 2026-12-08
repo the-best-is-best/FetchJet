@@ -1,7 +1,7 @@
 ## Yang baru di 2.3.0
 
 **Link kedaluwarsa dan kesalahan**
-- **Baru:** **Refresh link**: saat link kedaluwarsa, buka halaman sumbernya, ambil link baru, dan unduhan yang sama berlanjut. Jika FetchJet tidak bisa memastikan itu file yang sama, ia bertanya sebelum mulai lagi.
+- **Baru:** **Perbarui link**: saat link kedaluwarsa, buka halaman sumbernya, ambil link baru, dan unduhan yang sama berlanjut. Jika FetchJet tidak bisa memastikan itu file yang sama, ia bertanya sebelum mulai lagi.
 - **Pesan kesalahan jelas:** unduhan yang gagal menjelaskan apa yang terjadi (perlu login, akses ditolak, link kedaluwarsa, file hilang, server sibuk) dan apa yang bisa dilakukan, dengan bantuan di **ⓘ**.
 - **Login:** jika link memerlukan login, **Pengaturan kredensial** tersedia di situ.
 

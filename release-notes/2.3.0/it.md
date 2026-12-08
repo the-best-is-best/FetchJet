@@ -1,7 +1,7 @@
 ## Novità della 2.3.0
 
 **Link scaduti ed errori**
-- **Novità:** **Refresh link**: quando un link scade, apri la pagina di origine, prendi un nuovo link e lo stesso download continua. Se FetchJet non può confermare che è lo stesso file, chiede prima di ricominciare.
+- **Novità:** **Aggiorna link**: quando un link scade, apri la pagina di origine, prendi un nuovo link e lo stesso download continua. Se FetchJet non può confermare che è lo stesso file, chiede prima di ricominciare.
 - **Errori chiari:** un download fallito dice cos'è successo (serve l'accesso, accesso negato, link scaduto, file sparito, server occupato) e cosa puoi fare, con l'aiuto dietro **ⓘ**.
 - **Accesso:** quando un link richiede il login, **Impostazioni credenziali** è lì a portata di mano.
 

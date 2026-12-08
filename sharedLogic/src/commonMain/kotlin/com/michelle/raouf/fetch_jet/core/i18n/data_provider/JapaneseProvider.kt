@@ -1511,4 +1511,18 @@ object JapaneseProvider : AppLocalization {
     override val errorUnknownStepRetry = "ダウンロードの再開または再試行をお試しください。"
     override val errorUnknownStepDetails = "問題が続く場合は、技術的な詳細を確認するかブラウザでリンクを開いてください。"
     override fun folderNotWritable(folder: String) = "このフォルダには保存できません：${folder}"
+
+    override val replaceLinkFromClipboard = "クリップボードのリンクに置き換える"
+    override val replaceLinkOpenSource = "元のページを開く"
+    override val replaceLinkChecking = "新しいリンクを確認中…"
+    override val replaceLinkInvalid = "新しいリンクを確認できませんでした。"
+    override val replaceLinkRestartTitle = "このリンクで最初からやり直しますか？"
+    override val replaceLinkRestartMessage = "保存済みのデータがこのリンクと一致することを確認できませんでした。やり直すと保存済みのデータは破棄されます。"
+    override val replaceLinkRestart = "ダウンロードをやり直す"
+    override val refreshLink = "リンクを更新"
+    override val refreshLinkCancel = "リンクの更新をキャンセル"
+    override val refreshLinkWaiting = "元のページでダウンロードをクリックしてください。"
+    override val refreshLinkMismatch = "同じファイルであることを確認できませんでした。"
+    override val refreshLinkNeededTitle = "ダウンロードリンクの更新が必要です"
+    override val refreshLinkNeededMessage = "元のページを開いてもう一度ダウンロードをクリックすると、このタスクを続行できます。"
 }

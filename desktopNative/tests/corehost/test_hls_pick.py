@@ -86,7 +86,7 @@ def run():
     server, base = serve(stream, seen)
     try:
         core.pump(1.5)
-        ext = {"X-FetchJet": "1", "Origin": ORIGIN, "User-Agent": EDGE, "X-FetchJet-Ext": "3.8.0", "X-FetchJet-Pairing": "1"}
+        ext = {"X-FetchJet": "1", "Origin": ORIGIN, "User-Agent": EDGE, "X-FetchJet-Ext": "3.9.0", "X-FetchJet-Pairing": "1"}
         answered = []
 
         def allow():

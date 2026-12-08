@@ -1495,4 +1495,18 @@ object TurkishProvider : AppLocalization {
     override val errorUnknownStepRetry = "İndirmeyi sürdürmeyi veya yeniden denemeyi deneyin."
     override val errorUnknownStepDetails = "Sorun devam ederse teknik ayrıntılara bakın veya bağlantıyı tarayıcıda açın."
     override fun folderNotWritable(folder: String) = "Bu klasöre kaydedilemiyor: $folder"
+
+    override val replaceLinkFromClipboard = "Bağlantıyı panodan değiştir"
+    override val replaceLinkOpenSource = "Kaynak sayfayı aç"
+    override val replaceLinkChecking = "Yeni bağlantı denetleniyor…"
+    override val replaceLinkInvalid = "Yeni bağlantı doğrulanamadı."
+    override val replaceLinkRestartTitle = "Bu bağlantıyla yeniden başlatılsın mı?"
+    override val replaceLinkRestartMessage = "FetchJet kayıtlı parçaların bu bağlantıyla eşleştiğini doğrulayamadı. Yeniden başlatmak bu parçaları siler."
+    override val replaceLinkRestart = "İndirmeyi yeniden başlat"
+    override val refreshLink = "Bağlantıyı yenile"
+    override val refreshLinkCancel = "Bağlantı yenilemeyi iptal et"
+    override val refreshLinkWaiting = "Kaynak sayfada İndir'e tıklayın."
+    override val refreshLinkMismatch = "Bunun aynı dosya olduğu doğrulanamadı."
+    override val refreshLinkNeededTitle = "İndirme bağlantısının yenilenmesi gerekiyor"
+    override val refreshLinkNeededMessage = "Bu göreve devam etmek için kaynak sayfayı açıp İndir'e yeniden tıklayın."
 }

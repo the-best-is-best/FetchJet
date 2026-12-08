@@ -1500,4 +1500,18 @@ object IndonesianProvider : AppLocalization {
     override val errorUnknownStepRetry = "Coba lanjutkan atau ulangi unduhan."
     override val errorUnknownStepDetails = "Jika masalah berlanjut, periksa detail teknis atau buka tautan di browser."
     override fun folderNotWritable(folder: String) = "Tidak dapat menyimpan di folder ini: $folder"
+
+    override val replaceLinkFromClipboard = "Ganti link dari papan klip"
+    override val replaceLinkOpenSource = "Buka halaman sumber"
+    override val replaceLinkChecking = "Memeriksa link pengganti…"
+    override val replaceLinkInvalid = "Link pengganti tidak dapat diverifikasi."
+    override val replaceLinkRestartTitle = "Mulai ulang dengan link ini?"
+    override val replaceLinkRestartMessage = "FetchJet tidak dapat memastikan bagian yang tersimpan cocok dengan link ini. Memulai ulang akan membuang bagian tersebut."
+    override val replaceLinkRestart = "Mulai ulang unduhan"
+    override val refreshLink = "Perbarui link"
+    override val refreshLinkCancel = "Batalkan pembaruan link"
+    override val refreshLinkWaiting = "Klik Unduh di halaman sumber."
+    override val refreshLinkMismatch = "Tidak dapat dipastikan bahwa ini file yang sama."
+    override val refreshLinkNeededTitle = "Link unduhan perlu diperbarui"
+    override val refreshLinkNeededMessage = "Buka halaman sumber dan klik Unduh lagi untuk melanjutkan tugas ini."
 }

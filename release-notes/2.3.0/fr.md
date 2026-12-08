@@ -1,7 +1,7 @@
 ## Nouveautés de la 2.3.0
 
 **Liens expirés et erreurs**
-- **Nouveau :** **Refresh link** : quand un lien expire, ouvrez la page d'origine, récupérez un nouveau lien et le même téléchargement continue. Si FetchJet ne peut pas confirmer qu'il s'agit du même fichier, il demande avant de recommencer.
+- **Nouveau :** **Actualiser le lien** : quand un lien expire, ouvrez la page d'origine, récupérez un nouveau lien et le même téléchargement continue. Si FetchJet ne peut pas confirmer qu'il s'agit du même fichier, il demande avant de recommencer.
 - **Erreurs claires :** un téléchargement en échec indique ce qui s'est passé (connexion requise, accès refusé, lien expiré, fichier disparu, serveur occupé) et quoi faire, avec une aide derrière **ⓘ**.
 - **Connexion :** quand un lien demande un identifiant, **Réglages des identifiants** est juste là.
 

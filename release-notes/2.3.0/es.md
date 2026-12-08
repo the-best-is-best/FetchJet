@@ -1,7 +1,7 @@
 ## Novedades de la 2.3.0
 
 **Enlaces caducados y errores**
-- **Nuevo:** **Refresh link**: cuando un enlace caduca, abre la página de origen, consigue un enlace nuevo y la misma descarga continúa. Si FetchJet no puede confirmar que es el mismo archivo, pregunta antes de empezar de nuevo.
+- **Nuevo:** **Actualizar enlace**: cuando un enlace caduca, abre la página de origen, consigue un enlace nuevo y la misma descarga continúa. Si FetchJet no puede confirmar que es el mismo archivo, pregunta antes de empezar de nuevo.
 - **Errores claros:** una descarga fallida dice qué pasó (hay que iniciar sesión, acceso denegado, enlace caducado, archivo eliminado, servidor ocupado) y qué puedes hacer, con ayuda en **ⓘ**.
 - **Inicio de sesión:** si un enlace lo necesita, tienes **Ajustes de credenciales** ahí mismo.
 

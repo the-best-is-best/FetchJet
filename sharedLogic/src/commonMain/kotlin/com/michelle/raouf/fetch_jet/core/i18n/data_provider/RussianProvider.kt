@@ -1530,6 +1530,20 @@ object RussianProvider : AppLocalization {
     override val errorUnknownStepRetry = "Попробуйте продолжить или повторить загрузку."
     override val errorUnknownStepDetails = "Если проблема остаётся, посмотрите технические подробности или откройте ссылку в браузере."
     override fun folderNotWritable(folder: String) = "Нельзя сохранить в эту папку: $folder"
+
+    override val replaceLinkFromClipboard = "Заменить ссылку из буфера обмена"
+    override val replaceLinkOpenSource = "Открыть страницу-источник"
+    override val replaceLinkChecking = "Проверка новой ссылки…"
+    override val replaceLinkInvalid = "Не удалось проверить новую ссылку."
+    override val replaceLinkRestartTitle = "Начать заново по этой ссылке?"
+    override val replaceLinkRestartMessage = "FetchJet не смог проверить, что сохранённые части соответствуют этой ссылке. При перезапуске они будут удалены."
+    override val replaceLinkRestart = "Начать загрузку заново"
+    override val refreshLink = "Обновить ссылку"
+    override val refreshLinkCancel = "Отменить обновление ссылки"
+    override val refreshLinkWaiting = "Нажмите «Скачать» на странице-источнике."
+    override val refreshLinkMismatch = "Не удалось подтвердить, что это тот же файл."
+    override val refreshLinkNeededTitle = "Нужно обновить ссылку для загрузки"
+    override val refreshLinkNeededMessage = "Откройте страницу-источник и снова нажмите «Скачать», чтобы продолжить эту задачу."
 }
 
 private fun ruPlural(n: Int, one: String, few: String, many: String): String {
