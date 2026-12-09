@@ -54,10 +54,8 @@ The findings below came from static analysis with REA and Ghidra. A later Window
 
 ## P1. Windows baseline and performance verification
 
-- [x] Verify the existing local fixture server with `python desktopNative/tools/testserver/server.py --selftest` on Windows. All checks passed on 2026-12-02. This verifies the server, including ranges, change detection, throttling, and connection limits.
 - [ ] Run FetchJet against the existing fixtures. Use `slowreq=N:KB` for a slow connection, `maxconn=1` for a connection cap, `busy=503&retryafter=S` for backoff, and `cutonce` for resume. Give each run a fresh `key` so counters start at zero.
 - [ ] Record time to first byte, time to finish, time to merge, active connections over time, retries, bytes transferred again, and final SHA-256. Use the same file, server limits, and maximum connections for each run. Repeat timing runs and report median and spread.
-- [x] Run the first Windows comparison with the same 24 MiB binary archive and server configuration, three repeats per case. Additional file sizes and platforms are still pending.
 
 ### First Windows FetchJet and IDM measurements
 
@@ -78,13 +76,7 @@ In an additional same-origin run, FetchJet reused the learned host cap in subseq
 FetchJet already splits the largest eligible running piece when it has at least 2 MiB left, then divides the remaining range in half. `ConnectionTuner.kt` already doubles the cap during an automatic climb if measured throughput improves by at least 10%. It starts at four when no host setting is learned, uses a 3 s measurement window and 1.5 s settle time after a change, and freezes tuning below 6 MiB remaining. `HttpChunkLayout.kt` separately raises a cap reduced by server pressure one slot at a time. Media requests through `PieceDownloader.kt` have a separate scheduler.
 
 - [ ] Compare cold and warm starts, short and long transfers, and the existing slow-connection restart path. Measure whether the first 3 s window and later settling time leave throughput unused on transfers that finish quickly. Keep the user's manual connection override in the matrix.
-- [x] Allow one early HTTP connection replacement in the final phase. The connection must be at least 1 s old, below one fifth of the observed peak, and have at least 2 s of estimated work left. Keep the existing minimum remaining bytes and later restart limits. The JVM suite passed with 594 tests, including the early-replacement regression.
-- [x] Re-run the Windows Release core on the same 24 MiB ZIP with fresh local origins and SHA-256 verification. The slow request case dropped from 5.273 s median to 1.353 s (1.353–1.365 s), compared with the earlier IDM median of 3.662 s. The regular case stayed within the same range at 2.231 s median (2.231–2.240 s). The malformed range retry passed again.
-- [x] Honor `Retry-After` seconds and HTTP dates on direct ranged `429` and `503` replies. Hold new pieces for that download while active transfers keep running. The host cap and fallback for absent or invalid headers remain in effect. A delay beyond the remaining stall budget reports an error. Windows JVM suite passed (593 tests, zero failures).
-- [x] Compare refusal counts and completion time with a cap of two. Three 429 replies per cold run with FetchJet, with a roughly 3.1 s higher median time than IDM in this scenario.
 - [ ] Profile refill behavior while the cooldown is active, and measure recovery from a cached low cap. Keep the low refusal count while closing the timing gap. Test shared HTTP changes on iOS from a Mac.
-- [x] Trace cold two-slot runs on the Windows Release core (three fresh origins). The initial burst produced three 429s in 10–18 ms. The server was idle for around 1.9 s in total and served a single connection for around 8.2 s. Both slots were occupied together for only 14–17 ms. Completion was 10.479–10.489 s. The client estimates a cap of one from the surviving workers, then waits 10 s after the Retry-After deadline before the existing cap-raise path can run.
-- [x] Try one additional slot after the first positive Retry-After cooldown for an origin without a learned cap. Keep the cooldown if the probe is refused. The Windows Release core completed the two-slot fixture in 6.707, 6.716, and 8.454 s, with three 429s each. The previous FetchJet median was 10.509 s and the earlier IDM median was 7.395 s. The one-slot fixture still completed at one active connection with five 429s per cold run. All files matched SHA-256.
 - [ ] Explain variation in the two-slot case. Test the initial metadata GET separately because it can overlap the first piece burst at the server. Compare cold and learned caps on a wider set of hosts.
 - [ ] Evaluate whether a minimum amount of remaining work or a measured time-to-finish avoids opening connections that cost more than they save. Use controlled runs to choose parameters.
 - [ ] Keep candidates that improve the relevant baseline and preserve correct output, predictable small-file latency, and backoff on a constrained server. Compare the media scheduler separately before sharing changes.
@@ -96,8 +88,6 @@ FetchJet already has `.partN` files, a `.chunks` manifest, and conditional range
 - [ ] Verify pause/resume and app termination during writes, splits, and merge. Cover a missing or truncated part, a stale manifest, and resume from a transferred task.
 - [ ] Verify changed size or ETag, invalid or mismatched `Content-Range`, a full response to `If-Range`, and 416. The result must either match the fixture SHA-256 or stop with a clear recovery path. Verify that completed bytes are reused when safe.
 - [ ] Split that verification into three cases with the local fixture. A matching validator resumes at the first missing byte. A changed validator never appends a full response to the existing part. A matching status with shifted range bounds retries the original range. Use server request ranges to verify each outcome independently of the UI status.
-- [x] Validate HTTP 206 range bounds in `downloadPiece` before passing the body to `pumpPiece`. Compare against the original request because in-flight splitting can shrink the local piece. The JVM tests cover matching, missing, shifted, and malformed headers.
-- [x] Run the `wrongrange=first-piece` fixture against the Windows Release core. The server recorded one malformed header and a repeated request for the original range. The final ZIP matched its expected SHA-256.
 - [ ] Keep older manifests readable. Coordinate any manual URL replacement with [the existing 2.3.0 item](ROADMAP-2.3.0.md#2-everything-else-prism-has-and-fetchjet-does-not-owner-picks-later).
 
 ### P1. Replace an expired direct link
@@ -106,10 +96,7 @@ IDM documents a per-task action that opens the original page and waits for the b
 
 FetchJet already persists the original source URL and captured headers in its task cache. `HttpChunkSource.fromOriginalLink` can re-resolve the original source after selected HTTP failures or an HTML response, and `HttpChunkDownloader` compares saved file identity when the result has a usable validator.
 
-- [x] Start with one HTTP task in a paused or failed state. Provide a paste path and a separate action to reopen its original page. Preserve task ID, name, destination, and partial files while validating the candidate.
-- [x] Probe the candidate through the existing downloader. Require valid range support and compatible file identity before reusing pieces. Test a changed validator and a same-size different file, including a new URL on another origin. When identity cannot be established, present an explicit restart choice and keep the existing partial data until the choice is made.
 - [ ] For browser recapture, bind the replacement to the selected task and show a confirmation when association is ambiguous. Only use request headers captured for the replacement and keep source cookies scoped to the original origin.
-- [x] On Windows corehost, test the same-file path with a local URL that expires mid-transfer, a replacement that reaches completion with the expected SHA-256, and server logs showing reuse of the already downloaded bytes. Cover cancellation and failed validation without changing the saved task.
 
 ## P0. Browser handoff
 
@@ -117,7 +104,6 @@ FetchJet already persists the original source URL and captured headers in its ta
 
 - [ ] Verify on Chrome, Edge, and Firefox with a local fixture. Cover app closed, pairing refused, a late successful response after a timeout, a browser download completing during handoff, and repeated events for the same download.
 - [ ] Confirm what a successful bridge response guarantees and make a retry idempotent if testing shows duplicates. Every case should end with one usable download or a visible failure. Check single-link and bulk-link entry points.
-- [x] Reproduce the 20 s handoff race in a Node simulation using the extension's actual `takeOver` and `giveBack`. With a deferred app response the event order was pause, browser resume, app acceptance. The standard capture simulation also passed.
 - [ ] Make handoff acceptance explicit. A stable request ID and a status check need to distinguish accepted, declined, and unknown outcomes before the browser resumes. Verify on Chrome, Edge, and Firefox with a delayed desktop or Android bridge response.
 - [ ] Define the bridge contract before implementing it. Bind the request ID to the browser download and the paired client. Keep task creation idempotent. A timeout before acceptance should expire or cancel the request. If only the response was lost, check the app's recorded decision before resuming or cancelling the browser download. Exercise duplicate events and extension service-worker restart.
 
@@ -131,7 +117,6 @@ FetchJet already persists the original source URL and captured headers in its ta
 - ZIP scheduling trace: `0x561DB0` has a branch that tries the piece covering the directory offset before calling the normal largest-piece selector at `0x55AA20`. It falls back to the normal selector when the directory piece is unavailable or below the branch's cutoff. `0x5C0220` gates the call to the ZIP parser on required pieces being ready, and `0x5FDD20` looks for the end-of-central-directory signature. Compare standalone ZIP listing with listing available during an ongoing download as separate workflows. See `build/idm-comparison/idm-zip-flow-evidence.txt`.
 - Grabber follow-up: `0x4D3060` builds `.igp` paths under `Grabber\Projects`, `0x4D99A0` opens the project registry, and `0x51F480` saves the recent-project list. RTTI identifies separate project scheduler and custom template classes. The file field layout and recurring execution rules remain open. See `build/idm-comparison/idm-grabber-storage-evidence.txt` and `build/idm-comparison/idm-grabber-evidence.txt`.
 - `0x5A60C0` and `0x5A6240` parse HLS master and media playlist tags, including alternate media, segment sequence, keys, byte ranges, maps, and discontinuities. FetchJet already handles alternate audio, keys, byte ranges, and maps.
-- [x] Preserve `EXT-X-DISCONTINUITY` at the original media or initialization boundary in FetchJet's local playlist. The JVM regression covers both kinds of boundary. Windows Release decoded both timestamp-reset periods and their AAC audio after the real HLS download. The corehost HLS suite passed 20 checks, and the shared JVM suite passed 604 tests.
 - A Ghidra trace and a source inspection establish behavior for the paths they cover. Throughput, recovery time, and user-visible duplicate rates still need measured runs.
 
 ## IDM feature parity backlog

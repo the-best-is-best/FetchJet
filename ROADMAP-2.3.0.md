@@ -312,44 +312,9 @@ code, plus one yt-dlp run on this PC. Nothing changed in the code yet.
 ### 9a. TikTok: causes found (verify each with a real link before changing code)
 
 Fixed 2026-12-02 (not committed):
-- [x] **Format cookies passed to our own engine** (`DirectMediaResolver.cookieHeader`, commonMain, every platform; HLS
-  links left as before). Proven first: the TikTok video link answers 403 without `tt_chain_token` and 206 with it. A56:
-  the log said `own engine failed, using yt-dlp: HTTP 403` before; after, the video downloaded with no fallback (18.7 s,
-  h264 + aac). jvmTest `DirectMediaCookiesTest`.
-- [x] **DNS failure of curl_cffi on the native desktop** (`MediaStreamExtractorPlatform.nativeDesktop.kt`): when yt-dlp
-  fails with `curl: (6) Could not resolve host` and no proxy is set, it is run again through a local proxy that resolves
-  with the system, and later runs use it until the app closes. The failure is intermittent on this PC; seen in the
-  desktop core (third try): error, retry, qualities, download completed with our own engine. The old JVM desktop is not
-  changed. A56: no DNS failure seen there.
 - Some TikTok videos answer "Your IP address is blocked from accessing this post" from Egypt (2 of 4 tried); that is
   TikTok's answer to yt-dlp, not changed.
 - Not run: macOS, Linux, iOS (the cookie fix is shared code; iOS needs a Mac).
-- [x] **TikTok photo posts** (`TikTokPhotos.kt`): our yt-dlp plugin `fetchjet:tiktokphoto` (written next to the EJS
-  plugin on Android / iOS; the native desktop passes `--plugin-dirs <settings>/yt-dlp-plugins`) reads the pictures and
-  the music; the Add dialog shows them as a list of files (the browser playlist view, no new screen), "Download N files",
-  grouped in a folder named after the post. The music is `.m4a` or `.mp3` by what the server says (HEAD). `vm.` / `vt.`
-  / `/t/` links are followed first to see if they are a photo post. Desktop core: 6 files (5 JPG + m4a) completed. A56:
-  the same post, 6 files in its folder (before the header text change). jvmTest `TikTokPhotosTest`; all JVM tests pass.
-  A56, after the second hang fix: the header "Photo post · 8 files · 8 selected" showed about 8 s after the link.
-  Not run: a real `vm.tiktok.com` link to a photo post, iOS (needs a Mac: `AddSections.swift` button text, the plugin through iOS's default plugin folder), macOS,
-  Linux, the browser extension on a photo post. It uses yt-dlp's private `_extract_web_data_and_status`.
-- [x] **A direct link with a non-Latin name was saved as `%E6%B5%8B...`**: the Add dialog and the HTTP engine took
-  the last part of the link as it is. Both now use `urlFileName` (`HttpChunkFileNames.kt`: percent-decoded, kept as it
-  was when the bytes are not UTF-8). jvmTest `UrlFileNameTest`; all JVM tests pass. A56: a 150-character Chinese name
-  saved as 80 characters + `.bin` (244 bytes). Not run: desktop, iOS, a duplicate `(1)` of such a long name (it may
-  pass 255 bytes together with the temp suffix).
-- [x] **The list now scrolls to a download that was just added** (before: always to row 0, so a finished one stayed
-  below the paused rows). `revealTaskId` in the UI state; Compose scrolls to its row (or the folder / playlist row
-  holding it, opening a collapsed section), the native desktop reveals it through the keyboard focus (the row is
-  highlighted; made visible, not necessarily first), SwiftUI `scrollTo`. Browser batches reveal their first file. The
-  sort order is unchanged. A56 (folder page, list scrolled down): the new file was the first row. Desktop core compiles,
-  Android builds, JVM tests pass. Not run: the desktop window, iOS (needs a Mac: `TaskListScreen.swift`), the list
-  without folder grouping, a collapsed section, a browser batch.
-- [x] **TikTok Lite share text** (`https://vm.tiktok.com/... This post is shared via TikTok Lite. Download TikTok Lite
-  ... https://www.tiktok.com/tiktoklite`): pasted, the advert counted as a second link and the Add dialog showed a link
-  list. `extractLinks` drops that advert when another link is there. Sharing it into the app already took the first link
-  (A56, downloaded). Desktop core: the pasted text became the short link, 3 qualities, download completed with our own
-  engine. jvmTest `ExtractLinksTest`. A56, Paste button: the box got only the short link, 3 qualities listed.
 
 - [ ] **DNS inside yt-dlp's curl_cffi (seen on this PC).** `yt-dlp-dir/yt-dlp.exe` 2026.11.23 `-j` on a public TikTok
   video failed in 15 s: `curl: (6) Could not resolve host: www.tiktok.com (Could not contact DNS servers)`. TikTok's
@@ -368,15 +333,6 @@ Fixed 2026-12-02 (not committed):
   cookie set while the page was read). Without it our piece download likely gets 403 and the task falls back to yt-dlp
   or fails. Check: `-j` on a TikTok link, then `Range: bytes=0-1023` on the format URL with and without that cookie. If
   proven: pass `cookies` to the piece downloader (commonMain, all platforms, every site, not only TikTok).
-- [x] **Photo posts (pictures + music): were not supported** (done, above). yt-dlp has no reader for them (no
-  `imagePost` in `tiktok.py`). Ezoo (Android only) does it in Python (`android/app/src/main/python/ezoo_video.py:31-72`):
-  follows a short link (`vm.` / `vt.` / `tiktok.com/t/`), and when it lands on `/@user/photo/<id>` calls yt-dlp's own
-  `TikTokIE._extract_web_data_and_status` on `/@user/video/<id>`, then takes `imagePost.images[].imageURL.urlList[0]`
-  and `music.playUrl`. Its Add dialog offers "All photos (N)" (one download per picture, `title_1.jpg`...) or "Music
-  only" (`.mp3`), with `Referer: https://www.tiktok.com/` (`AddSheet.kt:203-223`). Ours would be the same small reader
-  as a yt-dlp plugin in our plugin folder (the `EjsCachePlugin.kt` way, loaded on desktop, Android and iOS), a choice in
-  the Add dialog (Compose, Slint, SwiftUI) and the pictures queued as one group (`playlistId`). It uses a private yt-dlp
-  function, so a yt-dlp update can break it: add a test link to the tests.
 - [ ] **Links from the TikTok app.** Short links are already followed (`MediaStreamDownloader.kt:483`). Check on the A56
   (debug build): TikTok Share -> Copy link, paste; and Share -> FetchJet. The shared text may carry words around the link
   (`OnUrlChanged` keeps a single link). Also a `/photo/` link from the app.
@@ -409,7 +365,6 @@ Their Android app in short:
 
 ### 9c. What their Android app has and ours does not (owner picks)
 
-- [x] **TikTok photo posts** (9a).
 - [ ] **A full in-app browser.** Ours (`InAppBrowser.android.kt`, ~380 lines) is one page with a media finder. Theirs:
   tabs, private tabs on a separate WebView profile, history, bookmarks, a start page with site shortcuts, find in page,
   text size, phone / computer view remembered per site (user agent and client hints rewritten, viewport 1024 in
@@ -453,31 +408,10 @@ build files (their APK was not downloaded).
   `.so`?), shipping it only compressed, or Python from the zip without unpacking `.py` files.
 
 Done 2026-12-02 (ffmpeg build 3 and the hang fix, not committed in FetchJet yet):
-- [x] **One copy of the ffmpeg libraries.** `fetchjet-tools` `9a6225a` + `90dc81a` on `main`, release
-  `ffmpeg-android-7.1.1-3`, pinned in `tools-pins/ffmpeg-android.txt`; `androidApp/build.gradle.kts` copies every
-  `lib*.so` of the zip. arm64: ffmpeg parts 12.8 -> 7.26 MB; local release arm64 APK 63.1 MB (2.2.0 release 68.3).
-  Also added: `framemd5` and `eac3` muxers (both were missing), and `VideoCut.kt` falls back to the built-in `vorbis`
-  encoder for `.ogg` cuts (`libvorbis` is not built). `ffmpeg-android/check-device.sh` runs 40 ffmpeg / ffprobe
-  commands on a phone: build 3 40 / 40 on the A56. In the debug app on the A56: YouTube merge (h264 + aac), "Only the
-  clip" with an embedded English subtitle (8.01 s, mov_text), audio converted to MP3.
-- [x] **Android hang: a tool that ends with `exit()` never finished** (there since 1.5.0, not from the new ffmpeg).
-  Seen: MP3 download stuck on "Resolving streams…" for minutes, a `qjs` child waiting forever. Its stack:
-  `qjs main -> exit -> __cxa_finalize -> libEGL egl_cache_t::terminate -> pthread_cond_wait` (the forked child runs the
-  app's own exit handlers). Fix in `fjexec.c`: after loading the tool, its `exit` relocation points to `fj_exit`
-  (`_exit`). A second hang the same day (photo post inspect, python child asleep 5 min): `fj_exit` itself ran
-  `fflush(NULL)` and blocked on a `FILE` lock copied by `fork` from another thread; it now flushes only `stdout` /
-  `stderr`, and only if their lock is free. A test that holds such a lock: old launcher hung, new one returned the exit
-  code (A56). Checked with a small program whose exit handler blocks: old launcher hung, new one returned the
-  tool's exit code. In the app: MP3 in 13 s, 5 inspections 17-18 s each, no leftover process. 32-bit (REL tables) not
-  run: the A56 is 64-bit only. Release note for the next version.
 - Stale generated assets in `androidUi/build` put 16 old font files (~7.4 MB) into local APKs; deleted. The fonts are
   in the APK once (17 files, 7.2 MB).
 
 Without compressing anything (owner's question, 2026-12-02), in the order proposed; measure each on a release build:
-- [x] **A smaller ffmpeg: already done.** Built in `fetchjet-tools/ffmpeg-android/build.sh` (submodule
-  `tools/fetchjet-tools`, release `ffmpeg-android-7.1.1-1`, pinned in `tools-pins/ffmpeg-android.txt`, fetched by the
-  `fetchFfmpeg` task) with `--disable-everything`, `--enable-small`, `-Os`, `--gc-sections`, only the listed components
-  (`config.sh`), ffprobe without network. Same idea as Ezoo's script. The one-copy point above is the size left there.
 - [ ] **CJK fonts on demand (~5 MB).** SC / JP / KR are 12 of the 16 font files and only used when the app is in
   Chinese / Japanese / Korean. Fetch them through Android downloadable fonts (Google Fonts provider, Noto Sans SC / JP /
   KR) or download them once on choosing that language; the system font until then. Or keep Regular + Bold only.
@@ -504,10 +438,6 @@ Confirmed on the A56 (FetchJet Debug, 2026-12-03):
 - [ ] **System Back closes the whole in-app browser** instead of going back a page: from the second page Back landed on
   the Downloads list. `BackHandler` sits outside the `Dialog` (`InAppBrowser.android.kt:241-247`), so the dialog's
   `onDismissRequest = onClose` takes Back. **Owner: leave it for the browser rework** (the browser may be replaced).
-- [x] **A shared `.torrent` file was not accepted** (`SEND` was `text/plain` only). Added the type and read the shared
-  `content://` file like "Open with". A56: the app is offered, and a shared test torrent opened in the Add dialog with
-  its file listed. Not run: sharing from another app's share sheet by hand; an app that shares a torrent as
-  `application/octet-stream` is still not offered.
 
 Seen in our code while comparing (check on a device before calling it a bug): the
 WebView is not paused in the background; `LoginBridge` has no token while `MediaBridge` has one; Ctrl+click on a
@@ -909,13 +839,6 @@ Item 8 above still lists the Content-Range check and Retry-After as open; the cu
 
 - Tool launcher fix on 32-bit (`REL` tables, i686): the old launcher hung on a blocking exit handler, the fixed one
   returned the tool's exit code. The copied-stdio-lock hang does not happen on Android 7 (old launcher also passed).
-- [x] **Android 7 fixed (2026-12-03), four places that needed a newer Android:**
-  `ZipUtils` now unzips with our own `ZipReader` (commons-compress 1.28 needs Android 8; the dependency is gone, the
-  release APK is about 170 KB smaller); `commons-io` calls replaced by plain Kotlin / `deleteTree` / `openAppConnection`
-  (`FileTree.kt`, `RuntimeManager`, `YTDLUpdater`, `PackageBase`); `runLocalFfmpeg` no longer uses
-  `Process.waitFor(timeout)` / `destroyForcibly`; the update signature check no longer uses `java.util.Base64`.
-  `RedactingOutputStream` no longer calls the API 33 `toString(Charset)`. Core library desugaring was tried and removed:
-  with it a finished download was gone from disk on Android 7.
 - Android 7.0 x86 emulator, release APK: first start, 3 MB download, yt-dlp three times, an HLS stream with separate
   sound merged by ffmpeg (video + AAC, 5.0 s), no process left, no crash. JVM tests 605 / 0.
 - A scan of our compiled classes against `api-versions.xml`: the other calls newer than API 24 are version checked or
@@ -949,19 +872,6 @@ work; it does not change that order. **None of the sites below was tried yet.**
 
 - [ ] For each site, first check with a real public post what the bundled yt-dlp returns for a picture-only post and
   whether it needs a login (cookies); write the result here before coding.
-  - [x] Instagram (single picture, carousel, photos and videos mixed) - **done on Android (2026-12-06)**. Checked
-    first: the plain page of a post is an empty shell for a visitor without a login (no `og:image`, no post data), so
-    the `og:image` fallback in `MediaPageScraping.kt` can't help, and yt-dlp's `InstagramBaseIE._extract_product_media`
-    builds each item from `video_versions` only, so a picture ended as "No video formats found". Instagram's own answer
-    does list `image_versions2`. `InstagramPosts.kt`: our yt-dlp plugin `fetchjet_instagram_post.py` (installed next to
-    the TikTok one) wraps `_extract_product`; a post with any picture becomes a list of files (largest picture, best
-    video of each item) flagged `fetchjet_photo_post`, so the TikTok list, texts and file downloads are reused. A post of
-    videos only still goes through yt-dlp's own code. A `/p/` link is read as a list first (`isInstagramPostUrl`), and a
-    single video falls back to the normal quality list. Plugin logic checked offline on made-up carousel data (picture,
-    video, picture: 3 items, best picture and best video chosen); jvmTest `InstagramPostsTest`. A56 (debug): the owner
-    opened a real post link and it worked. Not run: a video-only `/p/` post after the change, Windows, iOS (needs a
-    Mac), macOS, Linux, the browser extension. It patches yt-dlp's private `_extract_product`, so a yt-dlp update can
-    break it.
   - Add dialog changes made while doing this (all engines, Android only so far): "Test the link" in Media now reports
     from the video inspection (OK + title, or the real reason) instead of probing the page as a file; a failed
     inspection shows the real yt-dlp reason without its bug-report text (`DownloadErrorClassifier.plainMediaReason`);
@@ -1033,15 +943,6 @@ work; it does not change that order. **None of the sites below was tried yet.**
       (`grabNeedLogin`, `grabFilesRefused`, 15 languages). For the 401 ones `SiteGrabUi.signInSite` shows the
       "Credential settings" button (Android `GrabCard`, desktop popup); saving a login runs the page scan again.
       Tests: corehost `test_grab_access.py` (page `/site/gated.html` with an open, a 403 and a 401 file; 8 checks)
-    - [x] Sites yt-dlp will never support (Suno, Udio, DRM services; 72 patterns from its own `unsupported.py`, list
-      generated by `tools/gen-refused-sites.py` into `RefusedSites.kt`) are refused at once, no network: "Find files
-      on this page", "Test the link" and the Media inspection all give the same plain message (DRM: "protected").
-      Tests: jvm `RefusedSitesTest`; corehost `test_refused_site.py` (6 checks, fake yt-dlp installed). Windows:
-      `test_grab` 75, `test_grab_access` 8, `test_signin` 16, `test_media` 31, `test_add` 33, `test_links` 22 pass.
-      The "Retry Inspection" button is gone for these sites (Android, desktop `retryHidden`, iOS unbuilt); installed on the A56.
-      on Windows and Linux. Not done: iOS (the button; low priority), a real Suno page (it may answer the check with
-      200 and refuse only the real GET: not checked, the scan page needs the network), the 404 / 410 wording (it
-      says "refused").
     - `test_grab.py` was stale (it failed 12 checks before this work): it expected one picture of a `srcset`, and
       `PageLinks.allOf` (2.2.0, 27 Nov) lists every candidate, so `50KB.png` shows up next to `300KB.png`. The test
       follows the code now (6 files on depth 1, 7 and 8 on the next levels, Images 3): 75 checks pass on Windows and
@@ -1074,8 +975,6 @@ work; it does not change that order. **None of the sites below was tried yet.**
   - [ ] X (Twitter)
   - [ ] Pinterest
   - [ ] Reddit (single picture and gallery). Deferred 2026-12-06: Reddit blocks yt-dlp and app requests ("blocked by network security"); see PLAN.md Step 20.
-  - [x] YouTube Community posts with images. The owner confirmed that FetchJet displayed and downloaded the images from a real Community post (2026-12-06). The shared yt-dlp plugin routes `/post/` links to the existing photo-post file list. The Android Debug build and JVM tests passed, along with offline extraction checks for single-image and multi-image posts, an alternate renderer, protocol-relative image URLs, and exclusion of video thumbnails.
-    - Mixed posts also list attached or explicitly linked YouTube videos alongside photos. Videos use the media engine. Offline tests cover image-only, mixed, video-only, and text-only posts. The owner's mixed post still needs a live retest.
 - [ ] For each site that can be read: reuse the TikTok flow (`MediaPlaylist.photoPost`, the same list and texts), link
   detection in the app and the extension (`VIDEO_PAGE`), picture file types from the real answer (not always `.jpg`).
 - [ ] Done when: a real post of each added site downloads all its pictures on Windows and Android, and a post that
@@ -1083,6 +982,4 @@ work; it does not change that order. **None of the sites below was tried yet.**
 
 ## 11. X posts and the media size bug (2026-12-06)
 
-- [x] X picture posts: yt-dlp answers "No video could be found" for them; plugin `XPosts.kt` (written next to the TikTok and Instagram ones by `EjsCachePlugin.kt`) reads them as a list; X links (`x.com`, `twitter.com`, `mobile.twitter.com`) are read as a list first (`isXPostUrl`). Test: `tools/test-x-post-plugin.py` (8), jvm `XPostsTest`.
-- [x] Bug found on the A56 (owner): an X video hung at 84% and then fell back to yt-dlp after 192 s ("own engine failed: No data for 192s · HTTP 416"). Cause: yt-dlp's `filesize_approx` (431 KB) was passed to the piece downloader as the exact length while the real file was 373,772 bytes, so it asked for bytes past the end. Fix: `ResolvedStream.sizeExact`; an estimate is no longer used as the length (`MediaOwnEngine.kt`, `DirectMediaResolver.kt`), the server is asked. Checked on the A56 debug build: the stuck task finished, file 373,772 bytes, no 416. Shared code, so it also covers iOS and desktop (not run there).
 
