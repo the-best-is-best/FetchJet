@@ -118,4 +118,11 @@ The owner deferred iOS and iPadOS testing. Steps 12 and 14 remain open for Mac/i
 
 2.2.1 publishing is owner-managed per the handoff. 2.2.2 is reserved for urgent fixes if needed. Firefox extension release checks are separate. Named queues and scheduling belong to 2.4.0. Public Hugging Face model downloads belong to 2.5.0.
 
+## Desktop UI investigation after the 2.4.0 release
+
+- [ ] Step 24. Evaluate C++ with Qt Quick/QML as a potential replacement for Slint on Windows, Linux, and macOS.
+  1. Build an isolated QML download list with progress, pause, and resume. Check whether the current C ABI supports that workflow and use it to connect to the existing Kotlin/Native core if suitable. Keep the download engine and production Slint UI unchanged.
+  2. Run the same download, pause, and resume workflow in both UIs with the same fixture and core build on each platform. Compare startup time, idle and active RAM, UI responsiveness, and stability over repeated runs.
+  3. Test packaging, installation, and launch on all three platforms. Verify Qt licensing for the selected modules and intended distribution method before deciding whether to migrate.
+
 References on request: [2.3.0 work list](ROADMAP-2.3.0.md#release-plan-2026-12-03), [reliability fixtures](ROADMAP-2.4.0.md#p1-windows-baseline-and-performance-verification), [release roadmap](.dev/docs/final-roadmap.md).
