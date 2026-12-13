@@ -120,9 +120,19 @@ The owner deferred iOS and iPadOS testing. Steps 12 and 14 remain open for Mac/i
 
 ## Desktop UI investigation after the 2.4.0 release
 
-- [ ] Step 24. Evaluate C++ with Qt Quick/QML as a potential replacement for Slint on Windows, Linux, and macOS.
-  1. Build an isolated QML download list with progress, pause, and resume. Check whether the current C ABI supports that workflow and use it to connect to the existing Kotlin/Native core if suitable. Keep the download engine and production Slint UI unchanged.
-  2. Run the same download, pause, and resume workflow in both UIs with the same fixture and core build on each platform. Compare startup time, idle and active RAM, UI responsiveness, and stability over repeated runs.
-  3. Test packaging, installation, and launch on all three platforms. Verify Qt licensing for the selected modules and intended distribution method before deciding whether to migrate.
+- [x] Step 24. Closed 2026-12-13. Keep Slint for desktop UI development. On Windows, Slint used 79 MiB less RAM during download and showed its window 251 ms sooner than the isolated Qt Quick 6.8.3 prototype.
+
+  Windows medians from three runs per UI with the same Kotlin/Native core DLL and rate-limited 8 MiB local fixture. All six files matched the expected SHA-256.
+
+  | Metric | Slint | Qt Quick |
+  | --- | ---: | ---: |
+  | Launch to visible window | 317 ms | 568 ms |
+  | Working set during download | 86.5 MiB | 165.7 MiB |
+  | Working set after completion | 87.8 MiB | 167.1 MiB |
+  | Private bytes during download | 47.5 MiB | 131.8 MiB |
+  | CPU during download (% of one core) | 11.5% | 12.0% |
+  | Download duration | 6.85 s | 6.85 s |
+
+  The QML list displayed progress and paused and resumed a download through the existing C ABI. The investigation ended at the Windows prototype. UI latency, long-run stability, Linux/macOS performance, packaging, and Qt distribution licensing were not evaluated.
 
 References on request: [2.3.0 work list](ROADMAP-2.3.0.md#release-plan-2026-12-03), [reliability fixtures](ROADMAP-2.4.0.md#p1-windows-baseline-and-performance-verification), [release roadmap](.dev/docs/final-roadmap.md).
