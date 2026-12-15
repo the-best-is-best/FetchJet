@@ -1,15 +1,9 @@
 # FetchJet handoff
 
-Use [AGENTS.md](AGENTS.md) for project rules. Follow the owner's requested task. For roadmap work, handle one numbered step and open only its entry and relevant verification notes in [PLAN.md](PLAN.md).
+Start with [AGENTS.md](AGENTS.md) and [current priorities](PLAN.md#current-priorities). Work on one numbered step per task, starting with the first unchecked P0. Use the [release roadmap](.dev/docs/final-roadmap.md) for scope. Hugging Face model downloads are deferred without a target version.
 
-| Task | Start here |
-| --- | --- |
-| Download error messages | Step 23 is done; Windows regression test: `desktopNative/tests/corehost/test_errors.py`. |
-| Android browser reliability | Step 11 is closed (scroll restoration passed on the Galaxy A56). The external Firefox report is a separate section and used 2.2.1-debug. |
-| Repeat browser link | Step 22 is implemented. Windows Release corehost passed 55/55. Read its entry for browser and device verification. |
-| Windows development build | Run `pwsh -NoProfile -File .\desktopNative\build-fast.ps1` from the repo root. Output is `build/windows-fast/Release/FetchJet.exe`. See the Windows desktop build timing section for measurements and Release guidance. |
-| Instagram, grab and sign-in work (2.3.0) | Step 17 is done. Everything after it (sign-in popup, Find files access check, Instagram lists, refused sites like Suno) is in `ROADMAP-2.3.0.md` section 10; the Mac checklist is `HANDOFF-MAC-2.3.0.md`. |
-| iOS or iPadOS tests | Run on the Mac on 2026-12-06. Step 14 is closed (outside-app paste and background engine are not supported on the simulator, not verified). Groups in Hidden were checked by the owner. Windows build of the shared changes: the 401 flow and the add/media/grab suites passed (see Step 23, closed 2026-12-08). iPad is counted from iPhone results. |
+- Windows development build: `pwsh -NoProfile -File .\desktopNative\build-fast.ps1`. Run `build/windows-fast/Release/FetchJet.exe`. Use a Release core for benchmarks.
+- [Prior checks](PLAN.md#reliability-checks) · [Mac handoff](HANDOFF-MAC-2.3.0.md) · [Queue scope](ROADMAP-2.4.0.md#240-queue-scope).
 
 Before editing, check the worktree for existing changes and preserve them. Report changed files, checks passed, and checks still pending. Update the selected step in PLAN.md after verification. Update this handoff only when the starting point or a blocker changes.
 
