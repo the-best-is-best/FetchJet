@@ -8,11 +8,11 @@ Updated 2026-12-17. Start with **0.1**. Use one numbered step per task. Keep eac
 
 ## Implementation order
 
-[0 Baseline](#baseline) · [1 Credentials](#credentials) · [2 Integrity](#integrity) · [3 Platforms](#platforms) · [4 Queues](#240-queue-scope) · [5 Extensions](#extensions) · [6 Images](#image-capture-in-240) · [7 Performance](#performance) · [8 Release](#release-verification)
+[0 Baseline](#baseline) · [1 Integrity](#integrity) · [2 Credentials](#credentials) · [3 Platforms](#platforms) · [4 Queues](#240-queue-scope) · [5 Extensions](#extensions) · [6 Images](#image-capture-in-240) · [7 Performance](#performance) · [8 Release](#release-verification)
 
 Phases 0–3 establish the baseline and release prerequisites. Phase 4 owns queues. Phase 5 may run alongside 4 after session isolation and bridge fixes. Phase 6 requires phase 5 and verified tool updates. Run phases 7–8 against the integrated candidate.
 
-Audit IDs are stable references. Follow the priorities here when historical reviews disagree. Release blockers are grouped by outcome: credential isolation, protected writes, exclusive task ownership, verified resume and assembly, bounded retries, safe platform lifecycle and archive safety. A failed or unverified blocker keeps release acceptance open. The old seven-row checklist is historical.
+Audit IDs are stable references. The [canonical phase order](.dev/docs/codex-reply-2.4.0.md#4-proposed-execution-order-for-240) and these steps override earlier audit sequencing, including the old writer-first recommendation and step 3.8 version-gate reference. P0-4 comes first in phase 1. The version gate is now step 2.7. Release blockers are grouped by outcome: credential isolation, protected writes, exclusive task ownership, verified resume and assembly, bounded retries, safe platform lifecycle and archive safety. A failed or unverified blocker keeps release acceptance open. The old seven-row checklist is historical.
 
 <a id="audit-24-phase-0--working-tree-regressions-fix-before-committing-local-hlshosttransfers-work"></a>
 
@@ -21,42 +21,43 @@ Audit IDs are stable references. Follow the priorities here when historical revi
 ## Phase 0 — Baseline and local changes
 
 - [ ] **0.1** Record HEAD, staged, unstaged and untracked inputs. Include HostTransfers.kt, ChunkLayoutManifestTest, HostTransfersTest and HostTransferLoadTest. Separate local changes from committed behavior. Run offline fixtures and record failures before editing.
-- [ ] **0.2** WT-1. Test identical HLS manifests, rotated signatures and changed renditions. Preserve strict identity when equivalence is uncertain. Never strip arbitrary query parameters.
-- [ ] **0.3** WT-2. Measure waiting and pending work with saturated HLS workers and mixed HTTP traffic. Change tuner behavior only for a measured regression.
-- [ ] **0.4** WT-3. Use monotonic intervals for progress and speed. Keep wall time for HTTP-date Retry-After. Test clock jumps and both retry formats.
+- [ ] **0.2** WT-1 · P0. In HlsDownloader.kt:535–549, derive stable identity from the rendition, media sequence, byte ranges, init segment, discontinuities, IV and key ID. Exclude rotating credentials from playlist, segment and key URLs. Preserve parameters that select content. Re-resolve URLs on resume. If identity changes or cannot be proven, isolate cached parts and keys without deleting or mixing them. Test pause, rotate every signed URL and resume. Verify the final digest, no removal or re-fetch of verified segments during resume, and safe isolation for changed renditions, keys or init data.
+- [ ] **0.3** WT-2 · P0. In HostTransfers.kt:81, estimate remaining bytes per host including HLS work pending outside the slot queue. Use known sizes or measured segment sizes. Treat unknown work as active and reserve zero for completion. Saturate the pool with an empty slot queue and pending segments. Assert a positive estimate and no false collapse at steady throughput. Verify sustained slowdown still triggers detection and mixed HTTP traffic remains unaffected.
+- [ ] **0.4** WT-3 · P0. In HlsDownloader.kt:567–770, use monotonic time for Speedometer samples and the 250 ms progress throttle. Ignore non-positive deltas. Keep wall time for HTTP-date Retry-After. Simulate forward and backward clock jumps and repeated timestamps mid-download. Verify bounded non-negative speed, normal progress and both retry formats.
 - [ ] **0.5** Record the [Windows baseline](#p1-windows-baseline-and-performance-verification) and [Android baseline](.dev/docs/audit-2.4.0.md#7-android-reliability) before tuning. Keep earlier IDM and Ezoo evidence separate from new results.
 
 <a id="audit-24-phase-1--2--p0--final-240-release-blockers-7-items"></a>
 
-<a id="credentials"></a>
-
-## Phase 1 — Session isolation and protected storage
-
-- [ ] **1.1** **P0-10b · Shared cookie isolation.** Scope remembered credentials to the exact origin by default across all platforms. Never infer permission to share a raw Cookie header from a common parent domain. Keep the iOS confirmation guard above.
-- [ ] **1.2** **P0-10 · iOS `fetchjet://` cookie-jar poisoning guard (preserving Safari extension)** (`IosFetchJetLinks.kt:36-68`, `DashboardViewModel.kt:367-369`): Ignore `cookie` on `fetchjet://download`; keep `fetchjet://add` cookies scoped to the pending dialog request only and defer `SiteCookieJar.remember()` until user confirmation. *(Needs Mac/iOS verification.)*
-- [ ] **1.3** P0-11. Prevent plaintext fallback per field. Preserve previous ciphertext when the key store fails, keep legacy reads, show a persistent Settings warning and never abort the entire task list for one failed field.
-- [ ] **1.4** **P1-high · P0-11 follow-up.** Protect cached Referer on write, migrate legacy values on successful save and retain usable tasks when key access fails. Review User-Agent separately. Test signed URLs through restart and export.
-- [ ] **1.5** P0-7b. Synchronize TaskCache sealedValues access with backups and cache eviction.
-- [ ] **1.6** P1-15 and P1-17a. Exclude pairing, device and torrent settings from Android backup and transfer rules. Clear hdrExtra on export and restore. Test old backup imports.
-
-Use the [Instinct acceptance cases](.dev/docs/audit-2.4.0.md#8-instinct-review) for phases 1–4.
-
 <a id="integrity"></a>
 
-## Phase 2 — Download integrity and recovery
+## Phase 1 — Download integrity and recovery
 
-- [ ] **2.1** P0-1. Serialize start, pause and cancel per task. Wait for the previous writer and cleanup to finish before another writer starts. Test rapid overlap and cancellation without a timeout that allows a second writer.
-- [ ] **2.2** C-1. Verify local HTTP atomic manifest replacement and coverage tests. Complete equivalent checks in PieceDownloader. Reject gaps, overlaps, duplicate indices and truncated maps. Keep valid legacy layouts readable. Never reuse untrusted parts under a new split.
-- [ ] **2.3** **P1-2 (merged P0-5) · Scoped `tickerJob` & guaranteed `.chunks` flush** (`HttpChunkWorkers.kt:111-136, 222-227`, `HttpChunkLayout.kt:202-212`): Launch `tickerJob` in scope, `cancelAndJoin()`, flush `.chunks` under `NonCancellable`, and clear `manifestDirty` only after disk write succeeds.
-- [ ] **2.4** **P1-3 · Protect restored `PAUSED` scratch from `claimFileName` wipe** (`HttpChunkNameClaims.kt:17-38`, `HttpChunkDownloader.kt:222-235`): Count all unfinished tasks in `heldByOther()` and keep legacy scratch paths readable.
-- [ ] **2.5** **P0-6 · `PieceDownloader.trim()` failure propagation & 206 `Content-Range` check** (`PieceDownloader.kt:324-336, 377-394`): Rethrow trim errors, use `FileHandle.resize(keep)`, and share `matchesPieceRange()` (preserving valid shorter 206 responses).
-- [ ] **2.6** **P0-2 · Stop unbounded `ExpiredLinkException` retry storm in `PieceDownloader`** (`PieceDownloader.kt:153-212`): Enforce `STALL_FAIL_MS`, max consecutive refresh failures, exponential worker backoff, and immediate abort when `urlProvider(true)` returns the same rejected URL. Add `PieceDownloaderTest.kt`.
-- [ ] **2.7** P1-6. Protect refreshed headers and URL visibility in PieceDownloader. Make assembly cancellable and test interruption.
-- [ ] **2.8** **P1-4 · Restore `.partN.bak` on `CancellationException`** (`HttpIntegrity.kt:174-204`): Restore backups under `NonCancellable` before rethrowing cancellation.
-- [ ] **2.9** **P0-4b · Assembly integrity.** Reject premature EOF in any piece. Validate total bytes after every assembly, including archive repair, before deleting parts, publishing or marking complete. Preserve recoverable data on failure.
-- [ ] **2.10** **P0-4 · Cross-drive `copyIntoPlace()` recovery & cancellable `copyFileInBlocks()`** (`HttpChunkWorkers.kt:286-290`, `HttpChunkFiles.kt:52-96`, `HttpChunkDownloader.kt:229-235`): Make `copyFileInBlocks()` `suspend` with `ensureActive()`, write an `.assembled` marker after integrity verification, and run `deleteParts()` only after `copyIntoPlace()` succeeds. Check destination integrity and recover from a failed cross-volume copy before deleting source data.
+- [ ] **1.1** **P0-4 · Cross-drive `copyIntoPlace()` recovery & cancellable `copyFileInBlocks()`** (`HttpChunkWorkers.kt:286-290`, `HttpChunkFiles.kt:52-96`, `HttpChunkDownloader.kt:229-235`): Make `copyFileInBlocks()` `suspend` with `ensureActive()`, write an `.assembled` marker after integrity verification, and run `deleteParts()` only after `copyIntoPlace()` succeeds. Check destination integrity and recover from a failed cross-volume copy before deleting source data.
+- [ ] **1.2** P0-1. Serialize start, pause and cancel per task. Wait for the previous writer and cleanup to finish before another writer starts. Test rapid overlap and cancellation without a timeout that allows a second writer.
+- [ ] **1.3** **P0-6 · `PieceDownloader.trim()` failure propagation & 206 `Content-Range` check** (`PieceDownloader.kt:324-336, 377-394`): Rethrow trim errors, use `FileHandle.resize(keep)`, and share `matchesPieceRange()` (preserving valid shorter 206 responses).
+- [ ] **1.4** **P0-2 · Stop unbounded `ExpiredLinkException` retry storm in `PieceDownloader`** (`PieceDownloader.kt:153-212`): Enforce `STALL_FAIL_MS`, max consecutive refresh failures, exponential worker backoff, and immediate abort when `urlProvider(true)` returns the same rejected URL. Add `PieceDownloaderTest.kt`.
+- [ ] **1.5** C-1. Verify local HTTP atomic manifest replacement and coverage tests. Complete equivalent checks in PieceDownloader. Reject gaps, overlaps, duplicate indices and truncated maps. Keep valid legacy layouts readable. Never reuse untrusted parts under a new split.
+- [ ] **1.6** **P1-2 (merged P0-5) · Scoped `tickerJob` & guaranteed `.chunks` flush** (`HttpChunkWorkers.kt:111-136, 222-227`, `HttpChunkLayout.kt:202-212`): Launch `tickerJob` in scope, `cancelAndJoin()`, flush `.chunks` under `NonCancellable`, and clear `manifestDirty` only after disk write succeeds.
+- [ ] **1.7** **P1-3 · Protect restored `PAUSED` scratch from `claimFileName` wipe** (`HttpChunkNameClaims.kt:17-38`, `HttpChunkDownloader.kt:222-235`): Count all unfinished tasks in `heldByOther()` and keep legacy scratch paths readable.
+- [ ] **1.8** P1-6. Protect refreshed headers and URL visibility in PieceDownloader. Make assembly cancellable and test interruption.
+- [ ] **1.9** **P1-4 · Restore `.partN.bak` on `CancellationException`** (`HttpIntegrity.kt:174-204`): Restore backups under `NonCancellable` before rethrowing cancellation.
+- [ ] **1.10** **P0-4b · Assembly integrity.** Reject premature EOF in any piece. Validate total bytes after every assembly, including archive repair, before deleting parts, publishing or marking complete. Preserve recoverable data on failure.
 
-Apply [resume fixtures](#p0-resume-and-file-integrity) and [network fault tests](.dev/docs/audit-2.4.0.md#7-android-reliability) throughout phase 2.
+Apply [resume fixtures](#p0-resume-and-file-integrity) and [network fault tests](.dev/docs/audit-2.4.0.md#7-android-reliability) throughout phase 1.
+
+<a id="credentials"></a>
+
+## Phase 2 — Session isolation and protected storage
+
+- [ ] **2.1** P0-11. Prevent plaintext fallback per field. Preserve previous ciphertext when the key store fails, keep legacy reads, show a persistent Settings warning and never abort the entire task list for one failed field.
+- [ ] **2.2** **P0-10 · iOS `fetchjet://` cookie-jar poisoning guard (preserving Safari extension)** (`IosFetchJetLinks.kt:36-68`, `DashboardViewModel.kt:367-369`): Ignore `cookie` on `fetchjet://download`; keep `fetchjet://add` cookies scoped to the pending dialog request only and defer `SiteCookieJar.remember()` until user confirmation. *(Needs Mac/iOS verification.)*
+- [ ] **2.3** **P0-10b · Shared cookie isolation.** Scope remembered credentials to the exact origin by default across all platforms. Never infer permission to share a raw Cookie header from a common parent domain. Keep the iOS confirmation guard above.
+- [ ] **2.4** **P1-high · P0-11 follow-up.** Protect cached Referer on write, migrate legacy values on successful save and retain usable tasks when key access fails. Review User-Agent separately. Test signed URLs through restart and export.
+- [ ] **2.5** P0-7b. Synchronize TaskCache sealedValues access with backups and cache eviction.
+- [ ] **2.6** P1-15 and P1-17a. Exclude pairing, device and torrent settings from Android backup and transfer rules. Clear hdrExtra on export and restore. Test old backup imports.
+- [ ] **2.7** P0-12a. Check external archiver version before use. Keep the conservative 7-Zip 25.00 minimum until format-specific safety is verified. Test split and password ZIP, 7z and RAR separately.
+
+Use the [Instinct acceptance cases](.dev/docs/audit-2.4.0.md#8-instinct-review) for phases 1–4.
 
 <a id="audit-24-phase-3--5--p1--queue-resume--platform-stability"></a>
 
@@ -71,7 +72,7 @@ Apply [resume fixtures](#p0-resume-and-file-integrity) and [network fault tests]
 - [ ] **3.5** P0-7a and P1-9. Bound and lock torrent metadata caching and synchronize WebSeed progress.
 - [ ] **3.6** **P1-5 · `QueueManagerRepository` state lock & delete flush** (`QueueManagerRepository.kt:59-64, 257-263, 1228-1275`): Synchronize `getInstance()`, flush `tasks_cache.json` after `removeTask()`, and mutate `pendingTasks` under `pumpLock` without awaiting engine `pause`/`cancel` inside `pumpLock`. *(Complete before/with Named Queues.)*
 - [ ] **3.7** **P1-14 · 64-bit `ChangeNotifier` bitmask** (`Presenter.kt`, `ChangeNotifier.kt`, `app.cpp`): Widen before phase 4 **only if** Named Queues adds channel #33; otherwise add `check(channels.size <= 32)` and keep P2.
-- [ ] **3.8** P0-12a/b. Check external archiver version before use. Keep the existing 7-Zip 25.00 minimum gate until format-specific safety is verified. Reject unsafe ADS and reserved paths. Test split and password ZIP, 7z and RAR separately.
+- [ ] **3.8** P0-12b. Reject unsafe ADS and reserved paths during archive extraction.
 - [ ] **3.9** **P1 · P0-12 follow-up.** Enforce output limits and contain link writes during external extraction, retaining preflight and final checks.
 - [ ] **3.10** P0-13a. Apply the download_file fallback after sanitization on Android and iOS. Test empty and dot-only inputs.
 - [ ] **3.11** **P1-high · NET-1.** Default automatic torrent port mapping (UPnP/NAT-PMP) and local peer discovery off. Keep DHT available by default subject to proxy policy. Explain incoming connections and offer separate controls for mapping, DHT and local discovery on desktop, Android and iOS.

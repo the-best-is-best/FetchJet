@@ -2,7 +2,7 @@
 
 We independently verified every objection against the current `release-2.4.0` working tree (including uncommitted `HostTransfers` / `HlsDownloader` changes and existing `jvmTest` + `corehost` suites). Both `.dev/docs/audit-2.4.0.md`, `ROADMAP-2.4.0.md`, and `.dev/docs/final-roadmap.md` have been updated accordingly.
 
-> Historical review. The [numbered execution plan](../../ROADMAP-2.4.0.md#implementation-order) and [decision record](audit-2.4.0.md#execution-decisions) supersede the proposed priorities and sequence below.
+> Sections 1–3 record the prior review. Section 4 defines the canonical phase order for the [numbered roadmap](../../ROADMAP-2.4.0.md#implementation-order). Finding IDs stay unchanged.
 
 ---
 
@@ -40,18 +40,19 @@ We independently verified every objection against the current `release-2.4.0` wo
 
 ## 3. Three Regressions Both Reviews Overlooked in Current Uncommitted Working Tree
 
-Before committing the local `HostTransfers.kt` / `HlsDownloader.kt` changes, note:
+Historical findings at `85b675e`. Phase 0 tracks all three as P0 with updated acceptance tests.
 1. **`WT-1 (P0)` `HlsDownloader.kt:535-553` breaks signed-URL HLS resume:** `hls.sha256.part` hashes full `seg.url` including query tokens. Refreshing/resuming any signed CDN HLS stream changes query signatures, causing `previous != identity` (line 547) to delete every downloaded `seg*.ts`!
 2. **`WT-2 (P1)` `HostTransfers.kt:81` freezes `ConnectionTuner` on HLS:** `HlsDownloader.kt:668` launches at most `limit` (16) workers. Once `tuner.cap` reaches 16, `waiting.isEmpty()` is `true` while `pending` still has hundreds of segments, passing `remainingBytes = 0L` (`< FREEZE_BYTES`) to `tuner.onSample` and freezing collapse detection.
 3. **`WT-3 (P2)` `HlsDownloader.kt:770` uses wall-clock `nowEpochMs()`** instead of `TimeSource.Monotonic` for `Speedometer` and the 250 ms `publishPieces` throttle.
 
 ---
 
-## 4. Proposed Execution Order for 2.4.0
+<a id="4-proposed-execution-order-for-240"></a>
 
-1. **Phase 0:** Fix `WT-1..3` in uncommitted `HlsDownloader.kt` / `HostTransfers.kt`.
-2. **Phase 1 (Core P0s):** `P0-4` -> `P0-1` -> `P0-6` -> `P0-2` (+ `PieceDownloaderTest.kt`).
-3. **Phase 2 (Security P0s + Quick P1s):** `P0-11`, `P0-10`, `P0-12a` (7-Zip >= 25), `P1-15`, `P1-17a`.
-4. **Phase 3 (Queue & Platform Pre-reqs):** `P1-5`, `P1-2` (merged `P0-5`), `P1-3`, `P0-8`, `P0-9->P1`, `P1-10` (+ `P1-14` only if Named Queues adds channel #33).
-5. **Phase 4 (2.4.0 Feature):** Named queues, per-queue concurrency caps, and start/stop schedules.
-6. **Phase 5 (Remaining P1 polish & cross-platform verification):** `P1-1`, `P1-4`, `P1-6`, `P1-7`, `P1-9`, `P1-12`, `P1-13`, `P0-3->P1`, `P0-7a/b->P1`, `P0-12b->P1`, `P0-13a->P1`.
+## 4. Canonical execution order for 2.4.0
+
+0. **Phase 0 — Baseline and HLS.** Verify the baseline and address WT-1, WT-2 and WT-3 as P0. See [steps 0.2–0.4](../../ROADMAP-2.4.0.md#baseline).
+1. **Phase 1 — Integrity.** `P0-4` → `P0-1` → `P0-6` → `P0-2`, then the remaining [integrity and recovery checks](../../ROADMAP-2.4.0.md#integrity). Protect assembled data on failed cross-drive copies before changing writer ownership.
+2. **Phase 2 — Credentials and security.** `P0-11`, `P0-10` and its isolation checks, protected cache and backups, then `P0-12a`. See [security steps](../../ROADMAP-2.4.0.md#credentials).
+3. **Phase 3 — Platform prerequisites.** Follow the [platform checks](../../ROADMAP-2.4.0.md#platforms), including queue state, shutdown, bridge and channel capacity.
+4. **Phase 4 — Features.** Start with [named queues and schedules](../../ROADMAP-2.4.0.md#240-queue-scope). Follow roadmap phases 5–8 for extensions, images, performance and release verification.
