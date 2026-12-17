@@ -94,7 +94,7 @@ internal suspend fun MediaStreamDownloader.downloadWithOwnHls(
                     downloadedBytes = got,
                     totalBytes = est,
                     approximateTotalBytes = est,
-                    downloadSpeedBytesPerSec = if (speed > 0L) speed else it.downloadSpeedBytesPerSec,
+                    downloadSpeedBytesPerSec = speed,
                     currentStepText = step
                 )
             }

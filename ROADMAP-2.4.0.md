@@ -1,43 +1,166 @@
 # FetchJet 2.4.0 work list and download reliability plan
 
-Original draft, 2026-12-02. Checked items record completed work. Use the current FetchJet build as the baseline and IDM as a reference for behavior to investigate.
+Updated 2026-12-17. Start with **0.1**. Use one numbered step per task. Keep each checkbox open until its normal and recovery paths have evidence. Record build, platform, result and remaining gaps beside the step.
 
-## Release scope (2026-12-03)
+[Release index](.dev/docs/final-roadmap.md#ترتيب-الإصدارات) · [Audit and tests](.dev/docs/audit-2.4.0.md) · [Next release](ROADMAP-2.5.0.md)
 
-The browser handoff, HTTP integrity, manual link replacement, and performance verification work below belongs to **2.3.0**. The owner is publishing 2.2.1 now. Use 2.2.1 and the recorded measurements as the baseline for 2.3.0. The handoff must produce one accepted download per browser request, even after a late or lost reply. Manual replacement depends on safe reuse of partial files, and browser recapture also depends on the handoff contract. See the [2.3.0 test handoff](ROADMAP-2.3.0.md#release-plan-2026-12-03) for the owner-verified Edge flow and the Windows performance baseline that comes next. Firefox-specific acceptance checks are deferred to a separate extension release.
-
-### 2.4.0 queue scope
-
-- Add named queues with persistent membership and order, independent concurrency limits, and one global download cap.
-- Add per-queue start and stop schedules. Verify migration of existing tasks, overlapping schedules, and reopening the app inside and outside a schedule window.
-- Decide recurring synchronization after basic queues and one-time scheduling work. Leave remote ZIP preview, saved Grabber projects, and advanced HLS work in the backlog pending prioritization.
-
-[Shared release roadmap](.dev/docs/final-roadmap.md#ترتيب-الإصدارات)
+<a id="audit-24-code-and-security-audit-backlog-calibrated-2026-12-16"></a>
 
 ## Implementation order
 
-| Order | Work | Why now | Completion criteria |
-| --- | --- | --- | --- |
-| 1 · P0 | Browser handoff consistency | The timeout race is reproduced and can start the same download twice. | A late, lost, or repeated response produces one usable download or a visible recovery option. Verify app launch, pairing, timeout, and retry on desktop and Android with Chrome, Edge, and Firefox where supported. |
-| 2 · P0 | Resume and file integrity | URL replacement depends on knowing which existing bytes are safe to keep. | Verify pause, termination, truncated pieces, stale manifests, changed validators, and invalid ranges. Tests either reproduce the expected SHA-256 or show a clear recovery path. |
-| 3 · P1 | Replace an expired direct link | Users can recover a paused or failed download while keeping verified partial bytes. | Start with pasted links and cover browser recapture after the handoff contract is stable. Verify preservation of task identity, destination, and valid parts. Coordinate with the existing 2.3.0 item. |
-| 4 · P1 | HTTP performance verification | The first Windows results cover one file size. Repeat before changing tuning again. | Measure short and large files, cold and learned limits, and constrained servers. Compare matching timing boundaries, final SHA-256, and refusal counts. |
+[0 Baseline](#baseline) · [1 Credentials](#credentials) · [2 Integrity](#integrity) · [3 Platforms](#platforms) · [4 Queues](#240-queue-scope) · [5 Extensions](#extensions) · [6 Images](#image-capture-in-240) · [7 Performance](#performance) · [8 Release](#release-verification)
 
-Release gate for the selected scope is the [verification matrix](#release-verification). Keep the recorded Windows benchmarks as a baseline. Additional P2 features can be scheduled separately.
+Phases 0–3 establish the baseline and release prerequisites. Phase 4 owns queues. Phase 5 may run alongside 4 after session isolation and bridge fixes. Phase 6 requires phase 5 and verified tool updates. Run phases 7–8 against the integrated candidate.
 
-### First implementation batches
+Audit IDs are stable references. Follow the priorities here when historical reviews disagree. Release blockers are grouped by outcome: credential isolation, protected writes, exclusive task ownership, verified resume and assembly, bounded retries, safe platform lifecycle and archive safety. A failed or unverified blocker keeps release acceptance open. The old seven-row checklist is historical.
 
-| Batch | Start in | Deliverable and check |
-| --- | --- | --- |
-| 1A · P0 | `extension/background.js`, `extension/test/capture.sim.js` | Turn the reproduced timeout into a deterministic test. Cover success, decline, timed-out reply after acceptance, and repeating the same browser event. |
-| 1B · P0 | Desktop `BridgeServer.kt`, Android `ExtensionBridgeServer.kt`, shared `ExternalDownloadBridge.kt` | Add an opt-in handoff contract for paired clients. One request ID yields at most one accepted task. Return the recorded decision after loss of the response. Preserve the ordinary add and bulk workflows and cover extension/app version mismatch. |
-| 1C · P0 | `desktopNative/tests/corehost/test_bridge.py` and the browser extension | Verify that the extension resumes or cancels the browser download using the recorded decision. Include a browser finishing while the app is deciding and extension service-worker restart. |
-| 2 · P0 | `HttpChunkDownloader.kt`, `HttpChunkLayout.kt`, `HttpChunkWorkers.kt`, `desktopNative/tests/corehost/test_robust.py` | Verify resume files across pause, crash, changed identity, and merge recovery before extending the task model. Compare local bytes, reported ranges, and final SHA-256. |
-| 3A · P1 | `HttpChunkSource.kt`, `QueueManagerRepository.kt`, `TaskCache.kt` | Add pasted replacement for a paused or failed HTTP task. Preserve its ID, path and safe partial bytes. An invalid candidate or cancelled validation leaves the original task usable. |
-| 3B · P1 | The handoff contract from batch 1, plus the replacement flow from 3A | Support one explicit browser recapture session for a selected task. Verify ambiguous links, expired sessions, and a replacement whose size matches but content differs. |
-| 4 · P1 | `desktopNative/tools/testserver/`, `test_slowtail.py`, `test_slots.py` | Record comparable throughput, valid output hashes, and server refusal counts before deciding whether further connection tuning belongs in this release. |
+<a id="audit-24-phase-0--working-tree-regressions-fix-before-committing-local-hlshosttransfers-work"></a>
 
-Batches 1 and 2 can be verified independently. Batch 3A follows batch 2 and batch 3B follows both. Named queues, remote ZIP listing, and saved Grabber projects can be specified after the core acceptance checks are settled.
+<a id="baseline"></a>
+
+## Phase 0 — Baseline and local changes
+
+- [ ] **0.1** Record HEAD, staged, unstaged and untracked inputs. Include HostTransfers.kt, ChunkLayoutManifestTest, HostTransfersTest and HostTransferLoadTest. Separate local changes from committed behavior. Run offline fixtures and record failures before editing.
+- [ ] **0.2** WT-1. Test identical HLS manifests, rotated signatures and changed renditions. Preserve strict identity when equivalence is uncertain. Never strip arbitrary query parameters.
+- [ ] **0.3** WT-2. Measure waiting and pending work with saturated HLS workers and mixed HTTP traffic. Change tuner behavior only for a measured regression.
+- [ ] **0.4** WT-3. Use monotonic intervals for progress and speed. Keep wall time for HTTP-date Retry-After. Test clock jumps and both retry formats.
+- [ ] **0.5** Record the [Windows baseline](#p1-windows-baseline-and-performance-verification) and [Android baseline](.dev/docs/audit-2.4.0.md#7-android-reliability) before tuning. Keep earlier IDM and Ezoo evidence separate from new results.
+
+<a id="audit-24-phase-1--2--p0--final-240-release-blockers-7-items"></a>
+
+<a id="credentials"></a>
+
+## Phase 1 — Session isolation and protected storage
+
+- [ ] **1.1** **P0-10b · Shared cookie isolation.** Scope remembered credentials to the exact origin by default across all platforms. Never infer permission to share a raw Cookie header from a common parent domain. Keep the iOS confirmation guard above.
+- [ ] **1.2** **P0-10 · iOS `fetchjet://` cookie-jar poisoning guard (preserving Safari extension)** (`IosFetchJetLinks.kt:36-68`, `DashboardViewModel.kt:367-369`): Ignore `cookie` on `fetchjet://download`; keep `fetchjet://add` cookies scoped to the pending dialog request only and defer `SiteCookieJar.remember()` until user confirmation. *(Needs Mac/iOS verification.)*
+- [ ] **1.3** P0-11. Prevent plaintext fallback per field. Preserve previous ciphertext when the key store fails, keep legacy reads, show a persistent Settings warning and never abort the entire task list for one failed field.
+- [ ] **1.4** **P1-high · P0-11 follow-up.** Protect cached Referer on write, migrate legacy values on successful save and retain usable tasks when key access fails. Review User-Agent separately. Test signed URLs through restart and export.
+- [ ] **1.5** P0-7b. Synchronize TaskCache sealedValues access with backups and cache eviction.
+- [ ] **1.6** P1-15 and P1-17a. Exclude pairing, device and torrent settings from Android backup and transfer rules. Clear hdrExtra on export and restore. Test old backup imports.
+
+Use the [Instinct acceptance cases](.dev/docs/audit-2.4.0.md#8-instinct-review) for phases 1–4.
+
+<a id="integrity"></a>
+
+## Phase 2 — Download integrity and recovery
+
+- [ ] **2.1** P0-1. Serialize start, pause and cancel per task. Wait for the previous writer and cleanup to finish before another writer starts. Test rapid overlap and cancellation without a timeout that allows a second writer.
+- [ ] **2.2** C-1. Verify local HTTP atomic manifest replacement and coverage tests. Complete equivalent checks in PieceDownloader. Reject gaps, overlaps, duplicate indices and truncated maps. Keep valid legacy layouts readable. Never reuse untrusted parts under a new split.
+- [ ] **2.3** **P1-2 (merged P0-5) · Scoped `tickerJob` & guaranteed `.chunks` flush** (`HttpChunkWorkers.kt:111-136, 222-227`, `HttpChunkLayout.kt:202-212`): Launch `tickerJob` in scope, `cancelAndJoin()`, flush `.chunks` under `NonCancellable`, and clear `manifestDirty` only after disk write succeeds.
+- [ ] **2.4** **P1-3 · Protect restored `PAUSED` scratch from `claimFileName` wipe** (`HttpChunkNameClaims.kt:17-38`, `HttpChunkDownloader.kt:222-235`): Count all unfinished tasks in `heldByOther()` and keep legacy scratch paths readable.
+- [ ] **2.5** **P0-6 · `PieceDownloader.trim()` failure propagation & 206 `Content-Range` check** (`PieceDownloader.kt:324-336, 377-394`): Rethrow trim errors, use `FileHandle.resize(keep)`, and share `matchesPieceRange()` (preserving valid shorter 206 responses).
+- [ ] **2.6** **P0-2 · Stop unbounded `ExpiredLinkException` retry storm in `PieceDownloader`** (`PieceDownloader.kt:153-212`): Enforce `STALL_FAIL_MS`, max consecutive refresh failures, exponential worker backoff, and immediate abort when `urlProvider(true)` returns the same rejected URL. Add `PieceDownloaderTest.kt`.
+- [ ] **2.7** P1-6. Protect refreshed headers and URL visibility in PieceDownloader. Make assembly cancellable and test interruption.
+- [ ] **2.8** **P1-4 · Restore `.partN.bak` on `CancellationException`** (`HttpIntegrity.kt:174-204`): Restore backups under `NonCancellable` before rethrowing cancellation.
+- [ ] **2.9** **P0-4b · Assembly integrity.** Reject premature EOF in any piece. Validate total bytes after every assembly, including archive repair, before deleting parts, publishing or marking complete. Preserve recoverable data on failure.
+- [ ] **2.10** **P0-4 · Cross-drive `copyIntoPlace()` recovery & cancellable `copyFileInBlocks()`** (`HttpChunkWorkers.kt:286-290`, `HttpChunkFiles.kt:52-96`, `HttpChunkDownloader.kt:229-235`): Make `copyFileInBlocks()` `suspend` with `ensureActive()`, write an `.assembled` marker after integrity verification, and run `deleteParts()` only after `copyIntoPlace()` succeeds. Check destination integrity and recover from a failed cross-volume copy before deleting source data.
+
+Apply [resume fixtures](#p0-resume-and-file-integrity) and [network fault tests](.dev/docs/audit-2.4.0.md#7-android-reliability) throughout phase 2.
+
+<a id="audit-24-phase-3--5--p1--queue-resume--platform-stability"></a>
+
+<a id="platforms"></a>
+
+## Phase 3 — Platform stability and privacy
+
+- [ ] **3.1** P0-8 and P1-13. Synchronize iOS task, sample and owner maps across callbacks. Flush before background completion, bound pause waits and check HTML and proxy handling. Stress-test on Mac and real iPhone.
+- [ ] **3.2** **P0-9->P1 & P1-10 · Desktop `NativeApp.shutdown()` & `Dispatchers.Main` bridge** (`NativeApp.kt:283-297`, `Presenter.kt:78`, `BridgeServer.kt:197, 331-424`, `ExtensionBridgeServer.kt:640`): Stop active HTTP/Media jobs, clear `DashboardViewModel` via `ViewModelStore.clear()`, dispatch Desktop bridge callbacks on `Dispatchers.Main`, and validate `audioUrl`.
+- [ ] **3.3** P1-12. Restore the Android bridge on BrowserReadyService restart. Pause and flush on foreground-service timeout. Set running state only after foreground startup succeeds.
+- [ ] **3.4** P0-3. Serialize HTTP client creation per network revision and close superseded clients.
+- [ ] **3.5** P0-7a and P1-9. Bound and lock torrent metadata caching and synchronize WebSeed progress.
+- [ ] **3.6** **P1-5 · `QueueManagerRepository` state lock & delete flush** (`QueueManagerRepository.kt:59-64, 257-263, 1228-1275`): Synchronize `getInstance()`, flush `tasks_cache.json` after `removeTask()`, and mutate `pendingTasks` under `pumpLock` without awaiting engine `pause`/`cancel` inside `pumpLock`. *(Complete before/with Named Queues.)*
+- [ ] **3.7** **P1-14 · 64-bit `ChangeNotifier` bitmask** (`Presenter.kt`, `ChangeNotifier.kt`, `app.cpp`): Widen before phase 4 **only if** Named Queues adds channel #33; otherwise add `check(channels.size <= 32)` and keep P2.
+- [ ] **3.8** P0-12a/b. Check external archiver version before use. Keep the existing 7-Zip 25.00 minimum gate until format-specific safety is verified. Reject unsafe ADS and reserved paths. Test split and password ZIP, 7z and RAR separately.
+- [ ] **3.9** **P1 · P0-12 follow-up.** Enforce output limits and contain link writes during external extraction, retaining preflight and final checks.
+- [ ] **3.10** P0-13a. Apply the download_file fallback after sanitization on Android and iOS. Test empty and dot-only inputs.
+- [ ] **3.11** **P1-high · NET-1.** Default automatic torrent port mapping (UPnP/NAT-PMP) and local peer discovery off. Keep DHT available by default subject to proxy policy. Explain incoming connections and offer separate controls for mapping, DHT and local discovery on desktop, Android and iOS.
+- [ ] **3.12** **P1 · PRIV-1.** Expose a persistent usage statistics opt-out on every platform. Apply it before startup sends and retries. Keep environment and development exclusions.
+- [ ] **3.13** **P1 · PIN-1.** Explain the hidden-download lock boundary. Implement stronger secret verification and a six-digit minimum for new PINs with safe migration of existing locks.
+- [ ] **3.14** **P1-high · Media tool updates.** Before IMG-3, verify yt-dlp and gallery-dl updates before activation and recover the last working version after failure. Keep Android native executables bundled.
+
+<a id="240-queue-scope"></a>
+
+## Phase 4 — Named queues and schedules
+
+This is a 2.4.0 feature. Preserve existing scheduled starts through migration.
+
+- [ ] **4.1** Extract QueueScheduler with an injected clock. Test existing per-task starts and global concurrency first. Leave engine dispatch and persistence in QueueManagerRepository.
+- [ ] **4.2** Add named queues and explicit assignment. Verify existing tasks remain accessible.
+- [ ] **4.3** Persist membership and order. Test reordering, deletion, failed jobs, migration and restart with existing partial downloads.
+- [ ] **4.4** Apply each queue limit within the global cap. Verify two competing queues and slot release after pause, failure or cancellation.
+- [ ] **4.5** Implement one-time start and stop windows. Respect manual pauses and existing task start times. Keep weekday recurrence and recurring content synchronization in B4.
+- [ ] **4.6** **P1 · Android Wi-Fi only.** Apply the network preference to new, active and scheduled downloads. Resume only eligible tasks paused by this policy. See [network and update tests](.dev/docs/audit-2.4.0.md#7-android-reliability).
+- [ ] **4.7** Test overlapping windows, restart inside and outside each window, offline recovery, Wi-Fi transitions and manual stops. Verify no duplicate dispatch or lost tasks.
+
+Use [Android network tests](.dev/docs/audit-2.4.0.md#7-android-reliability) and the [scheduler contract](.dev/docs/audit-2.4.0.md#structural-review).
+
+<a id="extensions"></a>
+
+## Phase 5 — External browser extensions
+
+- [ ] **5.1** **EXT-3 / EXT-5 · P1-high · Delivery and retry accuracy.** Retry known failures immediately without duplicating pending, accepted or uncertain deliveries. Preserve clip/review intent. Report actual accepted counts for current and legacy bridges, including partial rejection.
+- [ ] **5.2** **EXT-1 / EXT-2 · P1-high · Video and quality targeting.** Open the clicked video and selected quality, including captured video/audio pairs. Keep explicit page actions separate. If the target is ambiguous, explain the failure and send nothing. Test adjacent videos, frames and unresolved sources.
+- [ ] **5.3** **EXT-4 · P1 · Detected media selection.** Use the same eligible file selection for popup and context-menu bulk actions. Exclude streams, renditions and fragments. Preserve Canva and separate audio handling.
+- [ ] **5.4** **EXT-6 / EXT-7 · P1 · Extension failure recovery.** Preserve manual input until success, restore controls after rejected messages, and confirm settings persistence before updating cached state or showing Saved. Cover popup, Options and site preferences.
+
+Run the [EXT regression cases](.dev/docs/audit-2.4.0.md#5-browser-extension-review), [automatic handoff checks](#p0-browser-handoff) and [link replacement checks](#p1-replace-an-expired-direct-link). Keep explicit page actions distinct from video selection.
+
+<a id="backlog-gallery-dl-as-the-picture-engine-idea-of-2026-12-06-not-230-version-not-chosen"></a>
+
+<a id="image-capture-in-240"></a>
+
+## Phase 6 — Image capture and albums
+
+- [ ] **6.1** **IMG-1 · Discovery.** Automatic discovery never starts a download. Detect images on load and scroll by default. Provide an independent off switch, filter small images and icons, deduplicate variants and bound per-tab memory. Clear stale results on navigation.
+- [ ] **6.2** **IMG-2 · Selection.** Add an arrow for the exact image and a page gallery with previews, individual selection and Select all. Preserve the existing image context menu where supported. Send only confirmed selections and keep image batches separate from detected video files.
+- [ ] **6.3** **IMG-3 · Albums and engines.** Send the selected post or album to FetchJet. Preview the full ordered album at the highest available quality per image before download. Cover every site supported by either image engine. Use gallery-dl first for supported posts and albums, FetchJet HTTP for direct images and yt-dlp for video and audio. Keep legacy picture plugins for unsupported sites, extraction failures and known partial albums. Phase out each plugin only after verifying equivalent coverage and recovery across all affected sites and platforms. If extraction fails, show only images attributable to that post and flag incomplete results.
+- [ ] **6.4** **IMG-4 · Verification and distribution.** Record compatibility, performance and recovery by platform and site. Carry the image scenarios into step 8.5.
+
+Use [IMG acceptance tests](.dev/docs/audit-2.4.0.md#6-image-capture-acceptance). Retire a legacy plugin only after tested parity on every dependent site and platform.
+
+<a id="performance"></a>
+
+## Phase 7 — Regression and performance
+
+- [ ] **7.1** P1-7. Check HLS dispatcher use, AES key retries and minimal header reads in removeDisguise. Test malformed masters in both selection paths. No empty-list crash is established.
+- [ ] **7.2** **P1-1 · Keep spare workers alive for `ConnectionTuner` ramp-up on 4-piece resume** (`HttpChunkLayout.kt:159-172`, `HttpChunkWorkers.kt:149-155`).
+- [ ] **7.3** **P2 · Engine contracts.** Exercise resume, cancel, name collisions and integrity failures per engine. Record unsupported capabilities.
+- [ ] **7.4** P2-4. Test capped 206 responses, strict range validation and final lengths. Only continue from a verified offset with forward progress.
+- [ ] **7.5** Repeat phase 0 measurements with the same fixtures. Compare slow tails, cold and warm caps, memory, CPU, energy and package size. Keep only changes with correct output and repeatable gains.
+
+<a id="release-verification"></a>
+
+## Phase 8 — Release verification
+
+- [ ] **8.1** Run shared JVM tests, desktop core/host checks on Windows, macOS, and Linux, and an Android build plus download smoke test.
+- [ ] **8.2** On a Mac, run iOS shared-engine smoke checks for any changes that reach iOS. Record every iOS/Swift change that still needs a Mac or device test.
+- [ ] **8.3** Verify clean install, upgrade, legacy task and settings migration, partial downloads and offline restart. Record each result separately.
+- [ ] **8.4** Test [Windows onboarding](#p2-windows-browser-extension-setup), pairing and handoff on Chrome, Edge and Firefox where supported. Verify Safari on macOS and real iPhone separately.
+- [ ] **8.5** **EXT-Release · Browser extension distribution.** Record the approved extension version and verify actual publication on Firefox Add-ons and Microsoft Edge Add-ons. Install or update from each public store, confirm the installed version and extension ID, restart the browser, pair with FetchJet and repeat video targeting, quality selection, retry, bulk, settings and IMG-4 checks. Record browser, OS, app version and results. An unpacked build, submitted package or GitHub ZIP does not establish store publication or acceptance. Record pending review or unavailable updates as pending.
+- [ ] **8.6** Record app acceptance and extension publication separately. Keep pending store reviews open. Release and store uploads remain owner actions.
+
+<a id="audit-24-p2--deferred--non-blocking-cleanup"></a>
+
+## Non-blocking and deferred work
+
+- **B1 · P2.** P1-8 HLS error state cleanup, P1-11 pairing locks and atomic saves, P0-7c early batches, P2-1 nullable task observation, P2-2 atomic state and removal cleanup, P2-3a atomic file counter.
+- **B2 · P2.** P0-12c archiver argument separator and ratio limits, P0-13b full filename and extension limits, P2-6 explicit 413 and port alignment, P1-16 browser defensive flags, P1-17b automation cleanup, P1-18 tray behavior and P2-7 pasteboard polling.
+- **B3 · Later.** P1-19 Android MediaStore, P2-5 isolated removal of unused androidUi iOS target and 11 source files, P2-3b layout consolidation, P2-6b listener unification and C-2 same-volume scratch with legacy migration.
+- **B4 · Later.** Weekday scheduling, recurring sync, remote ZIP preview, saved Grabber projects and advanced live HLS. Keep core resume and static playlist regressions in scope.
+- **B5 · Maintenance.** Review shared platform rules, generated language providers and the pending PLAN.md.partial deletion against [structural evidence](.dev/docs/audit-2.4.0.md#structural-review).
+
+<a id="first-implementation-batches"></a>
+
+<a id="-claude-third-review-adjustments"></a>
+
+## Historical evidence and regression fixtures
+
+The following sections preserve the 2.3 baseline and prior research. Their priority labels identify the original analysis. Only the numbered steps above drive 2.4.0. See the [review decisions](.dev/docs/audit-2.4.0.md#execution-decisions) and [earlier implementation sequence](.dev/docs/audit-2.4.0.md#historical-sequence).
+
+## Release scope (2026-12-03)
+
+The December 3 scope covered browser handoff, HTTP integrity, link replacement and Windows measurements against 2.2.1. See [recorded 2.3 results](.dev/docs/final-roadmap.md#ترتيب-تنفيذ-23). Retain Firefox store verification in step 8.5.
 
 ## Evidence from IDM 6.43.19.2
 
@@ -54,8 +177,8 @@ The findings below came from static analysis with REA and Ghidra. A later Window
 
 ## P1. Windows baseline and performance verification
 
-- [ ] Run FetchJet against the existing fixtures. Use `slowreq=N:KB` for a slow connection, `maxconn=1` for a connection cap, `busy=503&retryafter=S` for backoff, and `cutonce` for resume. Give each run a fresh `key` so counters start at zero.
-- [ ] Record time to first byte, time to finish, time to merge, active connections over time, retries, bytes transferred again, and final SHA-256. Use the same file, server limits, and maximum connections for each run. Repeat timing runs and report median and spread.
+- Run FetchJet against the existing fixtures. Use `slowreq=N:KB` for a slow connection, `maxconn=1` for a connection cap, `busy=503&retryafter=S` for backoff, and `cutonce` for resume. Give each run a fresh `key` so counters start at zero.
+- Record time to first byte, time to finish, time to merge, active connections over time, retries, bytes transferred again, and final SHA-256. Use the same file, server limits, and maximum connections for each run. Repeat timing runs and report median and spread.
 
 ### First Windows FetchJet and IDM measurements
 
@@ -75,20 +198,21 @@ In an additional same-origin run, FetchJet reused the learned host cap in subseq
 
 FetchJet already splits the largest eligible running piece when it has at least 2 MiB left, then divides the remaining range in half. `ConnectionTuner.kt` already doubles the cap during an automatic climb if measured throughput improves by at least 10%. It starts at four when no host setting is learned, uses a 3 s measurement window and 1.5 s settle time after a change, and freezes tuning below 6 MiB remaining. `HttpChunkLayout.kt` separately raises a cap reduced by server pressure one slot at a time. Media requests through `PieceDownloader.kt` have a separate scheduler.
 
-- [ ] Compare cold and warm starts, short and long transfers, and the existing slow-connection restart path. Measure whether the first 3 s window and later settling time leave throughput unused on transfers that finish quickly. Keep the user's manual connection override in the matrix.
-- [ ] Profile refill behavior while the cooldown is active, and measure recovery from a cached low cap. Keep the low refusal count while closing the timing gap. Test shared HTTP changes on iOS from a Mac.
-- [ ] Explain variation in the two-slot case. Test the initial metadata GET separately because it can overlap the first piece burst at the server. Compare cold and learned caps on a wider set of hosts.
-- [ ] Evaluate whether a minimum amount of remaining work or a measured time-to-finish avoids opening connections that cost more than they save. Use controlled runs to choose parameters.
-- [ ] Keep candidates that improve the relevant baseline and preserve correct output, predictable small-file latency, and backoff on a constrained server. Compare the media scheduler separately before sharing changes.
+- Compare cold and warm starts, short and long transfers, and the existing slow-connection restart path. Measure whether the first 3 s window and later settling time leave throughput unused on transfers that finish quickly. Keep the user's manual connection override in the matrix.
+- Profile refill behavior while the cooldown is active, and measure recovery from a cached low cap. Keep the low refusal count while closing the timing gap. Test shared HTTP changes on iOS from a Mac.
+- Explain variation in the two-slot case. Test the initial metadata GET separately because it can overlap the first piece burst at the server. Compare cold and learned caps on a wider set of hosts.
+- Evaluate whether a minimum amount of remaining work or a measured time-to-finish avoids opening connections that cost more than they save. Use controlled runs to choose parameters.
+- Keep candidates that improve the relevant baseline and preserve correct output, predictable small-file latency, and backoff on a constrained server. Compare the media scheduler separately before sharing changes.
 
 ## P0. Resume and file integrity
 
 FetchJet already has `.partN` files, a `.chunks` manifest, and conditional range handling in `HttpChunkModels.kt` and `HttpChunkWorkers.kt`. Device sync also transfers the resume files.
 
-- [ ] Verify pause/resume and app termination during writes, splits, and merge. Cover a missing or truncated part, a stale manifest, and resume from a transferred task.
-- [ ] Verify changed size or ETag, invalid or mismatched `Content-Range`, a full response to `If-Range`, and 416. The result must either match the fixture SHA-256 or stop with a clear recovery path. Verify that completed bytes are reused when safe.
-- [ ] Split that verification into three cases with the local fixture. A matching validator resumes at the first missing byte. A changed validator never appends a full response to the existing part. A matching status with shifted range bounds retries the original range. Use server request ranges to verify each outcome independently of the UI status.
-- [ ] Keep older manifests readable. Coordinate any manual URL replacement with [the existing 2.3.0 item](ROADMAP-2.3.0.md#2-everything-else-prism-has-and-fetchjet-does-not-owner-picks-later).
+- Verify pause/resume and app termination during writes, splits, and merge. Cover a missing or truncated part, a stale manifest, and resume from a transferred task.
+- Verify changed size or ETag, invalid or mismatched `Content-Range`, a full response to `If-Range`, and 416. The result must either match the fixture SHA-256 or stop with a clear recovery path. Verify that completed bytes are reused when safe.
+- Split that verification into three cases with the local fixture. A matching validator resumes at the first missing byte. A changed validator never appends a full response to the existing part. A matching status with shifted range bounds retries the original range. Use server request ranges to verify each outcome independently of the UI status.
+
+- Keep older manifests readable. See [replacement checks](#p1-replace-an-expired-direct-link).
 
 ### P1. Replace an expired direct link
 
@@ -96,16 +220,15 @@ IDM documents a per-task action that opens the original page and waits for the b
 
 FetchJet already persists the original source URL and captured headers in its task cache. `HttpChunkSource.fromOriginalLink` can re-resolve the original source after selected HTTP failures or an HTML response, and `HttpChunkDownloader` compares saved file identity when the result has a usable validator.
 
-- [ ] For browser recapture, bind the replacement to the selected task and show a confirmation when association is ambiguous. Only use request headers captured for the replacement and keep source cookies scoped to the original origin.
+- For browser recapture, bind the replacement to the selected task and show a confirmation when association is ambiguous. Only use request headers captured for the replacement and keep source cookies scoped to the original origin.
 
 ## P0. Browser handoff
 
 `extension/background.js` already pauses an in-progress browser download, sends it to the paired FetchJet bridge, and cancels it after a successful response. On failure it returns the download to the browser.
 
-- [ ] Verify on Chrome, Edge, and Firefox with a local fixture. Cover app closed, pairing refused, a late successful response after a timeout, a browser download completing during handoff, and repeated events for the same download.
-- [ ] Confirm what a successful bridge response guarantees and make a retry idempotent if testing shows duplicates. Every case should end with one usable download or a visible failure. Check single-link and bulk-link entry points.
-- [ ] Make handoff acceptance explicit. A stable request ID and a status check need to distinguish accepted, declined, and unknown outcomes before the browser resumes. Verify on Chrome, Edge, and Firefox with a delayed desktop or Android bridge response.
-- [ ] Define the bridge contract before implementing it. Bind the request ID to the browser download and the paired client. Keep task creation idempotent. A timeout before acceptance should expire or cancel the request. If only the response was lost, check the app's recorded decision before resuming or cancelling the browser download. Exercise duplicate events and extension service-worker restart.
+- Verify on Chrome, Edge, and Firefox with a local fixture. Cover app closed, pairing refused, a late successful response after a timeout, a browser download completing during handoff, and repeated events for the same download.
+
+- Use `extension/test/capture.sim.js` and `desktopNative/tests/corehost/test_bridge.py` to verify each paired download ID yields at most one acceptance. Test single and bulk delivery, version mismatch and worker restart. Query the recorded decision after a lost reply. Distinguish accepted, declined and unknown before resuming or cancelling. Cover expiry before acceptance and browser completion during the decision.
 
 ## Follow-up static analysis
 
@@ -123,13 +246,13 @@ FetchJet already persists the original source URL and captured headers in its ta
 
 The Windows Ghidra project `build/idm-comparison/IDM643192.gpr` was saved and reopened without auto-analysis. `IDMan.exe.functions.tsv` indexes 21,918 internal functions and `IDMan.exe.strings.tsv` indexes 7,383 defined strings. The detailed evidence exports cover selected functions. Keep addresses tied to the installed build's SHA-256 and use the saved program for follow-ups.
 
-The comparison is ready to guide the first implementation batches. Remaining IDM questions are tracked where they matter for a feature. These include preview network requests, every automatic-start branch, recurring queue and Grabber rules, and deeper media and Windows integration behavior. Use focused runtime checks when static evidence cannot answer a product question.
+These notes informed the original implementation batches. Remaining IDM questions are tracked where they matter for a feature. These include preview network requests, every automatic-start branch, recurring queue and Grabber rules, and deeper media and Windows integration behavior. Use focused runtime checks when static evidence cannot answer a product question.
 
 | Area | FetchJet today | Parity checks |
 | --- | --- | --- |
 | Browser handoff | The paired HTTP bridge handles direct, bulk and captured downloads. | Compare accept, decline, and retry behavior. Verify the late-response race and downloaded filename preservation. |
 | Resume and URL changes | Part manifests, file identity checks, and source-based renewal are in place. | Cover manually pasting an expired URL's replacement and IDM's workflow of reopening the source page to associate a newly captured link with the existing task. Check changed validators and retention of valid bytes. Keep the manual replacement item linked to 2.3.0. |
-| Download queues | `QueueManagerRepository` has a global concurrent-download limit and per-task start times. | Check named queues, queue-specific limits, reordering, start/stop, retry limits, and recurring sync behavior. Coordinate with the existing 2.3.0 named-queue item. |
+| Download queues | `QueueManagerRepository` has a global concurrent-download limit and per-task start times. | Check named queues, queue-specific limits, reordering, start/stop, retry limits, and recurring sync behavior. See [phase 4](#240-queue-scope). |
 | Site grabber | `SiteGrabber` crawls links with depth, page, file, parallelism, and probe limits. | Test saved projects, include/exclude filters, category routing, relative folders, and scheduled synchronization. Offline link rewriting is a separate behavior to verify. |
 | ZIP preview | FetchJet has downloaded-archive validation and extraction through `ArchiveCheck` and `ZipReader`. | Check showing entries before downloading the full file. Reuse ZIP directory parsing and range handling where applicable. |
 | Media | The shared engine has HLS and yt-dlp paths plus local audio/video merging. | Compare supported capture paths, variant and audio choices, discontinuities, live playlists, and resume after a partial stream. |
@@ -141,19 +264,18 @@ IDM registers its Chrome extension externally. The observed Windows registry ent
 
 Verify FetchJet's existing Edge first-run registration first, then Chrome and Firefox onboarding. The regular Windows installer build already registers the Edge Add-ons `update_url` through `BrowserIntegration.mingw.kt`. Use supported browser distribution and keep FetchJet's existing paired bridge for the connection check. [Chrome external installation](https://developer.chrome.com/docs/extensions/how-to/distribute/install-extensions) · [Edge external distribution](https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/alternate-distribution-options) · [IDM Firefox setup](https://internetdownloadmanager.com/register/new_faq/bi4.html)
 
-- [ ] Edge. Install the regular Windows build, run FetchJet once with Edge closed, and launch Edge with a clean profile. Verify the registered ID and `update_url`, record any activation prompt, and check that the Edge Add-ons fallback opens the correct listing when discovery fails. Restart both apps and verify one extension entry.
-- [ ] Chrome. On a clean Windows profile, verify store-backed discovery if the published listing supports it. Record the browser's activation prompt and verify the Chrome Web Store fallback if discovery is unavailable or the prompt is dismissed.
-- [ ] Firefox. On a clean profile, verify the supported signed-add-on install route, user approval, and persistence after a browser restart. Use the published add-on listing if available and record a missing signed distribution route as a blocker.
-- [ ] For each activated extension, pair it and hand off one local test download. Verify one FetchJet task and usable browser fallback when installation is declined or the app is unavailable. Confirm the Store, portable, and development builds skip automatic Edge registry registration.
+- Edge. Install the regular Windows build, run FetchJet once with Edge closed, and launch Edge with a clean profile. Verify the registered ID and `update_url`, record any activation prompt, and check that the Edge Add-ons fallback opens the correct listing when discovery fails. Restart both apps and verify one extension entry.
+- Chrome. On a clean Windows profile, verify store-backed discovery if the published listing supports it. Record the browser's activation prompt and verify the Chrome Web Store fallback if discovery is unavailable or the prompt is dismissed.
+- Firefox. On a clean profile, verify the supported signed-add-on install route, user approval, and persistence after a browser restart. Use the published add-on listing if available and record a missing signed distribution route as a blocker.
+- For each activated extension, pair it and hand off one local test download. Verify one FetchJet task and usable browser fallback when installation is declined or the app is unavailable. Confirm the Store, portable, and development builds skip automatic Edge registry registration.
 
 ### P2 acceptance details
 
-- [ ] Named queues. Persist queue membership, order, weekday and start/stop settings across restarts. Verify two queues with different limits, overlapping schedules, a global cap, and restart inside versus outside a schedule window. Keep failed tasks usable and validate the one-time download flow before recurring synchronization.
-- [ ] Remote ZIP listing. Reuse FetchJet's ZIP and ZIP64 directory parsing from `ArchiveCheck.kt`. Fetch bounded ranges for metadata, verify the archive identity across requests, and measure bytes transferred. Cover a long ZIP comment, corrupt or oversized directory, unsupported ranges, and a file that changes between probes. Selective file extraction is a separate scope decision.
-- [ ] After standalone listing is verified, test whether an active FetchJet download can provide the same archive listing with its existing parts. Verify listing latency, duplicate bytes fetched, and total completion time before considering priority changes in the chunk scheduler.
-- [ ] Saved Grabber projects. Reopen a saved scan with its start URL, scope, and filters. Verify project settings survive restart and remain separate from the found-file list. Evaluate recurring synchronization after saved projects work.
-- [ ] Media parity verification. Start with `HlsDownloader.kt` and the existing `test_hls_pick.py` fixture. Compare alternate audio, initialization-map changes, and discontinuities across a master and a direct media playlist. Verify completed audio/video decode, duration, and stream selection. Live reload and partial-stream resumption need a changing-playlist fixture before implementation can be specified.
-- [ ] Windows integration verification. Exercise captured downloads, explicit link and bulk selection, and clipboard entry through FetchJet's existing bridge and UI. Verify filename, source URL, selected task count, and fallback when the app is unavailable. Further WFP/TDI investigation is an evidence dependency only for an observed Windows-specific workflow gap.
+- Remote ZIP listing. Reuse FetchJet's ZIP and ZIP64 directory parsing from `ArchiveCheck.kt`. Fetch bounded ranges for metadata, verify the archive identity across requests, and measure bytes transferred. Cover a long ZIP comment, corrupt or oversized directory, unsupported ranges, and a file that changes between probes. Selective file extraction is a separate scope decision.
+- After standalone listing is verified, test whether an active FetchJet download can provide the same archive listing with its existing parts. Verify listing latency, duplicate bytes fetched, and total completion time before considering priority changes in the chunk scheduler.
+- Saved Grabber projects. Reopen a saved scan with its start URL, scope, and filters. Verify project settings survive restart and remain separate from the found-file list. Evaluate recurring synchronization after saved projects work.
+- Media parity verification. Start with `HlsDownloader.kt` and the existing `test_hls_pick.py` fixture. Compare alternate audio, initialization-map changes, and discontinuities across a master and a direct media playlist. Verify completed audio/video decode, duration, and stream selection. Live reload and partial-stream resumption need a changing-playlist fixture before implementation can be specified.
+- Windows integration verification. Exercise captured downloads, explicit link and bulk selection, and clipboard entry through FetchJet's existing bridge and UI. Verify filename, source URL, selected task count, and fallback when the app is unavailable. Further WFP/TDI investigation is an evidence dependency only for an observed Windows-specific workflow gap.
 
 ### Parity readiness and evidence gaps
 
@@ -163,7 +285,7 @@ Verify FetchJet's existing Edge first-run registration first, then Chrome and Fi
 | P0 HTTP resume | Verify manifest, part-file and validator behavior with the local fault fixtures. | Exercise abrupt interruption at a deterministic write, split or merge point on the native core. |
 | P1 Expired link | Pasted replacement, followed by one browser recapture session. | Full IDM candidate matching remains unknown. Validate FetchJet against its own expected file identity and recovery rules. |
 | P1 Tuning | Repeat the controlled Windows baseline before tuning further. | Earlier IDM and FetchJet runs used different start/end measurements. Comparable cold and learned-host results are needed to claim a speed difference beyond those runs. |
-| P2 Named queues | One-time queues with per-queue membership, order and limits. | Runtime behavior for recurring sync, failed-item rotation and restart is still open. Coordinate release ownership with 2.3.0. |
+| Named queues (phase 4) | One-time queues with per-queue membership, order and limits. | Runtime behavior for recurring sync, failed-item rotation and restart is still open. Coordinate release ownership with 2.3.0. |
 | P2 ZIP listing | Standalone metadata preview with bounded range reads. | Measure IDM Preview requests before asserting how many bytes it fetches or how it shares an active download. |
 | P2 Grabber | Native FetchJet saved-project model with explicit scope and filters. | The IDM project format and recurring sync semantics are unresolved. Compatibility with `.igp` would need a format study and a separate acceptance specification. |
 | P2 Media | Static playlists and discontinuity verification. | Live behavior needs a changing fixture and comparative runtime trace. |
@@ -171,18 +293,8 @@ Verify FetchJet's existing Edge first-run registration first, then Chrome and Fi
 
 Public feature references for the resume, queue, and grabber checks. [Refresh download address](https://secure.internetdownloadmanager.com/register/new_faq/sites2_3.html) · [IDM Scheduler](https://www.internetdownloadmanager.com/support/idm-scheduler/idm_scheduler.html) · [Grabber Wizard](https://www.internetdownloadmanager.com/support/idm-grabber/grabber_wizard.html) · [Grabber Scheduler](https://www.internetdownloadmanager.com/support/idm-grabber/grabber_scheduler.html)
 
-## Backlog: gallery-dl as the picture engine (idea of 2026-12-06; not 2.3.0, version not chosen)
-
-Idea: gallery-dl reads the picture list of a post (X, Pinterest, Instagram, TikTok photos and more) and yt-dlp stays for video and as the fallback. It replaces our own yt-dlp picture plugins (`XPosts.kt`, `PinterestPosts.kt`, `InstagramPosts.kt`, the TikTok photo plugin) where gallery-dl covers the site.
+### Historical gallery-dl measurements
 
 Measured on Windows (2026-12-06, no sign-in, list only, original size on both): X post 1.7 s vs 2.6 s, Pinterest pin 1.2 s vs 2.1 s (gallery-dl vs yt-dlp with our plugins). About 1 s faster per link; the phone was not measured. Package size: about 0.8 MB zipped alone, about 1.4 MB with the `requests` libraries it needs (yt-dlp is about 2.9 MB); the standalone gallery-dl `.exe` is much larger and was not measured, so desktop should reuse the Python that already runs yt-dlp.
 
-Does not help: Reddit. gallery-dl is blocked the same way ("blocked by network security", PLAN.md Step 20). Not tested: gallery-dl with an authenticated Reddit account (`oauth:reddit`), sites that need a sign-in, the real phone.
-
-Before choosing a version: measure the same links on the Galaxy A56; check file names and picture order against the current plugins; decide how its sign-in cookies are passed on each platform; decide who updates it when a site changes (a second engine to maintain). Acceptance: a real post of each moved site downloads every picture on Android and Windows with the same names and order as today, and a failure falls back to the current plugin.
-
-## Release verification
-
-- [ ] Run shared JVM tests, desktop core/host checks on Windows, macOS, and Linux, and an Android build plus download smoke test.
-- [ ] On a Mac, run iOS shared-engine smoke checks for any changes that reach iOS. Record every iOS/Swift change that still needs a Mac or device test.
-- [ ] Record benchmark results and test coverage in the release work list before selecting which experiments ship.
+Historical Reddit result: gallery-dl is blocked the same way ("blocked by network security", d154ac5:PLAN.md Step 20). Not tested: gallery-dl with an authenticated Reddit account (`oauth:reddit`), sites that need a sign-in, the real phone.

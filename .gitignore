@@ -56,3 +56,12 @@ androidApp/ffmpeg-libs/
 /desktopNative/build*/
 /desktopNative/build*.log
 stats-worker/.wrangler/
+
+# Local promotional materials and store submissions
+/marketing/
+/store-listing/
+/store-shots/[0-9]*/
+/store-shots/edge-[0-9]*/
+
+# Standalone Qt Quick evaluation
+/desktopNative/experiments/qtquick/

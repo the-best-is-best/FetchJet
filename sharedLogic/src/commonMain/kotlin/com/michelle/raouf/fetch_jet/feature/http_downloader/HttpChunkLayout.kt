@@ -238,19 +238,37 @@ internal class ChunkLayout(
         /** Fail the download when no piece has received data for this long. */
         const val STALL_FAIL_MS = 180_000L
 
-        /** Rebuilds a layout from [manifest] text, taking downloaded bytes from the part files. */
-        fun fromManifest(manifest: String, partSize: (Int) -> Long): List<DownloadChunk>? {
-            val chunks = manifest.lines().mapNotNull { line ->
+        /**
+         * Rebuilds a layout from [manifest] text, taking downloaded bytes from the part files.
+         * The manifest is trusted only when it is whole: every line parses, indexes are unique
+         * and the pieces cover [0, totalLength) exactly, with no gap or overlap (a totalLength
+         * of 0 means the size is taken from the pieces, for a file handed over complete). A manifest cut
+         * short by a kill mid-write, or left over from another file size, returns null so the
+         * caller restarts the pieces instead of assembling a file with a hole in it.
+         */
+        fun fromManifest(manifest: String, totalLength: Long, partSize: (Int) -> Long): List<DownloadChunk>? {
+            val chunks = ArrayList<DownloadChunk>()
+            for (line in manifest.lines()) {
+                if (line.isBlank()) continue
                 val f = line.trim().split(' ')
-                if (f.size != 3) return@mapNotNull null
-                val idx = f[0].toIntOrNull() ?: return@mapNotNull null
-                val start = f[1].toLongOrNull() ?: return@mapNotNull null
-                val end = f[2].toLongOrNull() ?: return@mapNotNull null
+                if (f.size != 3) return null
+                val idx = f[0].toIntOrNull() ?: return null
+                val start = f[1].toLongOrNull() ?: return null
+                val end = f[2].toLongOrNull() ?: return null
+                if (idx < 0 || start < 0L || end < start) return null
+                if (totalLength > 0L && end >= totalLength) return null
                 val len = end - start + 1
-                val have = min(partSize(idx), len)
-                DownloadChunk(idx, start, end, have, have >= len)
+                val have = min(partSize(idx), len).coerceAtLeast(0L)
+                chunks.add(DownloadChunk(idx, start, end, have, have >= len))
             }
-            return chunks.takeIf { it.isNotEmpty() }
+            if (chunks.isEmpty()) return null
+            if (chunks.map { it.chunkIndex }.toSet().size != chunks.size) return null
+            var next = 0L
+            for (chunk in chunks.sortedBy { it.startByte }) {
+                if (chunk.startByte != next) return null
+                next = chunk.endByte + 1
+            }
+            return chunks.takeIf { totalLength <= 0L || next == totalLength }
         }
     }
 }

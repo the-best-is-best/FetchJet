@@ -1,11 +1,16 @@
 package com.michelle.raouf.fetch_jet.feature.media_extractor
 
-import io.ktor.client.request.prepareGet
 import com.michelle.raouf.fetch_jet.core.filesystem.AppFileSystem
 import com.michelle.raouf.fetch_jet.core.log.AppLog
+import com.michelle.raouf.fetch_jet.feature.http_downloader.HostTransfers
+import com.michelle.raouf.fetch_jet.feature.http_downloader.ServerBusyException
+import com.michelle.raouf.fetch_jet.feature.http_downloader.Speedometer
+import com.michelle.raouf.fetch_jet.feature.http_downloader.parseRetryAfterMs
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsBytes
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
@@ -16,12 +21,14 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import okio.ByteString.Companion.encodeUtf8
 import okio.Path.Companion.toPath
 
 /**
@@ -525,6 +532,26 @@ object HlsDownloader {
         if (segments.none { !it.isInit }) throw Exception("Nothing to download in that time range")
         AppLog.d { "HLS: ${segments.size}/${allSegments.size} segments from $playlistUrl" }
 
+        val identity = buildString {
+            appendLine(playlistUrl)
+            headerLines.forEach { appendLine(it) }
+            for (seg in segments) {
+                appendLine(seg.url)
+                appendLine(seg.keyUrl)
+                appendLine("${seg.byteRange} ${seg.iv} ${seg.duration} ${seg.isInit} ${seg.discontinuity}")
+            }
+        }.encodeUtf8().sha256().hex()
+        val manifest = dir / "hls.sha256.part"
+        val previous = if (fs.exists(manifest)) fs.read(manifest) { readUtf8() } else null
+        if (previous != identity) {
+            if (previous != null) {
+                fs.list(dir).filter { cachedPart.matches(it.name) }.forEach { fs.delete(it) }
+            }
+            val tmpManifest = dir / "hls.sha256.tmp.part"
+            fs.write(tmpManifest) { writeUtf8(identity) }
+            fs.atomicMove(tmpManifest, manifest)
+        }
+
         // Keys (usually one) first: tiny, and needed by ffmpeg.
         val keyFiles = mutableMapOf<String, String>()
         segments.mapNotNull { it.keyUrl }.distinct().forEachIndexed { idx, k ->
@@ -537,10 +564,11 @@ object HlsDownloader {
         val total = segments.size
         var done = 0
         var bytes = 0L
-        val startedAt = nowMs()
+        val speedometer = Speedometer(windowDurationMs = 4000L)
         val lock = Mutex()
-        val workers = parallel.coerceIn(1, 16)
-        val sem = Semaphore(workers)
+        val limit = parallel.coerceIn(1, 16)
+        val owner = Any()
+        var workers = minOf(4, limit)
         val segName: (Int) -> String = { i -> "seg${i.toString().padStart(6, '0')}.ts" }
 
         // 0 = waiting, 1 = downloading, 2 = done — one byte per segment, read by the ticker.
@@ -570,50 +598,83 @@ object HlsDownloader {
         // What is already there counts (resume).
         segments.indices.forEach { i ->
             val p = dir / segName(i)
-            if (fs.exists(p)) {
-                done++; bytes += fs.metadata(p).size ?: 0L; segState[i] = 2
+            val size = fs.metadataOrNull(p)?.size ?: 0L
+            if (size > 0L) {
+                done++
+                bytes += size
+                segState[i] = 2
             }
         }
         onProgress(if (total > 0) done.toFloat() / total else 0f, bytes, 0L, 0L)
         publishPieces(force = true)
 
-        coroutineScope {
-            segments.mapIndexed { i, seg ->
-                async {
-                    val p = dir / segName(i)
-                    if (fs.exists(p)) return@async
+        speedometer.recordSample(nowMs(), bytes)
+        var pending = segments.indices.filter { segState[it].toInt() != 2 }
+        var attempt = 0
+        while (pending.isNotEmpty()) {
+            val failed = mutableListOf<Int>()
+            var lastError: Exception? = null
+            var next = 0
+
+            suspend fun downloadParts() {
+                while (true) {
                     if (isCancelled()) throw CancellationException("paused")
-                    sem.withPermit {
-                        if (isCancelled()) throw CancellationException("paused")
-                        segState[i] = 1; publishPieces()
-                        var attempt = 0
-                        var data: ByteArray? = null
-                        while (data == null) {
-                            try {
-                                data = fetchBytes(client, seg.url, headers, seg.byteRange)
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                if (++attempt >= 4) throw Exception("Segment ${i + 1}/$total failed: ${e.message}")
-                                kotlinx.coroutines.delay(600L * attempt)
+                    val i = lock.withLock {
+                        if (next == pending.size) return
+                        pending[next++]
+                    }
+                    val seg = segments[i]
+                    val data = try {
+                        HostTransfers.shared.transfer(seg.url, owner, limit, hls = true) { capacity ->
+                            if (isCancelled()) throw CancellationException("paused")
+                            lock.withLock {
+                                workers = capacity
+                                segState[i] = 1
+                                publishPieces()
                             }
+                            fetchBytes(client, seg.url, headers, seg.byteRange)
                         }
-                        val tmp = dir / (segName(i) + ".part")
-                        fs.write(tmp) { write(data) }
-                        fs.atomicMove(tmp, p)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        lock.withLock {
+                            segState[i] = 0
+                            failed.add(i)
+                            lastError = e
+                            if (e is ServerBusyException && (e.retryAfterMs ?: 0L) > 60_000L) {
+                                throw HlsSegmentFailure(i, total, e)
+                            }
+                            publishPieces()
+                        }
+                        continue
+                    }
+                    val tmp = dir / (segName(i) + ".part")
+                    fs.write(tmp) { write(data) }
+                    fs.atomicMove(tmp, dir / segName(i))
+                    lock.withLock {
                         segState[i] = 2
-                        val snapshot = lock.withLock {
-                            done++; bytes += data.size
-                            Triple(done, bytes, nowMs() - startedAt)
-                        }
+                        done++
+                        bytes += data.size
+                        val now = nowMs()
                         publishPieces()
-                        val (d, b, elapsed) = snapshot
-                        val est = if (d > 0) (b.toDouble() / d * total).toLong() else 0L
-                        val speed = if (elapsed > 300) b * 1000 / elapsed else 0L
-                        onProgress(d.toFloat() / total, b, est, speed)
+                        val speed = speedometer.recordSample(now, bytes)
+                        val est = (bytes.toDouble() / done * total).toLong()
+                        onProgress(done.toFloat() / total, bytes, est, speed)
                     }
                 }
-            }.awaitAll()
+            }
+
+            coroutineScope {
+                List(minOf(limit, pending.size)) {
+                    async { downloadParts() }
+                }.awaitAll()
+            }
+            if (failed.isEmpty()) break
+            publishPieces(force = true)
+            onProgress(done.toFloat() / total, bytes, if (done > 0) bytes / done * total else 0L, 0L)
+            if (++attempt >= 6) throw HlsSegmentFailure(failed.last(), total, checkNotNull(lastError))
+            delay((1000L shl (attempt - 1)) + kotlin.random.Random.nextLong(250L))
+            pending = failed
         }
         if (isCancelled()) return@withContext false
         publishPieces(force = true)
@@ -660,7 +721,7 @@ object HlsDownloader {
         // AES keys and local playlist are no longer needed.
         try {
             fs.list(dir)
-                .filter { it.name.startsWith("seg") || it.name.startsWith("key") || it.name == "local.m3u8" }
+                .filter { it.name.startsWith("seg") || it.name.startsWith("key") || it.name == "local.m3u8" || it.name == "hls.sha256.part" }
                 .forEach { fs.delete(it) }
         } catch (_: Exception) {
         }
@@ -686,6 +747,10 @@ object HlsDownloader {
     ): ByteArray {
         val r = client.get(url) {
             applyHeaders(headers)
+            timeout {
+                connectTimeoutMillis = 15_000L
+                socketTimeoutMillis = 15_000L
+            }
             // "#EXT-X-BYTERANGE:<length>@<offset>"
             byteRange?.let { br ->
                 val len = br.substringBefore('@').toLongOrNull();
@@ -693,8 +758,13 @@ object HlsDownloader {
                 if (len != null) header(HttpHeaders.Range, "bytes=$off-${off + len - 1}")
             }
         }
+        if (r.status.value == 503 || r.status.value == 429) {
+            throw ServerBusyException("HTTP ${r.status.value}", parseRetryAfterMs(r.headers[HttpHeaders.RetryAfter], nowMs()))
+        }
         if (!r.status.isSuccess()) throw Exception("HTTP ${r.status.value}")
-        return r.bodyAsBytes()
+        val data = r.bodyAsBytes()
+        if (data.isEmpty()) throw Exception("Empty HLS response")
+        return data
     }
 
     private fun nowMs(): Long = com.michelle.raouf.fetch_jet.feature.queue_manager.nowEpochMs()
@@ -702,8 +772,12 @@ object HlsDownloader {
     /** Size of one virtual segment slot in the pieces map (segments have unknown byte sizes). */
     private const val UNIT = 1000L
 
+    private val cachedPart = Regex("""(?:seg[0-9]+[.]ts|key[0-9]+[.]bin)""")
     private const val VIDEO_SHARE = 0.9f
 }
 
 /** Runs the platform's ffmpeg on local files only (no network). true = exit code 0. */
 expect suspend fun runLocalFfmpeg(args: List<String>, timeoutMs: Long = 30L * 60 * 1000): Boolean
+
+internal class HlsSegmentFailure(index: Int, total: Int, cause: Exception) :
+    Exception("Segment ${index + 1}/$total failed: ${cause.message}", cause)

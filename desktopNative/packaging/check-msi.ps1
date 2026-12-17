@@ -116,6 +116,13 @@ $ext = $reg | Where-Object { $_.Key -eq 'Software\Classes\.torrent' -and -not $_
 Check ($ext -and $ext.Value -eq $progid) ".torrent default = $(if ($ext) { $ext.Value })"
 $compCond = @($tables['Component'] | Where-Object { $_.Condition })
 Check ($compCond.Count -eq 2) "Conditional components: $((($compCond | ForEach-Object { $_.Component + '=' + $_.Condition }) -join ', '))"
+foreach ($component in $compCond) {
+    Check (([int]$component.Attributes -band 64) -ne 0) "Reevaluate $($component.Component) during maintenance"
+}
+$review = @($tables['InstallExecuteSequence'] | Where-Object { $_.Action -eq 'FjReview' })
+$cost = @($tables['InstallExecuteSequence'] | Where-Object { $_.Action -eq 'CostFinalize' })
+Check ($review.Count -eq 1 -and [int]$review[0].Sequence -lt [int]$cost[0].Sequence -and
+       $review[0].Condition -eq 'Installed AND REINSTALL AND NOT REMOVE') 'Shortcut review before repair costing only'
 $fileRows = @($tables['File'])
 $stageFiles = @(Get-ChildItem -LiteralPath $Stage -Recurse -File)
 Check ($fileRows.Count -eq $stageFiles.Count) "File rows $($fileRows.Count), stage files $($stageFiles.Count)"

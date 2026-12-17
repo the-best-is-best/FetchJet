@@ -230,7 +230,11 @@ class HttpChunkDownloader(
                 if (AppFileSystem.exists(scratchDir)) AppFileSystem.deleteRecursively(scratchDir)
                 AppFileSystem.createDirectories(scratchDir)
                 if (identity.strongETag != null) {
-                    try { AppFileSystem.write(identityPath) { writeUtf8(identity.encode()) } } catch (_: Exception) {}
+                    try {
+                        val tmp = "$cachePath.identity.tmp".toPath()
+                        AppFileSystem.write(tmp) { writeUtf8(identity.encode()) }
+                        AppFileSystem.atomicMove(tmp, identityPath)
+                    } catch (_: Exception) {}
                 }
             }
 
@@ -345,6 +349,7 @@ class HttpChunkDownloader(
         val chunks = runCatching {
             ChunkLayout.fromManifest(
                 AppFileSystem.read(manifestPath) { readUtf8() },
+                expectedTotal,
                 ::partSize
             )
         }.getOrNull()

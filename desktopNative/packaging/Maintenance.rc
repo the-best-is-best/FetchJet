@@ -1,0 +1,16 @@
+#include <windows.h>
+100 DIALOGEX 0,0,320,178
+STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_CAPTION | WS_SYSMENU | WS_POPUP
+CAPTION "FetchJet Setup"
+FONT 9,"Segoe UI"
+BEGIN
+    LTEXT "Installed     FetchJet",101,12,10,296,16
+    LTEXT "Select the shortcuts you want after setup.",-1,12,32,296,12
+    AUTOCHECKBOX "&Desktop",102,12,50,130,14,WS_TABSTOP
+    AUTOCHECKBOX "&Start menu",103,156,50,145,14,WS_TABSTOP
+    LTEXT "",104,12,72,292,36
+    LTEXT "Both actions restore program files and keep downloads and settings.",-1,12,113,294,24
+    PUSHBUTTON "&Modify",105,94,146,66,20
+    DEFPUSHBUTTON "&Repair",106,166,146,66,20
+    PUSHBUTTON "Cancel",IDCANCEL,238,146,66,20
+END

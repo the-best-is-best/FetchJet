@@ -1,6 +1,7 @@
 package com.michelle.raouf.fetch_jet.feature.media_extractor
 
 import com.sun.net.httpserver.HttpServer
+import com.michelle.raouf.fetch_jet.presentation.dashboard.measureStreamSizeWithRetry
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.runBlocking
@@ -12,6 +13,25 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class HlsSizeSampleTest {
+
+    @Test
+    fun retriesAnUnknownSizeOnlyOnceAndKeepsASuccessfulMeasurement() = runBlocking {
+        var requests = 0
+        val recovered = measureStreamSizeWithRetry { if (++requests == 1) -1L else 480_000L }
+        assertEquals(480_000L, recovered)
+        assertEquals(2, requests)
+        requests = 0
+        assertEquals(-1L, measureStreamSizeWithRetry {
+            requests++
+            -1L
+        })
+        assertEquals(2, requests)
+        assertEquals(720_000L, measureStreamSizeWithRetry {
+            requests++
+            720_000L
+        })
+        assertEquals(3, requests)
+    }
 
     @Test
     fun samplesAreSpreadOverTheWholeVideo() {

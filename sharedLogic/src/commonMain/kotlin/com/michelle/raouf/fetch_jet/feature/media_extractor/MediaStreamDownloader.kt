@@ -6,6 +6,7 @@ import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
 import com.michelle.raouf.fetch_jet.core.network.NetworkClient
 import com.michelle.raouf.fetch_jet.core.network.useNetworkSettings
 import com.michelle.raouf.fetch_jet.domain.engine.DownloadEngine
+import com.michelle.raouf.fetch_jet.feature.http_downloader.ServerBusyException
 import com.michelle.raouf.fetch_jet.domain.model.DownloadStatus
 import com.michelle.raouf.fetch_jet.domain.model.DownloadTask
 import com.michelle.raouf.fetch_jet.domain.model.EngineType
@@ -269,6 +270,11 @@ class MediaStreamDownloader(
                         if (tasksState.value[taskId]?.status == DownloadStatus.PAUSED) return
                         throw e
                     } catch (e: Exception) {
+                        if (e is HlsSegmentFailure) {
+                            val savedBytes = tasksState.value[taskId]?.downloadedBytes ?: 0L
+                            val retryAfter = (e.cause as? ServerBusyException)?.retryAfterMs
+                            if (savedBytes > 0L || retryAfter != null) throw e
+                        }
                         com.michelle.raouf.fetch_jet.core.log.AppLog.e("MediaStream: own engine failed, using yt-dlp: ${e.message}")
                         try {
                             AppFileSystem.delete(cacheTargetPath)
@@ -324,7 +330,7 @@ class MediaStreamDownloader(
                     if (useOwnHls && tasksState.value[taskId]?.status == DownloadStatus.PAUSED) return
                     throw e
                 } catch (e: Exception) {
-                    if (useOwnHls) lastHlsError = e.message
+                    if (useOwnHls) throw Exception("HLS: ${e.message}", e)
                     false
                 }
 

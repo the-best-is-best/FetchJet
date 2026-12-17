@@ -1,6 +1,10 @@
 package com.michelle.raouf.fetch_jet.presentation.dashboard
 
 import com.michelle.raouf.fetch_jet.domain.model.playlistToMeasure
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -8,8 +12,8 @@ import kotlinx.coroutines.launch
 
 /** The list shows at once; each ticked stream quality then gets the size its own parts say. */
 internal fun DashboardViewModel.observeStreamSizes() {
-    val measured = mutableMapOf<String, Long>()
     scope.launch {
+        val measurements = mutableMapOf<Pair<String, String>, Job>()
         _uiState
             .map { state ->
                 state.inputUrl to state.inspectedMediaQualities.filter {
@@ -18,27 +22,35 @@ internal fun DashboardViewModel.observeStreamSizes() {
             }
             .distinctUntilChanged()
             .collect { (pageUrl, wanted) ->
-                for (quality in wanted) {
-                    val playlist = quality.playlistToMeasure ?: continue
-                    val known = measured[playlist]
-                    if (known != null) {
-                        showMeasuredSize(playlist, known)
-                        continue
-                    }
-                    measured[playlist] = -1L
-                    launch {
-                        val bytes = queueRepository.measuredStreamSize(quality, pageUrl, headersForLink(pageUrl))
-                        measured[playlist] = bytes
-                        showMeasuredSize(playlist, bytes)
+                val selected = wanted.associateBy { pageUrl to checkNotNull(it.playlistToMeasure) }
+                for (key in measurements.keys - selected.keys) {
+                    measurements.remove(key)?.cancel()
+                }
+                for ((key, quality) in selected) {
+                    if (key in measurements) continue
+                    measurements[key] = launch {
+                        val bytes = measureStreamSizeWithRetry {
+                            queueRepository.measuredStreamSize(quality, pageUrl, headersForLink(pageUrl))
+                        }
+                        currentCoroutineContext().ensureActive()
+                        showMeasuredSize(pageUrl, key.second, bytes)
                     }
                 }
             }
     }
 }
 
-private fun DashboardViewModel.showMeasuredSize(playlist: String, bytes: Long) {
+internal suspend fun measureStreamSizeWithRetry(measure: suspend () -> Long): Long {
+    val bytes = measure()
+    if (bytes > 0L) return bytes
+    delay(1500L)
+    return measure()
+}
+
+private fun DashboardViewModel.showMeasuredSize(pageUrl: String, playlist: String, bytes: Long) {
     if (bytes <= 0L) return
     _uiState.update { state ->
+        if (state.inputUrl != pageUrl) return@update state
         state.copy(
             inspectedMediaQualities = state.inspectedMediaQualities.map {
                 if (it.playlistToMeasure == playlist)

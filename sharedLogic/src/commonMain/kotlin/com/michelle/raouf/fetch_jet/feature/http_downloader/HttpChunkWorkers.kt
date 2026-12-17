@@ -61,15 +61,35 @@ internal suspend fun HttpChunkDownloader.downloadParallelChunks(
 
     // Resume the saved piece map if there is one; otherwise start with equal pieces.
     // (Parts without a map come from an older version, which always split equally.)
+    val manifestExists = AppFileSystem.exists(manifestPath)
     val resumed = try {
-        if (AppFileSystem.exists(manifestPath))
+        if (manifestExists)
             ChunkLayout.fromManifest(
                 AppFileSystem.read(manifestPath) { readUtf8() },
+                totalLength,
                 ::partSize
             )
         else null
     } catch (_: Exception) {
         null
+    }
+    if (manifestExists && resumed == null) {
+        // The map is damaged or belongs to another size: its parts cannot be trusted under a
+        // fresh equal split either, so drop them and download the pieces again.
+        try {
+            destOkioPath.parent?.let { dir ->
+                AppFileSystem.listOrNull(dir)?.forEach { child ->
+                    if (child.name.startsWith("${destOkioPath.name}.part")) {
+                        try {
+                            AppFileSystem.delete(child)
+                        } catch (_: Exception) {
+                        }
+                    }
+                }
+            }
+            AppFileSystem.delete(manifestPath)
+        } catch (_: Exception) {
+        }
     }
     val initialChunks = resumed ?: run {
         val n =
@@ -87,8 +107,15 @@ internal suspend fun HttpChunkDownloader.downloadParallelChunks(
         ConnectionTuner(connections, ConnectionTuner.learnedFor(host) ?: ConnectionTuner.START_CONNECTIONS)
     else null
     val layout = ChunkLayout(initialChunks, host, tuner = tuner)
+    // Written through a temp file and moved into place, so a kill mid-write leaves either the
+    // old map or the new one, never half of each.
+    fun writeManifest(text: String) {
+        val tmp = "$destPath.chunks.tmp".toPath()
+        AppFileSystem.write(tmp) { writeUtf8(text) }
+        AppFileSystem.atomicMove(tmp, manifestPath)
+    }
     try {
-        AppFileSystem.write(manifestPath) { writeUtf8(layout.manifest()) }
+        writeManifest(layout.manifest())
     } catch (_: Exception) {
     }
 
@@ -128,7 +155,7 @@ internal suspend fun HttpChunkDownloader.downloadParallelChunks(
             }
             layout.manifestIfChanged()?.let { m ->
                 try {
-                    AppFileSystem.write(manifestPath) { writeUtf8(m) }
+                    writeManifest(m)
                 } catch (_: Exception) {
                 }
             }
@@ -157,15 +184,11 @@ internal suspend fun HttpChunkDownloader.downloadParallelChunks(
                         if (fetchPiece != null) {
                             fetchPiece(piece, partPath(piece.index), taskRateLimiter, layout)
                         } else {
-                            downloadPiece(
-                                taskId,
-                                url,
-                                piece,
-                                partPath(piece.index),
-                                taskRateLimiter,
-                                layout,
-                                ifRange.value
-                            )
+                            val capacity = layout.activeConnections.takeIf { it > 0 } ?: connections
+                            HostTransfers.shared.transfer(url, layout, capacity) {
+                                piece.connectedAtMs = layout.nowMs()
+                                downloadPiece(taskId, url, piece, partPath(piece.index), taskRateLimiter, layout, ifRange.value)
+                            }
                         }
                         layout.release(piece)
                         backoff = 1_000L
@@ -499,106 +522,115 @@ internal suspend fun HttpChunkDownloader.downloadSingleStream(
         val startByte =
             if (validator != null && existingBytes in 1 until totalLength) existingBytes else 0L
 
-        client.prepareGet(url) {
-            applyDownloadHeaders(url, taskHeaders(taskId, url))
-            if (startByte > 0) {
-                header(HttpHeaders.Range, "bytes=$startByte-")
-                header(HttpHeaders.IfRange, checkNotNull(validator))
-            }
-        }.execute { response ->
-            if (!response.status.isSuccess() && response.status.value != 206) {
-                if (isHttpLinkUnavailable(response.status.value)) {
-                    throw HttpLinkUnavailableException("HTTP ${response.status.value}")
+        val downloaded = HostTransfers.shared.transfer(url, taskId, ConnectionTuner.START_CONNECTIONS) {
+            client.prepareGet(url) {
+                applyDownloadHeaders(url, taskHeaders(taskId, url))
+                if (startByte > 0) {
+                    header(HttpHeaders.Range, "bytes=$startByte-")
+                    header(HttpHeaders.IfRange, checkNotNull(validator))
                 }
-                throw Exception("HTTP Error ${response.status.value}")
-            }
-            // Resume asked for a Range but the server sent the whole file (200):
-            // start over from byte 0 instead of appending a second copy.
-            val resumed = startByte > 0 && response.status.value == 206
-            val responseTag = response.headers[HttpHeaders.ETag]
-            if (validator != null && responseTag != null && responseTag != validator) {
-                throw FileChangedException("The file changed on the server while it was downloading")
-            }
-            if (resumed && !matchesPieceRange(response.headers[HttpHeaders.ContentRange], startByte, totalLength - 1)) {
-                throw Exception("Invalid Content-Range for bytes=$startByte-")
-            }
+            }.execute { response ->
+                if (response.status.value == 429 || response.status.value == 503) {
+                    throw ServerBusyException(
+                        "HTTP ${response.status.value}",
+                        parseRetryAfterMs(response.headers[HttpHeaders.RetryAfter], currentEpochMs())
+                    )
+                }
+                if (!response.status.isSuccess() && response.status.value != 206) {
+                    if (isHttpLinkUnavailable(response.status.value)) {
+                        throw HttpLinkUnavailableException("HTTP ${response.status.value}")
+                    }
+                    throw Exception("HTTP Error ${response.status.value}")
+                }
+                // Resume asked for a Range but the server sent the whole file (200):
+                // start over from byte 0 instead of appending a second copy.
+                val resumed = startByte > 0 && response.status.value == 206
+                val responseTag = response.headers[HttpHeaders.ETag]
+                if (validator != null && responseTag != null && responseTag != validator) {
+                    throw FileChangedException("The file changed on the server while it was downloading")
+                }
+                if (resumed && !matchesPieceRange(response.headers[HttpHeaders.ContentRange], startByte, totalLength - 1)) {
+                    throw Exception("Invalid Content-Range for bytes=$startByte-")
+                }
 
-            val channel: ByteReadChannel = response.downloadChannel()
-            val writer = PartWriter(targetOkioPath, truncate = !resumed)
+                val channel: ByteReadChannel = response.downloadChannel()
+                val writer = PartWriter(targetOkioPath, truncate = !resumed)
 
-            var downloaded = if (resumed) startByte else 0L
-            val timeSource = TimeSource.Monotonic
-            val startMark = timeSource.markNow()
-            val speedometer = Speedometer(windowDurationMs = 1200L)
-            val rateLimiter = com.michelle.raouf.fetch_jet.core.network.RateLimiter {
-                speedLimitProvider(taskId)
-            }
+                var downloaded = if (resumed) startByte else 0L
+                val timeSource = TimeSource.Monotonic
+                val startMark = timeSource.markNow()
+                val speedometer = Speedometer(windowDurationMs = 1200L)
+                val rateLimiter = com.michelle.raouf.fetch_jet.core.network.RateLimiter {
+                    speedLimitProvider(taskId)
+                }
 
-            try {
-                var lastUpdateMs = 0L
-                val updateIntervalMs = 200L
+                try {
+                    var lastUpdateMs = 0L
+                    val updateIntervalMs = 200L
 
-                while (!channel.isClosedForRead) {
-                    val read = channel.readAvailable(writer.array, writer.position, writer.room)
-                    if (read <= 0) break
+                    while (!channel.isClosedForRead) {
+                        val read = channel.readAvailable(writer.array, writer.position, writer.room)
+                        if (read <= 0) break
 
-                    writer.added(read)
-                    downloaded += read
-                    rateLimiter.acquire(read)
+                        writer.added(read)
+                        downloaded += read
+                        rateLimiter.acquire(read)
 
-                    val nowMs = startMark.elapsedNow().inWholeMilliseconds
-                    if (nowMs - lastUpdateMs >= updateIntervalMs) {
-                        lastUpdateMs = nowMs
-                        val speed = speedometer.recordSample(nowMs, downloaded)
+                        val nowMs = startMark.elapsedNow().inWholeMilliseconds
+                        if (nowMs - lastUpdateMs >= updateIntervalMs) {
+                            lastUpdateMs = nowMs
+                            val speed = speedometer.recordSample(nowMs, downloaded)
 
-                        val effectiveTotal = if (totalLength > 0) totalLength else maxOf(
-                            downloaded * 2,
-                            50 * 1024 * 1024L
-                        )
-                        val prog =
-                            if (effectiveTotal > 0) (downloaded.toFloat() / effectiveTotal.toFloat()).coerceIn(
-                                0f,
-                                0.95f
-                            ) else 0f
-
-                        updateTaskState(taskId) {
-                            it.copy(
-                                downloadedBytes = downloaded,
-                                totalBytes = if (totalLength > 0) totalLength else downloaded,
-                                progress = prog,
-                                downloadSpeedBytesPerSec = speed
+                            val effectiveTotal = if (totalLength > 0) totalLength else maxOf(
+                                downloaded * 2,
+                                50 * 1024 * 1024L
                             )
+                            val prog =
+                                if (effectiveTotal > 0) (downloaded.toFloat() / effectiveTotal.toFloat()).coerceIn(
+                                    0f,
+                                    0.95f
+                                ) else 0f
+
+                            updateTaskState(taskId) {
+                                it.copy(
+                                    downloadedBytes = downloaded,
+                                    totalBytes = if (totalLength > 0) totalLength else downloaded,
+                                    progress = prog,
+                                    downloadSpeedBytesPerSec = speed
+                                )
+                            }
                         }
                     }
+                    writer.flush()
+                } finally {
+                    writer.close()
                 }
-                writer.flush()
-            } finally {
-                writer.close()
+
+                // A connection that closed early is not a finished file.
+                if (totalLength > 0 && downloaded != totalLength) {
+                    throw Exception("Connection closed early: got $downloaded of $totalLength bytes")
+                }
+                downloaded
             }
+        }
 
-            // A connection that closed early is not a finished file.
-            if (totalLength > 0 && downloaded != totalLength) {
-                throw Exception("Connection closed early: got $downloaded of $totalLength bytes")
-            }
+        val integrity = checkAssembledFile(taskId, targetOkioPath, finalDestPath.toPath().name, serverChecksum)
 
-            val integrity = checkAssembledFile(taskId, targetOkioPath, finalDestPath.toPath().name, serverChecksum)
+        // Copy completed file from cache to final destination
+        val savedPath = copyIntoPlace(targetOkioPath, com.michelle.raouf.fetch_jet.feature.hidden.retargetFinal(tasksState.value[taskId]?.destinationPath, finalDestPath.toPath()))
+        targetOkioPath.parent?.let { deleteRecursively(it) }
 
-            // Copy completed file from cache to final destination
-            val savedPath = copyIntoPlace(targetOkioPath, com.michelle.raouf.fetch_jet.feature.hidden.retargetFinal(tasksState.value[taskId]?.destinationPath, finalDestPath.toPath()))
-            targetOkioPath.parent?.let { deleteRecursively(it) }
-
-            updateTaskState(taskId) {
-                it.copy(
-                    fileName = savedPath.name,
-                    status = DownloadStatus.COMPLETED,
-                    downloadedBytes = if (totalLength > 0) totalLength else downloaded,
-                    totalBytes = if (totalLength > 0) totalLength else downloaded,
-                    progress = 1.0f,
-                    downloadSpeedBytesPerSec = 0L,
-                    checksumVerified = integrity.verified ?: it.checksumVerified,
-                    currentStepText = integrity.note ?: it.currentStepText
-                )
-            }
+        updateTaskState(taskId) {
+            it.copy(
+                fileName = savedPath.name,
+                status = DownloadStatus.COMPLETED,
+                downloadedBytes = if (totalLength > 0) totalLength else downloaded,
+                totalBytes = if (totalLength > 0) totalLength else downloaded,
+                progress = 1.0f,
+                downloadSpeedBytesPerSec = 0L,
+                checksumVerified = integrity.verified ?: it.checksumVerified,
+                currentStepText = integrity.note ?: it.currentStepText
+            )
         }
     }
 }

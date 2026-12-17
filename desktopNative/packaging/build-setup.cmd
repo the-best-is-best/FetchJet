@@ -37,10 +37,10 @@ if "%FJ_LEGACY%"=="1" set "SETUP=%FJ_OUT%\FetchJet-%VER%-Setup-Windows-7-8-8.1.e
 if exist "%SETUP%" del /q "%SETUP%"
 
 echo START %DATE% %TIME% version %VER% msi %MSI% wix %WIXBIN% > "%LOG%"
-start "" /low /b /wait "%WIXBIN%\candle.exe" -nologo -arch x64 -ext WixBalExtension -dVersion=%VER% -dMsi="%MSI%" -dIcon="%REPO%\desktopNative\res\fetchjet.ico" -dArt="%HERE%installer" -out "%OBJ%\\" "%HERE%bundle.wxs" >> "%LOG%" 2>&1
+start "" /low /b /wait "%WIXBIN%\candle.exe" -nologo -arch x64 -ext WixBalExtension -ext WixUtilExtension -dVersion=%VER% -dMsi="%MSI%" -dIcon="%REPO%\desktopNative\res\fetchjet.ico" -dArt="%HERE%installer" -out "%OBJ%\\" "%HERE%bundle.wxs" >> "%LOG%" 2>&1
 if errorlevel 1 goto failed
 
-start "" /low /b /wait "%WIXBIN%\light.exe" -nologo -ext WixBalExtension -spdb -out "%SETUP%" "%OBJ%\bundle.wixobj" >> "%LOG%" 2>&1
+start "" /low /b /wait "%WIXBIN%\light.exe" -nologo -ext WixBalExtension -ext WixUtilExtension -spdb -out "%SETUP%" "%OBJ%\bundle.wixobj" >> "%LOG%" 2>&1
 if errorlevel 1 goto failed
 if not exist "%SETUP%" goto failed
 

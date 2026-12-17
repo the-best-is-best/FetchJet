@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi"
+     xmlns:util="http://schemas.microsoft.com/wix/UtilExtension"
      xmlns:bal="http://schemas.microsoft.com/wix/BalExtension">
   <Bundle Name="FetchJet"
           Version="$(var.Version)"
@@ -25,8 +26,18 @@
     <Variable Name="DesktopShortcutCheckbox" Type="numeric" Value="1" />
     <Variable Name="StartMenuCheckbox" Type="numeric" Value="1" />
 
+    <util:RegistrySearch Id="PriorFetchJet" Root="HKCU" Key="Software\Michelle Raouf\FetchJet"
+                         Value="DefaultAppsRegistration" Variable="FjInstalled" Result="exists" Win64="yes" />
+    <util:RegistrySearch Id="PriorDesktop" Root="HKCU" Key="Software\Michelle Raouf\FetchJet"
+                         Value="DesktopShortcut" Variable="DesktopShortcutCheckbox" Result="exists"
+                         Win64="yes" After="PriorFetchJet" Condition="FjInstalled" />
+    <util:RegistrySearch Id="PriorMenu" Root="HKCU" Key="Software\Michelle Raouf\FetchJet"
+                         Value="StartMenuShortcut" Variable="StartMenuCheckbox" Result="exists"
+                         Win64="yes" After="PriorFetchJet" Condition="FjInstalled" />
+
     <Chain>
       <MsiPackage Id="FetchJetMsi" SourceFile="$(var.Msi)" Compressed="yes" Visible="no" DisplayInternalUI="no">
+        <MsiProperty Name="FJ_DISPLAY" Value="[WixBundleUILevel]" />
         <MsiProperty Name="JP_INSTALL_DESKTOP_SHORTCUT" Value="[DesktopShortcutCheckbox]" />
         <MsiProperty Name="JP_INSTALL_STARTMENU_SHORTCUT" Value="[StartMenuCheckbox]" />
       </MsiPackage>

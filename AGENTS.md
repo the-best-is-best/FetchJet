@@ -6,7 +6,7 @@ For feature, verification, or roadmap work, see [HANDOFF.md](HANDOFF.md) for the
 
 For a named-file request, read only the file the user requested. For implementation that needs another file, ask for its exact path before reading it. Never scan the whole repository, recursively list files, or fetch external URLs. Use local fixtures and cached dependencies for verification. Report any check that needs network access, an unavailable file, or another platform.
 
-For roadmap work, request or use [PLAN.md](PLAN.md) and work on one numbered step per task. The links here are a reference index. Open additional documents, including the [archive](docs/ARCHIVE.md), only when explicitly requested.
+For roadmap work, request or use [ROADMAP-2.4.0.md](ROADMAP-2.4.0.md) and work on one numbered step per task. The links here are a reference index. Open additional documents, including the [archive](docs/ARCHIVE.md), only when explicitly requested.
 
 ## Owner and coding rules
 

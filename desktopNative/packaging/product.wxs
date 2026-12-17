@@ -46,7 +46,7 @@
     </Directory>
 
     <DirectoryRef Id="DesktopFolder">
-      <Component Id="DesktopShortcut" Guid="{4B0F2E61-8C3A-4D57-9E1B-2A6C7D8E9F01}">
+      <Component Transitive="yes" Id="DesktopShortcut" Guid="{4B0F2E61-8C3A-4D57-9E1B-2A6C7D8E9F01}">
         <Condition>JP_INSTALL_DESKTOP_SHORTCUT = "1"</Condition>
         <Shortcut Id="DesktopShortcutLink"
                   Name="FetchJet"
@@ -58,7 +58,7 @@
     </DirectoryRef>
 
     <DirectoryRef Id="ProgramMenuDir">
-      <Component Id="StartMenuShortcut" Guid="{5C1A3F72-9D4B-4E68-8F2C-3B7D8E9FA012}">
+      <Component Transitive="yes" Id="StartMenuShortcut" Guid="{5C1A3F72-9D4B-4E68-8F2C-3B7D8E9FA012}">
         <Condition>JP_INSTALL_STARTMENU_SHORTCUT = "1"</Condition>
         <Shortcut Id="StartMenuShortcutLink"
                   Name="FetchJet"
@@ -120,7 +120,10 @@
     <CustomAction Id="FjLaunchApp" BinaryKey="WixCA" DllEntry="WixShellExec" Impersonate="yes" />
     <CustomAction Id="FjRemoveStartup" Directory="INSTALLDIR" ExeCommand="&quot;[INSTALLDIR]FetchJet.exe&quot; --remove-startup"
                   Execute="deferred" Impersonate="yes" Return="ignore" />
+    <Binary Id="FjMaintenance" SourceFile="$(var.Maintenance)" />
+    <CustomAction Id="FjReview" BinaryKey="FjMaintenance" DllEntry="Review" Execute="immediate" Return="check" />
     <InstallExecuteSequence>
+      <Custom Action="FjReview" Before="CostFinalize">Installed AND REINSTALL AND NOT REMOVE</Custom>
       <Custom Action="FjRemoveStartup" Before="RemoveFiles">REMOVE~="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
       <Custom Action="FjLaunchApp" After="InstallFinalize">FJ_RELAUNCH="1" AND NOT REMOVE~="ALL"</Custom>
     </InstallExecuteSequence>

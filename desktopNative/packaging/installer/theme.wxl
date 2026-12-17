@@ -34,10 +34,10 @@
   <String Id="OverallProgressPackageText">Initializing...</String>
   <String Id="ProgressCancelButton">&amp;Cancel</String>
   <String Id="ModifyHeader">FetchJet [WixBundleVersion] is already installed</String>
-  <String Id="ModifyRepairButton">&amp;Repair</String>
+  <String Id="ModifyRepairButton">&amp;Modify / Repair</String>
   <String Id="ModifyUninstallButton">&amp;Uninstall</String>
   <String Id="ModifyCloseButton">&amp;Close</String>
-  <String Id="SuccessRepairHeader">Repair Successfully Completed</String>
+  <String Id="SuccessRepairHeader">Maintenance completed</String>
   <String Id="SuccessUninstallHeader">Uninstall Successfully Completed</String>
   <String Id="SuccessInstallHeader">FetchJet is ready</String> 
   <String Id="SuccessHeader">Setup Successful</String>	
@@ -48,7 +48,7 @@
   <String Id="FailureHeader">Setup Failed</String>
   <String Id="FailureInstallHeader">Setup Failed</String>
   <String Id="FailureUninstallHeader">Uninstall Failed</String>
-  <String Id="FailureRepairHeader">Repair Failed</String> 
+  <String Id="FailureRepairHeader">Maintenance stopped</String>
   <String Id="FailureHyperlinkLogText">One or more issues caused the setup to fail. Please fix the issues and then retry setup. For more information see the &lt;a href="#"&gt;log file&lt;/a&gt;.</String>
   <String Id="FailureRestartText">You must restart your computer to complete the rollback of the software.</String>
   <String Id="FailureRestartButton">&amp;Restart</String>
@@ -62,5 +62,5 @@
   <String Id="ErrorFailNoActionReboot">No action was taken as a system reboot is required.</String>
   <String Id="DesktopShortcutCheckbox">Create a shortcut on the &amp;desktop</String>
   <String Id="StartMenuCheckbox">Add FetchJet to the &amp;Start menu</String>
-  <String Id="ModifyMessage">Repair puts the program files back; Uninstall removes FetchJet. Your downloads and settings stay either way.</String>
+  <String Id="ModifyMessage">Modify / Repair lets you review shortcuts and restore files. Uninstall removes FetchJet and its shortcuts. Your downloads and settings stay.</String>
 </WixLocalization>
