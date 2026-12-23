@@ -80,6 +80,12 @@ Use the [Instinct acceptance cases](.dev/docs/audit-2.4.0.md#8-instinct-review) 
 - [ ] **3.13** **P1 · PIN-1.** Explain the hidden-download lock boundary. Implement stronger secret verification and a six-digit minimum for new PINs with safe migration of existing locks.
 - [ ] **3.14** **P1-high · Media tool updates.** Before IMG-3, verify yt-dlp and gallery-dl updates before activation and recover the last working version after failure. Keep Android native executables bundled.
 
+Owner-reported Windows observations (2026-12-22): items 3.15-3.17 were observed on Windows; Android/iOS behavior is unverified. Verify mobile separately before claiming the issue is cross-platform.
+
+- [ ] **3.15** Download progress display. Fix the total file size appearing twice while the downloaded size is missing. Show actual downloaded bytes and total size once each (for example, 12 MB / 100 MB), including unknown totals and resumed downloads.
+- [ ] **3.16** Media range status. When downloading a selected video time range, show the actual post-download stage (merging/assembling audio and video, or trimming only when trimming is genuinely running). Verify progress labels and transitions through completion.
+- [ ] **3.17** yt-dlp queue concurrency. Investigate the reported one-video-at-a-time behavior. Honor the configured concurrent download limit for independent yt-dlp tasks while keeping safe per-task ownership, pause, cancel, and completion. Test multiple queued videos with concurrency set above one and respect the limit of one when selected.
+
 <a id="240-queue-scope"></a>
 
 ## Phase 4 — Named queues and schedules
@@ -93,6 +99,7 @@ This is a 2.4.0 feature. Preserve existing scheduled starts through migration.
 - [ ] **4.5** Implement one-time start and stop windows. Respect manual pauses and existing task start times. Keep weekday recurrence and recurring content synchronization in B4.
 - [ ] **4.6** **P1 · Android Wi-Fi only.** Apply the network preference to new, active and scheduled downloads. Resume only eligible tasks paused by this policy. See [network and update tests](.dev/docs/audit-2.4.0.md#7-android-reliability).
 - [ ] **4.7** Test overlapping windows, restart inside and outside each window, offline recovery, Wi-Fi transitions and manual stops. Verify no duplicate dispatch or lost tasks.
+- [ ] **4.8** Owner-reported Stop All / Resume All regression (2026-12-23). Resume eligible tasks through the scheduler instead of starting every stopped task at once. Respect global and per-queue concurrency limits; preserve manual pauses and verified partial data. Reproduce on Windows, test limits of 1 and greater than 1, and verify Android/iOS separately before claiming parity.
 
 Use [Android network tests](.dev/docs/audit-2.4.0.md#7-android-reliability) and the [scheduler contract](.dev/docs/audit-2.4.0.md#structural-review).
 
@@ -140,6 +147,7 @@ Use [IMG acceptance tests](.dev/docs/audit-2.4.0.md#6-image-capture-acceptance).
 - [ ] **8.4** Test [Windows onboarding](#p2-windows-browser-extension-setup), pairing and handoff on Chrome, Edge and Firefox where supported. Verify Safari on macOS and real iPhone separately.
 - [ ] **8.5** **EXT-Release · Browser extension distribution.** Record the approved extension version and verify actual publication on Firefox Add-ons and Microsoft Edge Add-ons. Install or update from each public store, confirm the installed version and extension ID, restart the browser, pair with FetchJet and repeat video targeting, quality selection, retry, bulk, settings and IMG-4 checks. Record browser, OS, app version and results. An unpacked build, submitted package or GitHub ZIP does not establish store publication or acceptance. Record pending review or unavailable updates as pending.
 - [ ] **8.6** Record app acceptance and extension publication separately. Keep pending store reviews open. Release and store uploads remain owner actions.
+- [ ] **8.7** Security gate before release acceptance. Perform a full source and shipped-artifact security review per platform (Windows, macOS, Linux, Android and iOS, as applicable), including browser extensions and native bridges. Inventory exact direct/transitive and embedded/static dependencies (Kotlin, C++, Rust/Slint, native libraries, FFmpeg, yt-dlp, gallery-dl and their runtimes when actually shipped); generate and verify a versioned SBOM and artifact hashes. Check current advisories against the real shipped versions, patches, and reachable input paths; review network/TLS, downloaded file and archive processing, subprocess invocation, credential storage, device pairing and update authenticity. Fix confirmed issues using compatible updates or verified patches, run focused regressions through the actual app, and re-scan final artifacts. Document affected editions/platforms, CVEs, evidence and unresolved risks; do not hide findings or close acceptance for unverified release blockers. Deferred until FetchJet development resumes; this is planning only.
 
 <a id="audit-24-p2--deferred--non-blocking-cleanup"></a>
 
