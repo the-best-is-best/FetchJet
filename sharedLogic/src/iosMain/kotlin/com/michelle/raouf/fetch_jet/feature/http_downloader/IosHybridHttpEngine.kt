@@ -8,6 +8,9 @@ import com.michelle.raouf.fetch_jet.domain.model.EngineType
 import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.StateFlow
@@ -49,7 +52,7 @@ class IosHybridHttpEngine(
 
     private enum class Owner { FOREGROUND, BACKGROUND }
 
-    private val owners = mutableMapOf<String, Owner>()
+    private val owners = MutableStateFlow<Map<String, Owner>>(emptyMap())
 
     private val merged: StateFlow<Map<String, DownloadTask>> =
         MergedTasks(foreground.getAllTasksFlow(), background.getAllTasksFlow())
@@ -71,7 +74,9 @@ class IosHybridHttpEngine(
 
     override suspend fun start(task: DownloadTask): Result<Unit> {
         if (moveUnauthenticatedTaskToForeground(task.id)) return foreground.resume(task.id)
-        return engineFor(task.id, create = true, url = task.url, headers = task.requestHeaders).start(task)
+        val engine = engineFor(task.id, create = true, url = task.url, headers = task.requestHeaders)
+        if (engine === background && !canUseBackground(task)) return foregroundRequired(task.id)
+        return engine.start(task)
     }
 
     override suspend fun pause(taskId: String): Result<Unit> =
@@ -79,7 +84,10 @@ class IosHybridHttpEngine(
 
     override suspend fun resume(taskId: String): Result<Unit> {
         if (moveUnauthenticatedTaskToForeground(taskId)) return foreground.resume(taskId)
-        return engineFor(taskId, create = false).resume(taskId)
+        val engine = engineFor(taskId, create = false)
+        val task = engine.getAllTasksFlow().value[taskId]
+        if (engine === background && task != null && !canUseBackground(task)) return foregroundRequired(taskId)
+        return engine.resume(taskId)
     }
 
     private suspend fun moveUnauthenticatedTaskToForeground(taskId: String): Boolean {
@@ -89,25 +97,26 @@ class IosHybridHttpEngine(
         ) return false
 
         foreground.enqueueTask(task.copy(downloadedBytes = 0, progress = 0f, chunks = emptyList(), restartHttpFromZero = true))
-        owners[taskId] = Owner.FOREGROUND
+        owners.update { it + (taskId to Owner.FOREGROUND) }
         background.cancel(taskId)
         return true
     }
 
     private fun hasBackgroundResumeData(taskId: String): Boolean {
         val settings = pathResolver.getSettingsDirectory()
-        return FileSystem.SYSTEM.exists("$settings/$taskId.etag.resume".toPath()) ||
+        return FileSystem.SYSTEM.exists(iosPendingDeliveryPath(settings, taskId).toPath()) ||
+            FileSystem.SYSTEM.exists("$settings/$taskId.etag.resume".toPath()) ||
             FileSystem.SYSTEM.exists("$settings/$taskId.resume".toPath())
     }
 
     override suspend fun cancel(taskId: String): Result<Unit> {
         val r = engineFor(taskId, create = false).cancel(taskId)
-        owners.remove(taskId)
+        owners.update { it - taskId }
         return r
     }
 
     private fun engineFor(taskId: String, create: Boolean, url: String = "", headers: Map<String, String> = emptyMap()): HttpDownloadEngine {
-        val owner = owners[taskId] ?: run {
+        val owner = owners.value[taskId] ?: run {
             // Unknown task: whichever engine already holds it (after a relaunch), else decide.
             val existing = when {
                 foreground.getAllTasksFlow().value.containsKey(taskId) -> Owner.FOREGROUND
@@ -123,23 +132,30 @@ class IosHybridHttpEngine(
             }
             val decided = existing ?: onDisk
             ?: if (create && (speedLimitProvider(taskId) > 0L ||
-                        com.michelle.raouf.fetch_jet.core.network.NetworkSettings.proxy.value.isOn ||
-                        hasSiteLogin(url) ||
-                        carriesSession(headers))
+                        backgroundNeedsForeground(com.michelle.raouf.fetch_jet.core.network.NetworkSettings.proxy.value.isOn,
+                            hasSiteLogin(url), headers))
             ) Owner.FOREGROUND else Owner.BACKGROUND
-            owners[taskId] = decided
+            val prior = owners.getAndUpdate { if (taskId in it) it else it + (taskId to decided) }
             println(
                 "IosHybrid: task $taskId -> $decided (existing=$existing onDisk=$onDisk create=$create limit=${speedLimitProvider(taskId)} " +
-                        "proxy=${com.michelle.raouf.fetch_jet.core.network.NetworkSettings.proxy.value.isOn} login=${hasSiteLogin(url)} session=${carriesSession(headers)})"
+                        "proxy=${com.michelle.raouf.fetch_jet.core.network.NetworkSettings.proxy.value.isOn} login=${hasSiteLogin(url)} session=${backgroundNeedsForeground(false, false, headers)})"
             )
-            decided
+            prior[taskId] ?: decided
         }
         return if (owner == Owner.FOREGROUND) foreground else background
     }
 
-    /** The system's background session cannot send a Cookie or Authorization of its own: such a task runs in the foreground engine. */
-    private fun carriesSession(headers: Map<String, String>): Boolean =
-        headers.any { (name, value) -> value.isNotBlank() && (name.equals("Cookie", true) || name.equals("Authorization", true)) }
+    private fun canUseBackground(task: DownloadTask): Boolean =
+        (!task.restartHttpFromZero && FileSystem.SYSTEM.exists(
+            iosPendingDeliveryPath(pathResolver.getSettingsDirectory(), task.id).toPath()
+        )) || !backgroundNeedsForeground(com.michelle.raouf.fetch_jet.core.network.NetworkSettings.proxy.value.isOn,
+            hasSiteLogin(task.url), task.requestHeaders)
+
+    private suspend fun foregroundRequired(taskId: String): Result<Unit> {
+        background.pause(taskId)
+        return Result.failure(IllegalStateException(
+            "This download needs the foreground engine for its proxy or sign-in. Refresh the link or start again."))
+    }
 
     private fun hasSiteLogin(url: String): Boolean {
         val host = url.substringAfter("://", "").substringBefore('/').substringBefore('?')
