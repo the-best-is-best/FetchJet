@@ -1,0 +1,354 @@
+{
+  "scope": "Local Release/R8 APKs using fallback debug key; no publication or production signing",
+  "source": "172784e Android dependency constraint; later commits are evidence only",
+  "apks": [
+    {
+      "apk": "androidApp-arm64-v8a-release.apk",
+      "size": 73065578,
+      "sha256": "0360cec6a2b67e6b712c3ca734556a0323c785c737a3ed3282a14dd93428106d",
+      "nativeMembers": [
+        {
+          "member": "lib/arm64-v8a/libandroid-posix-semaphore.so",
+          "size": 7096,
+          "sha256": "38057a8b497cb680085a7c616fd6edc442f1988e180a334afe3b22045158d1d2"
+        },
+        {
+          "member": "lib/arm64-v8a/libandroid-support.so",
+          "size": 20816,
+          "sha256": "e2c3c4e31bf7afe2dbc82f541362dcc8346ee3393ceab40c7f330670469517d3"
+        },
+        {
+          "member": "lib/arm64-v8a/libandroidx.graphics.path.so",
+          "size": 9952,
+          "sha256": "17ee8d0a8f3c2a7b7b2f0b4e1a93c09e4fbdd1c9bfb335fee238c2767c2c03c1"
+        },
+        {
+          "member": "lib/arm64-v8a/libavcodec.so",
+          "size": 10188272,
+          "sha256": "8463aa15d0897e2d2b1984ed5f5d0e056143403903481a743d87295bbd5e492a"
+        },
+        {
+          "member": "lib/arm64-v8a/libavfilter.so",
+          "size": 2920200,
+          "sha256": "efdd3adc3b2f7050c597b85584782a88bf6ef89b2b8cf05feb06678e1fd136ce"
+        },
+        {
+          "member": "lib/arm64-v8a/libavformat.so",
+          "size": 2625680,
+          "sha256": "8e6ca27fe7b73b0a2d1c9e442f81866e990807195fdf9a0962914f93904252e6"
+        },
+        {
+          "member": "lib/arm64-v8a/libavutil.so",
+          "size": 539440,
+          "sha256": "ea6129cb627e1c008dc79f924f2ed2751f54e2c102b54eaa75aed0f6b18b7bc6"
+        },
+        {
+          "member": "lib/arm64-v8a/libffmpeg.so",
+          "size": 288376,
+          "sha256": "55873f4bba23af8bec6bcb2fce080ff97a5bc25778fa34bcc977440daca3e18d"
+        },
+        {
+          "member": "lib/arm64-v8a/libffprobe.so",
+          "size": 148584,
+          "sha256": "d54d2151d9fc0ecb86454cf49b3ac2b4e637c2a888a350c8f9f2d31807aaca6f"
+        },
+        {
+          "member": "lib/arm64-v8a/libfjexec.so",
+          "size": 12064,
+          "sha256": "c281b17f16dd3856b474ac26be8b64b89cb3a3063936bdf3ca755be9ca45f7f0"
+        },
+        {
+          "member": "lib/arm64-v8a/libpythonslim.zip.so",
+          "size": 21674914,
+          "sha256": "72caabc4e42ef44839ba6a4c7e3acc2dbedcedbccd9112c5ac391b30d8155cf9"
+        },
+        {
+          "member": "lib/arm64-v8a/libqjs.so",
+          "size": 916104,
+          "sha256": "a0fe160a8cd76eec34132f945664856e96687d701e3b1ff28dff44ea1fad13bc"
+        },
+        {
+          "member": "lib/arm64-v8a/libsqlite3.so",
+          "size": 1210848,
+          "sha256": "09e0658c6611f9639fe8deab89165a3838286193c9bb73ef8cd1ba3299bf6c5a"
+        },
+        {
+          "member": "lib/arm64-v8a/libswresample.so",
+          "size": 74800,
+          "sha256": "3447be350f791359652fc973569717653d6c72302113824f6f71c120d08e6837"
+        },
+        {
+          "member": "lib/arm64-v8a/libswscale.so",
+          "size": 371496,
+          "sha256": "d646fd3806a2b74cdf2f517bbf7c34f5f486388349cc6a403abdd9208ae48056"
+        },
+        {
+          "member": "lib/arm64-v8a/libtorrent4j.so",
+          "size": 15841016,
+          "sha256": "4611a94dee828bc4841a735a124ec34543c85d40e3c2308521b4b18c21459474"
+        }
+      ]
+    },
+    {
+      "apk": "androidApp-armeabi-v7a-release.apk",
+      "size": 60195550,
+      "sha256": "584818b3f82c7b32378e26c06ff1f7cb7b50b66d3629ce87720f0ad195b6bace",
+      "nativeMembers": [
+        {
+          "member": "lib/armeabi-v7a/libandroid-posix-semaphore.so",
+          "size": 4796,
+          "sha256": "62d459fdc84a8a33af5affe486148b6ac7cb1ea9f6ae975176ee1807679e3416"
+        },
+        {
+          "member": "lib/armeabi-v7a/libandroid-support.so",
+          "size": 17676,
+          "sha256": "ef094dda9c54889dd5a3282a86987301fd5f8bc562d9655d20af06567a06aef2"
+        },
+        {
+          "member": "lib/armeabi-v7a/libandroidx.graphics.path.so",
+          "size": 7224,
+          "sha256": "fb5c883968299dda07f2c8552f506aa69a7fff988f8f56285744e08797c4f7cc"
+        },
+        {
+          "member": "lib/armeabi-v7a/libavcodec.so",
+          "size": 9868464,
+          "sha256": "fdea5b2c23019e1e689b2beca53192c2becff385c5171ddad3ef898a99134860"
+        },
+        {
+          "member": "lib/armeabi-v7a/libavfilter.so",
+          "size": 2563048,
+          "sha256": "1c0294e786f4ca67b516e52a376ecfc5b337d2ff01a5d25fc6fca9eda4cede4f"
+        },
+        {
+          "member": "lib/armeabi-v7a/libavformat.so",
+          "size": 2284544,
+          "sha256": "f27ebcd0bce3bb2a15f0a8600d152e5aeff3e410494635c1aead3267908f1da1"
+        },
+        {
+          "member": "lib/armeabi-v7a/libavutil.so",
+          "size": 436428,
+          "sha256": "471db79616810179d80c4240b61a090668403cdee9d0ae029fe99e9a2f07b3b4"
+        },
+        {
+          "member": "lib/armeabi-v7a/libffmpeg.so",
+          "size": 271196,
+          "sha256": "4964579a165a14526ee49f75239ab25defc0ce584bc795df40e0e9ee8173ecb7"
+        },
+        {
+          "member": "lib/armeabi-v7a/libffprobe.so",
+          "size": 133908,
+          "sha256": "3950066d754cba1a2337ed98dde6961f8abcdbe24dea0dcdc707a4e96fa61ba1"
+        },
+        {
+          "member": "lib/armeabi-v7a/libfjexec.so",
+          "size": 8148,
+          "sha256": "d873ca4955e9ec8b38e6e0231f3f3d1ee81210fbf95c73c4ec9c3727c70be072"
+        },
+        {
+          "member": "lib/armeabi-v7a/libpythonslim.zip.so",
+          "size": 12773724,
+          "sha256": "fdebd08792cc336270c39aaa35dbf168aef90bcda6507ec3262d717bb1000a51"
+        },
+        {
+          "member": "lib/armeabi-v7a/libqjs.so",
+          "size": 634624,
+          "sha256": "f0358430cd1377d77bc44378ce7223418648d4ad3986fc750477127bc220d9ab"
+        },
+        {
+          "member": "lib/armeabi-v7a/libsqlite3.so",
+          "size": 802888,
+          "sha256": "69cb3bcc7d31ca26a8c552d638a4067122ef049f946cbc1d490f7efd51537804"
+        },
+        {
+          "member": "lib/armeabi-v7a/libswresample.so",
+          "size": 72052,
+          "sha256": "85ec69540e0ffac95e635fcab564a63e946687616ce2d04c74afd223cd52c2c4"
+        },
+        {
+          "member": "lib/armeabi-v7a/libswscale.so",
+          "size": 359156,
+          "sha256": "a5ceded0eb92233b43ba0977b90b03e5d22bf5cca89aebeba899febf79bb9911"
+        },
+        {
+          "member": "lib/armeabi-v7a/libtorrent4j.so",
+          "size": 13702476,
+          "sha256": "c89b612e0ea7da21fdfc6f888eead4fe3f40f5ea1b2491ce8980dfd8a992af57"
+        }
+      ]
+    },
+    {
+      "apk": "androidApp-x86-release.apk",
+      "size": 67801730,
+      "sha256": "72568ba03d2775b377c288c6cae7a4cff00770c0e5eea47f44f95a7e8f41ea49",
+      "nativeMembers": [
+        {
+          "member": "lib/x86/libandroid-posix-semaphore.so",
+          "size": 5532,
+          "sha256": "bd279430a1fa35aa5d3ac79a7d56d7f38c73750d551792e22e0d7842bff95acf"
+        },
+        {
+          "member": "lib/x86/libandroid-support.so",
+          "size": 19660,
+          "sha256": "bccd3ac1b52491fcb74d403087f197f67cc5faf258d82a54337e3b81eefc8927"
+        },
+        {
+          "member": "lib/x86/libandroidx.graphics.path.so",
+          "size": 8312,
+          "sha256": "eec49b40872d5cde5f5156c22c94eee46beaa2d03f603eafc7700c1e7ab7070c"
+        },
+        {
+          "member": "lib/x86/libavcodec.so",
+          "size": 11598728,
+          "sha256": "58e744d72d4da241618854db8d7ee3ee4eaafd334da6bef01ab30a11a828150e"
+        },
+        {
+          "member": "lib/x86/libavfilter.so",
+          "size": 3128056,
+          "sha256": "94486a3afdd98fa398eab180b0c35f282e8bec545b024f23615e51b2514c638f"
+        },
+        {
+          "member": "lib/x86/libavformat.so",
+          "size": 3005812,
+          "sha256": "85d1a29ef977b41d5d0b11fff6877750dc804d1fc0067d12d374c680544a7c34"
+        },
+        {
+          "member": "lib/x86/libavutil.so",
+          "size": 538124,
+          "sha256": "3c44d3543d81bdb82154ce622db623fb5f209589655dcac58869e04776610268"
+        },
+        {
+          "member": "lib/x86/libffmpeg.so",
+          "size": 339732,
+          "sha256": "5b2ce1b4d08f08b1424d921d4cb1103636d610f513c73bf04df24d7e311ff3ac"
+        },
+        {
+          "member": "lib/x86/libffprobe.so",
+          "size": 154644,
+          "sha256": "76be5efed67a050473375453bbce73424b3b59de15851ab3b909d53121841b44"
+        },
+        {
+          "member": "lib/x86/libfjexec.so",
+          "size": 9552,
+          "sha256": "bccacde4f91fc1544f774aa7755c163de5c396b630dc8d5de98ffb96bc7c3613"
+        },
+        {
+          "member": "lib/x86/libpythonslim.zip.so",
+          "size": 13735958,
+          "sha256": "364b8a5a4891c32b6d4c4a4f7fde14b58dcb26e6a298e90464c8c5473ad9e560"
+        },
+        {
+          "member": "lib/x86/libqjs.so",
+          "size": 949596,
+          "sha256": "a7ff53d2c939aadf7d6b238e614924c8258be58c67fd974a401ee951e226242e"
+        },
+        {
+          "member": "lib/x86/libsqlite3.so",
+          "size": 1245088,
+          "sha256": "2ca5ed84c9b0a7b755547e88cccff95e49b94ed077647c843a6c1d2727a54934"
+        },
+        {
+          "member": "lib/x86/libswresample.so",
+          "size": 83968,
+          "sha256": "f3d937cc5173a64e35fa61b44b4deca6271a34fea09b93ac68823b93b00689ad"
+        },
+        {
+          "member": "lib/x86/libswscale.so",
+          "size": 431092,
+          "sha256": "540da70e4be514fcb1dec9ffe44801de5075fa826f756bbbd1814ca7ee2da457"
+        },
+        {
+          "member": "lib/x86/libtorrent4j.so",
+          "size": 16328048,
+          "sha256": "65d448db650e2f99a1a64d870a60462df090732a00b0c0cbbe77a10c88c28d7b"
+        }
+      ]
+    },
+    {
+      "apk": "androidApp-x86_64-release.apk",
+      "size": 70199130,
+      "sha256": "55003204f3e9b47c8d6cbca48298ea974cb32f8e8e501b13c8a3b10bf43be750",
+      "nativeMembers": [
+        {
+          "member": "lib/x86_64/libandroid-posix-semaphore.so",
+          "size": 6984,
+          "sha256": "fdf9468b9b5f84b20c1f6cfff651d15f340a3d5a72521b7727791cab30fe885a"
+        },
+        {
+          "member": "lib/x86_64/libandroid-support.so",
+          "size": 20688,
+          "sha256": "e1b1291cabb69f3ed5a101f1bf551facf03c1d7123cabc61577fc2090f3e4e74"
+        },
+        {
+          "member": "lib/x86_64/libandroidx.graphics.path.so",
+          "size": 10104,
+          "sha256": "c48fe70862aae15ba6fdb173d31a0285b3ae7ae2588f5d724f8d502a2208364c"
+        },
+        {
+          "member": "lib/x86_64/libavcodec.so",
+          "size": 13377896,
+          "sha256": "6c557cb71c6d4758437216e908bce71efc70590a33f2113c4b4f2c80e017320b"
+        },
+        {
+          "member": "lib/x86_64/libavfilter.so",
+          "size": 3408264,
+          "sha256": "4a3615c13a072d3073f6c774472883aa074b30d2dab4f6378fc169f6d45dc004"
+        },
+        {
+          "member": "lib/x86_64/libavformat.so",
+          "size": 2736016,
+          "sha256": "8760deffc7484731e430c0da0362f40de847eeb816c1932eb3229d5ebfe1061f"
+        },
+        {
+          "member": "lib/x86_64/libavutil.so",
+          "size": 699640,
+          "sha256": "35062ce25da1e53b30c666d673ee3a55d120d1193f58519583224cfc88c55e49"
+        },
+        {
+          "member": "lib/x86_64/libffmpeg.so",
+          "size": 306920,
+          "sha256": "0ea41c5931eb9a0ea7a188fe3cba73034f550b9ef5497e707c11e84bf3350457"
+        },
+        {
+          "member": "lib/x86_64/libffprobe.so",
+          "size": 154584,
+          "sha256": "4513ae6f7a338e2416abedd3b978a2a9ca944e873d6472c8716579a5b82fdd17"
+        },
+        {
+          "member": "lib/x86_64/libfjexec.so",
+          "size": 11760,
+          "sha256": "a2ae4bfcca052dbefb8b795e30fd4125b079003d35941343943c48b5e51279a8"
+        },
+        {
+          "member": "lib/x86_64/libpythonslim.zip.so",
+          "size": 14014476,
+          "sha256": "f16c66bb25ffaf3b2de9f9ad86111169641b3ec4bf489c14feec69a11b4752ba"
+        },
+        {
+          "member": "lib/x86_64/libqjs.so",
+          "size": 981912,
+          "sha256": "d295c3d13f5cbd17ac8de1a4e4352ac7099617e3cfa2706977a7c2ac7092b487"
+        },
+        {
+          "member": "lib/x86_64/libsqlite3.so",
+          "size": 1234416,
+          "sha256": "376fd14fcc7ca1473ad42de3255000f7146c3d55532b54a7efbcf48b878cab53"
+        },
+        {
+          "member": "lib/x86_64/libswresample.so",
+          "size": 106808,
+          "sha256": "42fd91943bb06aa69e04d3006e711588a07f55e2c8ddfd486dc99467c2ca92e0"
+        },
+        {
+          "member": "lib/x86_64/libswscale.so",
+          "size": 580296,
+          "sha256": "a80f8b6aaf94fd6a076f7ac63b66e8fb0816b515637e43b33789d6cfca0a5280"
+        },
+        {
+          "member": "lib/x86_64/libtorrent4j.so",
+          "size": 16316952,
+          "sha256": "89d4d2ad41bb5c2fe231863a1dd3bdaf7bb568e872d43fdb740534b4caa5c7a8"
+        }
+      ]
+    }
+  ]
+}

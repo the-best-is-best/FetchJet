@@ -1,0 +1,3443 @@
+[
+  {
+    "abi": "arm64-v8a",
+    "apk": "androidApp-arm64-v8a-debug.apk",
+    "size": 106663325,
+    "sha256": "afaa3e6336f13bb8af3ebf92ca009b0a31805efd13b510b178100ccbaddc3854",
+    "zipalignExit": 0,
+    "apkElf": [
+      {
+        "member": "lib/arm64-v8a/libandroid-posix-semaphore.so",
+        "sha256": "38057a8b497cb680085a7c616fd6edc442f1988e180a334afe3b22045158d1d2",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "lib/arm64-v8a/libandroid-support.so",
+        "sha256": "e2c3c4e31bf7afe2dbc82f541362dcc8346ee3393ceab40c7f330670469517d3",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "lib/arm64-v8a/libandroidx.graphics.path.so",
+        "sha256": "17ee8d0a8f3c2a7b7b2f0b4e1a93c09e4fbdd1c9bfb335fee238c2767c2c03c1",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "lib/arm64-v8a/libfjexec.so",
+        "sha256": "659cbfd160c1306cc9b83dfd002b7bc967c409f048f52e4a541ff7e144fd8b47",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "lib/arm64-v8a/libqjs.so",
+        "sha256": "a0fe160a8cd76eec34132f945664856e96687d701e3b1ff28dff44ea1fad13bc",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "lib/arm64-v8a/libsqlite3.so",
+        "sha256": "09e0658c6611f9639fe8deab89165a3838286193c9bb73ef8cd1ba3299bf6c5a",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "lib/arm64-v8a/libtorrent4j.so",
+        "sha256": "4611a94dee828bc4841a735a124ec34543c85d40e3c2308521b4b18c21459474",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "lib/arm64-v8a/libavcodec.so",
+        "sha256": "8463aa15d0897e2d2b1984ed5f5d0e056143403903481a743d87295bbd5e492a",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "lib/arm64-v8a/libavfilter.so",
+        "sha256": "efdd3adc3b2f7050c597b85584782a88bf6ef89b2b8cf05feb06678e1fd136ce",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "lib/arm64-v8a/libavformat.so",
+        "sha256": "8e6ca27fe7b73b0a2d1c9e442f81866e990807195fdf9a0962914f93904252e6",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "lib/arm64-v8a/libavutil.so",
+        "sha256": "ea6129cb627e1c008dc79f924f2ed2751f54e2c102b54eaa75aed0f6b18b7bc6",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "lib/arm64-v8a/libffmpeg.so",
+        "sha256": "55873f4bba23af8bec6bcb2fce080ff97a5bc25778fa34bcc977440daca3e18d",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "lib/arm64-v8a/libffprobe.so",
+        "sha256": "d54d2151d9fc0ecb86454cf49b3ac2b4e637c2a888a350c8f9f2d31807aaca6f",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "lib/arm64-v8a/libswresample.so",
+        "sha256": "3447be350f791359652fc973569717653d6c72302113824f6f71c120d08e6837",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "lib/arm64-v8a/libswscale.so",
+        "sha256": "d646fd3806a2b74cdf2f517bbf7c34f5f486388349cc6a403abdd9208ae48056",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      }
+    ],
+    "nestedPythonElf": [
+      {
+        "member": "usr/lib/libc++_shared.so",
+        "sha256": "e09c2f45cf4cf8ae574f94b6c2650d99ead0d332d5396f6613f062a2d2d73540",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libpython3.14.so",
+        "sha256": "0f616964e88ce1340f40401c4f992aa5358db1cf50ba2e579ade3a04f8534b92",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libzstd.so.1.5.7",
+        "sha256": "b553466a8d9287e55e1071bdef11920c394bfddb4b34fdfb9d89f1956e2f0a97",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libexpat.so.1.12.2",
+        "sha256": "d5cb9654e8d10e2fd47d9dfc143b17f37f26cb334cfadebb521afc09d5cd8980",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libbrotlidec.so",
+        "sha256": "52427210c07340202aea21efe732620657881cd9d611b17659cbecaeaf542706",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libgdbm_compat.so",
+        "sha256": "b609f58160f21b0bc13bfbfa42dc5be9d36e2daaf01ceed334d4723ee10df7a6",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libz.so.1.3.2",
+        "sha256": "c47748ed4b6ca6a2ecd664bab04795f3493956ab1f5cddc4ba0efa737ef3b711",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/ossl-modules/legacy.so",
+        "sha256": "eea0e11387028da621f72b106cab4584efb3f166c146fd2bb5e0e3c2bbcb5ef4",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libcrypt.so",
+        "sha256": "52edbd117a8c3cd68e97a3e17a2e070736ad40c1485b3829f16fad54ff1dc5d6",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libformw.so.6.5",
+        "sha256": "e89b744d0a5446be8e7a41a749a5fbbace218c17a8428b516754cd36966bf9c4",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libssl.so.3",
+        "sha256": "9bf626fadf689237cf641bf1108057f0cc87c587c17fbdeaa16bd4a12807d7ce",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/engines-3/loader_attic.so",
+        "sha256": "e7ae871cb848de5294d632ef2ae36df9abd99738a85bc32c0017a0d5e3026f5e",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/engines-3/capi.so",
+        "sha256": "2ed38d039d3376c9a5e51f039c27d18045e2c3de2daa2081bbe2e75e84af31ba",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libreadline.so.8.3",
+        "sha256": "aab81ed5d196100e7b2c2a7606b2cba2cffef2395c3ef3e602dca804f9c6acba",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libcrypto.so.3",
+        "sha256": "4289a4926e549a408363860a0fac65033869e1e311d3cf0f79001099610248bc",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libhistory.so.8.3",
+        "sha256": "0ea447b1a5f23879ea2d814523b1d897f7a87a4fe03a2244c79d55de18437409",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libffi.so",
+        "sha256": "fcb356f322c54d7b406e61db0dd96424f6a0ee2d9daaa7318cb9a6ef3bddbdc0",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libpython3.so",
+        "sha256": "acedc2bbf5904ed6c7f5ff161416d7a38ec043fb73eec2ee54f5806ac58e2159",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libpanelw.so.6.5",
+        "sha256": "61bdf61c435c443eddf2014f5d345685fedccdea71b6a0f91afe08357a23db56",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/select.cpython-314-aarch64-linux-android.so",
+        "sha256": "93a78c90fc81810810bb221983e8fb77446f16e62c65b4bb56722b4d05603a30",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_hmac.cpython-314-aarch64-linux-android.so",
+        "sha256": "3b6c2952a949ff65c9e5179f14ca6862e902f2977a44a9099d312fbf46c755b2",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_sha3.cpython-314-aarch64-linux-android.so",
+        "sha256": "6b0d30009a8ba69bd1cfd5c301e861d16b4a5675b86a2155b14d24f35a915e51",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_codecs_kr.cpython-314-aarch64-linux-android.so",
+        "sha256": "34f4126c5abbfc558d01d916d7ad72aee338ff7e37f71cf5eaec09cd4a5d3303",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_ssl.cpython-314-aarch64-linux-android.so",
+        "sha256": "60c1cc02c7f26650aa4ad329e3ff70c84de7d61c6513a5565670054d649ba1d1",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_codecs_tw.cpython-314-aarch64-linux-android.so",
+        "sha256": "25438408fea25d2e615b68e8f3bd984d09cd0edce0416da73cf778258178408f",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_dbm.cpython-314-aarch64-linux-android.so",
+        "sha256": "e6e871f0def81c457c6a832b03a6496dea675fbdccfdce25653c285c3a3d0f50",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_codecs_hk.cpython-314-aarch64-linux-android.so",
+        "sha256": "ad45f7195fb8672f975e102aa70cbaf5e3235ee1cdc189eb00bc46c754c59812",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_sha2.cpython-314-aarch64-linux-android.so",
+        "sha256": "af899579fb9c2f5c7a982d3ccb9ab7c6c1ee892b836246d641c4584ace152049",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_bisect.cpython-314-aarch64-linux-android.so",
+        "sha256": "aa7706e11f2eb81001b958488e4c0aca39660af6ac4240c2d22a0035df791961",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_codecs_iso2022.cpython-314-aarch64-linux-android.so",
+        "sha256": "4c7c5a2bbfd200b090dd5b39e6f0cd0e99af1ceac403bf9dca6b1a6b3af991c7",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_elementtree.cpython-314-aarch64-linux-android.so",
+        "sha256": "2d98ea5ea27737b285196ec735bd46ccb661c96a16ebf687befa51c207a8b201",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_sha1.cpython-314-aarch64-linux-android.so",
+        "sha256": "a250967eeff18d9453473201de0439c4457f458ace8acd323a8edc6a599fb284",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/mmap.cpython-314-aarch64-linux-android.so",
+        "sha256": "4ca2fcc86e77650b68012305bfa0d17846cff0a5315d49d1120bba0fc8268e1b",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_zoneinfo.cpython-314-aarch64-linux-android.so",
+        "sha256": "8399d48b837aff547c877d763c550656dc48145a6a628730d36a141f413dc158",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_pickle.cpython-314-aarch64-linux-android.so",
+        "sha256": "3e801fe1489b6f1e5cb1931abb231b6be0f014ec1477ed1340e405f49424c166",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_interpreters.cpython-314-aarch64-linux-android.so",
+        "sha256": "67f4cd3fce470ef2c8777289feae73f87232ed6ccdebce2f3b8d5fcabfcd872e",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_random.cpython-314-aarch64-linux-android.so",
+        "sha256": "6743baa21630606a342a61230130c8b8236997ec3a2d76a5ba3a9792557b2e9a",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_md5.cpython-314-aarch64-linux-android.so",
+        "sha256": "afa00bb2565e38e4d422b81eeafe489a4304a382bbbf189e11b57e3a85622a1e",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_curses.cpython-314-aarch64-linux-android.so",
+        "sha256": "25413244fcf0c7c0a7ee8a2f26238bee5a15c95580204c679b58bf5ac3387f98",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_json.cpython-314-aarch64-linux-android.so",
+        "sha256": "8b2c265bb0aa0f81ea56da62b2b0083c3cd668937aeaaf844318b67296c15e03",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_bz2.cpython-314-aarch64-linux-android.so",
+        "sha256": "a2f26b2013bfbdc12f4c60012bae618edf1d4bee136b2ce0d5d2d1ed3c380e80",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_gdbm.cpython-314-aarch64-linux-android.so",
+        "sha256": "e692dac26ec95af3f0e0bd0525c3dc3f40e738c2a0d939d430c5b76c23ccfc69",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/math.cpython-314-aarch64-linux-android.so",
+        "sha256": "b63ae8690fd6723890885cd4a39c706afb861297bb2ee344c4f18c9064ab5046",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/grp.cpython-314-aarch64-linux-android.so",
+        "sha256": "8c75865004da678534bb86e6a132cc40cd84336e426cf58991229c15f7f8bdb8",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_codecs_cn.cpython-314-aarch64-linux-android.so",
+        "sha256": "6a9008c382307e9ad0841b678994716a7e56549e57ddd7094540e4831ed9cf1f",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/zlib.cpython-314-aarch64-linux-android.so",
+        "sha256": "9c80e40d31953cdafa942b465d18138186b37b3c56530bb68043e2e1aeeb9225",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_socket.cpython-314-aarch64-linux-android.so",
+        "sha256": "c76571b11cf24cbdd275ea57d9fac43c98cb4892794f872a31a567663123f495",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_heapq.cpython-314-aarch64-linux-android.so",
+        "sha256": "7ccecb5a975d1759bd674806d1bfa660424b61e68674994de71f3ce9af1b7e4f",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_hashlib.cpython-314-aarch64-linux-android.so",
+        "sha256": "a5d35eb2c7fde826026a4a4ef9ef650fa7abb24c9e322b8f3d558a6957afd29f",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_queue.cpython-314-aarch64-linux-android.so",
+        "sha256": "054100859cbf25d5e19c444a9bcbfa0c753d89a42e008cd5c8a3f1f375103262",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/syslog.cpython-314-aarch64-linux-android.so",
+        "sha256": "32e7f37e83b2e2742e6e2705612d8cea3c374dacbd8005a390076823aa2decb9",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_posixshmem.cpython-314-aarch64-linux-android.so",
+        "sha256": "35f4a5780c1e68c2dae4355666a01d7b6cdfaf00c6433fe0134b731eee514ac4",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_interpqueues.cpython-314-aarch64-linux-android.so",
+        "sha256": "91b0a8379344a5c98ae4aed25e810a00966b2c7389b5f0559ff8cda7ee75c49d",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/binascii.cpython-314-aarch64-linux-android.so",
+        "sha256": "94b6bbe65b2e04120e905d4cf326fa6c662d389f62347b2d976aab4e07eebdd5",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_ctypes.cpython-314-aarch64-linux-android.so",
+        "sha256": "a76ae396679a73a027c4b9a00e47e230b9a1ad9a8a1e9dd33cdcd51dd8008e55",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/fcntl.cpython-314-aarch64-linux-android.so",
+        "sha256": "c515e7021f4a39a6f7f0ff5188eec9f35474d214ea22483c5e5a8cc55eff46fa",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/array.cpython-314-aarch64-linux-android.so",
+        "sha256": "52f6c44f724edd9d4b710ef1936f4af475c543daa8d6e0ae568eaa9a2a9bd838",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_decimal.cpython-314-aarch64-linux-android.so",
+        "sha256": "90d5de08e047aeb41afd8b393709efeb5654fb989d86a3ca3f2eba62eaa2391e",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_interpchannels.cpython-314-aarch64-linux-android.so",
+        "sha256": "824ff6cfdcb622b66797adf98bfac237ada04f18828188562f155024d751aa2b",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_csv.cpython-314-aarch64-linux-android.so",
+        "sha256": "0650968274af97bf4a21be5babc971328b98f2ead060cb27ee92b2a3609daf9d",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_lsprof.cpython-314-aarch64-linux-android.so",
+        "sha256": "4f735560c433956d3520f630e0dc65e33b62cf2e4d1d8d7cd3155e61f6bb8ee1",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_statistics.cpython-314-aarch64-linux-android.so",
+        "sha256": "3ac0c5037c6a952aacd5a99240b887336bd6094f798fd041a4960a2010ef0a90",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_lzma.cpython-314-aarch64-linux-android.so",
+        "sha256": "4c66b98275ce9d05d3cd7d3f4f02f3061b8dc13886afcaa943d56c7ab9c3087a",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_asyncio.cpython-314-aarch64-linux-android.so",
+        "sha256": "d8fba4d1b42873775b9b91d37ad25877636b387d21faaa7d829ca7c8aa285bc0",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/unicodedata.cpython-314-aarch64-linux-android.so",
+        "sha256": "70358ef7f4611fa2396710bb306371918d110980101c8a16444bd34af22b0aa6",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_remote_debugging.cpython-314-aarch64-linux-android.so",
+        "sha256": "b14974bf8a0f6f3ca001dde4b39ddad799a49213cf15bb80dc08c77857d80847",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_multiprocessing.cpython-314-aarch64-linux-android.so",
+        "sha256": "84173207f9995663075d07cc1948e8a2c8d850cc3a77dd01f1c3b0ddc168c741",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/resource.cpython-314-aarch64-linux-android.so",
+        "sha256": "236869545ca5069c0248c553fa74474725d6a65ddca3f99174c0db49bb24b69e",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_posixsubprocess.cpython-314-aarch64-linux-android.so",
+        "sha256": "638c49c607560b403f9f2a2590a91c310faa59a12b382071db0087f069c043f4",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_multibytecodec.cpython-314-aarch64-linux-android.so",
+        "sha256": "8c6528fa330da0c0e370d7507fdde22774d64ddb1a60b618627983e6fb97a59e",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_struct.cpython-314-aarch64-linux-android.so",
+        "sha256": "289c6eb099c4678cafb738e0f4ad4d4b96886d71b5e277fee88574eccdf7861a",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/readline.cpython-314-aarch64-linux-android.so",
+        "sha256": "27856c481e2903bb1e0c5c7e111dd76cddbf69d3cd1aa30c5c5a4401aecce37d",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_curses_panel.cpython-314-aarch64-linux-android.so",
+        "sha256": "313ded8218e069204ab3e7033851f19df14129a57736a3fa6d721f4e78d21d6b",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_zstd.cpython-314-aarch64-linux-android.so",
+        "sha256": "b8f5a4a435d3dd53a7461fd56b82e1c6004d7c94223293171d59c3da30de692a",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/termios.cpython-314-aarch64-linux-android.so",
+        "sha256": "188fde34b58c86b1c01887c517c42bc4017a91a9a0863286eeb2e550cf33633f",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_blake2.cpython-314-aarch64-linux-android.so",
+        "sha256": "a94868ae6a9b37ff8908f1d21c39696207d109b8588cf9f09cb134a7ea57e39d",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_sqlite3.cpython-314-aarch64-linux-android.so",
+        "sha256": "52779a2e7c169364762ae418cd523d58c21f695d362915765b121d2ee495c9e0",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/cmath.cpython-314-aarch64-linux-android.so",
+        "sha256": "bf0a7e7565ebe2f3126f2e991afb54e27b9419794298c721e055eaf4b1d58a58",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_codecs_jp.cpython-314-aarch64-linux-android.so",
+        "sha256": "53a60d919c09552d54c679fb74541bea9cb45d923cf2171f5300c2b94ad79014",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/pyexpat.cpython-314-aarch64-linux-android.so",
+        "sha256": "2db0f46ff6fa3bd67b8b5ef52228a79c330416150c7cd8ccb6637efb8f53e2ea",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/curl_cffi/_wrapper.abi3.so",
+        "sha256": "df4827f08b2385b16404bca55f96559f6576b124f276ba2712490f2668927410",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384,
+          65536,
+          65536,
+          65536
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/curl_cffi.libs/libc++_shared-d523468d.so",
+        "sha256": "93f2ccd5df27318cd282ffbf2aad6f02d9787f1015d9a3e3061dee8f9f4440a5",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384,
+          16384,
+          65536
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/_brotli.cpython-314-aarch64-linux-android.so",
+        "sha256": "7599dd466307c4db696b37427144c3aa4bcedc50b1717911eab4fc732657e467",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/_cffi_backend.cpython-314-aarch64-linux-android.so",
+        "sha256": "949db1110dba1ffc0cfe71cd92d51087e5978fa102d75d2183b6d2daa1466b72",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_raw_cbc.abi3.so",
+        "sha256": "a4367354f6bfc69679dcc4cc7841d052e14cb9fa45e28edd5ac0907175fc8aef",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_raw_eksblowfish.abi3.so",
+        "sha256": "b64b693efb499576e12029b6d14db37a2c84b2134692bdcbb59395b0e59cc91f",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_raw_des.abi3.so",
+        "sha256": "ee6bc273e27f05dc7d94583543ff1cf99b23e0f429e68c3b8a80fb725bb265dd",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_raw_arc2.abi3.so",
+        "sha256": "fc87a52c8014ebf2cceab9a4ba7c4ebaca91d1d9745f8ef77abb7f7a98dc3f8d",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_raw_aes.abi3.so",
+        "sha256": "7d93e94be734a58ce201ef4b6731e7b9744b4fbcd0994821d549f91a93b106b3",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_raw_ofb.abi3.so",
+        "sha256": "5058e7897c573d4e9d1117b1e4968997ddeb645cbf206e6e5ac530addea591c2",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_raw_ocb.abi3.so",
+        "sha256": "40041ea352866f9211b563a4461560f02e47a0b9aaa39c1192281e4db294fa75",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_chacha20.abi3.so",
+        "sha256": "5bb1df9aaf11206fd85ff52be4cd9c7097f47f7069e9af0a93a5c9e4fad66748",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_raw_ecb.abi3.so",
+        "sha256": "42832e00aea1d3cd5467a124870ea3ee4c166b1b3bfcc1070bc9646bcb264f25",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_raw_des3.abi3.so",
+        "sha256": "7780f8d382fb3a19b7009de3f94b08ac4fe1cb5831c986f5be0bd9e94a9b099a",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_raw_cfb.abi3.so",
+        "sha256": "48d84d810e14b0c23770785ce35758ed71ef2486462cc30c828fbc8b45c5beb6",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_raw_blowfish.abi3.so",
+        "sha256": "1d3488c943b61ae5c3acaa0132e2d3f7491e73231bc48fc6f5e2c37a8ba3a2a2",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_ARC4.abi3.so",
+        "sha256": "e6c67efa22dbc045531b153334d35ef42b7031530817eb339916ae9a3ae3de56",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_Salsa20.abi3.so",
+        "sha256": "ab599df80048e1f65c46bed458e9cd1924d75c41b1427fdb726c2df707db0f2c",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_pkcs1_decode.abi3.so",
+        "sha256": "c83a1774f786dfe3d98b890cee76e508954515c0d3ca77508c82adddab27fe40",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_raw_cast.abi3.so",
+        "sha256": "30911ed3f59d05cd7750a18663ac358e285fd8f5cf837a3f1fabad3e4c35558f",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_raw_ctr.abi3.so",
+        "sha256": "c476c8276c33727b5ff276cd39a23d7008ea0053d43213810f2adc4c410286d1",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Hash/_SHA256.abi3.so",
+        "sha256": "24162a9d531772cd1627617cb729371429d04e587e859988c1bc39fea9664237",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Hash/_MD2.abi3.so",
+        "sha256": "0df9be72a21b370b2840c010c18dc66e2c460517a1007b67038fdf46c78cdf7a",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Hash/_SHA512.abi3.so",
+        "sha256": "00e5e49e74c5c15a373a51f5a94b8af2b8156d4ca5954808e8eda90e9826a334",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Hash/_ghash_portable.abi3.so",
+        "sha256": "9b17e1cae2a87c0b3330bae3c0277c0b3867e2852d4fca0148dac27f618603da",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Hash/_poly1305.abi3.so",
+        "sha256": "72a058ff76582f0fbb7a95d3599b54f8e2e5bc27eb357c04f423afadae24eea9",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Hash/_SHA1.abi3.so",
+        "sha256": "8f5b640e4fea6b4d063b00f7f88d99e6f3966087ff1000e51dd22e7262e7a85e",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Hash/_keccak.abi3.so",
+        "sha256": "80d9f141ac365ea797aaf24b895a09465e41a4d706f843b922b93334dba371ec",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Hash/_MD4.abi3.so",
+        "sha256": "c6a49076edac2f979ff4e4fddd482db9ebad617621ebdf396910e221c588f9aa",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Hash/_MD5.abi3.so",
+        "sha256": "7f8bcb0885af8d27c58adeec8987a903e8a76392709e92415b05bdc923973275",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Hash/_BLAKE2b.abi3.so",
+        "sha256": "c3030952a811105f85fcf89d8ced7b972ef0bc3882d2c8770367483077480eb3",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Hash/_SHA224.abi3.so",
+        "sha256": "aa1ee80a15cfcbfd7f830b6d4767d98dffdda44d8c102ad68e134d5394f3d4ea",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Hash/_BLAKE2s.abi3.so",
+        "sha256": "0d107726a18d4f9169e6872c5a697ead85b913f51dfb5fef272f060e878f9f5e",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Hash/_RIPEMD160.abi3.so",
+        "sha256": "bfad199b0ce308201415ce2a09d21526f5e59fddb9a8775008037b8408fa827f",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Hash/_SHA384.abi3.so",
+        "sha256": "a860c4caa1435b6554654f6ac1c227e7746174d9a582c4246df20c276b0cb0e3",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Util/_cpuid_c.abi3.so",
+        "sha256": "ef16e0fe72813dc2952f3d45b224322393402a6c8637597955a6b9a71ff860de",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Util/_strxor.abi3.so",
+        "sha256": "026b0a3ced99218b469a6958d34c440aa054e7f668687ec5ef9e5f1037e8ee7b",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Math/_modexp.abi3.so",
+        "sha256": "0550e887a03dcb4fa85b8ceeffb7ab4f9ffa4773f4277b46ed9f7639776a8c11",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Protocol/_scrypt.abi3.so",
+        "sha256": "c7f223ffbe4a9805b4405f71970ed562881dfe87d4a3f1dfda5bc14a133dbcd6",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/PublicKey/_curve25519.abi3.so",
+        "sha256": "10055e9d879a3d75833289784138cbddd0f81139b1ac8cd1471ebbb87a2e70fb",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/PublicKey/_ed25519.abi3.so",
+        "sha256": "af25c95095d149d49c69621f4459d1602686613a77e77e38d93816156570c3ff",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/PublicKey/_ec_ws.abi3.so",
+        "sha256": "41211ea9276a3693da0a74bb172a61439152f202a8ca37dff06b51b2f7f0ff2f",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/PublicKey/_curve448.abi3.so",
+        "sha256": "b41b8670ab35c9e8033aef34a9c0c5eecc3b9c428d0977405ec7c434ecabb176",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/PublicKey/_ed448.abi3.so",
+        "sha256": "2a78b5407ea1143911b85bd3ea7b55a4ef664a15c5962272bb5c83259b38e69c",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/liblzma.so.5.8.3",
+        "sha256": "daa0cf43130e6aa1aa8239c4f0ec4d2fc34ccebc69e6f518b67556b6ab0d588b",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libbz2.so.1.0.8",
+        "sha256": "9d8729cc4dd4817ece3eaa82cf4839d7011fdc2a6c4362fdd037f98dccd0695d",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libbrotlienc.so",
+        "sha256": "de0f4f681c06b4ccf49bf08721cef212bc0b4f57128f0217ab83ab9ac8f22fca",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libncursesw.so.6.5",
+        "sha256": "795f855f5a988d9e89116847b2c9aa03720cedbc02026259ca735be25398c4c5",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libbrotlicommon.so",
+        "sha256": "349a2993ffb52d6875dac2d990b76a871a1a40b05d047d51e18718434ce5f224",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libmenuw.so.6.5",
+        "sha256": "63039650e71d74cf8ffcf9222b43efe1afd81cbbc054a377beea7a58c86c5541",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libgdbm.so",
+        "sha256": "79bede1835f749114593dd8f60a50b77b16501298a15462d30cc47a1b80bc713",
+        "elfClass": 2,
+        "machine": 183,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      }
+    ],
+    "invalid": [],
+    "passed": true
+  },
+  {
+    "abi": "x86_64",
+    "apk": "androidApp-x86_64-debug.apk",
+    "size": 103672653,
+    "sha256": "16a99a915d5863b467301beee3e48a288e0ab9b0a53cc0f9b103f04d8aa762fd",
+    "zipalignExit": 0,
+    "apkElf": [
+      {
+        "member": "lib/x86_64/libandroid-posix-semaphore.so",
+        "sha256": "fdf9468b9b5f84b20c1f6cfff651d15f340a3d5a72521b7727791cab30fe885a",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "lib/x86_64/libandroid-support.so",
+        "sha256": "e1b1291cabb69f3ed5a101f1bf551facf03c1d7123cabc61577fc2090f3e4e74",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "lib/x86_64/libandroidx.graphics.path.so",
+        "sha256": "c48fe70862aae15ba6fdb173d31a0285b3ae7ae2588f5d724f8d502a2208364c",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "lib/x86_64/libfjexec.so",
+        "sha256": "78356fdf5d321b2cc811fcbc2872fe23ceb57150cd72a3b26bf3608e089b78d3",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "lib/x86_64/libqjs.so",
+        "sha256": "d295c3d13f5cbd17ac8de1a4e4352ac7099617e3cfa2706977a7c2ac7092b487",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "lib/x86_64/libsqlite3.so",
+        "sha256": "376fd14fcc7ca1473ad42de3255000f7146c3d55532b54a7efbcf48b878cab53",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "lib/x86_64/libtorrent4j.so",
+        "sha256": "89d4d2ad41bb5c2fe231863a1dd3bdaf7bb568e872d43fdb740534b4caa5c7a8",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "lib/x86_64/libavcodec.so",
+        "sha256": "6c557cb71c6d4758437216e908bce71efc70590a33f2113c4b4f2c80e017320b",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "lib/x86_64/libavfilter.so",
+        "sha256": "4a3615c13a072d3073f6c774472883aa074b30d2dab4f6378fc169f6d45dc004",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "lib/x86_64/libavformat.so",
+        "sha256": "8760deffc7484731e430c0da0362f40de847eeb816c1932eb3229d5ebfe1061f",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "lib/x86_64/libavutil.so",
+        "sha256": "35062ce25da1e53b30c666d673ee3a55d120d1193f58519583224cfc88c55e49",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "lib/x86_64/libffmpeg.so",
+        "sha256": "0ea41c5931eb9a0ea7a188fe3cba73034f550b9ef5497e707c11e84bf3350457",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "lib/x86_64/libffprobe.so",
+        "sha256": "4513ae6f7a338e2416abedd3b978a2a9ca944e873d6472c8716579a5b82fdd17",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "lib/x86_64/libswresample.so",
+        "sha256": "42fd91943bb06aa69e04d3006e711588a07f55e2c8ddfd486dc99467c2ca92e0",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "lib/x86_64/libswscale.so",
+        "sha256": "a80f8b6aaf94fd6a076f7ac63b66e8fb0816b515637e43b33789d6cfca0a5280",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      }
+    ],
+    "nestedPythonElf": [
+      {
+        "member": "usr/lib/libc++_shared.so",
+        "sha256": "683a1c7cd2f6829fd40bf805739166c5fce35235bf60d2c4e4a95e9f65a342ef",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libpython3.14.so",
+        "sha256": "ee16041c40b74f2cb51c274d3d38451f7f307b8803fd3d1ec300833fd3fdc72c",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libzstd.so.1.5.7",
+        "sha256": "ab0306bdaaa0a4e75025801d5c761fe66ff9f06b78947ce016bd35286d5efd93",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libexpat.so.1.12.2",
+        "sha256": "2a2eb3412bc262caffa8cf91e624b2f3960891414d3ea0f3beea2c68409a52ed",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libbrotlidec.so",
+        "sha256": "7be7ee609fd490a618ca7d0e3682b81daa10bf87a4cd25f58954120cb7574164",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libgdbm_compat.so",
+        "sha256": "ca4369662121e78cfc5fe05c4dca1ae82a3f23daa8dee27bcea644768b06ab6e",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libz.so.1.3.2",
+        "sha256": "6a69170246472fe49a63d5ae1e878da3b622ecbee09b6a0aba16861e1c678c76",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/ossl-modules/legacy.so",
+        "sha256": "488b22d4c5d8229157164582dae3d9dd68c079f539681467561f58cc97f3155d",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libcrypt.so",
+        "sha256": "2cc3ac41bb1a5d33429665122c94c213b14901afe1bdd3f36194fc5b1fde6257",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libformw.so.6.5",
+        "sha256": "e424b815e882675e186ce2ac992eb6680aee71b17653f6a62d4f291748971b3e",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libssl.so.3",
+        "sha256": "d5f47e91117a755a953fd733572ebeb1b0a7b0f85212dda44ebcc6877495d7f3",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/engines-3/loader_attic.so",
+        "sha256": "ff9178b0818d20f97144ecd6693847dc4ed72c8a9db539dfffe7bb31608f4b07",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/engines-3/capi.so",
+        "sha256": "85ecf9c1699f6125535f743412526198ed421dc57b9c05c40ba55a941d19db84",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libreadline.so.8.3",
+        "sha256": "df96d1dc2aa2ce6144cb32a98b1924ac8fd988cc78790356722d35cc21a14dbd",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libcrypto.so.3",
+        "sha256": "f9e4cbffc15522c0b23c5dcc5c3a15a1e1b7cd8a988d4434fe402d2b9b522a2c",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libhistory.so.8.3",
+        "sha256": "f7be72df4348fc0d42686765062881270762c3c09aa14b1a45c270132768e2e4",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libffi.so",
+        "sha256": "09a0a5d510f4be0d2d4cad6122f3645030455eb04ed6682c1701a7431127fd9e",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libpython3.so",
+        "sha256": "329bd5bf1911827e3fbee9fd4e767bbd5b6c78f4021047e0d9bace59bdc9c9b4",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libpanelw.so.6.5",
+        "sha256": "d7017891f638883a14fe15a56006923981ab2316eb122f3ed5ec15a3a1a052ef",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_sha2.cpython-314-x86_64-linux-android.so",
+        "sha256": "1850c84a862de12fad810d54e90bc2dc4b1332b8e93eee2dc5cc473adbf8632c",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/pyexpat.cpython-314-x86_64-linux-android.so",
+        "sha256": "1b4cee3f0dd2cf1b4b1926d1c1d3f8070c6ae801e4527ef2a2c5537ba38c4f03",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_codecs_cn.cpython-314-x86_64-linux-android.so",
+        "sha256": "6a67af925b6f23d8d583bd0b9b6dd87ceee361f6903b5a1026d05ed16b2ee474",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_bz2.cpython-314-x86_64-linux-android.so",
+        "sha256": "ac79659b5b90505d3a641f0aebfaf4ee42bf8263cf6033c2b9d3800972aaa939",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_json.cpython-314-x86_64-linux-android.so",
+        "sha256": "f0e9129681df1b29a6d0a84f8a32c615d4a6446478af4f16c8eea0d01952a182",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_ctypes.cpython-314-x86_64-linux-android.so",
+        "sha256": "609d72f7287d330dfe773f9dfe0efc929717f176426c11012d26db7ce1d013b5",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_csv.cpython-314-x86_64-linux-android.so",
+        "sha256": "952952c91b506bebc85e794a79ec0d6251cd9a4d08aa638e400600362e7b4de4",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_lsprof.cpython-314-x86_64-linux-android.so",
+        "sha256": "85a0f84931253841dfb27ec43067e4d17175e290cf8838dbfa797f71f3a06548",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_posixsubprocess.cpython-314-x86_64-linux-android.so",
+        "sha256": "519ab4e9496c80bad79f7ed8ecd817f053933d337726ee51897b66e472836fa3",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/unicodedata.cpython-314-x86_64-linux-android.so",
+        "sha256": "89290c192eb9c9296cde19966199c8a80b47a3c578213c1f8a85365065aff975",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/readline.cpython-314-x86_64-linux-android.so",
+        "sha256": "8165f6cf417813aa3f953d26ee8325c501942605c4823a1a31d3286008b343be",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/grp.cpython-314-x86_64-linux-android.so",
+        "sha256": "c536ac6a98ac0b9e26605d1de64460f10f0ce89decc46abc90d2d3637387e9e9",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_sha1.cpython-314-x86_64-linux-android.so",
+        "sha256": "08fc8ff8c4dcafc1c555252c6ec38eefe6fedd5bb9ec342b98b7bc2de7a0ed7a",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_pickle.cpython-314-x86_64-linux-android.so",
+        "sha256": "f40fdf8c1042490836e4207ef3f3145e80dc78a86ca7045b201905cddfd7e239",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_codecs_jp.cpython-314-x86_64-linux-android.so",
+        "sha256": "0ea2d96a47610ae4d20abb0308d016f7d604f2967a6335a16e988e9c4b353402",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/math.cpython-314-x86_64-linux-android.so",
+        "sha256": "21a0c41ecc6f8c6ea9804d3fa809f2c548ceee488f3d70cf50b760bddc4c9fd2",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_remote_debugging.cpython-314-x86_64-linux-android.so",
+        "sha256": "a12e117464484636b59ce9186ddc1f425688388c7e31f70cf90e9db005fd9eb3",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_interpreters.cpython-314-x86_64-linux-android.so",
+        "sha256": "fc0dde3a507db2e5e8d48c64b4b10b8163d7d053a751b35a4e78e03397bb0851",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/syslog.cpython-314-x86_64-linux-android.so",
+        "sha256": "300ead99f4db73eac239c22a8618f18fd2e06aac95a4fbbc68e34cde34b3b203",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_curses.cpython-314-x86_64-linux-android.so",
+        "sha256": "d47ac8a26a30f6c1e438081000a4f6b2f6fb760f5b2bdcc555b8a28c03043c3c",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_interpqueues.cpython-314-x86_64-linux-android.so",
+        "sha256": "fb8108603471a5101109617729b94d859784b99a8cabc1990facea00b6a526b1",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_sha3.cpython-314-x86_64-linux-android.so",
+        "sha256": "b2817fa6f858b16c36922c7f7fff2facdb122a3e97757139dba37c2b9845294a",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_hashlib.cpython-314-x86_64-linux-android.so",
+        "sha256": "3210ce360e2b9ee9f128c13ee3c0db966e9413fe7f8df15b2d5916536eb13e47",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_gdbm.cpython-314-x86_64-linux-android.so",
+        "sha256": "39e924ac58d1a1206b0203e96a4b76145a19fea4e9365e21c1c7d320d681050e",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_statistics.cpython-314-x86_64-linux-android.so",
+        "sha256": "aef0ab5001e05f0e5ac4f145b0ef60843b989850106d4b7576eea5f94b9891c7",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_codecs_iso2022.cpython-314-x86_64-linux-android.so",
+        "sha256": "9da1b2a1b0c7dc166987a1221a2cb2d4c433573ff7884596065d86c464231741",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/select.cpython-314-x86_64-linux-android.so",
+        "sha256": "30ba75dbfb28d2ab45fe2ddd92ed5d18a25ecafe63de12272da2ddb9a3b31504",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/fcntl.cpython-314-x86_64-linux-android.so",
+        "sha256": "f5672c8c73809458925c62e09c3aaca46b0c1d55a1e0a297a5f6ab4a3e288c0c",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_heapq.cpython-314-x86_64-linux-android.so",
+        "sha256": "f5d54908154b2f19ca4acec34aad08e17d5e3d76b6a1a3e0a0df44983686c8b9",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/mmap.cpython-314-x86_64-linux-android.so",
+        "sha256": "5a0b124ffa9c934dd533d047da2ec66bb9cbba7fff3622de5a8bd871999d4830",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_struct.cpython-314-x86_64-linux-android.so",
+        "sha256": "9fc018ff0ccdd0506c3455f5b4821738b6f4ba67179d0511d62a4afc43189938",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_socket.cpython-314-x86_64-linux-android.so",
+        "sha256": "5ae3c130321201f1ec8594231152dc14cfd743389674a96bd977cf84c4cdb1a3",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/resource.cpython-314-x86_64-linux-android.so",
+        "sha256": "23d1c2a9ada836707fb8f9e3307f58817764377f506bec510ab97071818bd8d6",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/array.cpython-314-x86_64-linux-android.so",
+        "sha256": "ad4b1babefe923fdf840f56a8b965dfe2c68671327a95832ab3136a1d68e718c",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/termios.cpython-314-x86_64-linux-android.so",
+        "sha256": "fa8ac5d24e2dc0bd552a6025dc6fc4e737e47b82457bd4092aa97b8c0e3140f2",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_asyncio.cpython-314-x86_64-linux-android.so",
+        "sha256": "13482ed068cae3991e6782eaae883b7509cad3d2ae2e2c98fccebbc3d891a93b",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_hmac.cpython-314-x86_64-linux-android.so",
+        "sha256": "77d67ee75d080c2cf31586710b735c1d48c6d282facf8f25ad330dd315c1072e",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_curses_panel.cpython-314-x86_64-linux-android.so",
+        "sha256": "e8786ed7c69678dc58dc99b4b2dbcc4fbc6c107f5dfb2ffaef7c647a7d9c1a11",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_decimal.cpython-314-x86_64-linux-android.so",
+        "sha256": "c958c1b49df022a2b30a68fc7cd795e7d044616aaf55fb68e24c5f0fb635886b",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/cmath.cpython-314-x86_64-linux-android.so",
+        "sha256": "1bb40cf8042baf88b10012dd981c4e130201daa9a19a91d73909446c31c69c23",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_zstd.cpython-314-x86_64-linux-android.so",
+        "sha256": "f5aa69ee2473cf02722dc7c49ba62b50dfc3c03cb211bdb9b28959cb1be46a71",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_bisect.cpython-314-x86_64-linux-android.so",
+        "sha256": "01ec64eb480e1e3e0a485b9d6300c8dbea4622fc9d9d93d3e3f16ac16d6ab448",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_interpchannels.cpython-314-x86_64-linux-android.so",
+        "sha256": "29945e2ef2aac7dfc35270af5f5931f123cd6f26206f302d1c0f542d401e680d",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_queue.cpython-314-x86_64-linux-android.so",
+        "sha256": "e7da728352e2b53d947615d28982c85f36dcda72f4e93a53e958573b4c777c23",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_blake2.cpython-314-x86_64-linux-android.so",
+        "sha256": "2221c8dcd120997e0a9893fe68dbb49ea50b3119b1e236b5425a92058bfa0dd0",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_lzma.cpython-314-x86_64-linux-android.so",
+        "sha256": "c88ea0f13f1e610b21d677997a9a20492983952cc3671ee40736fac18b66a996",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_codecs_hk.cpython-314-x86_64-linux-android.so",
+        "sha256": "bd8776f41e77893827ca6421ae736cfff8bcf106f20d9c57ee9cc2e93fea4b25",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_ssl.cpython-314-x86_64-linux-android.so",
+        "sha256": "7e182d2289021fbeb032e1f3caca90026b9e281013298ad3aaa4fca239681674",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_md5.cpython-314-x86_64-linux-android.so",
+        "sha256": "82f99ea92c8edfd4469c6462e6ab0394e1ba3d1bed562fa0f68ad7989e84fbda",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_dbm.cpython-314-x86_64-linux-android.so",
+        "sha256": "476785bce4b1579bdf484ed21197946fd430c343bbc5a1208bb5105fbbcf612e",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_multibytecodec.cpython-314-x86_64-linux-android.so",
+        "sha256": "b9d1c7240b742ed9ea44858b6fc58ea2fe5fadec5c66b8e8cb08e731b09c1693",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_posixshmem.cpython-314-x86_64-linux-android.so",
+        "sha256": "9ffaf56b506b2c24a0ceff801e8c0d9f71862eea071d566b65f814beba49ab8d",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_elementtree.cpython-314-x86_64-linux-android.so",
+        "sha256": "abeef66e909c79bcd1b5a0c23fe91075fd0fe33bfcedcff2fda86665e84cc38f",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_codecs_kr.cpython-314-x86_64-linux-android.so",
+        "sha256": "80193bd71453053faa922076266774d1a11ac7232664e979c538918ac568d37a",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_sqlite3.cpython-314-x86_64-linux-android.so",
+        "sha256": "0349b2da9627b3535cc88728fc41b2ab0fb3753984bdb026988bf0cb8f426234",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/binascii.cpython-314-x86_64-linux-android.so",
+        "sha256": "85e673d24a21face584b14bf8b0034cf0e21d75f9387ac28787771f17b35fa74",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_zoneinfo.cpython-314-x86_64-linux-android.so",
+        "sha256": "515855cce51b9dcd0901165a9507b1d4d39ff749e960fb8487700d28dc4ce948",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_multiprocessing.cpython-314-x86_64-linux-android.so",
+        "sha256": "97e0512d2e85dd9167c77c83cac7911942f114cd96e2c909bb2222921d988c7e",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_random.cpython-314-x86_64-linux-android.so",
+        "sha256": "31a003f260b077f1aa79e6d9d63e4a7aac416f1cbb79226d0d572f6a0ffa6812",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/_codecs_tw.cpython-314-x86_64-linux-android.so",
+        "sha256": "f07ab20eb023c99140e048080c39d00cf66a1a183bc51dae390b8661a070693e",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/lib-dynload/zlib.cpython-314-x86_64-linux-android.so",
+        "sha256": "01d9f2e3bf47f39bcefb64ee550c2d48dacdc783a9c2712b2426178e14dfae32",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/_brotli.cpython-314-x86_64-linux-android.so",
+        "sha256": "b44b11ca71b5c0ce5b4d4c552ce5779909a12a6c040119011dc8dd9888fac28c",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_raw_cbc.abi3.so",
+        "sha256": "ff19983c0f39a49fdb86631a1a720199785b662b4081670b5f81ac9e8cd63854",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_raw_aesni.abi3.so",
+        "sha256": "0dc77ad9e216f50afb3e5a27de28e8b56c431a1f189671c863ad50ccc6843177",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_raw_eksblowfish.abi3.so",
+        "sha256": "6edc9579e7015ac77fdbd6974b3ff665481513618a2428ce8dcce84330251cd7",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_raw_des.abi3.so",
+        "sha256": "47e101630712e743e3be24a96aff144ecec850ebb7f652fd6551978a72dbd112",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_raw_arc2.abi3.so",
+        "sha256": "4e3b3e02cdc7a8abc7bd267947e99ecc03eeae0cfea81eb403603ac7adf07b92",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_raw_aes.abi3.so",
+        "sha256": "ffaf0c9bcccd3b73f650923c87f2528cbea6a11420923156122b8e36825e0396",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_raw_ofb.abi3.so",
+        "sha256": "0183bcf18a06f9aa718e6628d785da281b4b425bda721a79dd79e1027c75aaf6",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_raw_ocb.abi3.so",
+        "sha256": "32902f51c04eebdaf990af216582a2862031f8404a82238e0ad8a438aeaf15d8",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_chacha20.abi3.so",
+        "sha256": "dbcb53bf4075610680c2d0cc587f52569753684bfa4a50feb06231b5f6887037",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_raw_ecb.abi3.so",
+        "sha256": "5fd4c3f02c671a8a35a7db5e38cd576bb1c80161211ba2635a305f284c2e0c54",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_raw_des3.abi3.so",
+        "sha256": "cdcb846adfba3fac4a0eded5536be2d969cb9f54a84db93079a0458dac48b365",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_raw_cfb.abi3.so",
+        "sha256": "0c7cc47d0938efcab4cd537b1f0be086c710a8588ee76b258ee75d75b7aeb222",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_raw_blowfish.abi3.so",
+        "sha256": "f558d928d4bf2116c9b9ffb4306bc97cd1fc658a5ffbdce5b03426fe79601993",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_ARC4.abi3.so",
+        "sha256": "9089e8fda57881afaf473612dbd49fc6cdcc54a3879790fac7a27d9d0d0039ee",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_Salsa20.abi3.so",
+        "sha256": "3424f54bcd5c3753bb9d9181f606ad76aaa5d44ff4bb63e68a403718d3e5e434",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_pkcs1_decode.abi3.so",
+        "sha256": "dcc820d288b05db228151b5b9c32bbee8bf465af28188c72fc4471fea56ef964",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_raw_cast.abi3.so",
+        "sha256": "b63164cf9969a1d0d5d78c533da4b350ffedfe9d4749a212b974a7d5cc29d4c8",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Cipher/_raw_ctr.abi3.so",
+        "sha256": "5a68d4119b4b1f0dda0e5c6e648b0822abe9315280c843f881c72a25870b32a9",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Hash/_SHA256.abi3.so",
+        "sha256": "2f228251e68d4ad4e5fc17ec77102e878dcb81a347c8cf3cca4b1bbed1798c7c",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Hash/_MD2.abi3.so",
+        "sha256": "31e0c7194fc8ad47e1fbd2bb42439808228e1581b9e867778ca813eff3c69a79",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Hash/_SHA512.abi3.so",
+        "sha256": "b0e1d1912e6f43cb210fe76298e8595952179e5df82655af84e93c69233ba65d",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Hash/_ghash_portable.abi3.so",
+        "sha256": "35e3dde30b591aa2c3fab4c2f86738e3e21cbc7044e83e78068ce8289576fe9d",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Hash/_ghash_clmul.abi3.so",
+        "sha256": "244e9ffde0ca60375454c011dc527daf7564d27ccda2fba099d875d9b7eae5d5",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Hash/_poly1305.abi3.so",
+        "sha256": "b0dc0474a4292117f75c6dbc754c442d2f568a45154af90e2de61cb78548f2a6",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Hash/_SHA1.abi3.so",
+        "sha256": "1df4902b74a10b6196d7abe34d4694abc5c338bbf460b19e331b61a80c84b08d",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Hash/_keccak.abi3.so",
+        "sha256": "dd6d25957a01bdac6a1c199dc6f5724b869f1f5f3036ec490cda3990f31f0d2b",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Hash/_MD4.abi3.so",
+        "sha256": "a97a60fca5477cb5cc8235ef814b9f6053a3a62e1cfc3f2db1deefbaa9e50322",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Hash/_MD5.abi3.so",
+        "sha256": "f55838beaac1016082634c579aa7b2f791482138cefce144bc60f430394dd323",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Hash/_BLAKE2b.abi3.so",
+        "sha256": "3000130a8eab5edb395f27be755f9290af8b949348cb195a9ff6e71c3ec19b80",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Hash/_SHA224.abi3.so",
+        "sha256": "a7da909827fa2772f5714f36f4e087aa3e9247432c45df2bac8afee679bddb76",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Hash/_BLAKE2s.abi3.so",
+        "sha256": "383732462dcc2c9f63ddce75dbb1adbe6299cdb131130b781c734eed34b51fb4",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Hash/_RIPEMD160.abi3.so",
+        "sha256": "b7515a0a0c54eef5e6a61742fc58364f33a5f6f991bc777f0a9ad8ced80687b6",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Hash/_SHA384.abi3.so",
+        "sha256": "61b9ca108f9cdcc56f6a89146c5419c3ef17472d47e83d625c466f1315722607",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Util/_cpuid_c.abi3.so",
+        "sha256": "012e7c679f16855418326d4dca4afbc574858926ebaf1966cfea2da17aa6905e",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Util/_strxor.abi3.so",
+        "sha256": "2f206270d52bc2ca6ac79cf49fefcec868bf9bfd43b9a157873430e6e4e33d7b",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Math/_modexp.abi3.so",
+        "sha256": "af4b16bd43392011d6395c9d3dc8bf19cc37da812e7dfc3c870dc0c9c920d867",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/Protocol/_scrypt.abi3.so",
+        "sha256": "ad6984e7d436f3a2fba5c74f7dbbb4cad9dd66376e88d83939f12dc6e329fdc1",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/PublicKey/_curve25519.abi3.so",
+        "sha256": "16f617282a3b644b074ec1908fe1b6eb531ace95edd279fb943cb13c7c39a997",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/PublicKey/_ed25519.abi3.so",
+        "sha256": "39c27445c9426f31a20922149a88a4f032c458a9477acd61ea5560602efc56fb",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/PublicKey/_ec_ws.abi3.so",
+        "sha256": "50d685a470288091f8a2eeae0f78a9a33024537ba27ee949858c034072e074b8",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/PublicKey/_curve448.abi3.so",
+        "sha256": "00dfb1fb57f30ad246b877db3e328f267db23693dd848f9064c823f47b6807c4",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/python3.14/site-packages/Cryptodome/PublicKey/_ed448.abi3.so",
+        "sha256": "8ec1038d7a1a47bf661193e0d3e5bc9de02049ea6aab068b4d72f546f2f41aca",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/liblzma.so.5.8.3",
+        "sha256": "127c020f862b6f5dce94792f32fdbdf093d560f2b1e84a4d47b21c6d7d94a388",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libbz2.so.1.0.8",
+        "sha256": "5871515adaf2a88992ff062721f2b6ed9af29a0be28483d5eb946f141d4ffbfa",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libbrotlienc.so",
+        "sha256": "2c76a677414a60112957b91789d24291c6c78629a0cd0c527a2eb3dc8ec1a349",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libncursesw.so.6.5",
+        "sha256": "79789fd21d13b82fa87d6373382c815b3d97838962351ab3ec2f7f77edf79c09",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libbrotlicommon.so",
+        "sha256": "2c1d909542f1b3ad106b682592afe4c7d535c60680ae96085c0ba0ca39c6c927",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libmenuw.so.6.5",
+        "sha256": "82d986f493299b0204ee5322570454b2769b5a9eea7bb07471dce5fba5719350",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      },
+      {
+        "member": "usr/lib/libgdbm.so",
+        "sha256": "a417ceeb5145b443b59057961c116ab2c2c9c3b2c30ebf70042c640397bdc2c5",
+        "elfClass": 2,
+        "machine": 62,
+        "loadAlignments": [
+          16384,
+          16384,
+          16384
+        ],
+        "valid16K": true
+      }
+    ],
+    "invalid": [],
+    "passed": true
+  }
+]
