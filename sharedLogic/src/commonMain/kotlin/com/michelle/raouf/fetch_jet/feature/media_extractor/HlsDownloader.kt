@@ -132,7 +132,7 @@ object HlsDownloader {
             !Url(source).sameOriginAs(Url(target))
         ) return emptyMap()
         val scope = headers[CapturedHeaders.SCOPE]?.substringBefore('|')
-        return if (scope == null || scope == CapturedHeaders.serverOf(target)) headers else emptyMap()
+        return if (scope == null || scope == CapturedHeaders.originOf(target)) headers else emptyMap()
     }
 
     private fun io.ktor.client.request.HttpRequestBuilder.applyHeaders(h: Map<String, String>) {

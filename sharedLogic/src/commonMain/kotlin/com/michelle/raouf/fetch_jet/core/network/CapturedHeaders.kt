@@ -40,7 +40,7 @@ object CapturedHeaders {
     /** The accepted ones of [headers], scoped to [url]'s server; empty for a non-web link. */
     fun scoped(url: String, headers: Map<String, String>): Map<String, String> {
         if (headers.isEmpty()) return emptyMap()
-        val server = serverOf(url) ?: return emptyMap()
+        val server = originOf(url) ?: return emptyMap()
         var total = 0
         val kept = LinkedHashMap<String, String>()
         for ((name, raw) in headers) {
@@ -59,6 +59,10 @@ object CapturedHeaders {
         val named = headers[SCOPE]?.substringAfter('|')?.split(',')?.toSet() ?: return headers
         return headers.filterKeys { it != SCOPE && it !in named }
     }
+
+    /** Include the scheme; a host/port alone does not establish an HTTP origin. */
+    fun originOf(url: String): String? =
+        serverOf(url)?.let { url.substringBefore("://").lowercase() + "://" + it }
 
     fun serverOf(url: String): String? {
         if (!url.startsWith("http://", true) && !url.startsWith("https://", true)) return null
@@ -88,7 +92,8 @@ internal val CapturedHeaderGuard = createClientPlugin("FetchJetCapturedHeaders")
             request.headers.remove(CapturedHeaders.SCOPE)
         }
         val scope = request.attributes.getOrNull(HeaderScope)
-        if (scope != null && CapturedHeaders.serverOf(request.url.buildString()) != scope.substringBefore('|')) {
+        // Old authority-only scopes cannot prove the original scheme: fail closed.
+        if (scope != null && CapturedHeaders.originOf(request.url.buildString()) != scope.substringBefore('|')) {
             scope.substringAfter('|').split(',').forEach { request.headers.remove(it) }
         }
         proceed(request)

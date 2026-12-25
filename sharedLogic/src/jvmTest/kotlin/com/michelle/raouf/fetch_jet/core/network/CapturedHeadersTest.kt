@@ -31,7 +31,7 @@ class CapturedHeadersTest {
     fun onlyTheListedHeadersAreKeptAndScopedToTheLinksServer() {
         val kept = CapturedHeaders.scoped("https://A.test/file.zip", sent)
         assertEquals(setOf("Authorization", "X-Token", "Accept-Language", "Origin", CapturedHeaders.SCOPE), kept.keys)
-        assertEquals("a.test:443|Authorization,X-Token,Accept-Language,Origin", kept[CapturedHeaders.SCOPE])
+        assertEquals("https://a.test:443|Authorization,X-Token,Accept-Language,Origin", kept[CapturedHeaders.SCOPE])
         assertTrue(CapturedHeaders.scoped("ftp://a.test/f", sent).isEmpty())
         assertTrue(CapturedHeaders.scoped("magnet:?xt=urn:btih:1", sent).isEmpty())
         assertEquals(mapOf("authorization" to "x"), CapturedHeaders.fromJson(mapOf("authorization" to "x", "x-n" to 5)))
@@ -114,6 +114,23 @@ class CapturedHeadersTest {
                 val elsewhere = CapturedHeaders.scoped("https://a.test/f", mapOf("X-Token" to "t1"))
                 client.get("http://127.0.0.1:${other.address.port}/end") { elsewhere.forEach { (k, v) -> header(k, v) } }
                 assertNull(seen.single().second["X-Token"], seen.toString())
+                // No TLS connection is made: simulate headers captured on HTTPS and
+                // send a request to our controlled HTTP receiver on the same port.
+                seen.clear()
+                val httpsScope = CapturedHeaders.scoped("https://127.0.0.1:${other.address.port}/end",
+                    mapOf("Authorization" to "Basic synthetic", "X-Token" to "synthetic"))
+                client.get("http://127.0.0.1:${other.address.port}/end") {
+                    httpsScope.forEach { (k, v) -> header(k, v) }
+                }.bodyAsText()
+                assertNull(seen.single().second["Authorization"], "HTTPS-scoped authorization leaked to HTTP")
+                assertNull(seen.single().second["X-Token"], "HTTPS-scoped token leaked to HTTP")
+                seen.clear()
+                val legacy = mapOf("Authorization" to "Basic synthetic",
+                    CapturedHeaders.SCOPE to "127.0.0.1:${other.address.port}|Authorization")
+                client.get("http://127.0.0.1:${other.address.port}/end") {
+                    legacy.forEach { (k, v) -> header(k, v) }
+                }.bodyAsText()
+                assertNull(seen.single().second["Authorization"], "Legacy authority-only scope must fail closed")
             }
         } finally {
             plain.close(); stream.close()
