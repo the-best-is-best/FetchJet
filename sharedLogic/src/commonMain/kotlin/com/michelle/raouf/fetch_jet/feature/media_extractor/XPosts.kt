@@ -32,25 +32,54 @@ def _picture(media):
 
 def _real_extract(self, url):
     self._fetchjet_status = None
+    failure = None
+    result = None
     try:
-        return _original_extract(self, url)
-    except ExtractorError:
-        status = self._fetchjet_status or {}
-        media = [m for m in ((status.get('extended_entities') or {}).get('media') or [])
-                 if isinstance(m, dict) and m.get('type') == 'photo']
-        index = self._match_valid_url(url).group('index')
-        if index and 0 < int(index) <= len(media):
-            media = [media[int(index) - 1]]
-        pictures = [p for p in map(_picture, media) if p]
-        if not pictures:
-            raise
-        twid = self._match_valid_url(url).group('id')
-        entries = [{'_type': 'url', 'url': link, 'title': str(number), 'fetchjet_ext': ext}
-                   for number, (link, ext) in enumerate(pictures, 1)]
-        text = (status.get('full_text') or status.get('text') or '').replace('\n', ' ').strip()
-        owner = (status.get('user') or {}).get('screen_name')
-        title = text.rsplit(' https://t.co/', 1)[0].strip() or ('x-' + twid)
-        return self.playlist_result(entries, twid, title, uploader_id=owner, fetchjet_photo_post=True)
+        result = _original_extract(self, url)
+    except ExtractorError as error:
+        failure = error
+
+    status = self._fetchjet_status or {}
+    media = [m for m in ((status.get('extended_entities') or {}).get('media') or [])
+             if isinstance(m, dict)]
+    match = self._match_valid_url(url)
+    index = match.group('index')
+    photo_selected = index and '/photo/' in url.split('?', 1)[0]
+    if photo_selected:
+        position = int(index) - 1
+        if position < 0 or position >= len(media) or media[position].get('type') != 'photo':
+            raise ExtractorError('Requested photo is unavailable')
+        media = [media[position]]
+    elif index:
+        if failure is not None:
+            raise failure
+        return result
+    else:
+        quoted = ((status.get('quoted_status') or {}).get('extended_entities') or {}).get('media') or []
+        has_video = any(isinstance(m, dict) and m.get('type') in ('video', 'animated_gif')
+                        for m in media + quoted)
+        card_name = str((status.get('card') or {}).get('name') or '').split(':')[-1]
+        external_only = isinstance(result, dict) and result.get('_type') in ('url', 'url_transparent')
+        no_formats = isinstance(result, dict) and not result.get('formats') and not result.get('_type')
+        if has_video or card_name not in ('', 'summary', 'summary_large_image') or not (failure or external_only or no_formats):
+            if failure is not None:
+                raise failure
+            return result
+
+    pictures = [p for p in map(_picture, (m for m in media if m.get('type') == 'photo')) if p]
+    if not pictures:
+        if failure is not None:
+            raise failure
+        if photo_selected:
+            raise ExtractorError('Requested photo is unavailable')
+        return result
+    twid = match.group('id')
+    entries = [{'_type': 'url', 'url': link, 'title': str(number), 'fetchjet_ext': ext}
+               for number, (link, ext) in enumerate(pictures, 1)]
+    text = (status.get('full_text') or status.get('text') or '').replace('\n', ' ').strip()
+    owner = (status.get('user') or {}).get('screen_name')
+    title = text.rsplit(' https://t.co/', 1)[0].strip() or ('x-' + twid)
+    return self.playlist_result(entries, twid, title, uploader_id=owner, fetchjet_photo_post=True)
 
 
 TwitterIE._extract_status = _extract_status
