@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -27,6 +28,51 @@ def verify_resumed_file(core, task_id, expected):
     core.check("resumed file matches the expected SHA-256", sha256_of_file(path) == expected)
 
 
+def saved_checkpoint(core, name):
+    home=Path(core.home)
+    ranges=next(home.rglob(name + ".ranges"),None)
+    manifest=next(home.rglob(name + ".chunks"),None)
+    assert ranges is not None or manifest is not None, "no saved range checkpoint"
+    offsets=set()
+    if ranges is not None:
+        data=ranges.with_suffix("")
+        original=ranges.read_bytes()
+        records=[line.split() for line in original.decode("utf-8").splitlines()]
+        saved=[]
+        with data.open("rb") as f:
+            for start,end,count,digest in records:
+                start,end,count=map(int,(start,end,count))
+                if count:
+                    f.seek(start)
+                    actual=hashlib.sha256(f.read(count)).hexdigest()
+                    assert actual==digest, "saved range bytes do not match journal"
+                    saved.append((start,count,digest))
+                if 0<count<end-start+1:
+                    offsets.add(start+count)
+        def unchanged():
+            if not ranges.is_file() or not data.is_file() or ranges.read_bytes()!=original:
+                return False
+            with data.open("rb") as f:
+                for start,count,digest in saved:
+                    f.seek(start)
+                    if hashlib.sha256(f.read(count)).hexdigest()!=digest:return False
+            return True
+    else:
+        original=manifest.read_bytes()
+        parts={part: (part.stat().st_size,sha256_of_file(part)) for part in manifest.parent.glob(name+".part*") if part.is_file()}
+        for line in original.decode("utf-8").splitlines():
+            index,start,end=map(int,line.split())
+            size=parts.get(manifest.parent/f"{name}.part{index}",(0,None))[0]
+            if 0<size<end-start+1:offsets.add(start+size)
+        def unchanged():
+            return manifest.is_file() and manifest.read_bytes()==original and all(
+                part.is_file() and (part.stat().st_size,sha256_of_file(part))==value for part,value in parts.items()
+            )
+    assert offsets, "fixture must pause with at least one partially saved range"
+    return offsets,unchanged
+
+
+
 def replacement_test(core):
     task = pause_partial(core, "expired")
     task_id = task["id"]
@@ -34,14 +80,7 @@ def replacement_test(core):
     core.action("Resume", id=task_id)
     expired = core.wait_task("ERROR", timeout=20, task_id=task_id)
     core.check("the original URL has expired", "403" in (expired.get("error") or ""), expired)
-    manifest = next(Path(core.home).rglob("expired.bin.chunks"))
-    parts = {part: part.stat().st_size for part in manifest.parent.glob("expired.bin.part*")}
-    offsets = set()
-    for line in manifest.read_text(encoding="utf-8").splitlines():
-        index, start, end = map(int, line.split())
-        size = parts.get(manifest.parent / f"expired.bin.part{index}", 0)
-        if 0 < size < end - start + 1:
-            offsets.add(start + size)
+    offsets,unchanged = saved_checkpoint(core,"expired.bin")
 
     kind = ENUMS["ChoiceDialogKind"].index("LINK_REPLACEMENT")
     changed = SERVER + "/file/8MB.bin?key=changed&base=16&v=2"
@@ -50,14 +89,14 @@ def replacement_test(core):
     core.wait_for("invalid candidate was probed", lambda: server_stats("invalid").get("requests", 0) > 0, 10)
     core.pump(0.2)
     core.check("invalid candidate leaves the old URL and parts", core.task(task_id=task_id)["url"] == task["url"] and
-               all(part.stat().st_size == size for part, size in parts.items()))
+               unchanged())
 
     core.debug("replaceTaskLink", {"id": task_id, "url": changed})
     core.wait_for("an explicit restart choice", lambda: any(c["kind"] == kind for c in core.rows("choices")), 10)
     core.action("ChoiceDismiss", kind=kind)
     core.wait_for("restart dismissed", lambda: not any(c["kind"] == kind for c in core.rows("choices")), 10)
     core.check("cancel preserves the old URL and parts", core.task(task_id=task_id)["url"] == task["url"] and
-               all(part.stat().st_size == size for part, size in parts.items()))
+               unchanged())
 
     same_tag_other_origin = os.environ["FJ_REPLACEMENT_OTHER"] + "/file/8MB.bin?key=other&base=16"
     core.debug("replaceTaskLink", {"id": task_id, "url": same_tag_other_origin})

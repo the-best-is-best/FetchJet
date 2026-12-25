@@ -437,4 +437,12 @@ def install_fake_ytdlp(core):
     shutil.copy2(exe, os.path.join(target, program))
     for name in os.listdir(source):
         if name.endswith(".json"):
-            shutil.copy2(os.path.join(source, name), os.path.join(target, name))
+            source_path = os.path.join(source, name)
+            target_path = os.path.join(target, name)
+            if SERVER.startswith("http://127.0.0.1:"):
+                with open(source_path, encoding="utf-8") as input_file:
+                    text = input_file.read()
+                with open(target_path, "w", encoding="utf-8") as output_file:
+                    output_file.write(text.replace("http://127.0.0.1:18200", SERVER))
+            else:
+                shutil.copy2(source_path, target_path)
