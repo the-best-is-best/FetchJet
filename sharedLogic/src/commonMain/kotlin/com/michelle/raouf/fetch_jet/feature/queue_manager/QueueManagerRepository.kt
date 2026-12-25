@@ -1672,7 +1672,8 @@ class QueueManagerRepository(
                 val inaccessible = tasks.any {
                     listOfNotNull(it.url, it.originalUrl, it.pairedAudioUrl, it.sourceUrl).any(
                         com.michelle.raouf.fetch_jet.core.security.Secrets::isProtected
-                    ) || it.subtitleTracks.any { track ->
+                    ) || it.webSeedUrls.any(com.michelle.raouf.fetch_jet.core.security.Secrets::isProtected) ||
+                        it.subtitleTracks.any { track ->
                         com.michelle.raouf.fetch_jet.core.security.Secrets.isProtected(track.url)
                     } || it.errorMessage == "Secure storage unavailable"
                 }

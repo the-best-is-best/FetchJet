@@ -99,11 +99,14 @@ class DashboardRecoveryBackupTest {
             createdAtEpochMs = 5
         ).extra()
 
-    private fun seed(repository: QueueManagerRepository) {
+    private fun seed(repository: QueueManagerRepository, includeWebSeed: Boolean = false) {
         val dest = File(home, "Downloads").absolutePath
         repository.httpEngine.enqueueTask(task("done1", DownloadStatus.COMPLETED, dest))
         repository.httpEngine.enqueueTask(
-            task("part1", DownloadStatus.PAUSED, dest) { copy(requestHeaders = mapOf("Cookie" to "SECRETCOOKIE=1", "Referer" to "https://example.invalid/")) }
+            task("part1", DownloadStatus.PAUSED, dest) {
+                copy(requestHeaders = mapOf("Cookie" to "SECRETCOOKIE=1", "Referer" to "https://example.invalid/"),
+                    webSeedUrls = if (includeWebSeed) listOf("https://seed.example.invalid/file?sig=synthetic-seed") else emptyList())
+            }
         )
         waitFor("seeded") { repository.allTasksFlow.value.map { it.id }.containsAll(listOf("done1", "part1")) }
     }
@@ -457,7 +460,7 @@ class DashboardRecoveryBackupTest {
 
     @Test
     fun aBackupRoundTripsAndKeepsSecretsOut() {
-        seed(repo)
+        seed(repo, includeWebSeed = true)
         AppSettingsRepository(repo.pathResolver).saveSettings(AppSettings(destinationPath = File(home, "Dest").absolutePath, themeMode = "dark", language = "fr"))
         BehaviorSettings.setSortIntoFolders(true)
         BehaviorSettings.setCategoryFolder("Video", File(home2, "Downloads/Vids").absolutePath)
@@ -469,6 +472,7 @@ class DashboardRecoveryBackupTest {
         assertFalse(made.text.contains("fjenc1"))
         assertTrue(made.text.contains("\"hdrCookie\":\"\""))
         assertTrue(made.text.contains("https://example.invalid/part1.bin?sig=abc"))
+        assertTrue(made.text.contains("https://seed.example.invalid/file?sig=synthetic-seed"))
         assertTrue(made.text.contains("videos.example.org"))
 
         BehaviorSettings.setSortIntoFolders(false)
@@ -490,6 +494,7 @@ class DashboardRecoveryBackupTest {
         assertEquals(DownloadStatus.PAUSED, part.status)
         assertEquals(0L, part.downloadedBytes)
         assertEquals("https://example.invalid/part1.bin?sig=abc", part.url)
+        assertEquals(listOf("https://seed.example.invalid/file?sig=synthetic-seed"), part.webSeedUrls)
         assertNull(part.requestHeaders["Cookie"])
         assertNull(part.requestHeaders["Referer"])
         assertEquals("dark", AppSettingsRepository(other.pathResolver).loadSettings().themeMode)

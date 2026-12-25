@@ -183,6 +183,8 @@ private fun PersistedTask.mapProtectedFields(transform: (String) -> String) = co
     hdrExtra = transform(hdrExtra),
     sourceUrl = transform(sourceUrl),
     hdrSourceCookie = transform(hdrSourceCookie),
+    webSeeds = webSeeds.split(' ').filter(String::isNotBlank).map(transform)
+        .filter(String::isNotBlank).joinToString(" "),
     subtitles = subtitles.split('\u0002').mapNotNull { entry ->
         val fields = entry.split('\u0001')
         if (fields.size != 6) null
@@ -232,7 +234,7 @@ internal fun DownloadTask.toPersisted(sealed: (String) -> String = ::sealed) = P
     torrentFiles = torrentFiles.joinToString(";") {
         "${it.index}:${if (it.isSelected) 1 else 0}:${it.priority}"
     },
-    webSeeds = webSeedUrls.joinToString(" "),
+    webSeeds = webSeedUrls.joinToString(" ") { sealed(it) },
     scheduledAtMs = scheduledAtMs,
     maxConnections = maxConnections,
     expectedChecksum = expectedChecksum.orEmpty(),
@@ -315,7 +317,7 @@ internal fun PersistedTask.toTask(
                 priority = f.getOrNull(2)?.toIntOrNull() ?: 0
             )
         } ?: emptyList(),
-        webSeedUrls = webSeeds.split(' ').filter { it.isNotBlank() },
+        webSeedUrls = webSeeds.split(' ').filter { it.isNotBlank() }.map { Secrets.reveal(it) ?: it },
         scheduledAtMs = scheduledAtMs,
         maxConnections = maxConnections,
         expectedChecksum = expectedChecksum.ifBlank { null },

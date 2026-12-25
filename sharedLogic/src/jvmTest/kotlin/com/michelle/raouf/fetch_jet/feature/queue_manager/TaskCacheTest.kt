@@ -127,6 +127,24 @@ class TaskCacheTest {
     }
 
     @Test
+    fun legacySignedUrlsAndWebSeedsAreEncryptedLocallyAndRoundTrip() {
+        val original = PersistedTask(id = "signed",
+            url = "https://example.invalid/file?sig=synthetic-main",
+            hdrReferer = "https://example.invalid/page?token=synthetic-ref",
+            hdrCookie = "cookie=synthetic-cookie", hdrUserAgent = "Synthetic-UA",
+            webSeeds = "https://a.example.invalid/file?token=synthetic-seed1 https://b.example.invalid/file?sig=synthetic-seed2")
+        val task = original.toTask("/default")
+        val saved = TaskCache.encode(listOf(task))
+        for (marker in listOf("synthetic-main", "synthetic-ref", "synthetic-cookie", "synthetic-seed1", "synthetic-seed2")) {
+            assertEquals(false, saved.contains(marker), "Local cache contains unprotected field")
+        }
+        val sealed = TaskCache.decode(saved).single()
+        assertEquals(true, sealed.hdrReferer.startsWith("fjenc1:"))
+        assertEquals("Synthetic-UA", sealed.hdrUserAgent)
+        assertEquals(task, sealed.toTask("/default"))
+    }
+
+    @Test
     fun explicitPauseSurvivesCacheAndOldEntriesRemainEligible() {
         val entry = TaskCache.decode(oldFormat).first()
         assertEquals(false, entry.manualPause)

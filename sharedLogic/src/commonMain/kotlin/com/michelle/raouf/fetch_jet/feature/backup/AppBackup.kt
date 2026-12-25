@@ -89,7 +89,9 @@ object AppBackup {
         sourceUrl = stripUserInfo(Secrets.reveal(sourceUrl).orEmpty()),
         hdrSourceCookie = "",
         hdrReferer = "",
-        webSeeds = webSeeds.split(' ').filter { it.isNotBlank() }.joinToString(" ") { stripUserInfo(it) },
+        webSeeds = webSeeds.split(' ').filter(String::isNotBlank)
+            .mapNotNull { Secrets.reveal(it)?.takeIf(String::isNotBlank) }
+            .joinToString(" ") { stripUserInfo(it) },
         subtitles = subtitles.split('\u0002').filter { it.isNotEmpty() }.joinToString("\u0002") { entry ->
             val f = entry.split('\u0001').toMutableList()
             if (f.size > 5) f[5] = stripUserInfo(Secrets.reveal(f[5]).orEmpty())
