@@ -34,7 +34,7 @@ object IosFetchJetLinks {
 
         when (action) {
             "download" -> params["url"]?.trim()?.takeIf(::isAllowedUrl)?.let {
-                ExternalDownloadBridge.dispatch(ExternalDownloadRequest(url = it, cookie = params["cookie"].orEmpty()))
+                ExternalDownloadBridge.dispatch(ExternalDownloadRequest(url = it))
             }
 
             "add" -> {
