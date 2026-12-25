@@ -169,7 +169,11 @@ internal class ChunkLayout(
     /** Unfinished pieces exist that no worker holds (they are waiting out a retry delay). */
     suspend fun hasPending(): Boolean = mutex.withLock {
         pieces.any { !it.running && !it.isCompleted } ||
-                (connectionCap != Int.MAX_VALUE && pieces.any { it.running })
+                (connectionCap != Int.MAX_VALUE && pieces.any { it.running }) ||
+                (allowSplit && tuner != null &&
+                        pieces.count { it.running } < tuner.maxConnections &&
+                        pieces.any { it.running && it.remaining >= MIN_SPLIT_BYTES * 2 } &&
+                        pieces.sumOf { it.remaining } >= ConnectionTuner.FREEZE_BYTES)
     }
 
     /** Give a failed piece back, to be retried after [delayMs]. */
