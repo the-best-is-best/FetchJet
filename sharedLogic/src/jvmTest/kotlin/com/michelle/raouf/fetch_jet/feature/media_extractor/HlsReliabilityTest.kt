@@ -152,9 +152,9 @@ class HlsReliabilityTest {
 
     @Test fun encryptedHlsRecoveredVideoMatchesAllReferenceFrames() = fixture { server,client,base,root ->
         org.junit.Assume.assumeTrue("Opt-in real FFmpeg integration",System.getenv("FETCHJET_RUN_HLS_MEDIA_TEST")=="1")
-        val ffmpeg=checkNotNull(getExistingFfmpegBinary()) { "Existing FetchJet FFmpeg required" }
+        val ffmpeg=checkNotNull(getExistingFfmpegBinary()?.absolutePath ?: "ffmpeg".takeIf { isSystemFfmpegInstalled() }) { "Existing FFmpeg required" }
         fun ff(vararg args:String):String {
-            val p=ProcessBuilder(listOf(ffmpeg.absolutePath,"-y","-hide_banner","-loglevel","error")+args)
+            val p=ProcessBuilder(listOf(ffmpeg,"-y","-hide_banner","-loglevel","error")+args)
                 .directory(root).redirectErrorStream(true).start()
             val text=p.inputStream.bufferedReader().readText()
             check(p.waitFor()==0) { text.takeLast(1000) }
