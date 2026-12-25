@@ -7,6 +7,7 @@ import com.michelle.raouf.fetch_jet.domain.model.DownloadStatus
 import com.michelle.raouf.fetch_jet.domain.model.DownloadTask
 import com.michelle.raouf.fetch_jet.domain.model.EngineType
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import okio.Path.Companion.toOkioPath
 import java.io.File
@@ -166,6 +167,80 @@ class HttpPublicationTest {
             withTimeout(10000) { engine.tasksState.first { it[id]?.status == DownloadStatus.COMPLETED } }
             assertEquals(listOf(0, 65536), requests.toList())
             assertContentEquals(body, File(root, "data.bin").readBytes())
+        } finally {
+            gate.countDown()
+            engine.cancel(id)
+            server.stop(0)
+            pool.shutdownNow()
+        }
+    }
+
+    @Test fun rapidOverlappingStartPauseResumeCancelLeaveNoWriterAndFreshFileIsExact() = fixture { root ->
+        val oldBytes = ByteArray(4 * IO_BLOCK) { 17 }
+        val newBytes = ByteArray(4 * IO_BLOCK) { (it % 251).toByte() }
+        val gate = java.util.concurrent.CountDownLatch(1)
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val pool = java.util.concurrent.Executors.newCachedThreadPool()
+        val oldBodyStarted = java.util.concurrent.CountDownLatch(1)
+        server.executor = pool
+        server.createContext("/") { ex ->
+            try {
+                val old = ex.requestURI.path == "/old"
+                val bytes = if (old) oldBytes else newBytes
+                val range = ex.requestHeaders.getFirst("Range")?.removePrefix("bytes=")
+                val start = range?.substringBefore('-')?.toInt() ?: 0
+                val end = range?.substringAfter('-')?.toIntOrNull() ?: bytes.lastIndex
+                val count = end - start + 1
+                ex.responseHeaders.add("ETag", if (old) "\"old\"" else "\"new\"")
+                ex.responseHeaders.add("Accept-Ranges", "bytes")
+                if (range != null) ex.responseHeaders.add("Content-Range", "bytes $start-$end/${bytes.size}")
+                ex.sendResponseHeaders(if (range != null) 206 else 200, count.toLong())
+                if (old && count > 65536) {
+                    ex.responseBody.write(bytes, start, 65536)
+                    ex.responseBody.flush()
+                    oldBodyStarted.countDown()
+                    gate.await(15, java.util.concurrent.TimeUnit.SECONDS)
+                    ex.responseBody.write(bytes, start + 65536, count - 65536)
+                } else ex.responseBody.write(bytes, start, count)
+            } catch (_: java.io.IOException) {
+            } finally { ex.close() }
+        }
+        server.start()
+        val engine = HttpChunkDownloader()
+        val id = "overlap-${System.nanoTime()}"
+        val base = "http://127.0.0.1:${server.address.port}"
+        val old = DownloadTask(id, "$base/old", "old.bin", root.path, EngineType.HTTP_DIRECT, maxConnections = 2)
+        val scratch = File(engine.pathResolver.getTempDirectory(), "task_$id")
+        try {
+            engine.start(old).getOrThrow()
+            assertTrue(oldBodyStarted.await(10, java.util.concurrent.TimeUnit.SECONDS))
+            withTimeout(15000) {
+                kotlinx.coroutines.coroutineScope {
+                    val go = kotlinx.coroutines.CompletableDeferred<Unit>()
+                    val ops = listOf<suspend () -> Unit>(
+                        { engine.pause(id).getOrThrow() },
+                        { engine.start(old).getOrThrow() },
+                        { engine.resume(id) },
+                        { engine.cancel(id).getOrThrow() }
+                    )
+                    val calls = ops.map { op -> async(kotlinx.coroutines.Dispatchers.Default) { go.await(); op() } }
+                    go.complete(Unit)
+                    calls.forEach { it.await() }
+                }
+                engine.cancel(id).getOrThrow()
+            }
+            assertFalse(engine.tasksState.value.containsKey(id))
+            assertFalse(scratch.exists())
+            gate.countDown()
+            kotlinx.coroutines.delay(150)
+            assertFalse(scratch.exists())
+            assertFalse(File(root, "old.bin").exists())
+            engine.start(old.copy(url = "$base/fresh", fileName = "fresh.bin")).getOrThrow()
+            withTimeout(20000) {
+                engine.tasksState.first { it[id]?.status == DownloadStatus.COMPLETED }
+            }
+            assertContentEquals(newBytes, File(root, "fresh.bin").readBytes())
+            assertFalse(File(root, "old.bin").exists())
         } finally {
             gate.countDown()
             engine.cancel(id)
