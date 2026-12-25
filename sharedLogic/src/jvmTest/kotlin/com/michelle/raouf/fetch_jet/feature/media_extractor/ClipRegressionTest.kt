@@ -304,7 +304,11 @@ class ClipRegressionTest {
     }
 
     private fun packetHashes(file: File) = ff("-v", "error", "-i", file.path, "-map", "0:v",
-        "-map", "0:a", "-c", "copy", "-f", "streamhash", "-").trim()
+        "-map", "0:a", "-c", "copy", "-f", "streamhash", "-")
+        // FFmpeg 9.1 adds container-specific time bases to the report. A lossless
+        // remux can change those units without changing a single encoded packet.
+        // Preserve stream sizes, content hashes, codec and extradata checks.
+        .lineSequence().filterNot { it.startsWith("#tb ") }.joinToString("\n").trim()
 
     @Test
     fun containerLegacyDoubleSuffixRestoresFromClearedState() = retainedContainer("clip.webm", "clip.webm.mp4", "mp4", 63)
@@ -697,6 +701,20 @@ class ClipRegressionTest {
         }
     }
 
+    private fun decodedOpusTiming(file: File): Pair<Long, Long> {
+        val report = ff("-v", "error", "-xerror", "-copyts", "-i", file.path,
+            "-map", "0:a:0", "-c:a", "pcm_s16le", "-f", "framecrc", "-")
+        assertTrue("#tb 0: 1/48000" in report, report)
+        val frames = report.lineSequence().filter { it.startsWith("0,") }.map {
+            val f = it.split(',')
+            f[2].trim().toLong() to f[3].trim().toLong()
+        }.toList()
+        assertTrue(frames.isNotEmpty())
+        frames.zipWithNext().forEach { (a, b) -> assertEquals(a.first + a.second, b.first) }
+        return kotlin.math.round(frames.first().first / 48.0).toLong() to
+            kotlin.math.round((frames.last().first + frames.last().second) / 48.0).toLong()
+    }
+
     @Test
     fun webmZeroStartThroughDownloader() = localDash(true, zeroStart = true)
 
@@ -763,12 +781,15 @@ class ClipRegressionTest {
                     assertEquals(null, downloaded.errorMessage)
                     assertEquals(File(out, downloaded.fileName).length(), downloaded.downloadedBytes)
                     assertEquals(downloaded.downloadedBytes, downloaded.totalBytes)
-                    assertEquals(7L, downloaded.clipTimingDifferenceMs)
+                    val (actualStart, actualEnd) = decodedOpusTiming(File(out, downloaded.fileName))
+                    val expectedDifference = maxOf(actualStart, actualEnd - 10_000L)
+                    assertTrue(expectedDifference in 1L..24L)
+                    assertEquals(expectedDifference, downloaded.clipTimingDifferenceMs)
                     val saved = TaskCache.decode(TaskCache.encode(listOf(downloaded), protect = { it })).single().toTask(out.path)
                     assertEquals(DownloadStatus.COMPLETED, saved.status)
                     assertEquals(downloaded.clipTimingNotice, saved.clipTimingNotice)
-                    assertEquals(7L, saved.clipTimingDifferenceMs)
-                    assertTrue(checkNotNull(saved.clipTimingNotice).contains("7 ms"))
+                    assertEquals(expectedDifference, saved.clipTimingDifferenceMs)
+                    assertTrue(checkNotNull(saved.clipTimingNotice).contains("$expectedDifference ms"))
                     assertEquals(null, saved.copy(status = DownloadStatus.PAUSED).clipTimingNotice)
                     assertEquals(null, saved.copy(clipByCutting = true).clipTimingNotice)
                     assertEquals(null, saved.copy(clipTimingDifferenceMs = 0).clipTimingNotice)
@@ -781,7 +802,11 @@ class ClipRegressionTest {
                     val recovery = engine.sectionRecovery(downloaded)
                     assertEquals(SectionAction.KEEP, recovery?.action, downloaded.errorMessage)
                     assertFalse(checkNotNull(recovery).verified)
-                    assertTrue(recovery.message.contains("A Δ +8 ms"), recovery.message)
+                    val retained = File(File(engine.pathResolver.getDownloadTempDirectory(task.id, out.path),
+                        "task_" + task.id), downloaded.fileName)
+                    val actualStart = decodedOpusTiming(retained).first
+                    assertTrue(actualStart in 1L..24L)
+                    assertTrue(recovery.message.contains("A Δ +$actualStart ms"), recovery.message)
                     assertFalse(File(out, "clip.webm").exists())
                     assertTrue(engine.recoverSection(task.id, SectionAction.KEEP))
                 }

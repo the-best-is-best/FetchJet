@@ -214,6 +214,33 @@ class VideoCutTest {
     }
 
     @Test
+    fun wavTailPreservesExactOriginalPcmSamplesAndBitDepth() = runBlocking {
+        if (ffmpeg == null) return@runBlocking
+        val dir = workDir()
+        try {
+            for ((format, width) in listOf("s16le" to 2, "s24le" to 3)) {
+                val source = File(dir, "$format.wav")
+                val tail = File(dir, "$format-tail.wav")
+                val rawSource = File(dir, "$format-source.raw")
+                val rawTail = File(dir, "$format-tail.raw")
+                run("-y", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=10",
+                    "-c:a", "pcm_$format", source.path)
+                assertEquals(10_000L, VideoCut.durationMs(source.path))
+                assertTrue(VideoCut.cut(source.path, tail.path, 8_000, 10_000, {}, 10_000L), format)
+                for ((input, raw) in listOf(source to rawSource, tail to rawTail)) {
+                    run("-y", "-v", "error", "-i", input.path, "-map", "0:a:0",
+                        "-c", "copy", "-f", format, raw.path)
+                }
+                assertEquals(44_100L * 2L * width, rawTail.length(), format)
+                assertTrue(rawSource.readBytes().copyOfRange(44_100 * 8 * width, 44_100 * 10 * width)
+                    .contentEquals(rawTail.readBytes()), "$format samples")
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun audioCutKeepsTheFormat() = runBlocking {
         if (ffmpeg == null) return@runBlocking
         val dir = workDir()

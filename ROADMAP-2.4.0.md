@@ -22,6 +22,13 @@ Updated 2026-12-25. **Release HOLD.** Keep each checkbox open until its normal a
 - Reproduced with the actual embedded iOS FFmpeg N-110285-ga3f49168dc (April 2023), using a standalone simulator harness linked to its exact static libraries. Both framehash and framecrc commands rejected the named demux time-base option. Legacy -1 passed both and preserved the 1/90000 video and 1/48000 audio timebases in a synthetic MP4. Frame hashing and validation remain enabled; no forced re-encoding and no change to non-iOS command arguments.
 - Platform-specific time-base selection and iOS/JVM regression tests added; Windows affected regression run: 79 passed, 1 skipped, 0 failed (80 total). iOS Kotlin test, rebuilt app, and real-video retry remain pending. Embedded library has not been upgraded. Release remains HOLD.
 
+#### Cross-version FFmpeg 9.1 acceptance, 25 December
+
+- Linux's original pinned static FFmpeg reproduced an HLS crash and 14 failing regression cases. Tested maintained BtbN 9.1 (n9.1-58-gdc3fa0e87b-20261224), the dated 24 December release: Linux archive SHA-256 7c59de2095ab24bf6fd90eff355dc238874a50b12b899e103cf43af90472df35; Windows archive SHA-256 2fc2b6114495baaf4f86d880f180122998ba0cb6befbc96fd85c88bf400bd76d. Standalone HLS remux succeeded with 54,973 bytes.
+- Added four failing-before-fix regression controls: exact MP4 decoded end despite edit-list phase, 1ms quantized Matroska timing with missing-frame rejection, Opus header/decoded pre-skip consistency and natural warning, and sample-exact WAV trimming (original 16/24-bit PCM sample bytes preserved). Lossless container test compares stream content/codec metadata, omitting only the container-specific report timebase. Existing incomplete-frame and inconsistent-timing rejections remain in place.
+- Linux 9.1 isolated full targeted suite: 109 passed, 1 skipped, 0 failures (110 total). Windows isolated suites with original FFmpeg 6.1.1 and candidate 9.1: each 112 passed, 1 skipped, 0 failures (113 total). Installed FFmpeg and existing pins remain unchanged. The verified candidate is not yet shipped; native app/installer acceptance and supply-chain review remain necessary.
+- iOS 9.1 candidate proved direct native C linking and synthetic codec tests on simulator; application integration deferred at user direction, original support retained. macOS candidate download unavailable; full final platform acceptance remains open. Release remains HOLD.
+
 ### Consolidated execution and acceptance, 24 December
 
 Local evidence in `E:\tbib\FetchJet-audit\FetchJet-2.4.0-round{1,3}-2026-12-24.md` supplements the IDs below. Each row extends those steps once. Use this sequence for the repair batches before feature work.

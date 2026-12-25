@@ -405,6 +405,15 @@ object VideoCut {
             ) {
                 aacFirstSamples = if (start == -1024L) 1024L else start + 1024L
             }
+            // New FFmpeg muxers can round the first WebM Opus header to 14 ms.
+            // Accept that extra millisecond only with three contiguous 20 ms
+            // packets; the decoded 648-sample first packet must still prove
+            // the 312-sample Opus pre-skip and half-ms rounding interval.
+            if (msTb && codec == "opus" && den == 48000L && start == 14L &&
+                duration == 20L && second == (34L to 20L) && packets.getOrNull(2) == (54L to 20L)) {
+                webmOpusStarts = 960L..1008L
+                roundedOpusStart = startMs == 0L
+            }
             if (msTb && codec == "opus" && den == 48000L && start in -6L..13L && duration == 20L) {
                 val nominal = start * 48L + 312L
                 if (second == (start + duration to 20L)) {
@@ -438,7 +447,7 @@ object VideoCut {
             if (pts < 0L || duration <= 0L || duration > Long.MAX_VALUE - pts) return false
             if (count == 0L && opusFirstEnd != 0L && pts == 312L && duration == 648L) {
                 primed = true
-            } else if (count == 0L && pts in webmOpusStarts && pts in 1L..960L && duration == 648L) {
+            } else if (count == 0L && pts in webmOpusStarts && pts in 1L..1008L && duration == 648L) {
                 audioStartMs = millis(pts)
                 if (roundedOpusStart) codecPacket = 960L
             } else if (primed && count == 1L && opusFirstEnd != 0L) {
@@ -452,8 +461,12 @@ object VideoCut {
                 primed = true
             } else if (primed && count == 1L && aacPrimingEnd != 0L) {
                 if (pts != end) return false
-            } else if (allowMsQuantization && count > 0L && pts == end + 1L) {
-                lastDuration++
+            } else if (allowMsQuantization && count > 0L &&
+                (pts == end + 1L || (pts == end - 1L && lastDuration > 1L))) {
+                // Millisecond Matroska timestamps and rounded durations can disagree
+                // by one tick in either direction. Use the actual next PTS to measure
+                // the preceding frame, preserving strictly increasing timestamps.
+                lastDuration += pts - end
                 regular = false
                 different++
             } else if (pts != end) return false
@@ -563,8 +576,15 @@ object VideoCut {
             if (lengthMs != null) {
                 val target = lengthMs * ticksPerMs
                 val last = end - lastDuration
+                // Recent FFmpeg versions may report an edit-listed MP4's decoded end
+                // normalized to zero, without extending the last frame by its packet phase.
+                // Accept that representation only when the packet phase, complete frame count,
+                // and exact shifted end all agree; a missing frame still fails below.
+                val normalizedIsoEnd = iso && normalLast && first > 0L &&
+                    kotlin.math.abs(phase - first) <= 1.0 &&
+                    kotlin.math.abs(end.toDouble() + first - target) <= rounding
                 if (frame(startMs + lengthMs) - startFrame != count || last + first >= target ||
-                    last + first + cadence < target - 1.0 || end < target - rounding ||
+                    last + first + cadence < target - 1.0 || (end < target - rounding && !normalizedIsoEnd) ||
                     end - target >= cadence + rounding) return SectionBounds.INVALID
             }
             val exactPhase = kotlin.math.abs(phase - first) <= 1.0
@@ -750,6 +770,18 @@ object VideoCut {
 
     private val AUDIO_FORMAT = mapOf("m4a" to "ipod", "aac" to "adts", "weba" to "webm", "oga" to "ogg", "opus" to "ogg", "mka" to "matroska")
 
+    private suspend fun wavPcmCodec(input: String): String? {
+        val report = packetReport(listOf(
+            "-protocol_whitelist", "file", "-i", input, "-map", "0:a:0",
+            "-frames:a", "1", "-c", "copy"
+        )) ?: return null
+        val codec = report.lineSequence().firstOrNull { it.startsWith("#codec_id 0:") }
+            ?.substringAfter(':')?.trim()
+        return codec?.takeIf {
+            it in setOf("pcm_u8", "pcm_s16le", "pcm_s24le", "pcm_s32le", "pcm_s64le", "pcm_f32le", "pcm_f64le")
+        }
+    }
+
     private suspend fun cutAudio(
         input: String,
         output: String,
@@ -765,8 +797,16 @@ object VideoCut {
         onProgress(eta.update(0f))
         val copy = listOf("-c:a", "copy")
         val encode = AUDIO_ENCODE[ext]?.let { matchBitrate(it, input, sourceDurationMs) }
-        val order = (if (ext == "mp3" && startMs > 0L && encode != null) listOf(encode, copy) else listOfNotNull(copy, encode)) +
-                listOfNotNull(AUDIO_ENCODE_BUILT_IN[ext])
+        // PCM has no lossy encoding: trimming decoded samples with the exact
+        // original codec preserves bit depth and samples, unlike packet copy
+        // which may skip up to an entire packet at the requested start.
+        val pcm = if (ext == "wav" && startMs > 0L) wavPcmCodec(input) else null
+        val order = if (pcm != null) {
+            listOf(listOf("-c:a", pcm))
+        } else {
+            (if (ext == "mp3" && startMs > 0L && encode != null) listOf(encode, copy) else listOfNotNull(copy, encode)) +
+                    listOfNotNull(AUDIO_ENCODE_BUILT_IN[ext])
+        }
         return order.any { runAudioCut(input, output, ext, startMs, endMs, toEnd, lengthMs, it, eta, onProgress) }
     }
 

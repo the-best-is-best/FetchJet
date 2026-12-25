@@ -187,6 +187,21 @@ class ClipCutTest {
     }
 
     @Test
+    fun exactIsoClipWithNormalizedDecodedEndRetainsAllRequestedFrames() {
+        // FFmpeg 8/9 reports normal decoded frame durations after the MP4 edit list.
+        // At 24 fps, selecting 400..1000 ms has 14 complete frames, with a 205-tick
+        // initial packet phase in the 1/12288 time base (not a missing frame).
+        fun track(count: Int) = VideoCut.ClipTimeline(1, 12288).apply {
+            repeat(count) { assertTrue(advance(it * 512L, 512L)) }
+        }
+        assertEquals(SectionBounds.MATCH, track(14).videoBounds(400, 600, 205))
+        assertEquals(SectionBounds.INVALID, track(13).videoBounds(400, 600, 205))
+        assertEquals(SectionBounds.INVALID, track(15).videoBounds(400, 600, 205))
+        assertEquals(SectionBounds.INVALID, track(14).videoBounds(400, 600, 100))
+        assertEquals(SectionBounds.INVALID, track(14).videoBounds(400, 600, 205, iso = false))
+    }
+
+    @Test
     fun silentShortVideoMatrix() = runBlocking {
         Assume.assumeTrue("ffmpeg binary required", ffmpeg != null)
         val dir = workDir()
@@ -700,6 +715,54 @@ class ClipCutTest {
             tm += d
         }
         assertEquals(SectionBounds.INVALID, webmMissing.videoBounds(0L, 10_000L, 0L, iso = false))
+    }
+
+    @Test
+    fun millisecondRoundedFrameDurationMayOverhangNextPtsByOneTick() {
+        // FFmpeg 9.1 reports a rounded 17 ms duration for all 60 fps frames,
+        // while the Matroska PTS alternates 16/17 ms. The exact cadence and count
+        // still have to match; larger overlaps/gaps and duplicate PTS are invalid.
+        fun track() = VideoCut.ClipTimeline(1, 1000).apply { allowMsQuantization = true }
+        val valid = track()
+        repeat(600) { assertTrue(valid.advance(it * 1000L / 60, 17L), "frame $it") }
+        assertEquals(SectionBounds.MATCH, valid.videoBounds(0, 10_000, 0, iso = false))
+        val truncated = track()
+        repeat(599) { assertTrue(truncated.advance(it * 1000L / 60, 17L)) }
+        assertEquals(SectionBounds.INVALID, truncated.videoBounds(0, 10_000, 0, iso = false))
+        for (pts in listOf(0L, 15L, 19L)) {
+            val invalid = track()
+            assertTrue(invalid.advance(0, 17))
+            assertFalse(invalid.advance(pts, 17))
+        }
+        val exact = VideoCut.ClipTimeline(1, 1000)
+        assertTrue(exact.advance(0, 17))
+        assertFalse(exact.advance(16, 17))
+    }
+
+    @Test
+    fun opusMillisecondHeaderProvesTwentyOneMsNaturalStartWithoutMissingPacket() {
+        fun track(start: Long = 14, second: Long = 34, third: Long = 54,
+                  requestedStart: Long = 0, codec: String = "opus") =
+            VideoCut.ClipTimeline(1, 48000).apply {
+                readAudioHeader("#tb 1: 1/1000\n#codec_id 1: $codec\n1,0,$start,20,3\n1,0,$second,20,3\n1,0,$third,20,3", 1, requestedStart)
+            }
+        val exact = track()
+        assertTrue(exact.advance(1008, 648))
+        repeat(499) { assertTrue(exact.advance(1656 + it * 960L, 960)) }
+        assertTrue(exact.audioMatches(10_000, true))
+        assertFalse(exact.audioMatches(10_000))
+        assertEquals(21L, exact.naturalAudioDifferenceMs(10_000))
+        assertFalse(track(15, 35, 55).advance(1008, 648))
+        assertFalse(track(second = 35, third = 55).advance(1008, 648))
+        assertFalse(track(third = 55).advance(1008, 648))
+        assertFalse(track(codec = "aac").advance(1008, 648))
+        assertFalse(track().advance(1009, 648))
+        assertFalse(track().advance(1008, 960))
+        val nonzero = track(requestedStart = 1_000)
+        assertTrue(nonzero.advance(1008, 648))
+        repeat(149) { assertTrue(nonzero.advance(1656 + it * 960L, 960)) }
+        assertTrue(nonzero.audioMatches(3_000, true))
+        assertEquals(0L, nonzero.naturalAudioDifferenceMs(3_000))
     }
 
     @Test
