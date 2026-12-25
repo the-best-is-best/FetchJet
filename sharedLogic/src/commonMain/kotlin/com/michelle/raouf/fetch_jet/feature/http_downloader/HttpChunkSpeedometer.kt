@@ -9,10 +9,11 @@ internal class Speedometer(private val windowDurationMs: Long = 1200L) {
 
     suspend fun recordSample(timeMs: Long, totalBytes: Long): Long {
         return mutex.withLock {
-            samples.addLast(timeMs to totalBytes)
-
-            while (samples.size > 2 && (timeMs - samples.first().first) > windowDurationMs) {
-                samples.removeFirst()
+            if (samples.isEmpty() || timeMs > samples.last().first) {
+                samples.addLast(timeMs to totalBytes)
+                while (samples.size > 2 && (timeMs - samples.first().first) > windowDurationMs) {
+                    samples.removeFirst()
+                }
             }
 
             if (samples.size < 2) return@withLock 0L
