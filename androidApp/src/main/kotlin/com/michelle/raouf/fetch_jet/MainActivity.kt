@@ -33,6 +33,11 @@ import com.michelle.raouf.fetch_jet.core.network.ExternalDownloadBridge
 import com.michelle.raouf.fetch_jet.core.notification.DownloadNotificationManager
 
 class MainActivity : ComponentActivity() {
+    override fun onResume() {
+        super.onResume()
+        com.michelle.raouf.fetch_jet.core.notification.DownloadForegroundService.onAppVisible()
+    }
+
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()

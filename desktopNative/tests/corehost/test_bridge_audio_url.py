@@ -35,6 +35,10 @@ def run():
         ans = request(core, "POST", "/add", headers, {"url": root + "valid.mp4", "audioUrl": root + ".m4a", "review": True})
         core.check("valid HTTP pair accepted", ans.status == 200, ans.status)
         core.check("review never creates a download", len(core.tasks()) == 0, len(core.tasks()))
+    except Exception as failure:
+        core.check("fixture completed", False, repr(failure))
+        import traceback
+        traceback.print_exc()
     finally:
         core.finish()
         if dll_dir: dll_dir.close()

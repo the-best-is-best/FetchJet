@@ -60,6 +60,12 @@ class BrowserReadyService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        if (!BrowserIntegration.isKeptReadyForBrowser()) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        // START_STICKY can recreate this process without MainActivity.
+        onBridgeReady?.invoke(applicationContext)
         return START_STICKY
     }
 
@@ -80,6 +86,7 @@ class BrowserReadyService : Service() {
     }
 
     companion object {
+        @Volatile var onBridgeReady: ((Context) -> Unit)? = null
         private const val CHANNEL_ID = "fetchjet_browser_ready"
         private const val NOTIFICATION_ID = 7302
         private const val ACTION_TURN_OFF = "com.michelle.raouf.fetch_jet.BROWSER_READY_OFF"

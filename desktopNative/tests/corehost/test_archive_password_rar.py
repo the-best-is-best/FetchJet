@@ -57,6 +57,10 @@ def run():
         core.check("RAR correct password byte exact",all((output/n).read_bytes()==(expected/n).read_bytes() for n in ["foo.txt","bar.txt"]))
         core.check("archive retained",(Path(core.downloads)/"encrypted.rar").is_file())
         core.check("password not persisted",all(b"12345678" not in p.read_bytes() and b"fixture-wrong" not in p.read_bytes() for p in Path(core.home).glob("*.properties")))
+    except Exception as failure:
+        core.check("fixture completed", False, repr(failure))
+        import traceback
+        traceback.print_exc()
     finally:
         if server: server.shutdown(); server.server_close()
         core.finish()

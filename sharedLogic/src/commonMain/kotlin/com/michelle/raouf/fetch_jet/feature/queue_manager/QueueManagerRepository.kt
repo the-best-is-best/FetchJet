@@ -247,12 +247,13 @@ class QueueManagerRepository(
     private val actions = Mutex()
     // Guarded by pumpLock. Only set for an orderly desktop process exit.
     private var desktopExiting = false
+    private val foregroundSchedulingAllowed = MutableStateFlow(true)
 
     /** Starts waiting downloads whose time has come, while there are free slots (oldest first). */
     private fun pumpQueue() {
         scope.launch {
             pumpLock.withLock {
-                if (desktopExiting) return@withLock
+                if (desktopExiting || !foregroundSchedulingAllowed.value) return@withLock
                 val now = nowEpochMs()
                 val engineTasks = getAllCurrentTasks().associateBy { it.id }
                 val due = (pendingTasks.value.values.filter { it.scheduledAtMs <= now } +
@@ -262,7 +263,7 @@ class QueueManagerRepository(
                             .thenBy { it.createdAtEpochMs }
                     )
                 for (task in due.distinctBy { it.id }) {
-                    if (!hasFreeSlot()) break
+                    if (!foregroundSchedulingAllowed.value || !hasFreeSlot()) break
                     val taken = pendingTasks.getAndUpdate { it - task.id }[task.id]
                     if (taken != null) {
                         startOnEngine(taken)
@@ -305,22 +306,41 @@ class QueueManagerRepository(
     fun resumeAll() = resumeGroup(null)
 
     internal fun pauseGroup(ids: Collection<String>?) {
-        val selected = ids?.toSet()
         scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
-            actions.withLock {
-                kotlinx.coroutines.yield()
-                val active = pumpLock.withLock {
-                    val now = nowEpochMs()
-                    val idsToPause = pendingTasks.value.values.filter { it.scheduledAtMs <= now }.map { it.id } +
-                        resumeQueue.value + getAllCurrentTasks().filter {
-                            it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.CONNECTING ||
-                                it.status == DownloadStatus.QUEUED
-                        }.map { it.id }
-                    idsToPause.distinct().filter { (selected == null || it in selected) && !pauseWaiting(it) }
-                }
-                active.forEach { pauseEngine(it) }
-            }
+            pauseGroupNow(ids)
         }
+    }
+
+    private suspend fun pauseGroupNow(ids: Collection<String>?, parallel: Boolean = false) {
+        val selected = ids?.toSet()
+        actions.withLock {
+            kotlinx.coroutines.yield()
+            val active = pumpLock.withLock {
+                val now = nowEpochMs()
+                val idsToPause = pendingTasks.value.values.filter { it.scheduledAtMs <= now }.map { it.id } +
+                    resumeQueue.value + getAllCurrentTasks().filter {
+                        it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.CONNECTING ||
+                            it.status == DownloadStatus.QUEUED
+                    }.map { it.id }
+                idsToPause.distinct().filter { (selected == null || it in selected) && !pauseWaiting(it) }
+            }
+            if (parallel) coroutineScope { active.forEach { id -> launch { pauseEngine(id) } } }
+            else active.forEach { pauseEngine(it) }
+        }
+    }
+
+    /** Android's data-sync foreground budget has expired. Freeze dispatch immediately. */
+    fun blockForegroundScheduling() { foregroundSchedulingAllowed.value = false }
+
+    /** Reopening the app replenishes the OS budget; previously paused tasks stay paused. */
+    fun resumeForegroundScheduling() {
+        foregroundSchedulingAllowed.value = true
+        pumpQueue()
+    }
+
+    /** Await actual pause and persist resumable data, not just a launched pause operation. */
+    suspend fun pauseAndFlushForForegroundTimeout() {
+        try { pauseGroupNow(null, parallel = true) } finally { flushTaskCache() }
     }
 
     internal fun resumeGroup(ids: Collection<String>?) {

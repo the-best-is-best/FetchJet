@@ -60,6 +60,7 @@ object ExtensionBridgeServer {
         }
     }
 
+    @Synchronized
     fun start(context: Context) {
         if (started) return
         started = true

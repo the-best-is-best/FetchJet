@@ -7,6 +7,13 @@ import android.content.pm.ServiceInfo
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
+import android.os.Handler
+import android.os.Looper
+import com.michelle.raouf.fetch_jet.feature.queue_manager.QueueManagerRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import android.os.PowerManager
 import com.michelle.raouf.fetch_jet.core.i18n.start.start
 
@@ -14,6 +21,8 @@ class DownloadForegroundService : Service() {
 
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
+    private var timeoutStopPending = false
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -21,8 +30,6 @@ class DownloadForegroundService : Service() {
         super.onCreate()
         com.michelle.raouf.fetch_jet.core.filesystem.PathResolver.appContext = applicationContext
         com.tbib.kmp_localization.LocalizationManager.start()
-        isRunning = true
-        acquireLocks()
     }
 
     private fun acquireLocks() {
@@ -88,25 +95,26 @@ class DownloadForegroundService : Service() {
             } else {
                 startForeground(FOREGROUND_NOTIFICATION_ID, notification)
             }
-            isRunning = true
         } catch (_: Throwable) {
+            stopForegroundService()
+            return START_NOT_STICKY
         }
-        awaitingForeground = false
+        val keepRunning = lifecycle.foregroundPromoted()
         // intent == null: Android restarted the service (START_STICKY) after killing the
         // app; with nothing downloading it would keep the old card up forever.
-        if (action == ACTION_STOP || stopRequested ||
+        if (!keepRunning || action == ACTION_STOP ||
             (intent == null && !DownloadNotificationManager.hasActiveTasks())
         ) {
-            stopRequested = false
             stopForegroundService()
             return START_NOT_STICKY
         }
 
+        if (wakeLock == null && wifiLock == null) acquireLocks()
         return START_STICKY
     }
 
     private fun stopForegroundService() {
-        isRunning = false
+        lifecycle.requestStop()
         releaseLocks()
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -126,12 +134,34 @@ class DownloadForegroundService : Service() {
      * killed with a ForegroundServiceDidNotStopInTimeException.
      */
     override fun onTimeout(startId: Int, fgsType: Int) {
+        if (!lifecycle.timedOut()) return
+        timeoutStopPending = true
+        // Android requires stopSelf within a few seconds even if a writer takes longer to stop.
+        // The process-lived job keeps trying to pause and flush after the service has stopped.
+        mainHandler.postDelayed({ finishTimeout() }, 1500L)
+        val repository = QueueManagerRepository.getInstance()
+        repository.blockForegroundScheduling()
+        timeoutScope.launch {
+            try {
+                repository.pauseAndFlushForForegroundTimeout()
+                if (lifecycle.timeoutCleanupFinished()) repository.resumeForegroundScheduling()
+            } catch (_: Exception) {
+                // Leave scheduling blocked until process restart if cleanup failed.
+            } finally {
+                mainHandler.post { finishTimeout() }
+            }
+        }
+    }
+
+    private fun finishTimeout() {
+        if (!timeoutStopPending) return
+        timeoutStopPending = false
         stopForegroundService()
     }
 
     override fun onDestroy() {
-        isRunning = false
-        awaitingForeground = false
+        timeoutStopPending = false
+        if (lifecycle.ended()) QueueManagerRepository.getInstance().resumeForegroundScheduling()
         releaseLocks()
         super.onDestroy()
     }
@@ -142,19 +172,16 @@ class DownloadForegroundService : Service() {
         const val ACTION_START = "com.michelle.raouf.fetch_jet.action.START_DOWNLOAD_SERVICE"
         const val ACTION_STOP = "com.michelle.raouf.fetch_jet.action.STOP_DOWNLOAD_SERVICE"
 
-        @Volatile
-        var isRunning: Boolean = false
-            private set
+        private val lifecycle = ForegroundServiceLifecycle()
+        private val timeoutScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val isRunning: Boolean get() = lifecycle.running
 
-        @Volatile
-        private var awaitingForeground = false
-
-        @Volatile
-        private var stopRequested = false
+        fun onAppVisible() {
+            if (lifecycle.foregroundVisible()) QueueManagerRepository.getInstance().resumeForegroundScheduling()
+        }
 
         fun start(context: Context) {
-            stopRequested = false
-            awaitingForeground = true
+            if (!lifecycle.requestStart()) return
             try {
                 val intent = Intent(context, DownloadForegroundService::class.java).apply {
                     action = ACTION_START
@@ -164,23 +191,20 @@ class DownloadForegroundService : Service() {
                 } else {
                     context.startService(intent)
                 }
-                isRunning = true
             } catch (_: Throwable) {
-                awaitingForeground = false
+                lifecycle.ended()
             }
         }
 
         fun stop(context: Context) {
-            isRunning = false
-            if (awaitingForeground) {
-                stopRequested = true
-                return
-            }
+            if (!lifecycle.requestStop()) return
             // startService(ACTION_STOP) throws IllegalStateException when the app is in the
             // background on API 26+, so the service (and its wake/wifi locks) never stopped.
             // stopService() is allowed from the background.
             try {
-                context.stopService(Intent(context, DownloadForegroundService::class.java))
+                if (!context.stopService(Intent(context, DownloadForegroundService::class.java))) {
+                    if (lifecycle.ended()) QueueManagerRepository.getInstance().resumeForegroundScheduling()
+                }
             } catch (_: Throwable) {
             }
         }

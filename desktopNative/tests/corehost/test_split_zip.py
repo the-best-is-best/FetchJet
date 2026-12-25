@@ -49,6 +49,10 @@ def run():
         core.wait_for("all split ZIP files extracted",lambda:(output/"noise.bin").is_file() and (output/"notes.txt").is_file(),40)
         core.check("ZIP output byte exact",hashlib.sha256((output/"noise.bin").read_bytes()).digest()==hashlib.sha256(data).digest() and (output/"notes.txt").read_text(encoding="utf-8")=="synthetic")
         core.check("all source volumes retained",all((Path(core.downloads)/p.name).is_file() for p in parts))
+    except Exception as failure:
+        core.check("fixture completed", False, repr(failure))
+        import traceback
+        traceback.print_exc()
     finally:
         if server: server.shutdown(); server.server_close()
         core.finish()

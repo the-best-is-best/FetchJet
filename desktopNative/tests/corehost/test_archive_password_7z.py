@@ -50,6 +50,10 @@ def run():
         core.check("correct password byte exact",(output/"alpha.txt").read_bytes()==(src/"alpha.txt").read_bytes() and (output/"beta.txt").read_bytes()==(src/"beta.txt").read_bytes())
         core.check("archive retained",(Path(core.downloads)/"encrypted.7z").is_file())
         core.check("password not persisted",all(b"fixture-pass" not in p.read_bytes() and b"fixture-wrong" not in p.read_bytes() for p in Path(core.home).glob("*.properties")))
+    except Exception as failure:
+        core.check("fixture completed", False, repr(failure))
+        import traceback
+        traceback.print_exc()
     finally:
         if server: server.shutdown(); server.server_close()
         core.finish()
