@@ -28,6 +28,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -169,7 +170,7 @@ object HlsDownloader {
             if (l.startsWith("#EXT-X-STREAM-INF")) {
                 val a = attrs(l)
                 val res = a["RESOLUTION"]?.split('x')
-                val next = lines.drop(i + 1).firstOrNull { !it.startsWith("#") } ?: ""
+                val next = lines.drop(i + 1).takeWhile { !it.startsWith("#EXT") }.firstOrNull { !it.startsWith("#") }.orEmpty()
                 if (next.isNotBlank()) variants.add(
                     Variant(
                         url = resolve(url, next),
@@ -186,7 +187,7 @@ object HlsDownloader {
         }
         if (variants.isEmpty()) {
             // a media playlist: one quality
-            if (lines.none { it.startsWith("#EXTINF") }) throw Exception("Playlist has no streams")
+            if (lines.any { it.startsWith("#EXT-X-STREAM-INF") } || lines.none { it.startsWith("#EXTINF") }) throw Exception("Playlist has no streams")
             return listOf(Variant(url, 0L, 0, 0, ""))
         }
         return variants.distinctBy { it.url }
@@ -432,7 +433,7 @@ object HlsDownloader {
         onStep: (String) -> Unit = {},
         onVerifiedPart: () -> Unit = {},
         resumeTask: Boolean = false
-    ): Boolean = withContext(Dispatchers.Default) {
+    ): Boolean = withContext(Dispatchers.IO) {
         var videoUrl = playlistUrl
         var soundUrl = audioUrl?.takeIf { it.isNotBlank() }
         if (soundUrl == null && fetchText(client, playlistUrl, headers).contains("#EXT-X-STREAM-INF")) {
@@ -598,7 +599,7 @@ object HlsDownloader {
         refreshed: Boolean = false,
         onJoined: ((String?) -> Unit)? = null,
         reuseJoined: suspend (String, suspend () -> String?) -> Boolean = { _, _ -> false }
-    ): Boolean = withContext(Dispatchers.Default) {
+    ): Boolean = withContext(Dispatchers.IO) {
         val fs = AppFileSystem
         val dir = workDir.toPath()
         fs.createDirectories(dir)
@@ -698,8 +699,7 @@ object HlsDownloader {
         segments.mapNotNull { it.keyUrl }.distinct().forEachIndexed { idx, k ->
             val name = "key$idx.bin"
             val p = dir / name
-            val key = fetchBytes(client, k, headersFor(playlistUrl, k, headers), null)
-            check(key.size == 16) { "Invalid HLS key length" }
+            val key = fetchKey(client, k, headersFor(playlistUrl, k, headers), isCancelled)
             val tmp = dir / "$name.part"
             fs.write(tmp) { write(key) }
             fs.atomicMove(tmp, p)
@@ -969,6 +969,43 @@ object HlsDownloader {
         return responseStamp(response)
     }
 
+    private class HlsHttpFailure(val status: Int) : Exception("HTTP $status")
+
+    private suspend fun fetchKey(
+        client: HttpClient,
+        url: String,
+        headers: Map<String, String>,
+        isCancelled: () -> Boolean,
+    ): ByteArray {
+        for (attempt in 0..2) {
+            currentCoroutineContext().ensureActive()
+            if (isCancelled()) throw CancellationException("paused")
+            val key = try {
+                fetchBytes(client, url, headers, null)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val retryAfter = (e as? ServerBusyException)?.retryAfterMs ?: 0L
+                if (attempt == 2 || retryAfter > 60_000L ||
+                    e is HlsHttpFailure && e.status !in 500..599 ||
+                    e is IllegalArgumentException || e is IllegalStateException
+                ) throw e
+                var wait = maxOf(500L shl attempt, retryAfter)
+                while (wait > 0) {
+                    if (isCancelled()) throw CancellationException("paused")
+                    val slice = minOf(wait, 250L)
+                    delay(slice)
+                    wait -= slice
+                }
+                continue
+            }
+            check(key.size == 16) { "Invalid HLS key length" }
+            return key
+        }
+        error("HLS key attempts exhausted")
+    }
+
+
     private suspend fun fetchBytes(
         client: HttpClient,
         url: String,
@@ -992,7 +1029,7 @@ object HlsDownloader {
         if (r.status.value == 503 || r.status.value == 429) {
             throw ServerBusyException("HTTP ${r.status.value}", parseRetryAfterMs(r.headers[HttpHeaders.RetryAfter], nowMs()))
         }
-        if (!r.status.isSuccess()) throw Exception("HTTP ${r.status.value}")
+        if (!r.status.isSuccess()) throw HlsHttpFailure(r.status.value)
         val contentRange = r.headers[HttpHeaders.ContentRange]
         if (byteRange != null) checkRange(byteRange, r.status.value, contentRange, r.headers[HttpHeaders.ContentLength]?.toLongOrNull())
         else check(r.status.value != 206) { "Unexpected partial HLS response" }
