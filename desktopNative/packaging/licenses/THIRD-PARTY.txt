@@ -1,19 +1,19 @@
-FetchJet native desktop (Windows and Linux) - third-party software
+FetchJet native desktop (Windows, Linux and macOS) - third-party software
 
 FetchJet itself is licensed under the GNU General Public License v3.0 (FetchJet-LICENSE.txt).
 
-fjcore.dll (Kotlin/Native) contains the following libraries, all under the Apache License 2.0
+fjcore.dll / libfjcore.so / libfjcore.dylib (Kotlin/Native) contains the following libraries, all under the Apache License 2.0
 (Apache-2.0.txt). List read from the Gradle dependency report of :desktopNativeCore
-(configuration mingwX64CompileKlibraries) on 2026-11-10.
+(configuration mingwX64CompileKlibraries) on 2026-12-25.
 
-  Kotlin standard library                      org.jetbrains.kotlin:kotlin-stdlib 2.4.20
+  Kotlin standard library                      org.jetbrains.kotlin:kotlin-stdlib 2.4.21
   kotlinx.coroutines                           org.jetbrains.kotlinx:kotlinx-coroutines-core 1.11.0
-  kotlinx.serialization                        org.jetbrains.kotlinx:kotlinx-serialization-core / -json 1.12.0
-  kotlinx-io                                   org.jetbrains.kotlinx:kotlinx-io-core / -bytestring 0.9.1
+  kotlinx.serialization                        org.jetbrains.kotlinx:kotlinx-serialization-core / -json 1.13.0
+  kotlinx-io                                   org.jetbrains.kotlinx:kotlinx-io-core / -bytestring 0.9.3
   atomicfu                                     org.jetbrains.kotlinx:atomicfu 0.33.0
   Ktor                                         io.ktor:ktor-client-core, -http, -http-cio, -io, -network, -utils,
                                                -events, -serialization, -sse, -websockets,
-                                               -websocket-serialization 3.6.1
+                                               -websocket-serialization 3.6.2
   Okio                                         com.squareup.okio:okio 3.18.2
   AndroidX annotation, collection              androidx.annotation:annotation 1.9.1, androidx.collection:collection 1.5.0
   Lifecycle ViewModel                          androidx.lifecycle / org.jetbrains.androidx.lifecycle:lifecycle-viewmodel 2.11.0
