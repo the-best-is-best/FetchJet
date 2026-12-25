@@ -508,6 +508,8 @@ object TurkishProvider : AppLocalization {
     override val linkListMagnet = "Magnet bağlantısı"
     override fun linkListYouTubeVideo(id: String) = "YouTube videosu $id"
     override fun photoPostSummary(files: Int, selected: Int) = "Fotoğraf gönderisi · $files dosya · $selected seçildi"
+    override val galleryAlbumIncomplete = "Albüm eksik olabilir. Mevcut görselleri kontrol edin."
+    override val galleryAlbumUnavailable = "Görsel albüm motoru kullanılamıyor veya bu albümü okuyamadı."
     override fun playlistSummary(videos: Int, selected: Int) =
         "Oynatma listesi · $videos video · $selected seçili"
 

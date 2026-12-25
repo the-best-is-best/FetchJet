@@ -18,6 +18,7 @@ class OsProcessResult(
     val timedOut: Boolean,
     val stdout: String,
     val stderr: String,
+    val outputOverflow: Boolean = false,
 )
 
 interface OsChildProcess {
@@ -77,6 +78,7 @@ suspend fun DesktopOs.runProcess(
     onStarted: ((OsChildProcess) -> Unit)? = null,
     onStdoutLine: ((String) -> Unit)? = null,
     onStderrLine: ((String) -> Unit)? = null,
+    maxOutputBytes: Int? = null,
 ): OsProcessResult = withContext(Dispatchers.IO) {
     val process = startProcess(
         command, environment, workDir, pipeStdin = stdinBytes != null, mergeStderr = mergeStderr,
@@ -84,6 +86,8 @@ suspend fun DesktopOs.runProcess(
     )
     val finished = AtomicInt(0)
     val timedOut = AtomicInt(0)
+    val overflow = AtomicInt(0)
+    val stopOnOverflow = { overflow.value = 1; process.kill() }
     try {
         coroutineScope {
             val guard = launch {
@@ -104,13 +108,13 @@ suspend fun DesktopOs.runProcess(
             val stdout = StringBuilder()
             val stderr = StringBuilder()
             val errors = if (process.hasStderr) async {
-                pumpLines(process, false, stderr, keepOutput, onStderrLine)
+                pumpLines(process, false, stderr, keepOutput, onStderrLine, maxOutputBytes, stopOnOverflow)
             } else null
             val writer = if (stdinBytes != null) launch {
                 process.writeStdin(stdinBytes)
                 process.closeStdin()
             } else null
-            pumpLines(process, true, stdout, keepOutput, onStdoutLine)
+            pumpLines(process, true, stdout, keepOutput, onStdoutLine, maxOutputBytes, stopOnOverflow)
             errors?.await()
             writer?.join()
             process.waitFor(-1)
@@ -118,7 +122,7 @@ suspend fun DesktopOs.runProcess(
             finished.value = 1
             timer?.cancel()
             guard.cancel()
-            OsProcessResult(code, timedOut.value != 0, stdout.toString(), stderr.toString())
+            OsProcessResult(code, timedOut.value != 0, stdout.toString(), stderr.toString(), overflow.value != 0)
         }
     } finally {
         process.kill()
@@ -132,8 +136,11 @@ private fun pumpLines(
     keep: StringBuilder,
     keepOutput: Boolean,
     onLine: ((String) -> Unit)?,
+    maxOutputBytes: Int?,
+    overflow: () -> Unit,
 ) {
     val buffer = ByteArray(16 * 1024)
+    var total = 0L
     val splitter = OsLineSplitter { line ->
         if (keepOutput) keep.append(line).append('\n')
         onLine?.invoke(line)
@@ -141,6 +148,8 @@ private fun pumpLines(
     while (true) {
         val read = if (fromStdout) process.readStdout(buffer) else process.readStderr(buffer)
         if (read < 0) break
+        total += read
+        if (maxOutputBytes != null && total > maxOutputBytes) { overflow(); break }
         splitter.feed(buffer, read)
     }
     splitter.finish()

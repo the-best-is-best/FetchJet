@@ -510,6 +510,8 @@ object JapaneseProvider : AppLocalization {
     override val linkListMagnet = "マグネットリンク"
     override fun linkListYouTubeVideo(id: String) = "YouTube 動画 ${id}"
     override fun photoPostSummary(files: Int, selected: Int) = "写真の投稿 · ${files} 個のファイル · ${selected} 個選択"
+    override val galleryAlbumIncomplete = "アルバムが不完全な可能性があります。利用可能な画像を確認してください。"
+    override val galleryAlbumUnavailable = "画像アルバムエンジンが利用できないか、読み取れませんでした。"
     override fun playlistSummary(videos: Int, selected: Int) =
         "プレイリスト · 動画 ${videos} 本 · ${selected} 本選択"
 

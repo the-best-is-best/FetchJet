@@ -109,7 +109,7 @@ private fun DashboardViewModel.testMediaLink(url: String) {
                 "${strings.testLinkOk} · ${
                     playlist.entries.size.let { total ->
                         val picked = playlist.entries.count { it.isSelected }
-                        if (playlist.photoPost) strings.photoPostSummary(total, picked) else strings.playlistSummary(total, picked)
+                        if (playlist.photoPost) photoAlbumSummary(playlist) else strings.playlistSummary(total, picked)
                     }
                 }" to true
             s.inspectedMediaQualities.isNotEmpty() ->

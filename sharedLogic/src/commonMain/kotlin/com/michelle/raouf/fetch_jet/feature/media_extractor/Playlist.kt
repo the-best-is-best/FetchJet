@@ -24,7 +24,9 @@ data class PlaylistEntry(
     val unavailable: Boolean = false,
     /** "Check" of a saved playlist: this video is already in it and cannot be ticked. */
     val locked: Boolean = false,
-    val fileName: String = ""
+    val fileName: String = "",
+    val imageWidth: Int = 0,
+    val imageHeight: Int = 0,
 )
 
 val PlaylistEntry.isFile: Boolean get() = fileName.isNotBlank()
@@ -37,7 +39,8 @@ fun PlaylistEntry.shownName(fromBrowser: Boolean): String = when {
 
 fun PlaylistEntry.fileTag(): String {
     val ext = fileName.trim().substringAfterLast('.', "")
-    return if (ext.isNotEmpty() && ext.length <= 5 && ext.all { it.isLetterOrDigit() && it.code < 128 }) ext.uppercase()
+    return if (ext.isNotEmpty() && ext.length <= 5 && ext.all { it.isLetterOrDigit() && it.code < 128 })
+        ext.uppercase() + if (imageWidth > 0 && imageHeight > 0) " · " + imageWidth + "×" + imageHeight else ""
     else LocalizationManager.Strings.linkTagFile
 }
 
@@ -113,7 +116,8 @@ data class MediaPlaylist(
     /** The folder the videos go into, under the chosen one; null = the title, "" = none. */
     val folderName: String? = null,
     /** The pictures (and music) of a photo post: files, not videos. */
-    val photoPost: Boolean = false
+    val photoPost: Boolean = false,
+    val imageAlbumCoverage: GalleryAlbumCoverage? = null,
 )
 
 /**

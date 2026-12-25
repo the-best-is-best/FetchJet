@@ -907,7 +907,11 @@ class QueueManagerRepository(
         url: String,
         headers: Map<String, String> = emptyMap()
     ): com.michelle.raouf.fetch_jet.feature.media_extractor.MediaPlaylist? =
-        com.michelle.raouf.fetch_jet.feature.media_extractor.inspectPlatformPlaylist(url, headers)
+        com.michelle.raouf.fetch_jet.feature.media_extractor.routeImageAlbum(
+            url,
+            external = { com.michelle.raouf.fetch_jet.feature.media_extractor.inspectExternalGalleryAlbum(it) },
+            legacy = { com.michelle.raouf.fetch_jet.feature.media_extractor.inspectPlatformPlaylist(url, headers) },
+        )
 
     private fun trashInsteadOfDelete(task: DownloadTask, path: String): Boolean =
         !task.hidden && task.status == DownloadStatus.COMPLETED &&

@@ -517,6 +517,8 @@ object RussianProvider : AppLocalization {
     override val linkListMagnet = "Magnet-ссылка"
     override fun linkListYouTubeVideo(id: String) = "Видео YouTube $id"
     override fun photoPostSummary(files: Int, selected: Int) = "Фотопост · файлов: $files · выбрано: $selected"
+    override val galleryAlbumIncomplete = "Альбом может быть неполным. Проверьте доступные изображения."
+    override val galleryAlbumUnavailable = "Движок альбомов недоступен или не смог прочитать этот альбом."
     override fun playlistSummary(videos: Int, selected: Int) =
         "Плейлист · $videos видео · выбрано $selected"
 

@@ -520,6 +520,8 @@ object ArabicProvider : AppLocalization {
     override val linkListMagnet = "رابط magnet"
     override fun linkListYouTubeVideo(id: String) = "فيديو YouTube $id"
     override fun photoPostSummary(files: Int, selected: Int) = "بوست صور · $files ملفات · المحدد $selected"
+    override val galleryAlbumIncomplete = "قد يكون الألبوم ناقصًا. راجع الصور المتاحة."
+    override val galleryAlbumUnavailable = "محرك ألبومات الصور غير متاح أو تعذرت قراءة الألبوم."
     override fun playlistSummary(videos: Int, selected: Int) =
         "قائمة تشغيل · " + arCount(
             videos,

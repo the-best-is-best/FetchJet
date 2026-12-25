@@ -511,6 +511,8 @@ object IndonesianProvider : AppLocalization {
     override val linkListMagnet = "Tautan magnet"
     override fun linkListYouTubeVideo(id: String) = "Video YouTube $id"
     override fun photoPostSummary(files: Int, selected: Int) = "Postingan foto · $files file · $selected dipilih"
+    override val galleryAlbumIncomplete = "Album mungkin tidak lengkap. Periksa gambar yang tersedia."
+    override val galleryAlbumUnavailable = "Mesin album gambar tidak tersedia atau gagal membaca album ini."
     override fun playlistSummary(videos: Int, selected: Int) =
         "Playlist · $videos video · $selected dipilih"
 

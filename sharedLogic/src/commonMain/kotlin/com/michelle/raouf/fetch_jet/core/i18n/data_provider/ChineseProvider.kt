@@ -500,6 +500,8 @@ object ChineseProvider : AppLocalization {
     override val linkListMagnet = "磁力链接"
     override fun linkListYouTubeVideo(id: String) = "YouTube 视频 ${id}"
     override fun photoPostSummary(files: Int, selected: Int) = "图片帖子 · ${files} 个文件 · 已选 ${selected} 个"
+    override val galleryAlbumIncomplete = "相册可能不完整，请检查可用图片。"
+    override val galleryAlbumUnavailable = "图片相册引擎不可用或无法读取此相册。"
     override fun playlistSummary(videos: Int, selected: Int) =
         "播放列表 · ${videos} 个视频 · 已选 ${selected} 个"
 

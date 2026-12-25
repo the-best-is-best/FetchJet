@@ -510,6 +510,8 @@ object PersianProvider : AppLocalization {
     override val linkListMagnet = "لینک magnet"
     override fun linkListYouTubeVideo(id: String) = "ویدیوی YouTube $id"
     override fun photoPostSummary(files: Int, selected: Int) = "پست عکس · $files فایل · $selected انتخاب‌شده"
+    override val galleryAlbumIncomplete = "ممکن است آلبوم ناقص باشد. تصاویر موجود را بررسی کنید."
+    override val galleryAlbumUnavailable = "موتور آلبوم تصاویر در دسترس نیست یا نتوانست آلبوم را بخواند."
     override fun playlistSummary(videos: Int, selected: Int) =
         "لیست پخش · $videos ویدیو · $selected انتخاب‌شده"
 

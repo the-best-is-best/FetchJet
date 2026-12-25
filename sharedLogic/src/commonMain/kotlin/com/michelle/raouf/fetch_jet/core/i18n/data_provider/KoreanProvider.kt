@@ -495,6 +495,8 @@ object KoreanProvider : AppLocalization {
     override val linkListMagnet = "마그넷 링크"
     override fun linkListYouTubeVideo(id: String) = "YouTube 동영상 $id"
     override fun photoPostSummary(files: Int, selected: Int) = "사진 게시물 · 파일 ${files}개 · ${selected}개 선택"
+    override val galleryAlbumIncomplete = "앨범이 불완전할 수 있습니다. 사용 가능한 이미지를 확인하세요."
+    override val galleryAlbumUnavailable = "이미지 앨범 엔진을 사용할 수 없거나 앨범을 읽지 못했습니다."
     override fun playlistSummary(videos: Int, selected: Int) =
         "재생목록 · 동영상 ${videos}개 · ${selected}개 선택됨"
 

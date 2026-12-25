@@ -518,6 +518,8 @@ object PortugueseProvider : AppLocalization {
     override val linkListMagnet = "Link magnet"
     override fun linkListYouTubeVideo(id: String) = "Vídeo do YouTube $id"
     override fun photoPostSummary(files: Int, selected: Int) = "Publicação com fotos · $files arquivos · $selected selecionados"
+    override val galleryAlbumIncomplete = "O álbum pode estar incompleto. Reveja as imagens disponíveis."
+    override val galleryAlbumUnavailable = "O motor de álbuns não está disponível ou não conseguiu ler este álbum."
     override fun playlistSummary(videos: Int, selected: Int) =
         "Playlist · " + (if (videos == 1) "1 vídeo" else "$videos vídeos") +
                 " · " + (if (selected == 1) "1 selecionado" else "$selected selecionados")

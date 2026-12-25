@@ -1164,6 +1164,7 @@ class DashboardViewModel(
     }
 
     private suspend fun tikTokPhotoLink(url: String): String? {
+        if (com.michelle.raouf.fetch_jet.feature.media_extractor.galleryAlbumSource(url) != null) return url
         com.michelle.raouf.fetch_jet.feature.media_extractor.youtubeCommunityPostUrl(url)?.let { return it }
         com.michelle.raouf.fetch_jet.feature.media_extractor.redditPostUrl(url)?.let {
             return queueRepository.mediaEngine.resolveEffectiveMediaUrl(it)
@@ -1247,6 +1248,12 @@ class DashboardViewModel(
                 }
                 if (playlist != null && (playlist.entries.size >= 2 || playlist.fromBrowser) && _uiState.value.inputUrl == url) {
                     showInspectedPlaylist(playlist)
+                    return@launch
+                }
+                if (_uiState.value.inputUrl == url &&
+                    com.michelle.raouf.fetch_jet.feature.media_extractor.galleryAlbumSource(url) != null
+                ) {
+                    _uiState.update { it.copy(isInspectingMedia = false, inspectMediaError = LocalizationManager.Strings.galleryAlbumUnavailable) }
                     return@launch
                 }
                 // The link was changed meanwhile: its own inspection takes over.

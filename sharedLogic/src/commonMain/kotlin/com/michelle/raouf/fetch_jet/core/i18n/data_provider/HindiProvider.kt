@@ -508,6 +508,8 @@ object HindiProvider : AppLocalization {
     override val linkListMagnet = "मैग्नेट लिंक"
     override fun linkListYouTubeVideo(id: String) = "YouTube वीडियो $id"
     override fun photoPostSummary(files: Int, selected: Int) = "फ़ोटो पोस्ट · $files फ़ाइलें · $selected चुनी गईं"
+    override val galleryAlbumIncomplete = "एल्बम अधूरा हो सकता है। उपलब्ध छवियाँ जाँचें।"
+    override val galleryAlbumUnavailable = "छवि एल्बम इंजन उपलब्ध नहीं है या एल्बम पढ़ नहीं सका।"
     override fun playlistSummary(videos: Int, selected: Int) =
         "प्लेलिस्ट · $videos वीडियो · $selected चुने गए"
 

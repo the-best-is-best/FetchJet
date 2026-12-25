@@ -465,6 +465,8 @@ interface AppLocalization : LocalizationProvider {
     val linkListMagnet: String
     fun linkListYouTubeVideo(id: String): String
     fun photoPostSummary(files: Int, selected: Int): String
+    val galleryAlbumIncomplete: String
+    val galleryAlbumUnavailable: String
     fun playlistSummary(videos: Int, selected: Int): String
     val qualityForAllVideos: String
     val playlistFolder: String
