@@ -1634,14 +1634,16 @@ class QueueManagerRepository(
             } else {
                 hasSeenTasks = true
                 var protectionFailed = false
+                val lockedSnapshot = lockedTaskHeaders.value
+                val retainedLocked = mutableMapOf<String, PersistedTask>()
                 val jsonArray = TaskCache.encode(tasks, manualPauses.value, previous = {
                     if (AppFileSystem.exists(persistencePath))
                         TaskCache.decode(AppFileSystem.read(persistencePath) { readUtf8() }).associateBy { it.id }
                     else emptyMap()
-                }, locked = lockedTaskHeaders.value, onProtectionFailure = {
+                }, locked = lockedSnapshot, onProtectionFailure = {
                     protectionFailed = true
                     protectionWarning.record(true)
-                })
+                }, onLockedHeadersRetained = { retainedLocked[it.id] = it })
                 // Atomic: a crash mid-write used to leave a half file and lose every task.
                 val tmp = "$persistencePath.tmp".toPath()
                 AppFileSystem.write(tmp) {
@@ -1657,9 +1659,22 @@ class QueueManagerRepository(
                     }
                 }
                 AppFileSystem.atomicMove(tmp, persistencePath)
+                if (!protectionFailed) {
+                    // Only drop the snapshot's old locked headers after a successful save.
+                    // A changed link or replacement credentials must not leave a stale warning.
+                    lockedTaskHeaders.update { current ->
+                        current.mapNotNull { (id, record) ->
+                            if (lockedSnapshot[id] != record) id to record
+                            else retainedLocked[id]?.let { id to it }
+                        }.toMap()
+                    }
+                }
                 val inaccessible = tasks.any {
-                    com.michelle.raouf.fetch_jet.core.security.Secrets.isProtected(it.url) ||
-                        it.errorMessage == "Secure storage unavailable"
+                    listOfNotNull(it.url, it.originalUrl, it.pairedAudioUrl, it.sourceUrl).any(
+                        com.michelle.raouf.fetch_jet.core.security.Secrets::isProtected
+                    ) || it.subtitleTracks.any { track ->
+                        com.michelle.raouf.fetch_jet.core.security.Secrets.isProtected(track.url)
+                    } || it.errorMessage == "Secure storage unavailable"
                 }
                 protectionWarning.record(protectionFailed || inaccessible || lockedTaskHeaders.value.isNotEmpty())
             }

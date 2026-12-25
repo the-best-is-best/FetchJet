@@ -83,6 +83,50 @@ class TaskCacheTest {
     }
 
     @Test
+    fun resealedSameUrlPreservesLockedHeaderCiphertextButChangedUrlDoesNot() {
+        val url = "https://example.invalid/fixture?token=synthetic"
+        val protectedUrl = com.michelle.raouf.fetch_jet.core.security.Secrets.protect(url)
+        val locked = PersistedTask(id = "fixture", url = protectedUrl,
+            hdrCookie = "fjenc1:opaque-cookie", hdrReferer = "fjenc1:opaque-referer",
+            hdrSourceCookie = "fjenc1:opaque-source-cookie", hdrExtra = "fjenc1:opaque-extra")
+        val task = PersistedTask(id = locked.id, url = url).toTask("/default", DownloadStatus.PAUSED)
+        val retained = mutableMapOf<String, PersistedTask>()
+        val same = TaskCache.decode(TaskCache.encode(listOf(task), locked = mapOf(task.id to locked),
+            onLockedHeadersRetained = { retained[it.id] = it }) { "fjenc1:new-ciphertext" }).single()
+        assertEquals(setOf(task.id), retained.keys)
+        retained.clear()
+        assertEquals("fjenc1:opaque-cookie", same.hdrCookie)
+        assertEquals("fjenc1:opaque-referer", same.hdrReferer)
+        assertEquals("fjenc1:opaque-source-cookie", same.hdrSourceCookie)
+        assertEquals("fjenc1:opaque-extra", same.hdrExtra)
+        val changed = TaskCache.decode(TaskCache.encode(listOf(task.copy(url = "https://other.invalid/")),
+            locked = mapOf(task.id to locked), onLockedHeadersRetained = { retained[it.id] = it }) {
+            "fjenc1:new-ciphertext"
+        }).single()
+        assertEquals(emptySet(), retained.keys)
+        assertEquals("", changed.hdrCookie)
+        assertEquals("", changed.hdrReferer)
+        assertEquals("", changed.hdrExtra)
+        assertEquals("", changed.hdrSourceCookie)
+        val withSource = locked.copy(sourceUrl = com.michelle.raouf.fetch_jet.core.security.Secrets.protect("https://old.invalid/post"))
+        val changedSource = TaskCache.decode(TaskCache.encode(listOf(task.copy(sourceUrl = "https://new.invalid/post")),
+            locked = mapOf(task.id to withSource), onLockedHeadersRetained = { retained[it.id] = it }) {
+            "fjenc1:new-ciphertext"
+        }).single()
+        assertEquals("fjenc1:opaque-cookie", changedSource.hdrCookie)
+        assertEquals("", changedSource.hdrSourceCookie)
+        assertEquals("", retained[task.id]?.hdrSourceCookie)
+        retained.clear()
+        val replaced = TaskCache.decode(TaskCache.encode(listOf(task.copy(requestHeaders = mapOf("Cookie" to "replacement=fixture"))),
+            locked = mapOf(task.id to locked), onLockedHeadersRetained = { retained[it.id] = it }) {
+            "fjenc1:new-ciphertext"
+        }).single()
+        assertEquals("fjenc1:new-ciphertext", replaced.hdrCookie)
+        assertEquals("", retained[task.id]?.hdrCookie)
+        assertEquals("fjenc1:opaque-referer", retained[task.id]?.hdrReferer)
+    }
+
+    @Test
     fun explicitPauseSurvivesCacheAndOldEntriesRemainEligible() {
         val entry = TaskCache.decode(oldFormat).first()
         assertEquals(false, entry.manualPause)

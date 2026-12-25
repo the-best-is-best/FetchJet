@@ -88,6 +88,7 @@ internal object TaskCache {
         previous: () -> Map<String, PersistedTask> = { emptyMap() },
         locked: Map<String, PersistedTask> = emptyMap(),
         onProtectionFailure: () -> Unit = {},
+        onLockedHeadersRetained: (PersistedTask) -> Unit = {},
         protect: (String) -> String = ::sealed
     ): String {
         val old by lazy(previous)
@@ -119,12 +120,27 @@ internal object TaskCache {
                     else safe
                 }
                 failed -> fresh.copy(status = DownloadStatus.ERROR.name, errorMessage = "Secure storage unavailable")
-                prior != null && fresh.url == prior.url -> fresh.copy(
-                    hdrCookie = fresh.hdrCookie.ifEmpty { prior.hdrCookie },
-                    hdrExtra = fresh.hdrExtra.ifEmpty { prior.hdrExtra },
-                    hdrReferer = fresh.hdrReferer.ifEmpty { prior.hdrReferer },
-                    hdrSourceCookie = fresh.hdrSourceCookie.ifEmpty { prior.hdrSourceCookie }
-                )
+                prior != null && matchesStoredLink(prior.url, task.url, fresh.url) -> {
+                    // Retain only fields that actually survived this save, not stale
+                    // credentials already replaced by a newly confirmed value.
+                    val retained = prior.copy(
+                        hdrCookie = prior.hdrCookie.takeIf { fresh.hdrCookie.isEmpty() }.orEmpty(),
+                        hdrExtra = prior.hdrExtra.takeIf { fresh.hdrExtra.isEmpty() }.orEmpty(),
+                        hdrReferer = prior.hdrReferer.takeIf { fresh.hdrReferer.isEmpty() }.orEmpty(),
+                        hdrSourceCookie = prior.hdrSourceCookie.takeIf {
+                            fresh.hdrSourceCookie.isEmpty() &&
+                                matchesStoredLink(prior.sourceUrl, task.sourceUrl.orEmpty(), fresh.sourceUrl)
+                        }.orEmpty()
+                    )
+                    if (listOf(retained.hdrCookie, retained.hdrExtra, retained.hdrReferer, retained.hdrSourceCookie)
+                            .any(String::isNotEmpty)) onLockedHeadersRetained(retained)
+                    fresh.copy(
+                        hdrCookie = fresh.hdrCookie.ifEmpty { retained.hdrCookie },
+                        hdrExtra = fresh.hdrExtra.ifEmpty { retained.hdrExtra },
+                        hdrReferer = fresh.hdrReferer.ifEmpty { retained.hdrReferer },
+                        hdrSourceCookie = fresh.hdrSourceCookie.ifEmpty { retained.hdrSourceCookie }
+                    )
+                }
                 else -> fresh
             }
             record.copy(manualPause = task.id in manual && task.status == DownloadStatus.PAUSED)
@@ -174,9 +190,13 @@ private fun PersistedTask.mapProtectedFields(transform: (String) -> String) = co
     }.joinToString("\u0002")
 )
 
+// Ciphertext can vary after restart even when the underlying link is the same.
+private fun matchesStoredLink(stored: String, clear: String, resealed: String): Boolean =
+    stored == resealed || Secrets.reveal(stored) == clear
+
 internal fun PersistedTask.lockedHeaders(): PersistedTask? {
     fun locked(text: String) = text.takeIf { Secrets.isProtected(it) && Secrets.reveal(it) == null }.orEmpty()
-    val fields = PersistedTask(id = id, url = url, hdrCookie = locked(hdrCookie), hdrReferer = locked(hdrReferer),
+    val fields = PersistedTask(id = id, url = url, sourceUrl = sourceUrl, hdrCookie = locked(hdrCookie), hdrReferer = locked(hdrReferer),
         hdrSourceCookie = locked(hdrSourceCookie), hdrExtra = locked(hdrExtra))
     return fields.takeIf { listOf(it.hdrCookie, it.hdrReferer, it.hdrExtra, it.hdrSourceCookie).any(String::isNotEmpty) }
 }
