@@ -98,4 +98,30 @@ class HostTransfersTest {
         assertEquals(3, history.last())
         assertTrue(history.all { it in 1..3 })
     }
+
+    @Test
+    fun hlsPendingOutsideSlotQueueKeepsCapacityTuningActive() = runBlocking {
+        suspend fun peak(pending: Int): Int {
+            val transfers = HostTransfers { 0 }
+            val segment = ByteArray(1024 * 1024)
+            var peak = 0
+            withTimeout(9000) {
+                val workers = List(4) {
+                    launch(start = CoroutineStart.UNDISPATCHED) {
+                        repeat(28) {
+                            transfers.transfer<ByteArray>(url, "hls", 16, hls = true, pending = pending) { capacity ->
+                                peak = maxOf(peak, capacity)
+                                delay(170)
+                                segment
+                            }
+                        }
+                    }
+                }
+                workers.forEach { it.join() }
+            }
+            return peak
+        }
+        assertEquals(4, peak(pending = 0))
+        assertTrue(peak(pending = 16) > 4, "Removed slot queue does not mean the media has finished")
+    }
 }
