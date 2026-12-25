@@ -153,6 +153,34 @@ async function main() {
     check("Firefox real image discovery deduplicates and groups",images.initial===4&&images.groups===2,images);
     check("Firefox images can be switched independently",images.off===0&&images.independent===4,images);
     check("Firefox discovery starts no download",images.downloads===0,images);
+    const galleryTab=await wd("POST",S+"/execute/async",{script:`const done=arguments[arguments.length-1];browser.tabs.create({url:"http://127.0.0.1:${SITE_PORT}/images",active:false}).then(t=>done(t.id),e=>done(null));`,args:[]});
+    await wd("POST", S+"/url", {url:"moz-extension://"+uuid+"/popup.html"});
+    await sleep(2000);
+    const gallery=await wd("POST",S+"/execute/async",{script:`const done=arguments[arguments.length-1];(async()=>{
+       currentTab=await browser.tabs.get(arguments[0]);
+       await browser.runtime.sendMessage({action:"saveSettings",settings:{imageDiscovery:true,pagePanel:true}});
+       await new Promise(r=>setTimeout(r,750));
+       const direct=await browser.tabs.sendMessage(currentTab.id,{action:"getPageImages"},{frameId:0}).catch(e=>({error:String(e)}));
+       const via=await browser.runtime.sendMessage({action:"getPageImagesSnapshot",tabId:currentTab.id}).catch(e=>({error:String(e)}));
+       await openImages(currentTab);
+       const list=document.querySelectorAll("#imageList input");const count=list.length,initial=document.querySelectorAll("#imageList input:checked").length;
+       document.getElementById("imageAll").click();const all=document.querySelectorAll("#imageList input:checked").length;
+       document.getElementById("imageNone").click();const none=document.querySelectorAll("#imageList input:checked").length;
+       let mocked=false,accepted=0,selected=false;
+       try{
+          const bg=await browser.runtime.getBackgroundPage();
+          if(bg&&typeof bg.submitPageImages==="function"&&list.length===4){
+             const log=[];bg.pingApp=async()=>true;bg.buildRequest=async o=>({url:o.url,referer:o.referer});bg.postJson=async(path,body)=>{log.push({path,body});return{ok:true,status:200,json:async()=>({ok:true,accepted:body.length})}};
+             mocked=true;list[1].click();list[3].click();await sendSelectedImages();
+             accepted=log[0]?.body.length||0;selected=log.length===1&&log[0].body[0].url.endsWith("/b.svg")&&log[0].body[1].url.endsWith("/d.svg");
+          }
+       }catch(_){}
+       await browser.tabs.remove(arguments[0]);
+       done({count,initial,all,none,mocked,accepted,selected,direct:direct.images?.length??direct.error,via:via.images?.length??via.error,status:document.getElementById("imageStatus").textContent,tabId:currentTab.id});
+    })().catch(e=>done({error:String(e)}));`,args:[galleryTab]});
+    check("Firefox gallery initial selection is empty; select all/none work",gallery.count===4&&gallery.initial===0&&gallery.all===4&&gallery.none===0,gallery);
+    if(gallery.mocked)check("Firefox gallery sends exactly the chosen two items to mocked bridge",gallery.accepted===2&&gallery.selected,gallery);
+
 
 
     await wd("POST", S + "/url", { url: "http://127.0.0.1:" + SITE_PORT + "/test/real.html" });

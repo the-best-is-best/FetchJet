@@ -2693,7 +2693,105 @@ function fromExtensionPage(sender) {
 }
 
 /** Only the popup and the options page may ask for these (they act on any tab or on the settings). */
-const EXTENSION_PAGE_ACTIONS = new Set(["saveSettings", "sendDetectedMedia", "collectAndSendLinks", "clearDetectedMedia", "canvaReport", "resolveTab", "checkStatus"]);
+const EXTENSION_PAGE_ACTIONS = new Set(["getPageImagesSnapshot", "saveSettings", "sendDetectedMedia", "collectAndSendLinks", "clearDetectedMedia", "canvaReport", "resolveTab", "checkStatus"]);
+
+const IMAGE_SEND_KEY = "fetchjet_image_selection_outcomes";
+
+async function imageMessageTab(request,sender,own) {
+  if(own && Number.isInteger(request.tabId)) {try{return await api.tabs.get(request.tabId);}catch(_){return null;}}
+  return askingTab(request,sender);
+}
+
+async function pageImagesSnapshot(tab) {
+  if (!tab || !Number.isInteger(tab.id)) return null;
+  const s=await getSettings();
+  if (!s.enabled || s.imageDiscovery===false) return null;
+  try {
+    const current=await api.tabs.get(tab.id);
+    if (!current || current.url!==tab.url || !/^https?:/i.test(current.url)) return null;
+    const snapshot=await api.tabs.sendMessage(tab.id,{action:"getPageImages"},{frameId:0});
+    return snapshot && typeof snapshot.generation==="string" && snapshot.generation.length<=100 && Array.isArray(snapshot.images) && snapshot.images.length<=256 ? snapshot : null;
+  } catch (_) { return null; }
+}
+
+async function submitPageImages(tab,generation,ids) {
+  if (!Array.isArray(ids) || !ids.length || ids.length>256 || !ids.every(Number.isInteger)) return {ok:false,reason:"no links",accepted:0};
+  const snapshot=await pageImagesSnapshot(tab);
+  if (!snapshot || snapshot.generation!==generation) return {ok:false,reason:"stale image selection",accepted:0};
+  const byId=new Map(snapshot.images.map(i=>[i.id,i]));
+  const canonical=new Map();
+  for (const i of snapshot.images) if (!canonical.has(i.url)) canonical.set(i.url,i.id);
+  const selected=new Map();
+  for (const id of ids) {
+    const it=byId.get(id);
+    if (!it || !/^https?:/i.test(it.url) || !isValidDownloadUrl(it.url)) return {ok:false,reason:"stale image selection",accepted:0};
+    selected.set(canonical.get(it.url),it);
+  }
+  const key=tab.id+":"+generation;
+  let reservation;
+  try {
+    reservation=await serial(async()=>{
+      const all=(await session.get(IMAGE_SEND_KEY))[IMAGE_SEND_KEY]||{};
+      const now=Date.now();
+      for (const k of Object.keys(all)) if (now-all[k].at>30*60*1000) delete all[k];
+      if (!all[key] && Object.keys(all).length>=64) return {ok:false,reason:"image selection history full",accepted:0};
+      const row=all[key]||{at:now,states:{}};
+      let already=0;
+      const fresh=[];
+      for (const [id,item] of selected) {
+        const status=row.states[id];
+        if (status==="accepted") {already++;continue;}
+        if (status==="pending"||status==="uncertain"||status==="handedOff") return {ok:false,uncertain:true,accepted:0,reason:"check previous image handoff"};
+        fresh.push([id,item]);
+      }
+      if (!fresh.length) return {ok:true,accepted:0,already};
+      for (const [id] of fresh) row.states[id]="pending";
+      all[key]=row; await session.set({[IMAGE_SEND_KEY]:all});
+      return {fresh,already};
+    });
+  } catch (_) { return {ok:false,reason:"no answer",accepted:0}; }
+  if (!reservation.fresh) return reservation;
+  const {fresh,already}=reservation;
+  const finish=async(status)=>{
+    await serial(async()=>{
+      const all=(await session.get(IMAGE_SEND_KEY))[IMAGE_SEND_KEY]||{};
+      const row=all[key];
+      if (!row) return;
+      for (const [id] of fresh) {if(status) row.states[id]=status;else delete row.states[id];}
+      await session.set({[IMAGE_SEND_KEY]:all});
+    }).catch(()=>{});
+  };
+  const requests=[];
+  try {
+    for(const [,i] of fresh) requests.push(await buildRequest({url:i.url,referer:tab.url,from:tab}));
+    const bodySize=ON_IOS?encodeURIComponent(JSON.stringify(requests.map(iosRequest))).length:new TextEncoder().encode(JSON.stringify(requests)).length;
+    if(bodySize>(ON_IOS?64000:4*1024*1024-4096)){
+      await finish(null);return {ok:false,accepted:0,already,rejected:requests.length,reason:"image batch too large"};
+    }
+    if (ON_IOS) {
+      const opened=await openAppWith(requests,tab.id);
+      await finish(opened?"handedOff":"uncertain");
+      return {ok:opened,handedOff:opened,accepted:0,already,unknown:requests.length,rejected:0,uncertain:!opened,reason:opened?"":"check previous image handoff"};
+    }
+    if (!(await pingApp()) && (!(await launchApp()) || !(await waitForApp()))) {
+      await finish(null);return {ok:false,accepted:0,already,rejected:requests.length,reason:"app not running"};
+    }
+  } catch (_) {await finish(null);return {ok:false,accepted:0,already,reason:"no answer"};}
+  try {
+    const res=await postJson("/links",requests,5000);
+    if (!res.ok) {
+      const rejected=[400,401,403,404,409].includes(res.status);
+      await finish(rejected?null:"uncertain");
+      return {ok:false,accepted:0,already,rejected:rejected?requests.length:0,unknown:rejected?0:requests.length,uncertain:!rejected,reason:res.status===401?"pairing required":"app refused"};
+    }
+    const answer=await res.json();
+    const accepted=answer?.accepted;
+    if (!Number.isInteger(accepted)||accepted<0||accepted>requests.length) throw Error("invalid count");
+    const complete=accepted===requests.length;
+    await finish(complete?"accepted":"uncertain");
+    return {ok:complete,accepted,already,rejected:requests.length-accepted,unknown:0,uncertain:!complete,reason:complete?"":"check previous image handoff"};
+  } catch (_) {await finish("uncertain");return {ok:false,accepted:0,already,unknown:requests.length,uncertain:true,reason:"check previous image handoff"};}
+}
 
 async function hideSiteFor(tab) {
   const site = hostOf((tab && tab.url) || "");
@@ -2715,6 +2813,11 @@ api.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (!own && request && request.tabId != null) request = { ...request, tabId: undefined };
   (async () => {
     switch (request && request.action) {
+      case "getPageImagesSnapshot":
+        return await pageImagesSnapshot(await imageMessageTab(request,sender,own)) || {images:[],truncated:false};
+      case "submitPageImages":
+        if (!own && sender.frameId!=null && sender.frameId!==0) return {ok:false,accepted:0,reason:"not allowed"};
+        return submitPageImages(await imageMessageTab(request,sender,own),request.generation,request.ids);
       case "sendToFetchJet": {
         if (request.forced) await sessionSet(FORCE_KEY, {});
         const referer = request.referer || (sender.tab && sender.tab.url) || "";

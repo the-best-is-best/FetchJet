@@ -8,6 +8,61 @@ let currentTab = null;
 let settings = null;
 let online = false;
 
+let imageSnapshot=null,imageSelected=new Set(),imageSubmitting=false,imageBlocked="";
+
+function imageSelectionCount() {
+  const count=imageSelected.size;
+  $("imageSend").textContent=fjT("popupImagesDownload",{n:count});
+  $("imageSend").disabled=!count||imageSubmitting||!!imageBlocked&&imageBlocked===imageSnapshot?.generation;
+}
+function imageStatus(text) {$("imageStatus").textContent=text;}
+async function openImages(targetTab=currentTab) {
+  if(!targetTab||!isWebPage(targetTab.url)||imageSubmitting)return;
+  $("imagePanel").hidden=false;
+  try {
+    const result=await send({action:"getPageImagesSnapshot",tabId:targetTab.id});
+    if(!result||!Array.isArray(result.images))throw Error("no images");
+    if(imageSnapshot?.generation!==result.generation)imageSelected.clear();
+    imageSnapshot={...result,tabId:targetTab.id};
+    const ids=new Set(result.images.map(i=>i.id));
+    imageSelected=new Set([...imageSelected].filter(id=>ids.has(id)));
+    let lastGroup="";
+    const rows=result.images.map(i=>{
+      const row=document.createElement("label");row.className="image-choice"+(lastGroup&&lastGroup!==i.group?" new-group":"");lastGroup=i.group;
+      const check=document.createElement("input");check.type="checkbox";check.checked=imageSelected.has(i.id);
+      check.addEventListener("change",()=>{if(check.checked)imageSelected.add(i.id);else imageSelected.delete(i.id);imageSelectionCount();});
+      check.dataset.imageId=String(i.id);
+      const thumb=document.createElement("img");thumb.loading="lazy";thumb.referrerPolicy="no-referrer";thumb.alt="";thumb.src=i.url;
+      const detail=document.createElement("span");detail.textContent=i.width+" × "+i.height;
+      row.append(check,thumb,detail);return row;
+    });
+    $("imageList").replaceChildren(...rows);
+    imageStatus(result.truncated?fjT("popupImagesPartial"):rows.length?"":fjT("popupImagesEmpty"));
+    if(imageBlocked===result.generation)imageStatus(fjT("popupImagesUncertain"));
+    imageSelectionCount();
+  } catch (_) {imageSnapshot=null;imageSelected.clear();$("imageList").replaceChildren();imageStatus(fjT("popupImagesEmpty"));imageSelectionCount();}
+}
+function selectImages(on) {
+  imageSelected.clear();
+  if(on)for(const i of imageSnapshot?.images||[])imageSelected.add(i.id);
+  for(const checked of $("imageList").querySelectorAll("input"))checked.checked=imageSelected.has(Number(checked.dataset.imageId));
+  imageSelectionCount();
+}
+async function sendSelectedImages() {
+  if(imageSubmitting||!imageSnapshot||!imageSelected.size||imageBlocked===imageSnapshot.generation)return;
+  imageSubmitting=true;imageSelectionCount();
+  const generation=imageSnapshot.generation;
+  try {
+    const r=await send({action:"submitPageImages",tabId:imageSnapshot.tabId,generation,ids:[...imageSelected]});
+    if(r?.handedOff){imageBlocked=generation;imageStatus(fjT("popupOpened"));}
+    else if(r?.uncertain){imageBlocked=generation;const totals=Number.isInteger(r.rejected)||Number.isInteger(r.unknown)?fjT("popupImagesOutcome",{accepted:r.accepted||0,rejected:r.rejected||0,unknown:r.unknown||0})+" · ":"";imageStatus(totals+fjT("popupImagesUncertain"));}
+    else if(r?.ok){imageStatus([r.accepted?fjT(r.accepted===1?"popupItemsSentOne":"popupItemsSent",{n:r.accepted}):"",r.already?fjT("popupImagesAlready",{n:r.already}):""].filter(Boolean).join(" · "));selectImages(false);}
+    else if(r?.reason==="image batch too large")imageStatus(fjT("popupImagesTooLarge"));
+    else imageStatus(r?.rejected?fjT("popupImagesOutcome",{accepted:0,rejected:r.rejected,unknown:0})+" · "+fjT("popupCouldNotSend"):fjT("popupCouldNotSend"));
+  } catch (_) {imageBlocked=generation;imageStatus(fjT("popupImagesUncertain"));}
+  finally {imageSubmitting=false;imageSelectionCount();}
+}
+
 function human(bytes) {
   if (!bytes || bytes <= 0) return "";
   const u = ["B", "KB", "MB", "GB", "TB"];
@@ -222,7 +277,7 @@ function renderTexts() {
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
-  fjOnLanguage(() => { renderTexts(); showExtVersion(); checkStatus(); loadMedia(); });
+  fjOnLanguage(() => { renderTexts(); showExtVersion(); checkStatus(); loadMedia(); imageSelectionCount(); });
   renderTexts();
   showExtVersion();
   setStatus("busy", fjT("popupChecking"));
@@ -245,6 +300,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   renderSite();
   loadMedia();
 
+  $("imageOpen").disabled=!currentTab||!isWebPage(currentTab.url);
+  $("imageOpen").addEventListener("click",()=>openImages());
+  $("imageAll").addEventListener("click",()=>selectImages(true));
+  $("imageNone").addEventListener("click",()=>selectImages(false));
+  $("imageSend").addEventListener("click",sendSelectedImages);
+  imageSelectionCount();
   $("status").addEventListener("click", () => online ? checkStatus() : launch());
   $("sendPageBtn").addEventListener("click", () => sendUrl(currentTab.url));
   $("allLinksBtn").addEventListener("click", async () => {
@@ -291,7 +352,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("mediaSwitch").addEventListener("click", () => toggle("captureMedia"));
   $("siteOnBtn").addEventListener("click", turnSiteOn);
   api.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && changes.settings && changes.settings.newValue) { settings = { ...settings, ...changes.settings.newValue }; renderSwitches(); renderSite(); }
+    if (area === "local" && changes.settings && changes.settings.newValue) { settings = { ...settings, ...changes.settings.newValue }; renderSwitches(); renderSite(); if(!$("imagePanel").hidden) openImages(); }
   });
   $("optionsLink").addEventListener("click", () => api.runtime.openOptionsPage());
   $("grantBtn").addEventListener("click", async () => {

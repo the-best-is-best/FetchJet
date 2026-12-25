@@ -63,6 +63,14 @@
         .media-list { display: flex; flex-direction: column; gap: 6px; max-height: 230px; overflow: auto; margin: 0 -2px; padding: 0 2px; }
         .media { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; }
         .media.off { opacity: .6; }
+        .image-choice { display:flex;align-items:center;gap:8px;padding:6px;border-radius:10px;background:var(--panel-2);cursor:pointer;min-height:44px; }
+        .image-choice.new-group { margin-block-start:4px;border-block-start:2px solid var(--line-2); }
+        .image-choice img { width:54px;height:44px;object-fit:contain;border-radius:6px;background:var(--panel-3); }
+        .image-choice span { min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+        .image-choice input { width:20px;height:20px;flex:none; }
+        #imagePanel .row, #imageSend { margin-top:8px; }
+        #imageSend { width:100%; }
+
         .kind { flex: 0 0 auto; font-size: 10px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; padding: 3px 7px; border-radius: 6px; background: rgba(99,102,241,.22); color: #c7d2fe; min-width: 46px; text-align: center; }
         .kind.video { background: rgba(74,222,128,.18); color: #bbf7d0; }
         .kind.audio { background: rgba(168,85,247,.22); color: #e9d5ff; }
@@ -202,6 +210,18 @@
             Download all detected media
             files
         </button>
+    </div>
+
+    <div class="card" id="imagesCard">
+        <h3><span data-i18n="popupImages">Images on this page</span></h3>
+        <button id="imageOpen" class="primary" data-i18n="popupImages">Images on this page</button>
+        <div id="imagePanel" hidden>
+            <div class="row"><button id="imageAll" data-i18n="popupImagesSelectAll">Select all</button>
+                <button id="imageNone" data-i18n="popupImagesSelectNone">Select none</button></div>
+            <div class="media-list" id="imageList"></div>
+            <div class="empty" id="imageStatus" role="status"></div>
+            <button class="primary" id="imageSend" disabled>Download selected (0)</button>
+        </div>
     </div>
 
     <div class="card">

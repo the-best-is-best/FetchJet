@@ -303,7 +303,7 @@
   const IMAGE_LIMIT = 256;
   const IMAGE_SCAN_LIMIT = 1500;
   const imageCache = new Map();
-  let imagePage = "", imageTruncated = false, pendingImageScan = false;
+  let imagePage = "", imageGeneration = "", nextImageId = 0, imageTruncated = false, pendingImageScan = false;
   let imageGroups = new WeakMap(), nextImageGroup = 0;
   function imageDiscoveryOn() {
     return TOP && imageSettingsReady && settings.enabled && settings.imageDiscovery !== false &&
@@ -313,7 +313,10 @@
     const current = window.location.href;
     if (current !== imagePage || !imageDiscoveryOn()) {
       imageCache.clear();
+      hideImageArrow();
       imagePage = current;
+      imageGeneration = Date.now().toString(36)+Math.random().toString(36).slice(2);
+      nextImageId = 0;
       imageTruncated = false;
       imageGroups = new WeakMap();
       nextImageGroup = 0;
@@ -351,10 +354,67 @@
     const key = group+"\n"+imageVariantKey(url);
     const old = imageCache.get(key);
     const originalVariant = url.hostname === "pbs.twimg.com" && url.searchParams.get("name") === "orig";
-    if (old && (old.originalVariant || (!originalVariant && old.width*old.height >= width*height))) return;
+    if (old && (old.originalVariant || (!originalVariant && old.width*old.height >= width*height))) return old;
     if (!old && imageCache.size >= IMAGE_LIMIT) { imageTruncated = true; return; }
-    imageCache.set(key,{url:url.href,width,height,group,originalVariant});
+    const entry={id:old?.id || ++nextImageId,url:url.href,width,height,group,originalVariant};
+    imageCache.set(key,entry);
+    return entry;
   }
+  let imageArrowHost=null, imageArrowNode=null, imageArrowEntry=null, imageArrowEpoch="", imageArrowBusy=false;
+  function hideImageArrow() {
+    imageArrowHost?.remove();
+    imageArrowHost=null; imageArrowNode=null; imageArrowEntry=null;
+  }
+  function positionImageArrow() {
+    if(!imageArrowHost || !imageArrowNode?.isConnected || !imageDiscoveryOn() || imageArrowEpoch!==imageGeneration) {hideImageArrow();return;}
+    const r=imageArrowNode.getBoundingClientRect();
+    if(r.bottom<=0||r.top>=innerHeight||r.right<=0||r.left>=innerWidth){hideImageArrow();return;}
+    const tap=typeof matchMedia==="function"&&matchMedia("(pointer: coarse)").matches?44:34;
+    imageArrowHost.style.left=Math.max(4,Math.min(innerWidth-tap-4,r.right-tap-4))+"px";
+    imageArrowHost.style.top=Math.max(4,Math.min(innerHeight-tap-4,r.top+4))+"px";
+  }
+  function showImageArrow(img,entry) {
+    if(imageArrowBusy) return;
+    if(imageArrowNode===img&&imageArrowEntry?.id===entry.id&&imageArrowEpoch===imageGeneration){positionImageArrow();return;}
+    hideImageArrow();
+    imageArrowNode=img;imageArrowEntry=entry;imageArrowEpoch=imageGeneration;
+    const host=document.createElement("fetchjet-image-button");
+    host.style.cssText="all:initial;position:fixed;z-index:2147483647";
+    const root=host.attachShadow({mode:"closed"});
+    const style=document.createElement("style");
+    style.textContent=`button{font:700 12px/1.3 system-ui;color:white;border:0;border-radius:999px;background:linear-gradient(135deg,#6366f1,#a855f7);height:34px;width:34px;cursor:pointer;box-shadow:0 2px 8px #0007;display:flex;align-items:center;justify-content:center;position:relative}button span{font-size:18px}button:focus-visible{outline:2px solid white;outline-offset:2px}button:disabled{opacity:.6}button:hover::after,button:focus-visible::after{content:attr(aria-label);position:absolute;right:100%;margin-right:5px;padding:7px 8px;background:#0f172a;border-radius:8px;white-space:nowrap}@media(pointer:coarse){button{width:44px;height:44px}button::after{display:none}}`;
+    const button=document.createElement("button");
+    button.setAttribute("type","button");button.setAttribute("aria-label",fjT("menuImage"));button.title=fjT("menuImage");
+    const mark=document.createElement("span");mark.textContent="↓";button.append(mark);
+    button.addEventListener("click",async e=>{
+      if(!e.isTrusted||imageArrowBusy)return;
+      e.preventDefault();e.stopPropagation();
+      const target=imageArrowNode,epoch=imageArrowEpoch;
+      const selected=recordImage(target);
+      if(!selected||epoch!==imageGeneration||selected.id!==imageArrowEntry?.id){hideImageArrow();return;}
+      imageArrowBusy=true;button.disabled=true;
+      try {
+        const r=await api.runtime.sendMessage({action:"submitPageImages",generation:epoch,ids:[selected.id]});
+        button.title=r?.handedOff?fjT("popupOpened"):r?.ok?(r.already&&!r.accepted?fjT("popupImagesAlready",{n:r.already}):fjT("popupSent")):r?.uncertain?fjT("popupImagesUncertain"):fjT("popupCouldNotSend");
+        button.setAttribute("aria-label",button.title);
+        mark.textContent=r?.ok?"✓":"!";
+      } catch (_) {button.title=fjT("popupImagesUncertain");mark.textContent="!";}
+      finally {imageArrowBusy=false;button.disabled=false;}
+    });
+    root.append(style,button);document.documentElement.appendChild(host);imageArrowHost=host;positionImageArrow();
+  }
+  function hoverImage(e) {
+    if(!e.isTrusted||!imageDiscoveryOn())return;
+    const path=e.composedPath?.()||[e.target];
+    if(imageArrowHost&&path.includes(imageArrowHost))return;
+    const img=path.find(n=>n?.tagName==="IMG");
+    const entry=recordImage(img);
+    if(entry)showImageArrow(img,entry);else if(!imageArrowBusy)hideImageArrow();
+  }
+  document.addEventListener("pointerover",hoverImage,true);
+  document.addEventListener("focusin",hoverImage,true);
+  addEventListener("scroll",positionImageArrow,{passive:true,capture:true});
+  addEventListener("resize",positionImageArrow,{passive:true});
   function scanImages() {
     resetImageScope();
     if (!imageDiscoveryOn()) return;
@@ -1970,7 +2030,7 @@
     if (request && request.action === "getPageImages") {
       if (sender?.id && api.runtime.id && sender.id !== api.runtime.id) return false;
       scanImages();
-      sendResponse({images:[...imageCache.values()].map(({url,width,height,group,originalVariant})=>({url,width,height,group,originalVariant})),truncated:imageTruncated});
+      sendResponse({generation:imageGeneration,images:[...imageCache.values()].map(({id,url,width,height,group,originalVariant})=>({id,url,width,height,group,originalVariant})),truncated:imageTruncated});
       return false;
     }
     if (request && request.action === "fetchjetItems") {

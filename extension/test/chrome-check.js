@@ -9,6 +9,7 @@ const root = path.join(__dirname, "..", "..");
 const built = process.env.FJ_CHROME_EXTENSION || path.join(root, "build", "extension", "chrome");
 const overlayOnly = process.env.FJ_OVERLAY_ONLY === "1";
 const imageOnly = process.env.FJ_IMAGE_ONLY === "1";
+const imageSelectionOnly = process.env.FJ_IMAGE_SELECTION_ONLY === "1";
 const chrome = process.env.CHROME || "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const SITE_PORT = 18460;
 const TLS_PORT = 18461;
@@ -56,7 +57,7 @@ const site = http.createServer((req, res) => {
   }
   if (url.pathname === "/image-discovery.html") {
     res.writeHead(200,{"Content-Type":"text/html"});
-    return res.end('<!doctype html><title>images</title><body style="min-height:3000px"><article><img src="/img/a.svg"><img src="/img/a.svg"><img src="/img/b.svg"></article><article><img src="/img/c.svg"><img src="/img/d.svg"><img src="/img/tiny.svg"></article><script>addEventListener("scroll",()=>{const i=new Image();i.src="/img/lazy.svg";document.querySelector("article").append(i);},{once:true});</script></body>');
+    return res.end('<!doctype html><title>images</title><body style="min-height:3000px"><article><img src="/img/a.svg"><img src="/img/a.svg"><img src="/img/b.svg"></article><article><img src="/img/c.svg"><img src="/img/d.svg"><img src="/img/tiny.svg"></article><script>addEventListener("scroll",()=>{for(let n=0;n<16;n++){const i=new Image();i.src="/img/"+(n===0?"lazy":String.fromCharCode(101+n))+".svg";document.querySelector("article").append(i);}},{once:true});</script></body>');
   }
   if (/^\/img\/[a-z]+\.svg$/.test(url.pathname)) {
     const n=url.pathname.includes("tiny")?24:320;
@@ -164,6 +165,56 @@ async function main() {
       check("the service worker is not in the iOS mode and reports the manifest version", s.ios === false && s.version === JSON.parse(fs.readFileSync(path.join(built, "manifest.json"), "utf8")).version, s);
     }
 
+    if (imageSelectionOnly) {
+      const url="http://127.0.0.1:"+SITE_PORT+"/image-discovery.html";
+      const page=await openTab(cdp,url);
+      await sleep(2000);
+      await evaluate(cdp,workerSession,`globalThis.imageSendLog=[];pingApp=async()=>true;buildRequest=async o=>({url:o.url,referer:o.referer});postJson=async(path,body)=>{imageSendLog.push({path,body});return {ok:true,status:200,json:async()=>({ok:true,accepted:body.length})}};true`);
+      const gallery=await openTab(cdp,"chrome-extension://"+id+"/popup.html");
+      await sleep(2000);
+      await evaluate(cdp,gallery.sessionId,`(async()=>{[currentTab]=await chrome.tabs.query({url:"${url}"});document.getElementById("imageOpen").disabled=false;await openImages();})()`);
+      await sleep(1000);
+      let view=JSON.parse(await evaluate(cdp,gallery.sessionId,`JSON.stringify({count:document.querySelectorAll("#imageList input").length,checked:document.querySelectorAll("#imageList input:checked").length,disabled:document.getElementById("imageSend").disabled})`));
+      check("gallery opens with four thumbnails and no implicit selection",view.count===4&&view.checked===0&&view.disabled,view);
+      const rtl=await evaluate(cdp,gallery.sessionId,"fjUseLanguage('ar');document.documentElement.dir==='rtl'&&document.getElementById('imageSend').textContent.includes('تنزيل')");
+      check("gallery controls render right-to-left in Arabic",rtl);
+      await evaluate(cdp,gallery.sessionId,"fjUseLanguage('en');true");
+
+      await evaluate(cdp,gallery.sessionId,"document.getElementById('imageAll').click()");
+      check("select all ticks four",await evaluate(cdp,gallery.sessionId,"document.querySelectorAll('#imageList input:checked').length")===4);
+      await evaluate(cdp,gallery.sessionId,"document.getElementById('imageNone').click()");
+      check("select none clears all",await evaluate(cdp,gallery.sessionId,"document.querySelectorAll('#imageList input:checked').length")===0);
+      await evaluate(cdp,gallery.sessionId,"document.querySelectorAll('#imageList input')[1].click();document.querySelectorAll('#imageList input')[3].click();true");
+      check("no send before explicit confirmation",await evaluate(cdp,workerSession,"imageSendLog.length")===0);
+      await evaluate(cdp,gallery.sessionId,"document.getElementById('imageSend').click();true");
+      await sleep(500);
+      const sent=JSON.parse(await evaluate(cdp,workerSession,"JSON.stringify(imageSendLog)"));
+      check("gallery sends exact two selected files once",sent.length===1&&sent[0].path==="/links"&&sent[0].body.length===2&&sent[0].body[0].url.endsWith("/b.svg")&&sent[0].body[1].url.endsWith("/d.svg"),sent);
+      await cdp.send("Target.activateTarget",{targetId:page.targetId});
+      const rect=JSON.parse(await evaluate(cdp,page.sessionId,`JSON.stringify((()=>{const r=document.querySelector("img").getBoundingClientRect();return {x:r.x+20,y:r.y+20};})())`));
+      await cdp.send("Input.dispatchMouseEvent",{type:"mouseMoved",...rect},page.sessionId);
+      await sleep(350);
+      const arrow=JSON.parse(await evaluate(cdp,page.sessionId,`JSON.stringify((()=>{const h=document.querySelector("fetchjet-image-button");if(!h)return null;const r=h.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})())`));
+      check("one visible arrow is attached to hovered first image",!!arrow,arrow);
+      if(arrow){
+        await cdp.send("Input.dispatchMouseEvent",{type:"mouseMoved",...arrow},page.sessionId);
+        await cdp.send("Input.dispatchMouseEvent",{type:"mousePressed",...arrow,button:"left",clickCount:1},page.sessionId);
+        await cdp.send("Input.dispatchMouseEvent",{type:"mouseReleased",...arrow,button:"left",clickCount:1},page.sessionId);
+        await sleep(500);
+      }
+      const last=JSON.parse(await evaluate(cdp,workerSession,"JSON.stringify(imageSendLog)"));
+      check("image arrow sends first photo, not last detected photo",last.length===2&&last[1].body.length===1&&last[1].body[0].url.endsWith("/a.svg"),last);
+      await cdp.send("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:1},page.sessionId);
+      await cdp.send("Page.reload",{},page.sessionId);await sleep(1800);
+      const point=JSON.parse(await evaluate(cdp,page.sessionId,`JSON.stringify((()=>{const r=document.querySelector("img").getBoundingClientRect();return {x:r.x+30,y:r.y+30};})())`));
+      await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[point]},page.sessionId);
+      await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]},page.sessionId);
+      await sleep(250);
+      const touch=JSON.parse(await evaluate(cdp,page.sessionId,`JSON.stringify((()=>{const h=document.querySelector("fetchjet-image-button");if(!h)return null;const r=h.getBoundingClientRect();return {w:r.width,h:r.height};})())`));
+      check("touch reveals an accessible 44px image arrow without submitting",touch&&touch.w>=44&&touch.h>=44&&await evaluate(cdp,workerSession,"imageSendLog.length")===2,touch);
+
+      process.exitCode=failed?1:0;return;
+    }
     if (imageOnly) {
       const url="http://127.0.0.1:"+SITE_PORT+"/image-discovery.html";
       const tab=await openTab(cdp,url);
@@ -175,13 +226,13 @@ async function main() {
       await evaluate(cdp,tab.sessionId,"window.scrollTo(0,1000)");
       await sleep(900);
       list=await getImages();
-      check("real scroll-loaded image is discovered",list.images.length===5&&list.images.some(x=>x.url.endsWith("/lazy.svg")),list);
+      check("real scroll-loaded image is discovered",list.images.length===20&&list.images.some(x=>x.url.endsWith("/lazy.svg")),list);
       await evaluate(cdp,workerSession,"saveSettings({imageDiscovery:false})");
       await sleep(250);
       check("real opt-out clears the cache",(await getImages()).images.length===0);
       await evaluate(cdp,workerSession,"saveSettings({imageDiscovery:true,pagePanel:false})");
       await sleep(350);
-      check("real image discovery works with video panel disabled",(await getImages()).images.length===5);
+      check("real image discovery works with video panel disabled",(await getImages()).images.length===20);
       await evaluate(cdp,tab.sessionId,`history.pushState({}, "", "/image-discovery.html?next=1"); document.body.innerHTML='<img src="/img/new.svg">'`);
       await sleep(400);
       list=await getImages();
