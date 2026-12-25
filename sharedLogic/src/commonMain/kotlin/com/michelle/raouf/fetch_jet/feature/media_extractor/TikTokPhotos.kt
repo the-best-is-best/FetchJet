@@ -42,18 +42,31 @@ internal fun photoPostPlaylist(root: Map<String, Any?>, entries: List<Any?>): Me
     val title = root.getString("title").orEmpty().replace(Regex("""\s+"""), " ").trim()
         .take(PHOTO_NAME_LENGTH).trimEnd { it.isHighSurrogate() }.trim()
         .ifBlank { "tiktok-${root.getString("id").orEmpty()}" }
+    val xSourceId = root.getString("fetchjet_source_id")?.takeIf {
+        root.getString("fetchjet_source_kind") == "x" && it.matches(Regex("""\d{1,25}"""))
+    }
     val files = entries.mapNotNull { raw ->
         @Suppress("UNCHECKED_CAST")
         val entry = raw as? Map<String, Any?> ?: return@mapNotNull null
         val link = entry.getString("url")?.takeIf { it.startsWith("https://", true) } ?: return@mapNotNull null
         val youtubeVideo = entry.getString("ie_key") == "Youtube" &&
             link.startsWith("https://www.youtube.com/watch?v=") && MediaUrls.youTubeVideoId(link) != null
-        link to if (youtubeVideo) null else (entry.getString("fetchjet_ext") ?: "jpg")
+        val extension = entry.getString("fetchjet_ext") ?: "jpg"
+        if (xSourceId != null && (youtubeVideo || xGalleryAsset(link, extension) == null)) return@mapNotNull null
+        link to if (youtubeVideo) null else extension
     }.mapIndexed { index, (link, extension) ->
         if (extension == null) return@mapIndexed PlaylistEntry(index, "${title}_${index + 1}", link)
         val name = if (extension == "mp3" || extension == "m4a") "$title.$extension" else "${title}_${index + 1}.$extension"
         PlaylistEntry(index = index, title = name, url = link, fileName = name)
     }
     if (files.isEmpty()) return null
-    return MediaPlaylist(title, files, fromBrowser = true, photoPost = files.any { it.isFile })
+    val coverage = xSourceId?.let {
+        val expected = (root["fetchjet_expected_photos"] as? Number)?.toInt()?.takeIf { count -> count in 1..500 }
+        GalleryAlbumCoverage(it, expected, when {
+            expected == null -> GalleryCoverage.UNVERIFIED
+            expected != files.size || files.map { file -> file.url }.distinct().size != files.size -> GalleryCoverage.PARTIAL
+            else -> GalleryCoverage.COMPLETE
+        }, "legacy-x", "x")
+    }
+    return MediaPlaylist(title, files, fromBrowser = true, photoPost = files.any { it.isFile }, imageAlbumCoverage = coverage)
 }

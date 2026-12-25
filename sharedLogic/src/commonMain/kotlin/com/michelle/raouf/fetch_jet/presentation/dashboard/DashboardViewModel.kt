@@ -1251,7 +1251,7 @@ class DashboardViewModel(
                     return@launch
                 }
                 if (_uiState.value.inputUrl == url &&
-                    com.michelle.raouf.fetch_jet.feature.media_extractor.galleryAlbumSource(url) != null
+                    com.michelle.raouf.fetch_jet.feature.media_extractor.galleryAlbumSource(url)?.sourceKind == "flickr"
                 ) {
                     _uiState.update { it.copy(isInspectingMedia = false, inspectMediaError = LocalizationManager.Strings.galleryAlbumUnavailable) }
                     return@launch

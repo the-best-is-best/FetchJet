@@ -22,4 +22,18 @@ class GalleryCliOptInTest {
         assertTrue(result.entries.all { it.isFile && it.url.startsWith("https://live.staticflickr.com/") && it.imageWidth > 0 && it.imageHeight > 0 })
         assertFalse(result.entries.any { it.isSelected })
     }
+    @Test fun approvedIndependentCandidateListsNasaXWithoutDownloading() = runBlocking {
+        Assume.assumeTrue("Explicitly approved independent CLI required for live fixture",
+            System.getenv("FETCHJET_GALLERY_DL_APPROVED") == "1")
+        val source = assertNotNull(galleryAlbumSource("https://twitter.com/NASAEarthData/status/1787937646100046103"))
+        val result = assertNotNull(inspectExternalGalleryAlbum(source))
+        assertEquals(GalleryCoverage.UNVERIFIED, result.imageAlbumCoverage?.status)
+        assertEquals(1, result.imageAlbumCoverage?.expected)
+        assertEquals("x", result.imageAlbumCoverage?.sourceKind)
+        val image = result.entries.single()
+        assertEquals(1600,image.imageWidth)
+        assertEquals(900,image.imageHeight)
+        assertFalse(image.isSelected)
+        assertTrue(image.url.startsWith("https://pbs.twimg.com/media/"))
+    }
 }

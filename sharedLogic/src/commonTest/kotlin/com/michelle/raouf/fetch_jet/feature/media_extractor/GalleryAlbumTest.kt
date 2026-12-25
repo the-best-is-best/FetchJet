@@ -118,4 +118,56 @@ class GalleryAlbumTest {
         val raw=json(row(1)).replace("\"count_photos\":2,","")
         assertEquals(GalleryCoverage.UNVERIFIED,parseGalleryAlbum(source,GalleryToolOutput(raw,"",0))?.imageAlbumCoverage?.status)
     }
+
+    @Test fun xGalleryOnlyPlainPostAndOriginalImagesInOrder() {
+        val x = assertNotNull(galleryAlbumSource("https://x.com/NASAEarthData/status/1787937646100046103?s=20"))
+        assertEquals("1787937646100046103",x.id)
+        assertNull(galleryAlbumSource(x.url + "/photo/1"))
+        assertNull(galleryAlbumSource(x.url + "/video/1"))
+        assertNull(galleryAlbumSource("https://x.com.attacker.org/NASA/status/123"))
+        val rows = json(xRow(2),xRow(1))
+        val result = assertNotNull(parseGalleryAlbum(x,GalleryToolOutput(rows,"",0)))
+        assertEquals(GalleryCoverage.UNVERIFIED,result.imageAlbumCoverage?.status)
+        assertEquals("x",result.imageAlbumCoverage?.sourceKind)
+        assertEquals(listOf("asset1.jpg","asset2.jpg"),result.entries.map { it.fileName })
+        assertTrue(result.entries.none { it.isSelected })
+    }
+    private fun xRow(number:Int, id:String="1787937646100046103", type:String="photo", host:String="pbs.twimg.com", size:String="orig"):String =
+        """[3,"https://$host/media/asset$number?format=jpg&name=$size",{"category":"twitter","subcategory":"tweet","tweet_id":$id,"num":$number,"count":2,"type":"$type","extension":"jpg","width":1600,"height":900,"filename":"asset$number","retweet_id":0,"quote_id":0}]"""
+    @Test fun xForeignDuplicateAndMissingSlotsCannotClaimComplete() {
+        val x = assertNotNull(galleryAlbumSource("https://twitter.com/NASA/status/1787937646100046103"))
+        val result = assertNotNull(parseGalleryAlbum(x,GalleryToolOutput(json(xRow(1),xRow(2,id="9"),xRow(2,host="127.0.0.1"),xRow(1)), "",0)))
+        assertEquals(GalleryCoverage.PARTIAL,result.imageAlbumCoverage?.status)
+        assertEquals(1,result.entries.size)
+        assertNull(parseGalleryAlbum(x,GalleryToolOutput(json(xRow(1,size="small")), "",0)))
+    }
+    @Test fun xMixedVideoFallsToExistingMediaAndMissingGalleryPreservesLegacy() = runBlocking {
+        val url="https://twitter.com/NASA/status/1787937646100046103"
+        val x=assertNotNull(galleryAlbumSource(url))
+        assertNull(parseGalleryAlbum(x,GalleryToolOutput(json(xRow(1),xRow(2,type="video")), "",0)))
+        val video=MediaPlaylist("video",listOf(PlaylistEntry(0,"video","https://example.org/video")))
+        assertEquals(video,routeImageAlbum(url,{null},{video}))
+        val partial=assertNotNull(parseGalleryAlbum(x,GalleryToolOutput(json(xRow(1)), "",0)))
+        assertEquals(video,routeImageAlbum(url,{partial},{video}))
+    }
+    @Test fun xLegacySourceProofConfirmsCompleteAndPreservesVideoPath() = runBlocking {
+        val url="https://twitter.com/NASA/status/1787937646100046103"
+        val x=assertNotNull(galleryAlbumSource(url))
+        val candidate=assertNotNull(parseGalleryAlbum(x,GalleryToolOutput(json(xRow(1),xRow(2)), "",0)))
+        assertEquals(GalleryCoverage.UNVERIFIED,candidate.imageAlbumCoverage?.status)
+        val root=mapOf("id" to x.id, "title" to "fixture", "fetchjet_source_kind" to "x",
+            "fetchjet_source_id" to x.id,"fetchjet_expected_photos" to 2L)
+        val rows=(1..2).map { mapOf("url" to "https://pbs.twimg.com/media/asset$it.jpg?name=orig", "fetchjet_ext" to "jpg") }
+        val legacy=assertNotNull(photoPostPlaylist(root, rows))
+        assertEquals(GalleryCoverage.COMPLETE,legacy.imageAlbumCoverage?.status)
+        val actual=assertNotNull(routeImageAlbum(url,{candidate},{legacy}))
+        assertEquals(GalleryCoverage.COMPLETE,actual.imageAlbumCoverage?.status)
+        assertEquals("gallery-dl+legacy-x",actual.imageAlbumCoverage?.provider)
+        assertTrue(actual.entries.none { it.isSelected })
+        assertNull(routeImageAlbum(url,{candidate},{null}))
+        val video=MediaPlaylist("video",listOf(PlaylistEntry(0,"video","https://example.org/video")))
+        assertEquals(video,routeImageAlbum(url,{candidate},{video}))
+        val partial=assertNotNull(photoPostPlaylist(root, rows.take(1)))
+        assertEquals(GalleryCoverage.PARTIAL,partial.imageAlbumCoverage?.status)
+    }
 }

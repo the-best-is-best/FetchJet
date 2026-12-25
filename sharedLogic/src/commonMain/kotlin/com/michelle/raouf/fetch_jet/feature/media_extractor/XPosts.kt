@@ -66,7 +66,8 @@ def _real_extract(self, url):
                 raise failure
             return result
 
-    pictures = [p for p in map(_picture, (m for m in media if m.get('type') == 'photo')) if p]
+    photos = [m for m in media if m.get('type') == 'photo']
+    pictures = [p for p in map(_picture, photos) if p]
     if not pictures:
         if failure is not None:
             raise failure
@@ -79,7 +80,9 @@ def _real_extract(self, url):
     text = (status.get('full_text') or status.get('text') or '').replace('\n', ' ').strip()
     owner = (status.get('user') or {}).get('screen_name')
     title = text.rsplit(' https://t.co/', 1)[0].strip() or ('x-' + twid)
-    return self.playlist_result(entries, twid, title, uploader_id=owner, fetchjet_photo_post=True)
+    return self.playlist_result(entries, twid, title, uploader_id=owner, fetchjet_photo_post=True,
+                                    fetchjet_source_kind='x', fetchjet_source_id=twid,
+                                    fetchjet_expected_photos=len(photos))
 
 
 TwitterIE._extract_status = _extract_status
