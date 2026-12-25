@@ -19,6 +19,8 @@ import com.michelle.raouf.fetch_jet.feature.media_extractor.parseExternalPlaylis
 import com.michelle.raouf.fetch_jet.feature.queue_manager.QueueManagerRepository
 import com.michelle.raouf.fetch_jet.nativeapp.Launch
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -164,6 +166,7 @@ internal class BridgeServer(
     private suspend fun toRequest(item: Map<String, Any?>): ExternalDownloadRequest? {
         val url = item.getString("url")?.trim().orEmpty()
         if (url.isBlank() || !isAllowedUrl(url)) return null
+        val audioUrl = com.michelle.raouf.fetch_jet.core.network.validatedBridgeAudioUrl(item.getString("audioUrl")) ?: return null
         fun header(key: String) = item.getString(key)?.trim().orEmpty().take(16 * 1024).filter { it != '\r' && it != '\n' }
         val formatId = item.getString("formatId")?.trim().orEmpty()
         val variant = header("variant")
@@ -194,7 +197,7 @@ internal class BridgeServer(
             direct = (item["direct"] as? Boolean) == true,
             openClip = (item["openClip"] as? Boolean) == true,
             review = (item["review"] as? Boolean) == true,
-            audioUrl = item.getString("audioUrl")?.trim().orEmpty(),
+            audioUrl = audioUrl,
             playlist = parseExternalPlaylist(item["playlist"]),
             reading = (item["reading"] as? Map<*, *>)?.let { r ->
                 val done = (r["done"] as? Number)?.toInt() ?: return@let null
@@ -293,7 +296,7 @@ internal class BridgeServer(
         if (request.method != "POST" || request.header("X-FetchJet").isNullOrBlank() ||
             origin == null || !BridgePairing.isExtensionOrigin(origin)
         ) return reply(request, 403, "forbidden")
-        val allowed = BridgePairing.ask(origin, onShown = showAndFocus)
+        val allowed = withContext(Dispatchers.Main) { BridgePairing.ask(origin, onShown = showAndFocus) }
         if (!allowed) return reply(request, 403, "refused")
         noteBrowser(request)
         return reply(request, 200, """{"token":"${BridgePairing.token}"}""", JSON)
@@ -308,8 +311,9 @@ internal class BridgeServer(
         val origin = request.header("Origin")
         if (origin != null && BridgePairing.isExtensionOrigin(origin) &&
             BridgePairing.isPaired(request.header(BridgePairing.TOKEN_HEADER))) {
-            BrowserRecapture.submitLegacy(origin, wanted)?.let { accepted ->
-                if (accepted) showAndFocus()
+            withContext(Dispatchers.Main) {
+                BrowserRecapture.submitLegacy(origin, wanted)?.also { if (it) showAndFocus() }
+            }?.let { accepted ->
                 return if (accepted) reply(request, 200, """{"ok":true}""", JSON)
                 else reply(request, 409, "replacement did not match")
             }
@@ -328,8 +332,10 @@ internal class BridgeServer(
                 false
             }
         }
-        if (!repeat) ExternalDownloadBridge.dispatch(wanted)
-        showAndFocus()
+        withContext(Dispatchers.Main) {
+            if (!repeat) ExternalDownloadBridge.dispatch(wanted)
+            showAndFocus()
+        }
         return reply(request, 200, """{"ok":true}""", JSON)
     }
 
@@ -345,22 +351,24 @@ internal class BridgeServer(
         val item = body["request"] as? Map<String, Any?>
         val wanted = if (body["action"] == "submit" && item != null) toRequest(item) else null
         var dispatched = false
-        val state = handoffs.decide(origin, body) {
-            if (wanted == null) return@decide false
-            val recapture = body["recapture"] as? String
-            if (recapture != null) {
-                dispatched = BrowserRecapture.submit(recapture, wanted.url, wanted.referer, wanted.sourceUrl)
-                return@decide dispatched
+        val state = withContext(Dispatchers.Main) {
+            handoffs.decide(origin, body) {
+                if (wanted == null) return@decide false
+                val recapture = body["recapture"] as? String
+                if (recapture != null) {
+                    dispatched = BrowserRecapture.submit(recapture, wanted.url, wanted.referer, wanted.sourceUrl)
+                    return@decide dispatched
+                }
+                BrowserRecapture.submitLegacy(origin, wanted)?.let {
+                    dispatched = it
+                    return@decide it
+                }
+                ExternalDownloadBridge.dispatch(wanted)
+                dispatched = true
+                true
             }
-            BrowserRecapture.submitLegacy(origin, wanted)?.let {
-                dispatched = it
-                return@decide it
-            }
-            ExternalDownloadBridge.dispatch(wanted)
-            dispatched = true
-            true
         }
-        if (dispatched) showAndFocus()
+        if (dispatched) withContext(Dispatchers.Main) { showAndFocus() }
         return reply(request, 200, """{"state":"$state"}""", JSON)
     }
 
@@ -380,16 +388,18 @@ internal class BridgeServer(
         }
         val distinct = requests.distinctBy { it.url }.take(500)
         if (distinct.isEmpty()) return reply(request, 400, """{"error":"no usable links"}""", JSON)
-        ExternalDownloadBridge.dispatchBatch(distinct)
-        showAndFocus()
+        withContext(Dispatchers.Main) {
+            ExternalDownloadBridge.dispatchBatch(distinct)
+            showAndFocus()
+        }
         return reply(request, 200, """{"ok":true,"accepted":${distinct.size}}""", JSON)
     }
 
-    private fun show(request: HttpRequest): HttpReply {
+    private suspend fun show(request: HttpRequest): HttpReply {
         if (!isTrusted(request)) return reply(request, 403, "forbidden")
         if (request.header("X-FetchJet").isNullOrBlank()) return reply(request, 403, "missing X-FetchJet header")
         refusal(request)?.let { return it }
-        showAndFocus()
+        withContext(Dispatchers.Main) { showAndFocus() }
         return reply(request, 200, "OK")
     }
 
@@ -406,7 +416,7 @@ internal class BridgeServer(
         return reply(request, answer.code, answer.body, JSON)
     }
 
-    private fun download(request: HttpRequest): HttpReply {
+    private suspend fun download(request: HttpRequest): HttpReply {
         if (!isTrusted(request)) return reply(request, 403, "forbidden")
         if (request.method == "OPTIONS") return preflight(request, "GET, OPTIONS")
         if (request.header("X-FetchJet").isNullOrBlank()) return reply(request, 403, "missing X-FetchJet header")
@@ -421,8 +431,10 @@ internal class BridgeServer(
         val url = values["url"].orEmpty()
         if (url.isBlank() || !isAllowedUrl(url)) return reply(request, 400, "unsupported url")
         val cookie = request.header("X-FetchJet-Cookie")?.trim().orEmpty().take(16 * 1024).filter { it != '\r' && it != '\n' }
-        ExternalDownloadBridge.dispatch(url, cookie)
-        showAndFocus()
+        withContext(Dispatchers.Main) {
+            ExternalDownloadBridge.dispatch(url, cookie)
+            showAndFocus()
+        }
         return reply(request, 200, "OK")
     }
 }

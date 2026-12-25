@@ -502,8 +502,9 @@ class MediaStreamDownloader(
     }
 
     override suspend fun pause(taskId: String): Result<Unit> = lock(taskId).withLock {
+        if (tasksState.value[taskId]?.status == DownloadStatus.COMPLETED) return@withLock Result.success(Unit)
         updateTaskState(taskId) {
-            it.copy(
+            if (it.status == DownloadStatus.COMPLETED) it else it.copy(
                 status = DownloadStatus.PAUSED,
                 chunks = it.chunks.map { chunk -> chunk.copy(isActive = false) },
                 connections = 0,

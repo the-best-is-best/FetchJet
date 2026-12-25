@@ -175,7 +175,7 @@ def run():
 
         print("refresh a paused download from the browser")
         source_page = SERVER + "/source"
-        starting_url = SERVER + "/file/8MB.bin?key=recapture-old&throttle=384"
+        starting_url = SERVER + "/file/8MB.bin?key=recapture&throttle=384&token=old"
         request(core, "POST", "/add", paired, {"url": starting_url, "referer": source_page, "direct": True, "fileName": "recapture.bin"})
         original = core.wait_task("DOWNLOADING", timeout=20, file_name="recapture.bin")
         task_id = original["id"]
@@ -198,7 +198,8 @@ def run():
         row_pick(label)
         current = request(core, "GET", "/config", paired).json()["recapture"]
         core.check("the next session has its own ID", current["id"] != refresh["id"])
-        renewed = SERVER + "/file/8MB.bin?key=recapture-new"
+        # Keep content selectors and server test controls stable; rotate only the credential.
+        renewed = SERVER + "/file/8MB.bin?key=recapture&throttle=384&token=new"
 
         def submit(candidate, name, session_id, action="submit"):
             return request(core, "POST", "/handoff", paired, {

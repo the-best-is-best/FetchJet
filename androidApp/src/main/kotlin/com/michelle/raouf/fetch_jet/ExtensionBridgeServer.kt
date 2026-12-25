@@ -607,6 +607,7 @@ object ExtensionBridgeServer {
     private fun Map<String, Any?>.toRequest(): ExternalDownloadRequest? {
         val url = getString("url")?.trim().orEmpty()
         if (url.isBlank() || !isAllowedUrl(url)) return null
+        val audioUrl = com.michelle.raouf.fetch_jet.core.network.validatedBridgeAudioUrl(getString("audioUrl")) ?: return null
         fun hdr(key: String) =
             getString(key)?.trim().orEmpty().take(16 * 1024).filter { it != '\r' && it != '\n' }
 
@@ -637,7 +638,7 @@ object ExtensionBridgeServer {
             direct = (this["direct"] as? Boolean) == true,
             openClip = (this["openClip"] as? Boolean) == true,
             review = (this["review"] as? Boolean) == true,
-            audioUrl = getString("audioUrl")?.trim().orEmpty(),
+            audioUrl = audioUrl,
             playlist = com.michelle.raouf.fetch_jet.feature.media_extractor.parseExternalPlaylist(
                 this["playlist"]
             ),

@@ -28,6 +28,9 @@ import com.michelle.raouf.fetch_jet.feature.media_extractor.HlsDownloader
 import com.michelle.raouf.fetch_jet.feature.media_extractor.addSubtitlesToFinished
 import com.michelle.raouf.fetch_jet.feature.torrent_engine.TorrentDownloader
 import com.tbib.kmp_localization.LocalizationManager
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -242,11 +245,14 @@ class QueueManagerRepository(
 
     private val pumpLock = Mutex()
     private val actions = Mutex()
+    // Guarded by pumpLock. Only set for an orderly desktop process exit.
+    private var desktopExiting = false
 
     /** Starts waiting downloads whose time has come, while there are free slots (oldest first). */
     private fun pumpQueue() {
         scope.launch {
             pumpLock.withLock {
+                if (desktopExiting) return@withLock
                 val now = nowEpochMs()
                 val engineTasks = getAllCurrentTasks().associateBy { it.id }
                 val due = (pendingTasks.value.values.filter { it.scheduledAtMs <= now } +
@@ -1599,6 +1605,26 @@ class QueueManagerRepository(
                     flushTaskCache()
                 }
         }
+    }
+
+    /** Stop dispatching, pause active writers without discarding parts, then persist. */
+    suspend fun prepareForDesktopExit() {
+        actions.withLock { pumpLock.withLock { desktopExiting = true } }
+        scope.cancel()
+        withTimeoutOrNull(3_000L) { scope.coroutineContext[Job]?.join() }
+        val writers = getAllCurrentTasks().filter {
+            (it.engineType == EngineType.HTTP_DIRECT || it.engineType == EngineType.MEDIA_STREAM) &&
+                it.status in setOf(DownloadStatus.QUEUED, DownloadStatus.CONNECTING, DownloadStatus.DOWNLOADING)
+        }
+        coroutineScope {
+            writers.forEach { task ->
+                launch {
+                    val paused = withTimeoutOrNull(10_000L) { pauseEngine(task.id) }
+                    if (paused?.isSuccess != true) println("QueueManager: transfer did not pause cleanly during exit")
+                }
+            }
+        }
+        flushTaskCache()
     }
 
     suspend fun flushTaskCache(): Unit = persistenceLock.withLock {

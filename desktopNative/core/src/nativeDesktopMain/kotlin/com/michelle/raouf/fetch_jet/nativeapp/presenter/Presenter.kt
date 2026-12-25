@@ -1,5 +1,6 @@
 package com.michelle.raouf.fetch_jet.nativeapp.presenter
 
+import androidx.lifecycle.ViewModelStore
 import com.michelle.raouf.fetch_jet.core.filesystem.PathResolver
 import com.michelle.raouf.fetch_jet.core.i18n.start.AppLanguage
 import com.michelle.raouf.fetch_jet.nativeapp.channels.ListChannel
@@ -75,7 +76,8 @@ internal data class ToastState(val text: String = "", val shown: Boolean = false
 
 internal class Presenter(notifier: ChangeNotifier, val headless: Boolean) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    val vm = DashboardViewModel()
+    private val viewModels = ViewModelStore()
+    val vm = DashboardViewModel().also { viewModels.put("dashboard", it) }
     val pathResolver = PathResolver()
 
     val local = MutableStateFlow(LocalUi())
@@ -232,6 +234,7 @@ internal class Presenter(notifier: ChangeNotifier, val headless: Boolean) {
 
     fun stop() {
         scope.cancel()
+        viewModels.clear()
     }
 
     companion object {

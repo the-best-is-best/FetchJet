@@ -1,5 +1,21 @@
 package com.michelle.raouf.fetch_jet.core.network
 
+/**
+ * Paired media is fetched as an HTTP(S) stream, not by the general link engine.
+ * Null means absent; an invalid supplied URL returns null and refuses the request.
+ */
+fun validatedBridgeAudioUrl(raw: String?): String? {
+    if (raw == null) return ""
+    if (raw.length > 8192 || raw.any { it < ' ' || it == '\u007f' }) return null
+    val value = raw.trim()
+    if (value.isEmpty()) return ""
+    if ((!value.startsWith("https://", true) && !value.startsWith("http://", true)) ||
+        value.any { it.isWhitespace() || it == '\\' }) return null
+    val authority = value.substringAfter("://").substringBefore('/').substringBefore('?').substringBefore('#')
+    if (authority.isEmpty() || '@' in authority) return null
+    return value.takeIf { runCatching { io.ktor.http.Url(it).host.isNotBlank() }.getOrDefault(false) }
+}
+
 /** One link handed over by the browser extension (or the command line / URL scheme). */
 data class ExternalDownloadRequest(
     val url: String,

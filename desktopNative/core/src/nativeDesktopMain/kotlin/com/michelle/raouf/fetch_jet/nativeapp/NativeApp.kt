@@ -249,7 +249,7 @@ internal object NativeApp {
         if (main.isUiThread()) {
             presenter.dispatch(action)
         } else {
-            main.dispatch(main, Runnable { presenter.dispatch(action) })
+            main.dispatch(main, Runnable { if (isRunning) presenter.dispatch(action) })
         }
     }
 
@@ -287,7 +287,7 @@ internal object NativeApp {
         notifier.stop()
         com.michelle.raouf.fetch_jet.core.power.WakeForSchedule.stop()
         presenter.stop()
-        runBlocking(Dispatchers.IO) { QueueManagerRepository.getInstance().flushTaskCache() }
+        runBlocking(Dispatchers.IO) { QueueManagerRepository.getInstance().prepareForDesktopExit() }
         runCatching { createTorrentBackend().shutdown() }
         main.close()
         HostHooks.afterShutdown?.let { action ->
