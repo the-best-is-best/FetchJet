@@ -11,6 +11,31 @@ class ChunkLayoutManifestTest {
         ChunkLayout.fromManifest(manifest, total) { parts[it] ?: 0L }
 
     @Test
+    fun failedManifestWriteStaysDirtyUntilSuccessfulRetry() = kotlinx.coroutines.runBlocking {
+        val total = 8L * 1024 * 1024
+        val chunks = assertNotNull(parse("0 0 ${total - 1}", total = total))
+        val layout = ChunkLayout(chunks)
+        assertNotNull(layout.next())
+        assertNotNull(layout.next())
+        val expected = layout.manifest()
+        assertEquals(2, assertNotNull(parse(expected, total = total)).size)
+        var writeCalls = 0
+        kotlin.test.assertFailsWith<java.io.IOException> {
+            layout.persistChanges {
+                writeCalls++
+                assertEquals(expected, it)
+                throw java.io.IOException("controlled write failure")
+            }
+        }
+        layout.persistChanges {
+            writeCalls++
+            assertEquals(expected, it)
+        }
+        layout.persistChanges { kotlin.test.fail("Clean manifest must not be rewritten") }
+        assertEquals(2, writeCalls)
+    }
+
+    @Test
     fun acceptsAWholeManifestAndCapsPartBytes() {
         val chunks = parse("0 0 499\n1 500 999", parts = mapOf(0 to 500L, 1 to 700L))
         assertNotNull(chunks)

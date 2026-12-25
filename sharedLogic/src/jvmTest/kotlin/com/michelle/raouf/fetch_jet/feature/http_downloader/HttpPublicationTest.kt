@@ -8,6 +8,8 @@ import com.michelle.raouf.fetch_jet.domain.model.DownloadTask
 import com.michelle.raouf.fetch_jet.domain.model.EngineType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import okio.Path.Companion.toOkioPath
 import java.io.File
@@ -246,6 +248,56 @@ class HttpPublicationTest {
             engine.cancel(id)
             server.stop(0)
             pool.shutdownNow()
+        }
+    }
+
+    @Test fun cancellationFlushesLatestLegacySplitMapBeforeCompletion() = fixture { root ->
+        val size = 8L * IO_BLOCK
+        val cache = File(root, "legacy.bin")
+        val output = File(root, "complete.bin")
+        val engine = HttpChunkDownloader()
+        val id = "legacy-flush-${System.nanoTime()}"
+        val task = DownloadTask(id, "http://127.0.0.1/fixture", output.name, root.path,
+            EngineType.HTTP_DIRECT, maxConnections = 2)
+        val firstStarted = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val splitStarted = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var splitMap = ""
+        engine.enqueueTask(task)
+        kotlinx.coroutines.coroutineScope {
+            val runner = launch {
+                engine.downloadParallelChunks(id, task.url, cache.path, output.path, size,
+                    fetchPiece = { piece, path, _, layout ->
+                        when (piece.index) {
+                            0 -> {
+                                File(path.toString()).writeBytes(ByteArray(65536) { 11 })
+                                piece.downloaded = 65536L
+                                firstStarted.complete(Unit)
+                                kotlinx.coroutines.awaitCancellation()
+                            }
+                            1 -> {
+                                firstStarted.await()
+                                File(path.toString()).writeBytes(ByteArray(piece.length.toInt()) { 22 })
+                                piece.downloaded = piece.length
+                            }
+                            else -> {
+                                splitMap = layout.manifest()
+                                splitStarted.complete(Unit)
+                                kotlinx.coroutines.awaitCancellation()
+                            }
+                        }
+                    })
+            }
+            try {
+                withTimeout(10000) { splitStarted.await() }
+                runner.cancelAndJoin()
+                val map = File("${cache.path}.chunks")
+                assertEquals(splitMap, map.readText())
+                assertEquals(3, assertNotNull(ChunkLayout.fromManifest(map.readText(), size) {
+                    File("${cache.path}.part$it").length()
+                }).size)
+                assertContentEquals(ByteArray(65536) { 11 }, File("${cache.path}.part0").readBytes())
+                assertFalse(output.exists())
+            } finally { runner.cancelAndJoin() }
         }
     }
 
