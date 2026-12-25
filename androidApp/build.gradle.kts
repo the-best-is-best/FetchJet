@@ -199,6 +199,11 @@ kotlin {
     }
 }
 dependencies {
+    constraints {
+        implementation("com.google.guava:guava:33.7.2-android") {
+            because("CVE-2026-102554: patched Android Guava version")
+        }
+    }
     implementation(project(":androidUi"))
 
     implementation(libs.androidx.activity.compose)
