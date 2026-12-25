@@ -99,6 +99,7 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--connections", type=int, choices=(1, 4), required=True)
     parser.add_argument("--mib", type=int, choices=(3, 32, 64), default=32)
+    parser.add_argument("--expect-insufficient-space", action="store_true")
     args = parser.parse_args()
     core_path = args.core.resolve(strict=True)
     out = args.out.resolve()
@@ -215,6 +216,24 @@ def main():
         worker.join()
         if sampler.error:
             raise sampler.error
+        if args.expect_insufficient_space:
+            saved = Path(task["destinationPath"]) / task["fileName"]
+            error = task.get("error", "")
+            summary = {
+                "core_sha256": host.sha256_of_file(str(core_path)),
+                "archive_bytes": len(body), "archive_sha256": digest,
+                "status": task["status"], "error": error,
+                "downloaded_bytes": task.get("downloadedBytes", 0),
+                "output_exists": saved.exists(), "requests": requests,
+                "samples": len(sampler.rows),
+                "peak_concurrent_allocated": max(row[1] + row[2] for row in sampler.rows),
+            }
+            (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+            print(json.dumps(summary, indent=2), flush=True)
+            assert task["status"] == "ERROR", task
+            assert "needs" in error.lower() and "available" in error.lower(), error
+            assert int(task.get("downloadedBytes", 0)) == 0 and not saved.exists(), summary
+            return
         assert task["status"] == "COMPLETED", task
         saved = Path(task["destinationPath"]) / task["fileName"]
         assert saved.is_file() and saved.stat().st_size == len(body)
