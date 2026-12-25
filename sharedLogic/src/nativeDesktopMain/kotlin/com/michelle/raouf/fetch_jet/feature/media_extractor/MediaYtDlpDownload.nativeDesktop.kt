@@ -81,7 +81,8 @@ actual suspend fun downloadMediaWithPlatformTool(
             fileName.endsWith(".ogg", ignoreCase = true)
 
     val noFfmpeg = getExistingFfmpegBinary() == null && !isSystemFfmpegInstalled()
-    if (boundaryProbe && noFfmpeg) {
+    if ((boundaryProbe || isClipping) && noFfmpeg) {
+        MediaToolErrors.record(destinationDir, "ERROR: FFmpeg ${desktopToolAssets.ffmpegMinMajor}.${desktopToolAssets.ffmpegMinMinor} or newer is required for clipping. Update Media tools.")
         proxy?.close()
         return@withContext false
     }

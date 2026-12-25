@@ -37,7 +37,37 @@ fun getExistingYtDlpBinary(): String? =
     ytDlpFolderBinary() ?: DesktopOs.join(DesktopOs.join(getToolsDir(), "yt-dlp-dir.old"), ytDlpProgramName()).takeIf { isFile(it) }
         ?: DesktopOs.join(getToolsDir(), programName("yt-dlp")).takeIf { isFile(it) }
 
-fun getExistingFfmpegBinary(): String? = DesktopOs.join(getToolsDir(), programName("ffmpeg")).takeIf { isFile(it) }
+internal fun getInstalledFfmpegBinary(): String? =
+    DesktopOs.join(getToolsDir(), programName("ffmpeg")).takeIf { isFile(it) }
+
+private data class FfmpegProbe(val path: String, val size: Long, val modified: Long, val supported: Boolean)
+
+@Volatile
+private var managedFfmpegProbe: FfmpegProbe? = null
+
+internal suspend fun supportedFfmpegBinary(binary: String, timeoutMs: Long = 30_000): Boolean = try {
+    val result = DesktopOs.runProcess(listOf(binary, "-version"), mergeStderr = true,
+        timeoutMs = timeoutMs, maxOutputBytes = 32 * 1024)
+    !result.timedOut && result.exitCode == 0 && ffmpegVersionAtLeast(result.stdout,
+        desktopToolAssets.ffmpegMinMajor, desktopToolAssets.ffmpegMinMinor)
+} catch (e: kotlinx.coroutines.CancellationException) {
+    throw e
+} catch (_: Exception) {
+    false
+}
+
+fun getExistingFfmpegBinary(): String? {
+    val path = getInstalledFfmpegBinary() ?: return null
+    val info = DesktopOs.fileInfo(path) ?: return null
+    managedFfmpegProbe?.let {
+        if (it.path == path && it.size == info.size && it.modified == info.lastWriteEpochMs) {
+            return path.takeIf { _ -> it.supported }
+        }
+    }
+    val supported = runBlocking { supportedFfmpegBinary(path, 3_000) }
+    managedFfmpegProbe = FfmpegProbe(path, info.size, info.lastWriteEpochMs, supported)
+    return path.takeIf { supported }
+}
 
 fun getExistingDenoBinary(): String? = DesktopOs.join(getToolsDir(), programName("deno")).takeIf { isFile(it) }
 
@@ -72,10 +102,7 @@ private var systemFfmpegCache: Boolean? = null
 fun isSystemFfmpegInstalled(): Boolean {
     systemFfmpegCache?.let { return it }
     val result = try {
-        val run = runBlocking {
-            DesktopOs.runProcess(listOf("ffmpeg", "-version"), mergeStderr = true, timeoutMs = 2000, keepOutput = false)
-        }
-        !run.timedOut && run.exitCode == 0
+        runBlocking { supportedFfmpegBinary("ffmpeg", 2_000) }
     } catch (_: Throwable) {
         false
     }

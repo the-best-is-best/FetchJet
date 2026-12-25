@@ -40,3 +40,10 @@ internal class MediaToolDirectorySwap(
         return false
     }
 }
+
+internal fun ffmpegVersionAtLeast(output: String, major: Int, minor: Int): Boolean {
+    val version = Regex("""(?m)^ffmpeg version n?(\d+)\.(\d+)(?:[.\s-]|$)""").find(output) ?: return false
+    val actualMajor = version.groupValues[1].toIntOrNull() ?: return false
+    val actualMinor = version.groupValues[2].toIntOrNull() ?: return false
+    return actualMajor > major || (actualMajor == major && actualMinor >= minor)
+}

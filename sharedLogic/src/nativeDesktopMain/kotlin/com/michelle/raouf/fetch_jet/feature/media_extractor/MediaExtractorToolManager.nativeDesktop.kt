@@ -3,6 +3,7 @@ package com.michelle.raouf.fetch_jet.feature.media_extractor
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
 import com.michelle.raouf.fetch_jet.core.filesystem.AppFileSystem
 import com.michelle.raouf.fetch_jet.core.log.AppLog
+import com.michelle.raouf.fetch_jet.core.util.hashFileHex
 import com.michelle.raouf.fetch_jet.feature.archive_extract.GzipSource
 import okio.Path.Companion.toPath
 import okio.buffer
@@ -222,45 +223,62 @@ private suspend fun installYtDlp(toolsDir: String, onProgress: (ToolDownloadProg
 private suspend fun installFfmpeg(toolsDir: String, onProgress: (ToolDownloadProgress) -> Unit) {
     val assets = desktopToolAssets
     val download = DesktopOs.join(toolsDir, "ffmpeg.download")
-    val unpacked = DesktopOs.join(toolsDir, "ffmpeg.unpacked")
-    val target = DesktopOs.join(toolsDir, programName("ffmpeg"))
     try {
         val actual = downloadTo(assets.ffmpegUrl, download) { onProgress(ToolDownloadProgress("FFmpeg", it)) }
-        if (actual != assets.ffmpegSha256) {
-            throw IllegalStateException("ffmpeg checksum mismatch (expected ${assets.ffmpegSha256}, got $actual)")
-        }
-        val program = if (assets.ffmpegGzipped) {
-            GzipSource(AppFileSystem.source(download.toPath()).buffer()).buffer().use { input ->
-                AppFileSystem.sink(unpacked.toPath()).buffer().use { out -> out.writeAll(input) }
-            }
-            unpacked
-        } else {
-            download
-        }
-        DesktopOs.makeExecutable(program)
-        check(installedFfmpegMajor(program) != null) { "the new ffmpeg does not start" }
-        check(DesktopOs.move(program, target, replace = true)) { "could not replace ffmpeg (is it running?)" }
+        check(actual == assets.ffmpegSha256) { "ffmpeg checksum mismatch (expected ${assets.ffmpegSha256}, got $actual)" }
+        installPinnedFfmpegArchive(toolsDir, download)
     } finally {
         DesktopOs.deleteFile(download)
-        DesktopOs.deleteFile(unpacked)
     }
 }
 
-private const val FFMPEG_MIN_MAJOR = 6
-
-private suspend fun installedFfmpegMajor(binary: String): Int? = try {
-    val result = DesktopOs.runProcess(listOf(binary, "-hide_banner", "-version"), mergeStderr = true, timeoutMs = 30_000)
-    if (result.timedOut) null else Regex("ffmpeg version \\D*(\\d+)\\.").find(result.stdout)?.groupValues?.get(1)?.toIntOrNull()
-} catch (e: CancellationException) {
-    throw e
-} catch (_: Exception) {
-    null
+internal suspend fun installPinnedFfmpegArchive(toolsDir: String, archive: String) {
+    val assets = desktopToolAssets
+    check(hashFileHex(archive.toPath(), "sha256") == assets.ffmpegSha256) { "ffmpeg archive checksum mismatch" }
+    val stage = DesktopOs.join(toolsDir, "ffmpeg-stage-" + kotlin.random.Random.nextLong().toString())
+    check(!DesktopOs.exists(stage) && DesktopOs.createDirectories(stage)) { "cannot create private ffmpeg staging directory" }
+    val target = DesktopOs.join(toolsDir, programName("ffmpeg"))
+    try {
+        val member = assets.ffmpegMember
+        val candidate = when {
+            member != null && assets.ffmpegUrl.endsWith(".zip") -> {
+                val output = DesktopOs.join(stage, programName("ffmpeg"))
+                check(DesktopZip.unzipEntryTo(archive, output) { it.name == member }) { "ffmpeg archive member missing" }
+                output
+            }
+            member != null && assets.ffmpegUrl.endsWith(".tar.xz") -> {
+                check(member.split('/').all { it.isNotEmpty() && it != "." && it != ".." }) { "invalid pinned archive member" }
+                val result = DesktopOs.runProcess(listOf("/usr/bin/tar", "-xf", archive, "-C", stage,
+                    "--no-same-owner", "--no-same-permissions", "--", member), mergeStderr = true,
+                    timeoutMs = 180_000, maxOutputBytes = 32 * 1024)
+                check(!result.timedOut && result.exitCode == 0) { "could not extract the pinned FFmpeg archive" }
+                DesktopOs.join(stage, member)
+            }
+            assets.ffmpegGzipped -> {
+                val output = DesktopOs.join(stage, programName("ffmpeg"))
+                GzipSource(AppFileSystem.source(archive.toPath()).buffer()).buffer().use { input ->
+                    AppFileSystem.sink(output.toPath()).buffer().use { out -> out.writeAll(input) }
+                }
+                output
+            }
+            else -> error("unsupported pinned FFmpeg archive")
+        }
+        val digest = assets.ffmpegBinarySha256
+        check(member == null || digest != null) { "missing pinned FFmpeg binary checksum" }
+        if (digest != null) {
+            check(hashFileHex(candidate.toPath(), "sha256") == digest) { "ffmpeg executable checksum mismatch" }
+        }
+        DesktopOs.makeExecutable(candidate)
+        check(supportedFfmpegBinary(candidate)) { "the new ffmpeg does not report the required version" }
+        AppFileSystem.atomicMove(candidate.toPath(), target.toPath())
+    } finally {
+        DesktopOs.deleteRecursively(stage)
+    }
 }
 
 private suspend fun ffmpegNeedsInstall(): Boolean {
-    val bin = getExistingFfmpegBinary() ?: return !isSystemFfmpegInstalled()
-    val major = installedFfmpegMajor(bin) ?: return true
-    return major < FFMPEG_MIN_MAJOR
+    val bin = getInstalledFfmpegBinary() ?: return !isSystemFfmpegInstalled()
+    return !supportedFfmpegBinary(bin)
 }
 
 private suspend fun installDeno(toolsDir: String, onProgress: (ToolDownloadProgress) -> Unit) {

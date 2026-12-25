@@ -115,6 +115,12 @@ kotlin {
             getByName("mingwX64Main").dependsOn(nativeDesktopMain)
             getByName("linuxX64Main").dependsOn(nativeDesktopMain)
             getByName("macosArm64Main").dependsOn(nativeDesktopMain)
+            val nativeDesktopTest by creating {
+                dependsOn(commonTest.get())
+            }
+            getByName("mingwX64Test").dependsOn(nativeDesktopTest)
+            getByName("linuxX64Test").dependsOn(nativeDesktopTest)
+            getByName("macosArm64Test").dependsOn(nativeDesktopTest)
             getByName("macosArm64Main").dependencies {
                 implementation(libs.ktor.client.darwin)
             }

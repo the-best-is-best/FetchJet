@@ -22,6 +22,18 @@ class MediaToolUpdatePolicyTest {
     }
 
     @Test
+    fun ffmpegVersionPolicyAcceptsStableReleaseAndRejectsOldOrUnknown() {
+        assertTrue(ffmpegVersionAtLeast("ffmpeg version n9.1-etv.3", 9, 1))
+        assertTrue(ffmpegVersionAtLeast("ffmpeg version n9.1-58-gdc3fa0e87b-20261224", 9, 1))
+        assertTrue(ffmpegVersionAtLeast("ffmpeg version 10.0", 9, 1))
+        assertFalse(ffmpegVersionAtLeast("ffmpeg version 9.0", 9, 1))
+        assertFalse(ffmpegVersionAtLeast("ffmpeg version 8.0.1-3ubuntu2", 9, 1))
+        assertFalse(ffmpegVersionAtLeast("ffmpeg version N-12345", 9, 1))
+        assertFalse(ffmpegVersionAtLeast("other tool version 9.1", 9, 1))
+        assertTrue(ffmpegVersionAtLeast("ffmpeg version 6.1.1", 6, 0))
+    }
+
+    @Test
     fun exactReleaseUrlRejectsAliasesAndUnsafePaths() {
         assertEquals("2026.12.24", exactMediaReleaseTag("2026.12.24"))
         assertEquals("v1.32.23", exactMediaReleaseTag("v1.32.23"))
