@@ -327,9 +327,7 @@ object VideoCut {
             val trimFrames = if (iso && audio.size <= 1 && bounds == SectionBounds.INVALID) {
                 video.localTrimFrames(startMs, lengthMs, first)
             } else null
-            val naturalDifference = if (bounds == SectionBounds.MATCH && lengthMs != null && first == 0L) {
-                audio.singleOrNull()?.naturalAudioDifferenceMs(lengthMs) ?: 0L
-            } else 0L
+            val naturalDifference = naturalSectionDifferenceMs(bounds, lengthMs, first, iso, audio.singleOrNull())
             if (bounds != SectionBounds.INVALID || trimFrames != null) {
                 measured(SectionTiming(video.durationMs, audio.maxOfOrNull { it.durationMs },
                     video.millis(first), video.frameCount, trimFrames, audio.maxOfOrNull { it.audioStartMs } ?: 0L,
@@ -346,6 +344,12 @@ object VideoCut {
             runCatching { AppFileSystem.delete(report) }
         }
     }
+
+    internal fun naturalSectionDifferenceMs(
+        bounds: SectionBounds, lengthMs: Long?, first: Long, iso: Boolean, audio: ClipTimeline?
+    ): Long = if (bounds == SectionBounds.MATCH && lengthMs != null && (iso || first == 0L)) {
+        audio?.naturalAudioDifferenceMs(lengthMs) ?: 0L
+    } else 0L
 
     internal class ClipTimeline(val num: Long, val den: Long) {
         var type = ""

@@ -20,6 +20,9 @@ class ExternalListingCheckTest {
         assertFalse(ArchiveExtractor.isSafeEntryPath("a/../../b"))
         assertFalse(ArchiveExtractor.isSafeEntryPath("a\\..\\b"))
         assertFalse(ArchiveExtractor.isSafeEntryPath(""))
+        assertFalse(ArchiveExtractor.isSafeEntryPath("dir/file:stream"))
+        assertFalse(ArchiveExtractor.isSafeEntryPath("nested/CON.txt"))
+        assertFalse(ArchiveExtractor.isSafeEntryPath("dir/.. /next"))
     }
 
     @Test

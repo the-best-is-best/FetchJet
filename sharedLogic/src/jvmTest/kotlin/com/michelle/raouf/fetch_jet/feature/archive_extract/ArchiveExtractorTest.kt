@@ -199,6 +199,77 @@ class ArchiveExtractorTest {
     }
 
     @Test
+    fun zipRejectsAggregateLimitBeforeWriting() {
+        val file = zip("aggregate.zip", listOf(
+            Triple("one.bin", ByteArray(96 * 1024), JavaZipEntry.DEFLATED),
+            Triple("two.bin", ByteArray(96 * 1024), JavaZipEntry.DEFLATED),
+        ))
+        val original = file.readBytes()
+        val progress = mutableListOf<Float>()
+        assertFailsWith<ArchiveException> {
+            runBlocking {
+                ArchiveExtractor.extract(file.toOkioPath(), ExtractLimits(maxBytes = 128L * 1024)) {
+                    progress.add(it)
+                }
+            }
+        }
+        assertTrue(progress.isEmpty(), "Aggregate limit must reject before writing any file")
+        assertContentEquals(original, file.readBytes())
+        assertEquals(listOf("aggregate.zip"), work.list()!!.toList())
+    }
+
+    @Test
+    fun zipRejectsInsufficientSpaceBeforeWriting() {
+        val file = zip("space.zip", listOf(
+            Triple("one.bin", ByteArray(96 * 1024), JavaZipEntry.DEFLATED),
+            Triple("two.bin", ByteArray(96 * 1024), JavaZipEntry.DEFLATED),
+        ))
+        val original = file.readBytes()
+        val progress = mutableListOf<Float>()
+        val failure = assertFailsWith<ArchiveException> {
+            runBlocking {
+                ArchiveExtractor.extractWithStorage(file.toOkioPath(), storageLookup = {
+                    com.michelle.raouf.fetch_jet.core.filesystem.StorageVolume("test", 128L * 1024)
+                }) { progress.add(it) }
+            }
+        }
+        assertTrue(failure.message.orEmpty().contains("Required: 192.0 KiB"))
+        assertTrue(failure.message.orEmpty().contains("available: 128.0 KiB"))
+        assertTrue(failure.message.orEmpty().contains("free another 64.0 KiB"))
+        assertTrue(progress.isEmpty())
+        assertContentEquals(original, file.readBytes())
+        assertEquals(listOf("space.zip"), work.list()!!.toList())
+    }
+
+    @Test
+    fun zipAllowsExactlyEnoughSpaceAndChecksLargestEntry() {
+        val data = ByteArray(96 * 1024) { (it * 31).toByte() }
+        val file = zip("exact.zip", listOf(
+            Triple("one.bin", data, JavaZipEntry.DEFLATED),
+            Triple("two.bin", data, JavaZipEntry.DEFLATED),
+        ))
+        val original = file.readBytes()
+        val failure = assertFailsWith<ArchiveException> {
+            runBlocking {
+                ArchiveExtractor.extractWithStorage(file.toOkioPath(), storageLookup = {
+                    com.michelle.raouf.fetch_jet.core.filesystem.StorageVolume("test", 192L * 1024, 64L * 1024)
+                })
+            }
+        }
+        assertTrue(failure.message.orEmpty().contains("destination supports files up to 64.0 KiB"))
+        assertEquals(listOf("exact.zip"), work.list()!!.toList())
+        val result = runBlocking {
+            ArchiveExtractor.extractWithStorage(file.toOkioPath(), storageLookup = {
+                com.michelle.raouf.fetch_jet.core.filesystem.StorageVolume("test", 192L * 1024)
+            })
+        }
+        assertEquals(192L * 1024, result.bytes)
+        assertContentEquals(data, File(result.destination, "one.bin").readBytes())
+        assertContentEquals(data, File(result.destination, "two.bin").readBytes())
+        assertContentEquals(original, file.readBytes())
+    }
+
+    @Test
     fun aDamagedZipIsReportedAndLeavesNothing() {
         val file = zip("bad.zip", listOf(Triple("a.txt", lorem(20000), 8), Triple("b.txt", lorem(100), 8)))
         val bytes = file.readBytes()

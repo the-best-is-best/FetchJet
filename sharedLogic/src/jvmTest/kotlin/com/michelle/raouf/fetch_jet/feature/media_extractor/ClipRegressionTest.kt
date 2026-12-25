@@ -532,6 +532,29 @@ class ClipRegressionTest {
     }
 
     @Test
+    fun automaticTimingAllowsExactNonzeroIsoFramePhase() {
+        // Numeric fixture measured from the actual 05:00–06:00 29.97 fps MP4.
+        // No source audio or video is copied into the regression fixture.
+        val video = VideoCut.ClipTimeline(1, 30000)
+        repeat(1797) { assertTrue(video.advance(it * 1001L, 1001L)) }
+        assertTrue(video.advance(1797L * 1001L, 2013L))
+        assertEquals(60027L, video.durationMs)
+        val bounds = video.videoBounds(300000, 60000, 992, true)
+        assertEquals(SectionBounds.MATCH, bounds)
+        assertEquals(SectionBounds.INVALID, video.videoBounds(300000, 60000, 1001, true))
+        val audio = VideoCut.ClipTimeline(1, 44100).apply {
+            readAudioHeader("#tb 1: 1/44100\n#codec_id 1: aac\n1,-944,-944,1024,3\n1,80,80,1024,3\n1,1104,1104,1024,3", 1, 300000)
+        }
+        assertTrue(audio.advance(0, 80))
+        repeat(2584) { assertTrue(audio.advance(80L + it * 1024L, 1024L)) }
+        assertEquals(60002L, audio.durationMs)
+        assertEquals(2L, audio.naturalAudioDifferenceMs(60000))
+        assertEquals(2L, VideoCut.naturalSectionDifferenceMs(bounds, 60000, 992, true, audio))
+        assertEquals(0L, VideoCut.naturalSectionDifferenceMs(SectionBounds.BOUNDED, 60000, 992, true, audio))
+        assertEquals(0L, VideoCut.naturalSectionDifferenceMs(bounds, 60000, 992, false, audio))
+    }
+
+    @Test
     fun webmZeroStartRetainedCheckNeverPublishesUntilKeep() = runBlocking {
         val engine = MediaStreamDownloader()
         val task = DownloadTask(id = dir.name, url = "http://127.0.0.1/clip", fileName = "zero.webm", formatId = "242",

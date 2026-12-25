@@ -1,6 +1,8 @@
 package com.michelle.raouf.fetch_jet.feature.archive_extract
 
 import com.michelle.raouf.fetch_jet.core.filesystem.AppFileSystem
+import com.michelle.raouf.fetch_jet.core.filesystem.storageAt
+import com.michelle.raouf.fetch_jet.core.filesystem.StorageVolume
 import com.michelle.raouf.fetch_jet.core.filesystem.markExecutable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -130,7 +132,23 @@ object ArchiveExtractor {
         override fun close() = upstream.close()
     }
 
-    private class Run(val limits: ExtractLimits, val archiveSize: Long, val root: Path, val onProgress: (Float) -> Unit) {
+    private class Run(
+        val limits: ExtractLimits,
+        val archiveSize: Long,
+        val root: Path,
+        val onProgress: (Float) -> Unit,
+        val storageLookup: (Path) -> StorageVolume?,
+    ) {
+        fun checkSpace(path: Path, required: Long, largest: Long) {
+            val volume = storageLookup(path) ?: return
+            if (largest > volume.maxFile) throw ArchiveException(
+                "Cannot extract: a file needs ${spaceText(largest)}, but the destination supports files up to ${spaceText(volume.maxFile)}."
+            )
+            val available = volume.available.coerceAtLeast(0L)
+            if (required > available) throw ArchiveException(
+                "Not enough free space to extract. Required: ${spaceText(required)}; available: ${spaceText(available)}; free another ${spaceText(required - available)}."
+            )
+        }
         var progressTotal = 0L
         var files = 0
         var bytes = 0L
@@ -153,6 +171,7 @@ object ArchiveExtractor {
             var target = root
             for (i in 0 until parts.size - 1) target = target / parts[i]
             folder(target)
+            if (declared > 0) checkSpace(target, declared, declared)
             val file = target / parts.last()
             val crc = Crc32()
             var written = 0L
@@ -198,6 +217,15 @@ object ArchiveExtractor {
         password: String? = null,
         place: ExtractPlace = ExtractPlace.SMART,
         onProgress: (Float) -> Unit = {},
+    ): ExtractResult = extractWithStorage(archive, limits, password, place, ::storageAt, onProgress)
+
+    internal suspend fun extractWithStorage(
+        archive: Path,
+        limits: ExtractLimits = ExtractLimits(),
+        password: String? = null,
+        place: ExtractPlace = ExtractPlace.SMART,
+        storageLookup: (Path) -> StorageVolume?,
+        onProgress: (Float) -> Unit = {},
     ): ExtractResult {
         val name = archive.name
         val kind = kindOf(name) ?: throw ArchiveException("this kind of file cannot be extracted")
@@ -206,7 +234,7 @@ object ArchiveExtractor {
         val work = uniquePath(parent, ".$base.fetchjet-extract")
         AppFileSystem.createDirectories(work)
         val size = AppFileSystem.metadata(archive).size ?: 0L
-        val run = Run(limits, size, work, onProgress)
+        val run = Run(limits, size, work, onProgress, storageLookup)
         try {
             when (kind) {
                 ArchiveKind.SEVEN_Z, ArchiveKind.RAR, ArchiveKind.SPLIT_ZIP -> external(archive, work, password, run)
@@ -265,7 +293,8 @@ object ArchiveExtractor {
             if (!isSafeEntryPath(entry.path)) throw ArchiveException("the archive holds an unsafe path (${entry.path.take(120)}): it is not extracted")
             if (entry.isDirectory) continue
             files++
-            bytes += entry.size.coerceAtLeast(0L)
+            if (entry.size !in 0L..(limits.maxBytes - bytes)) throw ArchiveException("invalid archive entry size")
+            bytes += entry.size
             if (files > limits.maxFiles) throw ArchiveException("the archive holds too many files")
             if (bytes > limits.maxBytes) throw ArchiveException("the archive is larger than the limit")
         }
@@ -276,11 +305,16 @@ object ArchiveExtractor {
         val unified = name.replace('\\', '/')
         if (unified.isEmpty() || unified.startsWith("/") || unified.any { it.code == 0 }) return false
         if (unified.length >= 2 && unified[1] == ':' && unified[0].isLetter()) return false
-        return unified.split('/').none { it == ".." }
+        return unified.split('/').none {
+            it == ".." || ':' in it || it.endsWith(' ') || (it != "." && it.endsWith('.')) ||
+                it.substringBefore('.').trimEnd().uppercase() in RESERVED_NAMES
+        }
     }
 
     private suspend fun external(archive: Path, work: Path, password: String?, run: Run) {
-        checkListing(listWithExternalArchiver(archive.toString(), password), run.limits)
+        val entries = listWithExternalArchiver(archive.toString(), password)
+        val bytes = checkListing(entries, run.limits)
+        run.checkSpace(work, bytes, entries.maxOfOrNull { it.size } ?: 0L)
         ExternalArchiver.extract(archive.toString(), work.toString(), password, run.onProgress)
         for (path in AppFileSystem.listRecursively(work).toList()) {
             val meta = AppFileSystem.metadataOrNull(path) ?: continue
@@ -298,6 +332,17 @@ object ArchiveExtractor {
             if (run.files > run.limits.maxFiles) throw ArchiveException("the archive holds too many files")
             if (run.bytes > run.limits.maxBytes) throw ArchiveException("the archive is larger than the limit")
         }
+    }
+
+    private fun spaceText(bytes: Long): String {
+        val unit = when {
+            bytes >= (1L shl 30) -> (1L shl 30) to "GiB"
+            bytes >= (1L shl 20) -> (1L shl 20) to "MiB"
+            bytes >= (1L shl 10) -> (1L shl 10) to "KiB"
+            else -> return "$bytes bytes"
+        }
+        val (divisor, label) = unit
+        return "${bytes / divisor}.${(bytes % divisor) * 10 / divisor} $label ($bytes bytes)"
     }
 
     private fun counted(archive: Path, size: Long, onProgress: (Float) -> Unit): Source =
@@ -347,7 +392,23 @@ object ArchiveExtractor {
         AppFileSystem.openReadOnly(archive).use { handle ->
             val reader = ZipReader(handle)
             val entries = reader.entries()
-            run.progressTotal = entries.filter { !it.isDirectory && !it.isLink }.sumOf { it.size }
+            // Inspect the complete central directory before opening an output file.
+            var total = 0L
+            var largest = 0L
+            var count = 0
+            for (entry in entries) {
+                currentCoroutineContext().ensureActive()
+                if (entry.encrypted) throw ArchivePasswordException(wrong = false)
+                if (entry.isDirectory || entry.isLink || safeParts(entry.name) == null) continue
+                if (++count > run.limits.maxFiles) throw ArchiveException("the archive holds too many files")
+                if (entry.size < 0L || entry.size > run.limits.maxBytes - total) {
+                    throw ArchiveException("the archive is larger than the limit")
+                }
+                total += entry.size
+                largest = maxOf(largest, entry.size)
+            }
+            run.checkSpace(run.root, total, largest)
+            run.progressTotal = total
             for (entry in entries) {
                 currentCoroutineContext().ensureActive()
                 if (entry.encrypted) throw ArchivePasswordException(wrong = false)
