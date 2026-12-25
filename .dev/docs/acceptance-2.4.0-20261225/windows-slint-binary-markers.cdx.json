@@ -1,0 +1,661 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "components": [
+    {
+      "type": "library",
+      "name": "accesskit",
+      "version": "0.24.1",
+      "purl": "pkg:cargo/accesskit@0.24.1"
+    },
+    {
+      "type": "library",
+      "name": "accesskit_consumer",
+      "version": "0.38.0",
+      "purl": "pkg:cargo/accesskit_consumer@0.38.0"
+    },
+    {
+      "type": "library",
+      "name": "accesskit_windows",
+      "version": "0.34.0",
+      "purl": "pkg:cargo/accesskit_windows@0.34.0"
+    },
+    {
+      "type": "library",
+      "name": "accesskit_winit",
+      "version": "0.33.2",
+      "purl": "pkg:cargo/accesskit_winit@0.33.2"
+    },
+    {
+      "type": "library",
+      "name": "annotate-snippets",
+      "version": "0.12.16",
+      "purl": "pkg:cargo/annotate-snippets@0.12.16"
+    },
+    {
+      "type": "library",
+      "name": "anstyle",
+      "version": "1.0.14",
+      "purl": "pkg:cargo/anstyle@1.0.14"
+    },
+    {
+      "type": "library",
+      "name": "arrayvec",
+      "version": "0.7.8",
+      "purl": "pkg:cargo/arrayvec@0.7.8"
+    },
+    {
+      "type": "library",
+      "name": "bit-set",
+      "version": "0.10.0",
+      "purl": "pkg:cargo/bit-set@0.10.0"
+    },
+    {
+      "type": "library",
+      "name": "bit-vec",
+      "version": "0.9.1",
+      "purl": "pkg:cargo/bit-vec@0.9.1"
+    },
+    {
+      "type": "library",
+      "name": "bytemuck",
+      "version": "1.25.2",
+      "purl": "pkg:cargo/bytemuck@1.25.2"
+    },
+    {
+      "type": "library",
+      "name": "chrono",
+      "version": "0.4.45",
+      "purl": "pkg:cargo/chrono@0.4.45"
+    },
+    {
+      "type": "library",
+      "name": "clru",
+      "version": "0.6.3",
+      "purl": "pkg:cargo/clru@0.6.3"
+    },
+    {
+      "type": "library",
+      "name": "crossbeam-channel",
+      "version": "0.5.17",
+      "purl": "pkg:cargo/crossbeam-channel@0.5.17"
+    },
+    {
+      "type": "library",
+      "name": "data-url",
+      "version": "0.3.2",
+      "purl": "pkg:cargo/data-url@0.3.2"
+    },
+    {
+      "type": "library",
+      "name": "dpi",
+      "version": "0.1.2",
+      "purl": "pkg:cargo/dpi@0.1.2"
+    },
+    {
+      "type": "library",
+      "name": "euclid",
+      "version": "0.22.14",
+      "purl": "pkg:cargo/euclid@0.22.14"
+    },
+    {
+      "type": "library",
+      "name": "exr",
+      "version": "1.74.2",
+      "purl": "pkg:cargo/exr@1.74.2"
+    },
+    {
+      "type": "library",
+      "name": "fax",
+      "version": "0.2.7",
+      "purl": "pkg:cargo/fax@0.2.7"
+    },
+    {
+      "type": "library",
+      "name": "fdeflate",
+      "version": "0.3.7",
+      "purl": "pkg:cargo/fdeflate@0.3.7"
+    },
+    {
+      "type": "library",
+      "name": "femtovg",
+      "version": "0.27.0",
+      "purl": "pkg:cargo/femtovg@0.27.0"
+    },
+    {
+      "type": "library",
+      "name": "flate2",
+      "version": "1.1.10",
+      "purl": "pkg:cargo/flate2@1.1.10"
+    },
+    {
+      "type": "library",
+      "name": "fontdb",
+      "version": "0.24.0",
+      "purl": "pkg:cargo/fontdb@0.24.0"
+    },
+    {
+      "type": "library",
+      "name": "fontique",
+      "version": "0.11.1",
+      "purl": "pkg:cargo/fontique@0.11.1"
+    },
+    {
+      "type": "library",
+      "name": "gif",
+      "version": "0.14.2",
+      "purl": "pkg:cargo/gif@0.14.2"
+    },
+    {
+      "type": "library",
+      "name": "glow",
+      "version": "0.18.0",
+      "purl": "pkg:cargo/glow@0.18.0"
+    },
+    {
+      "type": "library",
+      "name": "glutin",
+      "version": "0.32.3",
+      "purl": "pkg:cargo/glutin@0.32.3"
+    },
+    {
+      "type": "library",
+      "name": "gpu-allocator",
+      "version": "0.28.0",
+      "purl": "pkg:cargo/gpu-allocator@0.28.0"
+    },
+    {
+      "type": "library",
+      "name": "half",
+      "version": "2.7.1",
+      "purl": "pkg:cargo/half@2.7.1"
+    },
+    {
+      "type": "library",
+      "name": "harfrust",
+      "version": "0.12.0",
+      "purl": "pkg:cargo/harfrust@0.12.0"
+    },
+    {
+      "type": "library",
+      "name": "hashbrown",
+      "version": "0.14.5",
+      "purl": "pkg:cargo/hashbrown@0.14.5"
+    },
+    {
+      "type": "library",
+      "name": "hashbrown",
+      "version": "0.16.1",
+      "purl": "pkg:cargo/hashbrown@0.16.1"
+    },
+    {
+      "type": "library",
+      "name": "hashbrown",
+      "version": "0.17.1",
+      "purl": "pkg:cargo/hashbrown@0.17.1"
+    },
+    {
+      "type": "library",
+      "name": "htmlparser",
+      "version": "0.2.1",
+      "purl": "pkg:cargo/htmlparser@0.2.1"
+    },
+    {
+      "type": "library",
+      "name": "icu_collections",
+      "version": "2.3.0",
+      "purl": "pkg:cargo/icu_collections@2.3.0"
+    },
+    {
+      "type": "library",
+      "name": "icu_normalizer",
+      "version": "2.3.0",
+      "purl": "pkg:cargo/icu_normalizer@2.3.0"
+    },
+    {
+      "type": "library",
+      "name": "icu_segmenter",
+      "version": "2.3.0",
+      "purl": "pkg:cargo/icu_segmenter@2.3.0"
+    },
+    {
+      "type": "library",
+      "name": "idna",
+      "version": "1.1.0",
+      "purl": "pkg:cargo/idna@1.1.0"
+    },
+    {
+      "type": "library",
+      "name": "image",
+      "version": "0.25.10",
+      "purl": "pkg:cargo/image@0.25.10"
+    },
+    {
+      "type": "library",
+      "name": "image-webp",
+      "version": "0.2.4",
+      "purl": "pkg:cargo/image-webp@0.2.4"
+    },
+    {
+      "type": "library",
+      "name": "imagesize",
+      "version": "0.15.0",
+      "purl": "pkg:cargo/imagesize@0.15.0"
+    },
+    {
+      "type": "library",
+      "name": "imgref",
+      "version": "1.12.3",
+      "purl": "pkg:cargo/imgref@1.12.3"
+    },
+    {
+      "type": "library",
+      "name": "indexmap",
+      "version": "2.14.2",
+      "purl": "pkg:cargo/indexmap@2.14.2"
+    },
+    {
+      "type": "library",
+      "name": "itertools",
+      "version": "0.15.0",
+      "purl": "pkg:cargo/itertools@0.15.0"
+    },
+    {
+      "type": "library",
+      "name": "lyon_algorithms",
+      "version": "1.0.21",
+      "purl": "pkg:cargo/lyon_algorithms@1.0.21"
+    },
+    {
+      "type": "library",
+      "name": "lyon_extra",
+      "version": "1.1.0",
+      "purl": "pkg:cargo/lyon_extra@1.1.0"
+    },
+    {
+      "type": "library",
+      "name": "lyon_geom",
+      "version": "1.0.19",
+      "purl": "pkg:cargo/lyon_geom@1.0.19"
+    },
+    {
+      "type": "library",
+      "name": "lyon_path",
+      "version": "1.0.19",
+      "purl": "pkg:cargo/lyon_path@1.0.19"
+    },
+    {
+      "type": "library",
+      "name": "memmap2",
+      "version": "0.9.11",
+      "purl": "pkg:cargo/memmap2@0.9.11"
+    },
+    {
+      "type": "library",
+      "name": "miniz_oxide",
+      "version": "0.9.1",
+      "purl": "pkg:cargo/miniz_oxide@0.9.1"
+    },
+    {
+      "type": "library",
+      "name": "muda",
+      "version": "0.19.3",
+      "purl": "pkg:cargo/muda@0.19.3"
+    },
+    {
+      "type": "library",
+      "name": "naga",
+      "version": "30.0.1",
+      "purl": "pkg:cargo/naga@30.0.1"
+    },
+    {
+      "type": "library",
+      "name": "naga-types",
+      "version": "30.0.1",
+      "purl": "pkg:cargo/naga-types@30.0.1"
+    },
+    {
+      "type": "library",
+      "name": "notify",
+      "version": "8.2.0",
+      "purl": "pkg:cargo/notify@8.2.0"
+    },
+    {
+      "type": "library",
+      "name": "once_cell",
+      "version": "1.21.4",
+      "purl": "pkg:cargo/once_cell@1.21.4"
+    },
+    {
+      "type": "library",
+      "name": "parking_lot",
+      "version": "0.12.5",
+      "purl": "pkg:cargo/parking_lot@0.12.5"
+    },
+    {
+      "type": "library",
+      "name": "parking_lot_core",
+      "version": "0.9.12",
+      "purl": "pkg:cargo/parking_lot_core@0.9.12"
+    },
+    {
+      "type": "library",
+      "name": "parlance",
+      "version": "0.1.0",
+      "purl": "pkg:cargo/parlance@0.1.0"
+    },
+    {
+      "type": "library",
+      "name": "parley",
+      "version": "0.11.1",
+      "purl": "pkg:cargo/parley@0.11.1"
+    },
+    {
+      "type": "library",
+      "name": "parley_data",
+      "version": "0.11.1",
+      "purl": "pkg:cargo/parley_data@0.11.1"
+    },
+    {
+      "type": "library",
+      "name": "percent-encoding",
+      "version": "2.3.2",
+      "purl": "pkg:cargo/percent-encoding@2.3.2"
+    },
+    {
+      "type": "library",
+      "name": "png",
+      "version": "0.18.1",
+      "purl": "pkg:cargo/png@0.18.1"
+    },
+    {
+      "type": "library",
+      "name": "pulldown-cmark",
+      "version": "0.13.4",
+      "purl": "pkg:cargo/pulldown-cmark@0.13.4"
+    },
+    {
+      "type": "library",
+      "name": "range-alloc",
+      "version": "0.1.5",
+      "purl": "pkg:cargo/range-alloc@0.1.5"
+    },
+    {
+      "type": "library",
+      "name": "read-fonts",
+      "version": "0.41.0",
+      "purl": "pkg:cargo/read-fonts@0.41.0"
+    },
+    {
+      "type": "library",
+      "name": "resvg",
+      "version": "0.48.1",
+      "purl": "pkg:cargo/resvg@0.48.1"
+    },
+    {
+      "type": "library",
+      "name": "rowan",
+      "version": "0.17.0",
+      "purl": "pkg:cargo/rowan@0.17.0"
+    },
+    {
+      "type": "library",
+      "name": "roxmltree",
+      "version": "0.21.1",
+      "purl": "pkg:cargo/roxmltree@0.21.1"
+    },
+    {
+      "type": "library",
+      "name": "simplecss",
+      "version": "0.2.2",
+      "purl": "pkg:cargo/simplecss@0.2.2"
+    },
+    {
+      "type": "library",
+      "name": "skia-safe",
+      "version": "0.153.3",
+      "purl": "pkg:cargo/skia-safe@0.153.3"
+    },
+    {
+      "type": "library",
+      "name": "skrifa",
+      "version": "0.44.0",
+      "purl": "pkg:cargo/skrifa@0.44.0"
+    },
+    {
+      "type": "library",
+      "name": "slab",
+      "version": "0.4.12",
+      "purl": "pkg:cargo/slab@0.4.12"
+    },
+    {
+      "type": "library",
+      "name": "slotmap",
+      "version": "1.1.1",
+      "purl": "pkg:cargo/slotmap@1.1.1"
+    },
+    {
+      "type": "library",
+      "name": "smallvec",
+      "version": "1.16.1",
+      "purl": "pkg:cargo/smallvec@1.16.1"
+    },
+    {
+      "type": "library",
+      "name": "smol_str",
+      "version": "0.2.2",
+      "purl": "pkg:cargo/smol_str@0.2.2"
+    },
+    {
+      "type": "library",
+      "name": "smol_str",
+      "version": "0.3.2",
+      "purl": "pkg:cargo/smol_str@0.3.2"
+    },
+    {
+      "type": "library",
+      "name": "softbuffer",
+      "version": "0.4.8",
+      "purl": "pkg:cargo/softbuffer@0.4.8"
+    },
+    {
+      "type": "library",
+      "name": "svgtypes",
+      "version": "0.16.1",
+      "purl": "pkg:cargo/svgtypes@0.16.1"
+    },
+    {
+      "type": "library",
+      "name": "swash",
+      "version": "0.2.10",
+      "purl": "pkg:cargo/swash@0.2.10"
+    },
+    {
+      "type": "library",
+      "name": "taffy",
+      "version": "0.10.1",
+      "purl": "pkg:cargo/taffy@0.10.1"
+    },
+    {
+      "type": "library",
+      "name": "text-size",
+      "version": "1.1.1",
+      "purl": "pkg:cargo/text-size@1.1.1"
+    },
+    {
+      "type": "library",
+      "name": "tiff",
+      "version": "0.11.3",
+      "purl": "pkg:cargo/tiff@0.11.3"
+    },
+    {
+      "type": "library",
+      "name": "tiny-skia",
+      "version": "0.12.0",
+      "purl": "pkg:cargo/tiny-skia@0.12.0"
+    },
+    {
+      "type": "library",
+      "name": "tiny-skia-path",
+      "version": "0.12.0",
+      "purl": "pkg:cargo/tiny-skia-path@0.12.0"
+    },
+    {
+      "type": "library",
+      "name": "tinyvec",
+      "version": "1.13.3",
+      "purl": "pkg:cargo/tinyvec@1.13.3"
+    },
+    {
+      "type": "library",
+      "name": "typed-index-collections",
+      "version": "3.3.0",
+      "purl": "pkg:cargo/typed-index-collections@3.3.0"
+    },
+    {
+      "type": "library",
+      "name": "unicode-bidi",
+      "version": "0.3.18",
+      "purl": "pkg:cargo/unicode-bidi@0.3.18"
+    },
+    {
+      "type": "library",
+      "name": "unicode-linebreak",
+      "version": "0.1.5",
+      "purl": "pkg:cargo/unicode-linebreak@0.1.5"
+    },
+    {
+      "type": "library",
+      "name": "unicode-script",
+      "version": "0.5.8",
+      "purl": "pkg:cargo/unicode-script@0.5.8"
+    },
+    {
+      "type": "library",
+      "name": "unicode-segmentation",
+      "version": "1.13.3",
+      "purl": "pkg:cargo/unicode-segmentation@1.13.3"
+    },
+    {
+      "type": "library",
+      "name": "unicode-width",
+      "version": "0.2.2",
+      "purl": "pkg:cargo/unicode-width@0.2.2"
+    },
+    {
+      "type": "library",
+      "name": "url",
+      "version": "2.5.8",
+      "purl": "pkg:cargo/url@2.5.8"
+    },
+    {
+      "type": "library",
+      "name": "usvg",
+      "version": "0.48.1",
+      "purl": "pkg:cargo/usvg@0.48.1"
+    },
+    {
+      "type": "library",
+      "name": "webbrowser",
+      "version": "1.2.4",
+      "purl": "pkg:cargo/webbrowser@1.2.4"
+    },
+    {
+      "type": "library",
+      "name": "weezl",
+      "version": "0.1.12",
+      "purl": "pkg:cargo/weezl@0.1.12"
+    },
+    {
+      "type": "library",
+      "name": "wgpu",
+      "version": "30.0.1",
+      "purl": "pkg:cargo/wgpu@30.0.1"
+    },
+    {
+      "type": "library",
+      "name": "wgpu-core",
+      "version": "30.0.1",
+      "purl": "pkg:cargo/wgpu-core@30.0.1"
+    },
+    {
+      "type": "library",
+      "name": "wgpu-hal",
+      "version": "30.0.1",
+      "purl": "pkg:cargo/wgpu-hal@30.0.1"
+    },
+    {
+      "type": "library",
+      "name": "wgpu-types",
+      "version": "30.0.1",
+      "purl": "pkg:cargo/wgpu-types@30.0.1"
+    },
+    {
+      "type": "library",
+      "name": "windows",
+      "version": "0.62.2",
+      "purl": "pkg:cargo/windows@0.62.2"
+    },
+    {
+      "type": "library",
+      "name": "windows-core",
+      "version": "0.62.2",
+      "purl": "pkg:cargo/windows-core@0.62.2"
+    },
+    {
+      "type": "library",
+      "name": "windows-strings",
+      "version": "0.5.1",
+      "purl": "pkg:cargo/windows-strings@0.5.1"
+    },
+    {
+      "type": "library",
+      "name": "winit",
+      "version": "0.30.13",
+      "purl": "pkg:cargo/winit@0.30.13"
+    },
+    {
+      "type": "library",
+      "name": "xmlwriter",
+      "version": "0.1.0",
+      "purl": "pkg:cargo/xmlwriter@0.1.0"
+    },
+    {
+      "type": "library",
+      "name": "yazi",
+      "version": "0.2.1",
+      "purl": "pkg:cargo/yazi@0.2.1"
+    },
+    {
+      "type": "library",
+      "name": "zeno",
+      "version": "0.3.3",
+      "purl": "pkg:cargo/zeno@0.3.3"
+    },
+    {
+      "type": "library",
+      "name": "zerotrie",
+      "version": "0.2.5",
+      "purl": "pkg:cargo/zerotrie@0.2.5"
+    },
+    {
+      "type": "library",
+      "name": "zune-core",
+      "version": "0.5.3",
+      "purl": "pkg:cargo/zune-core@0.5.3"
+    },
+    {
+      "type": "library",
+      "name": "zune-inflate",
+      "version": "0.2.54",
+      "purl": "pkg:cargo/zune-inflate@0.2.54"
+    },
+    {
+      "type": "library",
+      "name": "zune-jpeg",
+      "version": "0.5.15",
+      "purl": "pkg:cargo/zune-jpeg@0.5.15"
+    }
+  ]
+}

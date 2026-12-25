@@ -1,0 +1,1657 @@
+{
+  "scope": "Local Linux x64 DEB payload and distribution-linked libraries, not installed release; partial SBOM",
+  "source": "48766e4 plus f018492 notice correction",
+  "artifacts": [
+    {
+      "name": "fetchjet_2.4.0_amd64.deb",
+      "size": 28937220,
+      "sha256": "b9d4e84251b65e17c64d3879b2d1ae26de23c434620aea5b7e19d7c0350e930a"
+    },
+    {
+      "name": "FetchJet-2.4.0-linux-x64.tar.gz",
+      "size": 42470506,
+      "sha256": "61d8240f927e0d3eed11fed0c297d8ea9615b4d3b320db0206d44001463daaa2"
+    }
+  ],
+  "files": [
+    {
+      "path": "FetchJet",
+      "size": 19680848,
+      "sha256": "21178b2677cfc13acece1c24e200f4ac1e939f7d337ebb6b6c7d75b0632d47a9"
+    },
+    {
+      "path": "FetchJet.installed",
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "emoji/1f34e-20.png",
+      "size": 625,
+      "sha256": "9afaac0df73100d2c3bce1cce6ca9512059a14a1b26767596215b5762b790d69"
+    },
+    {
+      "path": "emoji/1f34e-32.png",
+      "size": 1073,
+      "sha256": "6ac698e94030004e8bfc81a84eddfd615adc36886f37172abddc1c2958e8fda5"
+    },
+    {
+      "path": "emoji/1f34e-48.png",
+      "size": 1681,
+      "sha256": "6a71daededb4ca6aab8c0c86f9c7a52528d39dc26ad2ebb34aaa1e49b4764234"
+    },
+    {
+      "path": "emoji/1f34e-64.png",
+      "size": 2299,
+      "sha256": "2eed958ffa46e4831c3e2aa83ba7d171c2c97a3d7164add4788e0230bad96fc5"
+    },
+    {
+      "path": "emoji/1f389-20.png",
+      "size": 861,
+      "sha256": "f50b95a13a415be9579f3ce8ac3cfbbce0f1dfde622cafe17e249b3384661a1f"
+    },
+    {
+      "path": "emoji/1f389-32.png",
+      "size": 1571,
+      "sha256": "be1982a90334f581813fc320dbd5e8d282c4228011a05d44bf7ff226e9646233"
+    },
+    {
+      "path": "emoji/1f389-48.png",
+      "size": 2708,
+      "sha256": "8078a767eb3be852dde344a22ca3f518888d37d1cb4d8d6c08b38000b63dcf8d"
+    },
+    {
+      "path": "emoji/1f389-64.png",
+      "size": 3915,
+      "sha256": "636447aa46d628c8492601ff019169e39c72c710f746d632215a171bc111ca4d"
+    },
+    {
+      "path": "emoji/1f3ac-20.png",
+      "size": 678,
+      "sha256": "ab8335e396fa0a3eb0b785ae1d3a2b88ec9a6b7e405d25e2a56cc78c90e60ed1"
+    },
+    {
+      "path": "emoji/1f3ac-32.png",
+      "size": 1006,
+      "sha256": "e89a621300505ec946a7d0a065944b07b51729200dbcf6420f9fbf1c89833f8d"
+    },
+    {
+      "path": "emoji/1f3ac-48.png",
+      "size": 1503,
+      "sha256": "2e74ef65dbb7057bc01889827523be5e4a320aef420282a60183d90e59cce9c2"
+    },
+    {
+      "path": "emoji/1f3ac-64.png",
+      "size": 2117,
+      "sha256": "97504c9a8a2398cfe90493b07b7a1eaca89b55abfd2439236e126f73b02a17fa"
+    },
+    {
+      "path": "emoji/1f3b5-20.png",
+      "size": 274,
+      "sha256": "67d9d91fa9a0a542b5da08cc59255134f868a264aaff62e5c6626dc977c50b3b"
+    },
+    {
+      "path": "emoji/1f3b5-32.png",
+      "size": 398,
+      "sha256": "e1e7f9409d6d3d7b313158c3bc1554869b4bca02f2ddbb8d54a40cd4ef6c0c1c"
+    },
+    {
+      "path": "emoji/1f3b5-48.png",
+      "size": 551,
+      "sha256": "5a9e447093c866bd3c126ca1504b0b3929b5332683a0f8da6858c61f1b2214e9"
+    },
+    {
+      "path": "emoji/1f3b5-64.png",
+      "size": 751,
+      "sha256": "ada8107f84b424c3caeca6acaf8e58610d6e7132b5a9ff4865036b89f4a29eb7"
+    },
+    {
+      "path": "emoji/1f422-20.png",
+      "size": 607,
+      "sha256": "f3ce4877f8da5e75ff18cb04282d24b81a54432bdfe0393360e32654f3ce0df0"
+    },
+    {
+      "path": "emoji/1f422-32.png",
+      "size": 1064,
+      "sha256": "6c8cace9fa0284f47e756827036adc3b004adf9d02e9b8f10a697a74af56a27e"
+    },
+    {
+      "path": "emoji/1f422-48.png",
+      "size": 1672,
+      "sha256": "413b9d2e8468d1c3ab2e0d0ec02fab2733386f20b6247dd401bfcaf2a63661ec"
+    },
+    {
+      "path": "emoji/1f422-64.png",
+      "size": 2337,
+      "sha256": "77c4e9c52935428e448f77317c91f7e058ed80625a3a5110c2fcc6995160cc6f"
+    },
+    {
+      "path": "emoji/1f427-20.png",
+      "size": 576,
+      "sha256": "1f38cbbffd5aff985af1e0210e9a3eeb8416a34d52556e52cc8626cfd239daae"
+    },
+    {
+      "path": "emoji/1f427-32.png",
+      "size": 992,
+      "sha256": "c80166849276765133d57811a076ff679c7d0cf570dcf943bb0e830d3c1d1bc4"
+    },
+    {
+      "path": "emoji/1f427-48.png",
+      "size": 1613,
+      "sha256": "043001123b7c1a54a97837aef37d6a99d522eaa3544fa2c2dda4252c5568b10a"
+    },
+    {
+      "path": "emoji/1f427-64.png",
+      "size": 2345,
+      "sha256": "ad48fa74c3a952d31d5a6a40f496c8d05655ce08a634ec90cfc3e8b6fa5512bf"
+    },
+    {
+      "path": "emoji/1f4ac-20.png",
+      "size": 616,
+      "sha256": "dd346078c61c14ec1924e0c2f9abc17ddc3ff24eba87ccb34aebb04154dfb8c9"
+    },
+    {
+      "path": "emoji/1f4ac-32.png",
+      "size": 1013,
+      "sha256": "ba8cf87daff4da0f47879373665330b8db55b1c88d465f5f69a6726c77def426"
+    },
+    {
+      "path": "emoji/1f4ac-48.png",
+      "size": 1588,
+      "sha256": "b6147b37d0daaed47473f72a93326c08e17482c6e2cf18b04bffa1275994926f"
+    },
+    {
+      "path": "emoji/1f4ac-64.png",
+      "size": 2217,
+      "sha256": "65e73b1ad22547d5ed6f0f0e13b0a527f67a284970aa7840efc7de63e7ecd52d"
+    },
+    {
+      "path": "emoji/1f4bb-20.png",
+      "size": 665,
+      "sha256": "e8620f57d6f07b1939a16a41bd131ea61e192b1356b7a94c12c4b76a29ea4561"
+    },
+    {
+      "path": "emoji/1f4bb-32.png",
+      "size": 1196,
+      "sha256": "de919d3d6d43e10899d29a45093aa0b258298265ec73526df860f60dac2d4cd1"
+    },
+    {
+      "path": "emoji/1f4bb-48.png",
+      "size": 1793,
+      "sha256": "8ec5f710b5dcab213706779b5c763b8a7996d0fcef62686a1abbd43a91eddbaa"
+    },
+    {
+      "path": "emoji/1f4bb-64.png",
+      "size": 2472,
+      "sha256": "638a672ccf8f5014ed06f15067a714117e1dc1f858d273dbdf5431e58c06a6eb"
+    },
+    {
+      "path": "emoji/1f4bd-20.png",
+      "size": 826,
+      "sha256": "fc30ce1877fb9a07dc0f03ff72e77a4afb12d9985da535bb1af1aab8ec6a9cc1"
+    },
+    {
+      "path": "emoji/1f4bd-32.png",
+      "size": 1567,
+      "sha256": "3fda8799448aebbd224013854ef9fad0d725209fceb72594c27ee0a11b25c1cb"
+    },
+    {
+      "path": "emoji/1f4bd-48.png",
+      "size": 2761,
+      "sha256": "5392132c25a033615349c0cfbaed62cfe35f6cfd6a0b6bd0052a66cc60610cb2"
+    },
+    {
+      "path": "emoji/1f4bd-64.png",
+      "size": 4101,
+      "sha256": "6bd35815e8b4ea9d782dd159d0de4839699fd5076824eebdd1da94b32c46c4f2"
+    },
+    {
+      "path": "emoji/1f4be-20.png",
+      "size": 325,
+      "sha256": "b0dd6bc5eaf875e85e6752a8ed729cda8eb3401d8a63a9590474e75c46a37aef"
+    },
+    {
+      "path": "emoji/1f4be-32.png",
+      "size": 426,
+      "sha256": "5788ca37f0aa6a5a205f94f0760e29a43b34f8fb70425072dafc230fde0a1ee4"
+    },
+    {
+      "path": "emoji/1f4be-48.png",
+      "size": 502,
+      "sha256": "aee972fff52c348cc487ba83b4fdf38f9f0ae6f1d2d0aa8786a2f451278ed3aa"
+    },
+    {
+      "path": "emoji/1f4be-64.png",
+      "size": 667,
+      "sha256": "c66b398f7040e3b31bc7da886eecd7279972b69d098abbd546513bf4494d65a5"
+    },
+    {
+      "path": "emoji/1f4c1-20.png",
+      "size": 412,
+      "sha256": "b0a4bc1775a601ccd219afc9f8fbbe144ac548328ad7c1825bdbbcd6681a0d66"
+    },
+    {
+      "path": "emoji/1f4c1-32.png",
+      "size": 626,
+      "sha256": "ebed34ce00c4b1ca712120ced21034b2f71ba2cc5a8ed4ffb3c06edb54a462d1"
+    },
+    {
+      "path": "emoji/1f4c1-48.png",
+      "size": 938,
+      "sha256": "03cb30490d20d17aac7138da2f1c935911785c008584342931ece3154d2e83c0"
+    },
+    {
+      "path": "emoji/1f4c1-64.png",
+      "size": 1288,
+      "sha256": "77d81d18fdd1a780b4f2b0584403cc9d4a0f5df9733467d267183d32a354fb44"
+    },
+    {
+      "path": "emoji/1f4c2-20.png",
+      "size": 407,
+      "sha256": "2abae519ed01ebb7724e7f338c314aa1a2c80f73a28bc71447e494ba5d8dad7f"
+    },
+    {
+      "path": "emoji/1f4c2-32.png",
+      "size": 618,
+      "sha256": "623e9117f6c06d05af525f2a3c40b809be9ce6e8cd1bc1230c8299d8e4559202"
+    },
+    {
+      "path": "emoji/1f4c2-48.png",
+      "size": 972,
+      "sha256": "5e2144a423c6739e66292428b1cadc3a9583c4f5a8d7c064f34e8ffc63c3e5ca"
+    },
+    {
+      "path": "emoji/1f4c2-64.png",
+      "size": 1348,
+      "sha256": "ab17775a573d368223eb2a7504f0d4eeff098f541ecdce6ed2e2ad556996fa9d"
+    },
+    {
+      "path": "emoji/1f4c3-20.png",
+      "size": 311,
+      "sha256": "87f6f9c4a1a32ab0c900508974ac62a48fe1705737691108278850cf5a267387"
+    },
+    {
+      "path": "emoji/1f4c3-32.png",
+      "size": 381,
+      "sha256": "b8136cd2044ffbb19c08513a6d56f1051a6642b8713f7e6a2974a4d414809f8f"
+    },
+    {
+      "path": "emoji/1f4c3-48.png",
+      "size": 547,
+      "sha256": "f088ff382b1606f0a318fdb44ab9562d968f561343831b54b5599d9b61e76421"
+    },
+    {
+      "path": "emoji/1f4c3-64.png",
+      "size": 681,
+      "sha256": "f0c50be328e1ccf6b20a1ae993909aff2b19a15533e4cd78e0136fc59cdbcddb"
+    },
+    {
+      "path": "emoji/1f4c4-20.png",
+      "size": 316,
+      "sha256": "f42e876b717ac815fcf68a7052860e50e3945c27288135cfc3bb89f68a40d7f8"
+    },
+    {
+      "path": "emoji/1f4c4-32.png",
+      "size": 383,
+      "sha256": "c145f0cd6a26353ed0d9be83419b5fcac154a1c3ca1ed435658f14800b21198b"
+    },
+    {
+      "path": "emoji/1f4c4-48.png",
+      "size": 517,
+      "sha256": "4b052fbea3e0045b961ab637b9f42f84da477092638cc4ae08a4ed2cdbbd1ca9"
+    },
+    {
+      "path": "emoji/1f4c4-64.png",
+      "size": 607,
+      "sha256": "76a88c136fea5a5070275177d99421e6e8ddf5eefe7eef7ff590876e90086b88"
+    },
+    {
+      "path": "emoji/1f4cb-20.png",
+      "size": 394,
+      "sha256": "afda228667276e1144833c1477135c7a0d16231e1f80d2d7f5171fe25c18ae0a"
+    },
+    {
+      "path": "emoji/1f4cb-32.png",
+      "size": 610,
+      "sha256": "1f2b7a64949e14d2d8117c2ebe26b74a8d252129e1909c84a1bff5683b8a85b3"
+    },
+    {
+      "path": "emoji/1f4cb-48.png",
+      "size": 868,
+      "sha256": "eda770de078d71922948afbf26c03bf90027bccb9ec9d2a05e8fdbd8c181a65d"
+    },
+    {
+      "path": "emoji/1f4cb-64.png",
+      "size": 1193,
+      "sha256": "884acfdfcba8645a5adaea1c43d75d73939d30c58fd8d95c8c93ae6a3f8c7e57"
+    },
+    {
+      "path": "emoji/1f4dd-20.png",
+      "size": 690,
+      "sha256": "bdf814752e88f9adcb710899665fada5c0277c74d75ff10d95383cfbef9c4422"
+    },
+    {
+      "path": "emoji/1f4dd-32.png",
+      "size": 1321,
+      "sha256": "41dcc9caa77f0275877b25077664e9d1448c215e76307e310e46278bbb2e4e23"
+    },
+    {
+      "path": "emoji/1f4dd-48.png",
+      "size": 2176,
+      "sha256": "b3a7bf00a2f9d0f246156ee05e4b39ade7ccf34a406b61b0b2d737fe2b380fab"
+    },
+    {
+      "path": "emoji/1f4dd-64.png",
+      "size": 3197,
+      "sha256": "a643bbd4ec32d5335e1fa3cfa98cffbf0c9bd11cb1b4729baabda3d2d4e9fa5c"
+    },
+    {
+      "path": "emoji/1f4e4-20.png",
+      "size": 384,
+      "sha256": "330f5f12def86f6c49be047d48c0a423fac19676d03e868d885ff4c4d25b6208"
+    },
+    {
+      "path": "emoji/1f4e4-32.png",
+      "size": 649,
+      "sha256": "c241ada4fca89ed382a939cf0e3cee3918b477b3ecd592b5937cbbeb5cd2fa9d"
+    },
+    {
+      "path": "emoji/1f4e4-48.png",
+      "size": 928,
+      "sha256": "9f762e9734ebe06bdae308ac50fc4da9f0858e36efd3962f99167b63b533e82f"
+    },
+    {
+      "path": "emoji/1f4e4-64.png",
+      "size": 1279,
+      "sha256": "7804a362eddf6b2500f985e982bbf11a8d08b6292acb9847c64ce63cce9f0a9d"
+    },
+    {
+      "path": "emoji/1f4e5-20.png",
+      "size": 372,
+      "sha256": "0c7e35c81a39b44359cd7671ea338e098fde66ead55492893e8fea0e8196e4b7"
+    },
+    {
+      "path": "emoji/1f4e5-32.png",
+      "size": 598,
+      "sha256": "9305aa0a663d2ee8b2f938c041d4299d64a049ee1e32b11359575c9017b7a099"
+    },
+    {
+      "path": "emoji/1f4e5-48.png",
+      "size": 880,
+      "sha256": "831abd82c26e496222100f7514b407e94a85fcdc9cd3def10b0c4f5fde8e06dd"
+    },
+    {
+      "path": "emoji/1f4e5-64.png",
+      "size": 1190,
+      "sha256": "d7e2de0f4b9de89785022e58cf7c7c06ab3b17846a1b9080527a4c2bf2c7baae"
+    },
+    {
+      "path": "emoji/1f4e6-20.png",
+      "size": 574,
+      "sha256": "7a95af3a2ab5f866308df974145dacc8e5365ab3f3000b815b0827a7c30d8f21"
+    },
+    {
+      "path": "emoji/1f4e6-32.png",
+      "size": 894,
+      "sha256": "35a20b1c920702ae5e622c06828984c1137c19895662d87426518831170f36f2"
+    },
+    {
+      "path": "emoji/1f4e6-48.png",
+      "size": 1401,
+      "sha256": "5beefc75b918fa09f344fe46c1cc03ec04945b9fa6bc0aab95965dabfd6622ca"
+    },
+    {
+      "path": "emoji/1f4e6-64.png",
+      "size": 1980,
+      "sha256": "1b6e3e6abd36b3eeaaff4dd7a8aa4c741cd9e79c63ec5741f7e0a1b5466ad535"
+    },
+    {
+      "path": "emoji/1f4f1-20.png",
+      "size": 503,
+      "sha256": "56cb19e9285bff21a33b224ab05d49908f8f95a4bee7d783f0966b40797cbcf5"
+    },
+    {
+      "path": "emoji/1f4f1-32.png",
+      "size": 811,
+      "sha256": "e3d47fcae2eb16d66778bca580d1e28ac7c19c7a553e012f3031de7565c082df"
+    },
+    {
+      "path": "emoji/1f4f1-48.png",
+      "size": 1311,
+      "sha256": "65dd180c1babf5d6412b58bc7511cedc4649ae107a39d245356546996f3a8074"
+    },
+    {
+      "path": "emoji/1f4f1-64.png",
+      "size": 1574,
+      "sha256": "66a675a65e9d63806169cd2a559a4d39cef42571760e0cffbc18036504565a32"
+    },
+    {
+      "path": "emoji/1f504-20.png",
+      "size": 485,
+      "sha256": "0bdb795b588879dac09394fc17aaef85449f8c1d922f0b5d2b2d18cd72d49f1e"
+    },
+    {
+      "path": "emoji/1f504-32.png",
+      "size": 768,
+      "sha256": "f37669c70fb1554eb45bce8202b0ead7a17249d0ebdff676a2a167587d335da8"
+    },
+    {
+      "path": "emoji/1f504-48.png",
+      "size": 1086,
+      "sha256": "1d8e5b94c3b346513961e6660c40d95461b3c8c0078e14c2030b5153edddd695"
+    },
+    {
+      "path": "emoji/1f504-64.png",
+      "size": 1430,
+      "sha256": "cb6d636fa50621dba914c8a9c4c67a687c577dff3b974d9fe814923ec9ce0dab"
+    },
+    {
+      "path": "emoji/1f517-20.png",
+      "size": 532,
+      "sha256": "04408bd7749f7ab46a0682562dbf1cc0ace72b69fb945a4981d48d0937cf8ef0"
+    },
+    {
+      "path": "emoji/1f517-32.png",
+      "size": 963,
+      "sha256": "5d0cb5bd5676052152cd09e05c06b1eaac880b95da604644fd73e8b434095355"
+    },
+    {
+      "path": "emoji/1f517-48.png",
+      "size": 1532,
+      "sha256": "495ebbc1c5eecfd3cb7b1e534051749e9a5a00b54c839644fdb91bf3511ee8c6"
+    },
+    {
+      "path": "emoji/1f517-64.png",
+      "size": 2121,
+      "sha256": "0d0afa408b6ad623fdde26189acc9746fa2a87b7b61e07611e764bc4076cfb60"
+    },
+    {
+      "path": "emoji/1f551-20.png",
+      "size": 513,
+      "sha256": "4d664aa2df408a5470139f3d1fbb6946f76ab437143b89847a8cc75511db1b67"
+    },
+    {
+      "path": "emoji/1f551-32.png",
+      "size": 917,
+      "sha256": "7c45a90de5b337ca672c50074c406af4a7ec78deb51d3efb38f333305d339134"
+    },
+    {
+      "path": "emoji/1f551-48.png",
+      "size": 1485,
+      "sha256": "a00f92e83dca8d4be315bf59c1f8b8345780c018d3a4d6af462595135f28b474"
+    },
+    {
+      "path": "emoji/1f551-64.png",
+      "size": 2053,
+      "sha256": "64ae3fc860f6e8b0bb4a507563b6926f6cd1f767d1ccfddb811d004b7a8a2bae"
+    },
+    {
+      "path": "emoji/1f552-20.png",
+      "size": 487,
+      "sha256": "bae61176d9d62d7265395980f2670b089d909ca8ce1729776068e7f10939a8ed"
+    },
+    {
+      "path": "emoji/1f552-32.png",
+      "size": 834,
+      "sha256": "16c7b84baf66efbd2a6ebb1641864014aba06073d4bf30d87d3ff040337164b6"
+    },
+    {
+      "path": "emoji/1f552-48.png",
+      "size": 1404,
+      "sha256": "dea2c8da473d7498b2f28c65573ddcce1331a05ebcfda0bf4c06362aaa09269b"
+    },
+    {
+      "path": "emoji/1f552-64.png",
+      "size": 1903,
+      "sha256": "1e2700534603968204806d16d2349edd875e397f7b0492a87322b810db327963"
+    },
+    {
+      "path": "emoji/1f5a5-20.png",
+      "size": 653,
+      "sha256": "e93b5c1c0b2198ef1395929405f33dbbf478fdf92374222f796174d496635c2a"
+    },
+    {
+      "path": "emoji/1f5a5-32.png",
+      "size": 1208,
+      "sha256": "963b9dd5c3eea3a96aaa5c9fe35f64b6b7d691fa8afaf36688f12f35d3a09965"
+    },
+    {
+      "path": "emoji/1f5a5-48.png",
+      "size": 1773,
+      "sha256": "e52ab123c3b4a50958d4cd894ca9d079d71e673ef645774b85f42a24e12a54fe"
+    },
+    {
+      "path": "emoji/1f5a5-64.png",
+      "size": 2440,
+      "sha256": "2cf0d0e4123c91055adcc49141999bf484848770e4a37af8433fbb342cf20912"
+    },
+    {
+      "path": "emoji/1f5d1-20.png",
+      "size": 788,
+      "sha256": "1d6629f51598d3597f2aa359d5aa21bdc3479a142d54107c7c75d7599fd0214c"
+    },
+    {
+      "path": "emoji/1f5d1-32.png",
+      "size": 1585,
+      "sha256": "5b4df11415a48b5a033a66115edf27311c12879c1028182ed7f7d415b23a1532"
+    },
+    {
+      "path": "emoji/1f5d1-48.png",
+      "size": 2832,
+      "sha256": "70566f5de207a425a012104a1d1bd0d236b808e6d31aa2e15fdcd0018e649cf3"
+    },
+    {
+      "path": "emoji/1f5d1-64.png",
+      "size": 4135,
+      "sha256": "c430829abc99f68e20ed8e7668a3f3a6b24ceead089b6a56f03afc7e87e6de00"
+    },
+    {
+      "path": "emoji/1f9f2-20.png",
+      "size": 467,
+      "sha256": "1e8aef6d841c1ace87af76c92ed0fac2f7219a5d28295aa7f9a921769f1aa723"
+    },
+    {
+      "path": "emoji/1f9f2-32.png",
+      "size": 735,
+      "sha256": "58cbde88ea4498d2d575d25a4521a019fbf27307567ac4e1390eb65a37a4ec8c"
+    },
+    {
+      "path": "emoji/1f9f2-48.png",
+      "size": 1032,
+      "sha256": "42f16c6c0234a379197e9509fd137097115afec9e70ad7460e9895c75c6ce06d"
+    },
+    {
+      "path": "emoji/1f9f2-64.png",
+      "size": 1365,
+      "sha256": "75170d317b0948acf88c47423609e7c8b2f75bf4776b9bc2e970d5fbd9f25075"
+    },
+    {
+      "path": "emoji/2197-20.png",
+      "size": 328,
+      "sha256": "e110cead3e296928fba65c5d4dbbc4b54ea8d277d42bb6c95990c0582568e6e3"
+    },
+    {
+      "path": "emoji/2197-32.png",
+      "size": 532,
+      "sha256": "077b09cb9968776c0cfc8673896d4da3ce747b22f6f877a175494df8047dccff"
+    },
+    {
+      "path": "emoji/2197-48.png",
+      "size": 746,
+      "sha256": "0a2ea9cdc47d2d308522a77c4a30500fc42b5598a7668a8219c2f93ec31a0e6f"
+    },
+    {
+      "path": "emoji/2197-64.png",
+      "size": 965,
+      "sha256": "06c9f1e7ec2f0fbd0510459e7b6ada301ff1f8daad49bd13af991728874624b9"
+    },
+    {
+      "path": "emoji/23f1-20.png",
+      "size": 658,
+      "sha256": "698f23ff5c79a2128294299ecfe269552cf01367f2076ea095d992ffa381f67a"
+    },
+    {
+      "path": "emoji/23f1-32.png",
+      "size": 1138,
+      "sha256": "5712eaed1e83b979dbf83e8fea1c07aa0d1f907992ddb3a6ec41a2c0b4b3584e"
+    },
+    {
+      "path": "emoji/23f1-48.png",
+      "size": 1905,
+      "sha256": "f8775c12becf3dcd98af6903ba5a8d8e62a705af0318366dd4734dc6ae924858"
+    },
+    {
+      "path": "emoji/23f1-64.png",
+      "size": 2702,
+      "sha256": "83ce3e7c664ae9bec930ce1eefd02a008f86f45cbe15fdff0c2b64295ff46a39"
+    },
+    {
+      "path": "emoji/23f3-20.png",
+      "size": 735,
+      "sha256": "b6f428c2c2980a066894c7569092651aa4d73516acd56f5296e97ac19167ab1d"
+    },
+    {
+      "path": "emoji/23f3-32.png",
+      "size": 1267,
+      "sha256": "7a242d47f1485fc18ef1f5339b4007a57b38e48811c16d155e416b20eff8ec5d"
+    },
+    {
+      "path": "emoji/23f3-48.png",
+      "size": 2028,
+      "sha256": "ec8d4f76031f7b609f0148ca1ab4358f082be93410ec736f6d335fd1657c2b87"
+    },
+    {
+      "path": "emoji/23f3-64.png",
+      "size": 2862,
+      "sha256": "b143df9bd622d3c51d0e384a7ed93861fb2cafc1fa83d5a8d4811c28108732d2"
+    },
+    {
+      "path": "emoji/23f8-20.png",
+      "size": 320,
+      "sha256": "7af62cfc5e6ead0f124fc1622c32ad452f164a4347c0bccab43a1458a609751f"
+    },
+    {
+      "path": "emoji/23f8-32.png",
+      "size": 453,
+      "sha256": "f01d27695555fad8d63fb38129d29173394932b30588ef426490fcd777b5d2e8"
+    },
+    {
+      "path": "emoji/23f8-48.png",
+      "size": 614,
+      "sha256": "143ecdaa876ffbb1a84744b9382a35c7f633e2f413ce8a1b84922f0b00b44b93"
+    },
+    {
+      "path": "emoji/23f8-64.png",
+      "size": 802,
+      "sha256": "512c2313247b8f3d654ca72acfdfed78d40a5e30f57e4c437bbd4e0690d8ba1b"
+    },
+    {
+      "path": "emoji/2600-20.png",
+      "size": 564,
+      "sha256": "b699719946155d8d557ac5036525b8baeaf1aa4a1aff6c5078b7f0059f694ea6"
+    },
+    {
+      "path": "emoji/2600-32.png",
+      "size": 941,
+      "sha256": "ad7551b2ab1c157af65c2c5950657deb166e40b8458011e7e49f47fe23ebf571"
+    },
+    {
+      "path": "emoji/2600-48.png",
+      "size": 1544,
+      "sha256": "1da17fda626c8b8bca2914b5910deb00a3c10f3e8723bc606ebeed551234bdcb"
+    },
+    {
+      "path": "emoji/2600-64.png",
+      "size": 2142,
+      "sha256": "dcc6d923279d12c2a82fb4fae85751b47edd49c30ca28a5e4deed35a24038b8b"
+    },
+    {
+      "path": "emoji/2699-20.png",
+      "size": 455,
+      "sha256": "69f47fcd8e052722ba262051a1426d50a13432876b9121a26912a7385611bd50"
+    },
+    {
+      "path": "emoji/2699-32.png",
+      "size": 773,
+      "sha256": "dbb300512ef26bf711cb19e61616c0905ced5c93e32baa316e762f6d3f2330ed"
+    },
+    {
+      "path": "emoji/2699-48.png",
+      "size": 1194,
+      "sha256": "b092fd3c02670066795e938514e3db4ea087a9fb7f866b83b444d086a6cc9a62"
+    },
+    {
+      "path": "emoji/2699-64.png",
+      "size": 1690,
+      "sha256": "d5d00cefef42bb4dbb1fcdbe4ccabc5effbd254ae051036152c8595bad790519"
+    },
+    {
+      "path": "emoji/26a0-20.png",
+      "size": 496,
+      "sha256": "223d8e44e675e01552f221973a3a8b80486af1d079eb3beac77dff3bb9c4b793"
+    },
+    {
+      "path": "emoji/26a0-32.png",
+      "size": 849,
+      "sha256": "8378a674b5f9460b0235b5e09985ed5b8becca8408891a0e92945c5b6c114b8b"
+    },
+    {
+      "path": "emoji/26a0-48.png",
+      "size": 1326,
+      "sha256": "cd04edf46c25749cec57724002ab71d0a52685daae88dc386a40874fde482721"
+    },
+    {
+      "path": "emoji/26a0-64.png",
+      "size": 1796,
+      "sha256": "bc76f5fc36fdc567fe1f39c7f0bb653f6ed86696bca9f136a65b9814caa8ce4d"
+    },
+    {
+      "path": "emoji/26a1-20.png",
+      "size": 475,
+      "sha256": "3b0e03cdac503479af279d46bfedc35e5f18c276040f3a17f24054c7bc73ed23"
+    },
+    {
+      "path": "emoji/26a1-32.png",
+      "size": 787,
+      "sha256": "c7b0f9c54f3f77a98f2f19cc8b0250e229a5286e4559d7742e19d0820282cb50"
+    },
+    {
+      "path": "emoji/26a1-48.png",
+      "size": 1281,
+      "sha256": "eceabea6a36674c704d142d4a32dcf3aebd60803a1f4628469de74a51b1f4196"
+    },
+    {
+      "path": "emoji/26a1-64.png",
+      "size": 1802,
+      "sha256": "205db5bf39d020b03786cf1a63fe19919c94f6a427fd3871bfc00280225d04a0"
+    },
+    {
+      "path": "emoji/26aa-20.png",
+      "size": 452,
+      "sha256": "85a1980e6b514d29b1dceb8e4da8cfbb51c808815ac53e44c319f749f27c17dd"
+    },
+    {
+      "path": "emoji/26aa-32.png",
+      "size": 761,
+      "sha256": "72e866d64b08d31e960250638dfcaf6bb810b97d12dc5aa290176b6e6732a78f"
+    },
+    {
+      "path": "emoji/26aa-48.png",
+      "size": 1150,
+      "sha256": "bc051188fea5de97916179c55bc8f08fb8a16850cdaa43e9facfcfdcb41b41ef"
+    },
+    {
+      "path": "emoji/26aa-64.png",
+      "size": 1538,
+      "sha256": "1c4a686c97e6918214e22aafcccde0095097fedab6288dd9f1662efe7330bad7"
+    },
+    {
+      "path": "emoji/2702-20.png",
+      "size": 566,
+      "sha256": "e509779fbd7e340481bb56c4a898fb8a5dd6407875562eba606bf71cd39a4bb4"
+    },
+    {
+      "path": "emoji/2702-32.png",
+      "size": 983,
+      "sha256": "59d93d2c4826d2602e9dcb68a9292a38a79e199bd83c179c0305c53732a89fe8"
+    },
+    {
+      "path": "emoji/2702-48.png",
+      "size": 1660,
+      "sha256": "6fdeaf049f111d284d8f663aa1fe31e2e24e566661baaf3dfc2c131becf56444"
+    },
+    {
+      "path": "emoji/2702-64.png",
+      "size": 2292,
+      "sha256": "b5780ae8ee1afa9f3d0cab92cb7d6a55b3aef4881574b5c292f9bd1541e423b1"
+    },
+    {
+      "path": "emoji/2705-20.png",
+      "size": 520,
+      "sha256": "52aa71862cc5f6d4dd704d8d9f07680f452b4cb2df7d12a3d342d8060aa9dd85"
+    },
+    {
+      "path": "emoji/2705-32.png",
+      "size": 845,
+      "sha256": "d29c24841889f6bfe4740a3e15e26ea68099b7cd51c78b97ed738397503be777"
+    },
+    {
+      "path": "emoji/2705-48.png",
+      "size": 1205,
+      "sha256": "f2ef64da874734e9193614fb4e2313c6a66e4288fd1e8887274067f258b3f448"
+    },
+    {
+      "path": "emoji/2705-64.png",
+      "size": 1656,
+      "sha256": "80a6b1a37cb795e99f232d60f3852a8501a93f6b82b84e59db2662ef942cc9d5"
+    },
+    {
+      "path": "emoji/274c-20.png",
+      "size": 451,
+      "sha256": "54d91ccd96c527c541e0467d5099ed0ec28da7d92ef0962399da28acc30fd862"
+    },
+    {
+      "path": "emoji/274c-32.png",
+      "size": 833,
+      "sha256": "dbff4c11aca90a90d5bc6a276c9a682bffd64881cd0d32d0ce225fe425242d53"
+    },
+    {
+      "path": "emoji/274c-48.png",
+      "size": 1258,
+      "sha256": "7d527ef8a00a4446fb213b74de47bd04cd73e8d3461a28b6384eee1054618831"
+    },
+    {
+      "path": "emoji/274c-64.png",
+      "size": 1792,
+      "sha256": "db46096122da5ecafed0ba1ee3367eb90d792392b1e2248dcb90ea1ee7254c90"
+    },
+    {
+      "path": "emoji/2b07-20.png",
+      "size": 328,
+      "sha256": "d7c0d823bbcdb2cda6f10d122f0c343af3e2a5914e04aba4ac7aa06d68915fe3"
+    },
+    {
+      "path": "emoji/2b07-32.png",
+      "size": 518,
+      "sha256": "783830426cebdcd979f68a59d86ac2b0280105bbd43667a3521eb09fadd94b27"
+    },
+    {
+      "path": "emoji/2b07-48.png",
+      "size": 696,
+      "sha256": "72f2aa9da75bf7003293ed18ac0d18d1b6fc7669363f5aaa2e3889e34f57fc8f"
+    },
+    {
+      "path": "emoji/2b07-64.png",
+      "size": 902,
+      "sha256": "b17781c31531d5a3a3c86bede40edf77e7c423c27543eb087b9e67a2efddcf20"
+    },
+    {
+      "path": "extension/chromium/_locales/ar/messages.json",
+      "size": 590,
+      "sha256": "5694fc6defe05dd72cb31ea821b053a6391a13554d04e993322db22f312d853b"
+    },
+    {
+      "path": "extension/chromium/_locales/de/messages.json",
+      "size": 390,
+      "sha256": "2bb0ce9ce88434bc2cee868811e46f760b5b913fc871d411554da62f082562db"
+    },
+    {
+      "path": "extension/chromium/_locales/en/messages.json",
+      "size": 397,
+      "sha256": "58261ba36ad41cb08ee166a611447d055765f62047d803aae79da7366469051b"
+    },
+    {
+      "path": "extension/chromium/_locales/es/messages.json",
+      "size": 406,
+      "sha256": "aac98e22a915a2a4bff25f652ed9684a08c9ada3edeef647e543e854dabb5bdf"
+    },
+    {
+      "path": "extension/chromium/_locales/fa/messages.json",
+      "size": 598,
+      "sha256": "3d1076418c3520562224f255e02d14a16a8ab8ab61064058a3aac1c6535c4081"
+    },
+    {
+      "path": "extension/chromium/_locales/fr/messages.json",
+      "size": 428,
+      "sha256": "4646b856af66ebf7f6d30df255be9365f00d2843d14a0259b251aaebd814a629"
+    },
+    {
+      "path": "extension/chromium/_locales/hi/messages.json",
+      "size": 721,
+      "sha256": "dddba4d165223f61d0652e9833fedbeb3fd39bc2a7e0c9bd3c094d942645e0b6"
+    },
+    {
+      "path": "extension/chromium/_locales/id/messages.json",
+      "size": 399,
+      "sha256": "00173208d930cbac220b12e60de987d3e8da9617173adf9993d02fcc16a30f29"
+    },
+    {
+      "path": "extension/chromium/_locales/it/messages.json",
+      "size": 405,
+      "sha256": "e6ac096e290a00f56fb2cf446bd8325c6a1cf035c81e924a759b48055eb1e4a5"
+    },
+    {
+      "path": "extension/chromium/_locales/ja/messages.json",
+      "size": 533,
+      "sha256": "7548622c4367cc7c011dd26bf02f3e42c63d331142569a3cb7a04671de7b0a60"
+    },
+    {
+      "path": "extension/chromium/_locales/ko/messages.json",
+      "size": 485,
+      "sha256": "5853e8ce69931c7dde3206a8c06c879fcb19d0971e442d878ad24fc087c3654d"
+    },
+    {
+      "path": "extension/chromium/_locales/pt_BR/messages.json",
+      "size": 402,
+      "sha256": "b127a8de65133bb5271a686d2b21d23fa054acfbe97ddcb9a4224e0c28344e58"
+    },
+    {
+      "path": "extension/chromium/_locales/ru/messages.json",
+      "size": 544,
+      "sha256": "d64b983a7b2038585cde0a27b6416a86114bdfd9b51a4bf9e94c1bc889a0164b"
+    },
+    {
+      "path": "extension/chromium/_locales/tr/messages.json",
+      "size": 392,
+      "sha256": "8c67aca857550b2db501a1ca2700cc75d0eca381edff4ac3f58ff0e5db62c84c"
+    },
+    {
+      "path": "extension/chromium/_locales/zh_CN/messages.json",
+      "size": 433,
+      "sha256": "6fd017f7382976703fd351e3df2fc1fbccccbabea1b6d2ecfd98ea1c0d28fc78"
+    },
+    {
+      "path": "extension/chromium/background.js",
+      "size": 145812,
+      "sha256": "1b3df87bf2d037e39dadd4a452d92c0aaeeeb2bf9daeabdc9f20e6e18b2f1cbf"
+    },
+    {
+      "path": "extension/chromium/content.js",
+      "size": 115025,
+      "sha256": "fef16e480ec48478cd8132df72c6984641051dc0aa2b4d4cf6bb6f441d743c4e"
+    },
+    {
+      "path": "extension/chromium/guard.js",
+      "size": 674,
+      "sha256": "508088f206b9cc3936a6ece327a798a860167970485538d50b9065085379b7ab"
+    },
+    {
+      "path": "extension/chromium/i18n/ar.js",
+      "size": 18409,
+      "sha256": "e53cc5c540141ff9b82841464df2cd92f880b3888767d2504f663004d1f589d1"
+    },
+    {
+      "path": "extension/chromium/i18n/de.js",
+      "size": 15114,
+      "sha256": "6477a07361cb85c927098131a1ec1afd053bf9959b446d8c1860ff653a03274a"
+    },
+    {
+      "path": "extension/chromium/i18n/en.js",
+      "size": 13541,
+      "sha256": "21720161dd01f7c6848ba42273ce5483cf6c033a332279075e3f65eb5dc13968"
+    },
+    {
+      "path": "extension/chromium/i18n/es.js",
+      "size": 15139,
+      "sha256": "cd11cc1d28a0f6a2e7bae5fa1ccb64ecdb0f8eda6d5b851630b20d0785360bd4"
+    },
+    {
+      "path": "extension/chromium/i18n/fa.js",
+      "size": 19503,
+      "sha256": "5107da19b6adee6d0ab0db128f5633abba47edd86e921042f73538c905d1299d"
+    },
+    {
+      "path": "extension/chromium/i18n/fr.js",
+      "size": 15699,
+      "sha256": "8c7e20bc792416f7fa7b697cd1203cf5d50c6338db33bb2d1dae78a32b34a3b1"
+    },
+    {
+      "path": "extension/chromium/i18n/hi.js",
+      "size": 24885,
+      "sha256": "2233ebb499e1fda834783f2fb1d1149dbbb5f02b76b9a8781ea0e1b5fa6c342d"
+    },
+    {
+      "path": "extension/chromium/i18n/i18n.js",
+      "size": 3805,
+      "sha256": "92046500008f6aa945cab80f7ef249cc53d09d23c835a4719231bb73f4e07134"
+    },
+    {
+      "path": "extension/chromium/i18n/id.js",
+      "size": 14058,
+      "sha256": "625b3c4e879e6836df93cd1dd65cbc43483d664709df527880f20ecef1b5af08"
+    },
+    {
+      "path": "extension/chromium/i18n/it.js",
+      "size": 14713,
+      "sha256": "33554f4967f1217858ac9d3d84710317fc21c3d75d756c1f1a2d698cfcf32e8b"
+    },
+    {
+      "path": "extension/chromium/i18n/ja.js",
+      "size": 18006,
+      "sha256": "e983f3eadfb51a05f8f477b063fc9213d4a745e1fafbd68a2f8be5ac7f78832b"
+    },
+    {
+      "path": "extension/chromium/i18n/ko.js",
+      "size": 16307,
+      "sha256": "bc4303205e88ddea5c2f28ca824e4b893c44a7435c5a00c69bcae896c42ba0c9"
+    },
+    {
+      "path": "extension/chromium/i18n/pt.js",
+      "size": 14576,
+      "sha256": "b63b7a03c71f1ce01ff594cdfd2704b2e31aec3111a7663c216396278dba0758"
+    },
+    {
+      "path": "extension/chromium/i18n/ru.js",
+      "size": 20677,
+      "sha256": "c6cc350a545d8c4b7ab914e42da1bfdf06de10fdb4372e3abceb517c804b9428"
+    },
+    {
+      "path": "extension/chromium/i18n/tr.js",
+      "size": 14676,
+      "sha256": "3a3c37d3324b07970e5dcbb5cb21eb231a178e3da1b078c1f6f5c4d14c765f6c"
+    },
+    {
+      "path": "extension/chromium/i18n/zh.js",
+      "size": 13604,
+      "sha256": "690ca231f14e5ebd3a8392f6ce97f28b1de8f6655e36175e35578a9e6b51590f"
+    },
+    {
+      "path": "extension/chromium/icon128.png",
+      "size": 14920,
+      "sha256": "496c4f3232c45530c69cf2a18ecf4a1aa82da72134149121150ad5ce73de3c8b"
+    },
+    {
+      "path": "extension/chromium/icon16.png",
+      "size": 787,
+      "sha256": "86e621a6145d6f2dfcd8ddffc66b90c2cb1091126d7b5d12fa2f8521e318df6b"
+    },
+    {
+      "path": "extension/chromium/icon48.png",
+      "size": 3545,
+      "sha256": "1874721e0a5531eecfaa64045b2be6276aec63dac363c9dc715915e22c3d401b"
+    },
+    {
+      "path": "extension/chromium/manifest.json",
+      "size": 2439,
+      "sha256": "d377a28d12c7eb01b49ad0d9a3bf5e823f5a0c60c036f1fa8c896e06d4c5f822"
+    },
+    {
+      "path": "extension/chromium/options.html",
+      "size": 12304,
+      "sha256": "af3db2b325a7db939069d49146abf87e90e1a265dd26102d48e0495bf6ac3b50"
+    },
+    {
+      "path": "extension/chromium/options.js",
+      "size": 5444,
+      "sha256": "4c345d4919fbfaebbb382e21f63a4eb736ee5b07c07d4fe66d6c3f70383f81ef"
+    },
+    {
+      "path": "extension/chromium/platform.js",
+      "size": 686,
+      "sha256": "ddda892f4d41cb028da990f00614322481a3ebf8381b49c7bc000b68e177763c"
+    },
+    {
+      "path": "extension/chromium/popup.html",
+      "size": 18844,
+      "sha256": "cdbd92fb20d518301bdab4701529e188548f8f1f923260b75689ffd99dfc85b8"
+    },
+    {
+      "path": "extension/chromium/popup.js",
+      "size": 18753,
+      "sha256": "dcdbfe6a59e6061a7055df696eb7a22a9b44d05088caab8012aab7ee653751e9"
+    },
+    {
+      "path": "extension/chromium/yt-core.js",
+      "size": 9569,
+      "sha256": "1ef8d57f2ce5f7c1943714a360447b2c002034930278a7866ed03aaee18bd6b3"
+    },
+    {
+      "path": "fetchjet.png",
+      "size": 45329,
+      "sha256": "c35dab77e9602e12df1c94657032afd2accb929dc0c6b336cd7014b7f51995f5"
+    },
+    {
+      "path": "fonts/FetchJetSans-Bold.ttf",
+      "size": 554492,
+      "sha256": "7465b025248a960ee8b2efe19138d9668ff227e7863c37103eb978b5a2b937e7"
+    },
+    {
+      "path": "fonts/FetchJetSans-Medium.ttf",
+      "size": 554024,
+      "sha256": "fea3a3e8de6e49b6984627f45fa7e64ca3bfb5009866f40d11086dff052fe757"
+    },
+    {
+      "path": "fonts/FetchJetSans-Regular.ttf",
+      "size": 551384,
+      "sha256": "117fcfe1b5d54dc65906c626b97b76f817237f56402fac45304b16f676fd6d80"
+    },
+    {
+      "path": "fonts/FetchJetSans-SemiBold.ttf",
+      "size": 554008,
+      "sha256": "b7a58f39d758942d65bbe9a58ccc5c4e2ca685e28861219638736856c266edf0"
+    },
+    {
+      "path": "fonts/FetchJetSansJP-Bold.ttf",
+      "size": 1019692,
+      "sha256": "e7a5643431cc35bd781932847c7430178d3f56b7b024628e3a6d89eb8168a070"
+    },
+    {
+      "path": "fonts/FetchJetSansJP-Medium.ttf",
+      "size": 1015608,
+      "sha256": "9f92bbf3daa92819b263a3c315003fe3d211d4b98d9f0be39d3509a4936841f7"
+    },
+    {
+      "path": "fonts/FetchJetSansJP-Regular.ttf",
+      "size": 1013164,
+      "sha256": "2978a04ed3612831b1f12c115e789ff4f0653323e0690871b26bbba8ca8d8301"
+    },
+    {
+      "path": "fonts/FetchJetSansJP-SemiBold.ttf",
+      "size": 1015436,
+      "sha256": "daee8eac42cb4eec064018e47da39b4ba11524bb5bb37c8e80f8387e02ca729c"
+    },
+    {
+      "path": "fonts/FetchJetSansKR-Bold.ttf",
+      "size": 1208840,
+      "sha256": "9648ecad34563638734a78f250b72054a494f625bee48e49f595b316a4496ead"
+    },
+    {
+      "path": "fonts/FetchJetSansKR-Medium.ttf",
+      "size": 1207424,
+      "sha256": "15d3029b0fbeb094977038ae3e0619f4a517b9895181359618e2a3e9ab628c78"
+    },
+    {
+      "path": "fonts/FetchJetSansKR-Regular.ttf",
+      "size": 1205016,
+      "sha256": "78445fa454d810ad6a4bfd7d50477ccaa08f5ed265f850f7fe32955be4f8978e"
+    },
+    {
+      "path": "fonts/FetchJetSansKR-SemiBold.ttf",
+      "size": 1207280,
+      "sha256": "2f56879b34dfbb982e002e13aab3c1c9fb8a4f72166a9f752601d2c36df277a2"
+    },
+    {
+      "path": "fonts/FetchJetSansSC-Bold.ttf",
+      "size": 965544,
+      "sha256": "ef5571866bc4b5184bd34c69ab1f5fc47b1f009ab1ffb15d55e5ed9d9748c932"
+    },
+    {
+      "path": "fonts/FetchJetSansSC-Medium.ttf",
+      "size": 964172,
+      "sha256": "51785f5d56391ea0e11a2b265e8235e4efc32465b07d20a273bfa4e3db7b179d"
+    },
+    {
+      "path": "fonts/FetchJetSansSC-Regular.ttf",
+      "size": 961672,
+      "sha256": "6abdacb8691650bea3529a6138ce397f842769b6ac742c2c4afe65726c5eecc5"
+    },
+    {
+      "path": "fonts/FetchJetSansSC-SemiBold.ttf",
+      "size": 964028,
+      "sha256": "4165f8323af1ff40aeb6266a79fbc19cbce0a2644a4bf51c9684327ddf51adbd"
+    },
+    {
+      "path": "libfjcore.so",
+      "size": 37945952,
+      "sha256": "46abbf283e1be391f1a51da0f5cbed6cf0859f60d64583156d7de5b9005926fc"
+    },
+    {
+      "path": "libfjtorrent.so",
+      "size": 8711424,
+      "sha256": "f99c4786a46d84310ce41ac00e826dfc0e1cebdbe81b9d375ff7c7c15cef7a8d"
+    },
+    {
+      "path": "libslint_cpp.so",
+      "size": 40097512,
+      "sha256": "f9dab1413b9ae485163ab10ef1bf50ba4869d9b648b6a343180642c16f006412"
+    },
+    {
+      "path": "licenses/Apache-2.0.txt",
+      "size": 11579,
+      "sha256": "2e386f589aa233fe6d60061796e91061707019760f190573fcdbd41042447685"
+    },
+    {
+      "path": "licenses/FetchJet-LICENSE.txt",
+      "size": 35823,
+      "sha256": "230184f60bae2feaf244f10a8bac053c8ff33a183bcc365b4d8b876d2b7f4809"
+    },
+    {
+      "path": "licenses/THIRD-PARTY.txt",
+      "size": 22708,
+      "sha256": "d87ecb9e013d4fe3d7959474805eb1a0333b997d47f4b3b882841196050a159d"
+    },
+    {
+      "path": "licenses/slint/LICENSE.md",
+      "size": 3759,
+      "sha256": "d767912198851eaeaabb8390515ae4eb7e2954f8b39e9cbc4711a5b057b26be0"
+    },
+    {
+      "path": "licenses/slint/THIRDPARTY.md",
+      "size": 98334,
+      "sha256": "12b9af0ee309537336882019a2ea4df4608c04237aee135054600cbb6a76e334"
+    }
+  ],
+  "linkedLibraryPackages": [
+    {
+      "binary": "FetchJet",
+      "soname": "libslint_cpp.so",
+      "scope": "bundled"
+    },
+    {
+      "binary": "FetchJet",
+      "soname": "libstdc++.so.6",
+      "scope": "system",
+      "distributionPackage": "libstdc++6:amd64",
+      "version": "16-20260322-1ubuntu1.1"
+    },
+    {
+      "binary": "FetchJet",
+      "soname": "libm.so.6",
+      "scope": "system",
+      "distributionPackage": "libc6:amd64",
+      "version": "2.43-2ubuntu2.8"
+    },
+    {
+      "binary": "FetchJet",
+      "soname": "libgcc_s.so.1",
+      "scope": "system",
+      "distributionPackage": "libgcc-s1:amd64",
+      "version": "16-20260322-1ubuntu1.1"
+    },
+    {
+      "binary": "FetchJet",
+      "soname": "libc.so.6",
+      "scope": "system",
+      "distributionPackage": "libc6:amd64",
+      "version": "2.43-2ubuntu2.8"
+    },
+    {
+      "binary": "FetchJet",
+      "soname": "libxkbcommon.so.0",
+      "scope": "system",
+      "distributionPackage": "libxkbcommon0:amd64",
+      "version": "1.13.1-1"
+    },
+    {
+      "binary": "FetchJet",
+      "soname": "libudev.so.1",
+      "scope": "system",
+      "distributionPackage": "libudev1:amd64",
+      "version": "259.9-0ubuntu0.1"
+    },
+    {
+      "binary": "FetchJet",
+      "soname": "libinput.so.10",
+      "scope": "system",
+      "distributionPackage": "libinput10:amd64",
+      "version": "1.31.1-1ubuntu1.2"
+    },
+    {
+      "binary": "FetchJet",
+      "soname": "libgbm.so.1",
+      "scope": "system",
+      "distributionPackage": "libgbm1:amd64",
+      "version": "26.0.8-1ubuntu0.3"
+    },
+    {
+      "binary": "FetchJet",
+      "soname": "libfontconfig.so.1",
+      "scope": "system",
+      "distributionPackage": "libfontconfig1:amd64",
+      "version": "2.17.1-3ubuntu1"
+    },
+    {
+      "binary": "FetchJet",
+      "soname": "libfreetype.so.6",
+      "scope": "system",
+      "distributionPackage": "libfreetype6:amd64",
+      "version": "2.14.2+dfsg-1ubuntu0.2"
+    },
+    {
+      "binary": "FetchJet",
+      "soname": "libmtdev.so.1",
+      "scope": "system",
+      "distributionPackage": "libmtdev1t64:amd64",
+      "version": "1.1.7-1build1"
+    },
+    {
+      "binary": "FetchJet",
+      "soname": "libevdev.so.2",
+      "scope": "system",
+      "distributionPackage": "libevdev2:amd64",
+      "version": "1.13.6+dfsg-1"
+    },
+    {
+      "binary": "FetchJet",
+      "soname": "libwacom.so.9",
+      "scope": "system",
+      "distributionPackage": "libwacom9:amd64",
+      "version": "2.18.0-1"
+    },
+    {
+      "binary": "FetchJet",
+      "soname": "libdrm.so.2",
+      "scope": "system",
+      "distributionPackage": "libdrm2:amd64",
+      "version": "2.4.131-1"
+    },
+    {
+      "binary": "FetchJet",
+      "soname": "libexpat.so.1",
+      "scope": "system",
+      "distributionPackage": "libexpat1:amd64",
+      "version": "2.7.4-1ubuntu0.5"
+    },
+    {
+      "binary": "FetchJet",
+      "soname": "libz.so.1",
+      "scope": "system",
+      "distributionPackage": "zlib1g:amd64",
+      "version": "1:1.3.dfsg+really1.3.1-1ubuntu3.2"
+    },
+    {
+      "binary": "FetchJet",
+      "soname": "libbz2.so.1.0",
+      "scope": "system",
+      "distributionPackage": "libbz2-1.0:amd64",
+      "version": "1.0.8-6ubuntu0.1"
+    },
+    {
+      "binary": "FetchJet",
+      "soname": "libpng16.so.16",
+      "scope": "system",
+      "distributionPackage": "libpng16-16t64:amd64",
+      "version": "1.6.57-1ubuntu0.1"
+    },
+    {
+      "binary": "FetchJet",
+      "soname": "libbrotlidec.so.1",
+      "scope": "system",
+      "distributionPackage": "libbrotli1:amd64",
+      "version": "1.2.0-3ubuntu0.1"
+    },
+    {
+      "binary": "FetchJet",
+      "soname": "libgudev-1.0.so.0",
+      "scope": "system",
+      "distributionPackage": "libgudev-1.0-0:amd64",
+      "version": "1:238-7build1"
+    },
+    {
+      "binary": "FetchJet",
+      "soname": "libgobject-2.0.so.0",
+      "scope": "system",
+      "distributionPackage": "libglib2.0-0t64:amd64",
+      "version": "2.88.0-1ubuntu0.1"
+    },
+    {
+      "binary": "FetchJet",
+      "soname": "libglib-2.0.so.0",
+      "scope": "system",
+      "distributionPackage": "libglib2.0-0t64:amd64",
+      "version": "2.88.0-1ubuntu0.1"
+    },
+    {
+      "binary": "FetchJet",
+      "soname": "libbrotlicommon.so.1",
+      "scope": "system",
+      "distributionPackage": "libbrotli1:amd64",
+      "version": "1.2.0-3ubuntu0.1"
+    },
+    {
+      "binary": "FetchJet",
+      "soname": "libffi.so.8",
+      "scope": "system",
+      "distributionPackage": "libffi8:amd64",
+      "version": "3.5.2-4"
+    },
+    {
+      "binary": "FetchJet",
+      "soname": "libatomic.so.1",
+      "scope": "system",
+      "distributionPackage": "libatomic1:amd64",
+      "version": "16-20260322-1ubuntu1.1"
+    },
+    {
+      "binary": "FetchJet",
+      "soname": "libpcre2-8.so.0",
+      "scope": "system",
+      "distributionPackage": "libpcre2-8-0:amd64",
+      "version": "10.46-1ubuntu0.1"
+    },
+    {
+      "binary": "libfjcore.so",
+      "soname": "libresolv.so.2",
+      "scope": "system",
+      "distributionPackage": "libc6:amd64",
+      "version": "2.43-2ubuntu2.8"
+    },
+    {
+      "binary": "libfjcore.so",
+      "soname": "libm.so.6",
+      "scope": "system",
+      "distributionPackage": "libc6:amd64",
+      "version": "2.43-2ubuntu2.8"
+    },
+    {
+      "binary": "libfjcore.so",
+      "soname": "libpthread.so.0",
+      "scope": "system",
+      "distributionPackage": "libc6:amd64",
+      "version": "2.43-2ubuntu2.8"
+    },
+    {
+      "binary": "libfjcore.so",
+      "soname": "libutil.so.1",
+      "scope": "system",
+      "distributionPackage": "libc6:amd64",
+      "version": "2.43-2ubuntu2.8"
+    },
+    {
+      "binary": "libfjcore.so",
+      "soname": "libcrypt.so.1",
+      "scope": "system",
+      "distributionPackage": "libcrypt1:amd64",
+      "version": "1:4.5.1-1"
+    },
+    {
+      "binary": "libfjcore.so",
+      "soname": "librt.so.1",
+      "scope": "system",
+      "distributionPackage": "libc6:amd64",
+      "version": "2.43-2ubuntu2.8"
+    },
+    {
+      "binary": "libfjcore.so",
+      "soname": "libz.so.1",
+      "scope": "system",
+      "distributionPackage": "zlib1g:amd64",
+      "version": "1:1.3.dfsg+really1.3.1-1ubuntu3.2"
+    },
+    {
+      "binary": "libfjcore.so",
+      "soname": "libdl.so.2",
+      "scope": "system",
+      "distributionPackage": "libc6:amd64",
+      "version": "2.43-2ubuntu2.8"
+    },
+    {
+      "binary": "libfjcore.so",
+      "soname": "libgcc_s.so.1",
+      "scope": "system",
+      "distributionPackage": "libgcc-s1:amd64",
+      "version": "16-20260322-1ubuntu1.1"
+    },
+    {
+      "binary": "libfjcore.so",
+      "soname": "libc.so.6",
+      "scope": "system",
+      "distributionPackage": "libc6:amd64",
+      "version": "2.43-2ubuntu2.8"
+    },
+    {
+      "binary": "libfjtorrent.so",
+      "soname": "libssl.so.3",
+      "scope": "system",
+      "distributionPackage": "libssl3t64:amd64",
+      "version": "3.5.5-1ubuntu3.8"
+    },
+    {
+      "binary": "libfjtorrent.so",
+      "soname": "libcrypto.so.3",
+      "scope": "system",
+      "distributionPackage": "libssl3t64:amd64",
+      "version": "3.5.5-1ubuntu3.8"
+    },
+    {
+      "binary": "libfjtorrent.so",
+      "soname": "libm.so.6",
+      "scope": "system",
+      "distributionPackage": "libc6:amd64",
+      "version": "2.43-2ubuntu2.8"
+    },
+    {
+      "binary": "libfjtorrent.so",
+      "soname": "libc.so.6",
+      "scope": "system",
+      "distributionPackage": "libc6:amd64",
+      "version": "2.43-2ubuntu2.8"
+    },
+    {
+      "binary": "libfjtorrent.so",
+      "soname": "libz.so.1",
+      "scope": "system",
+      "distributionPackage": "zlib1g:amd64",
+      "version": "1:1.3.dfsg+really1.3.1-1ubuntu3.2"
+    },
+    {
+      "binary": "libfjtorrent.so",
+      "soname": "libzstd.so.1",
+      "scope": "system",
+      "distributionPackage": "libzstd1:amd64",
+      "version": "1.5.7+dfsg-3ubuntu0.1"
+    },
+    {
+      "binary": "libslint_cpp.so",
+      "soname": "libxkbcommon.so.0",
+      "scope": "system",
+      "distributionPackage": "libxkbcommon0:amd64",
+      "version": "1.13.1-1"
+    },
+    {
+      "binary": "libslint_cpp.so",
+      "soname": "libudev.so.1",
+      "scope": "system",
+      "distributionPackage": "libudev1:amd64",
+      "version": "259.9-0ubuntu0.1"
+    },
+    {
+      "binary": "libslint_cpp.so",
+      "soname": "libinput.so.10",
+      "scope": "system",
+      "distributionPackage": "libinput10:amd64",
+      "version": "1.31.1-1ubuntu1.2"
+    },
+    {
+      "binary": "libslint_cpp.so",
+      "soname": "libgbm.so.1",
+      "scope": "system",
+      "distributionPackage": "libgbm1:amd64",
+      "version": "26.0.8-1ubuntu0.3"
+    },
+    {
+      "binary": "libslint_cpp.so",
+      "soname": "libstdc++.so.6",
+      "scope": "system",
+      "distributionPackage": "libstdc++6:amd64",
+      "version": "16-20260322-1ubuntu1.1"
+    },
+    {
+      "binary": "libslint_cpp.so",
+      "soname": "libfontconfig.so.1",
+      "scope": "system",
+      "distributionPackage": "libfontconfig1:amd64",
+      "version": "2.17.1-3ubuntu1"
+    },
+    {
+      "binary": "libslint_cpp.so",
+      "soname": "libfreetype.so.6",
+      "scope": "system",
+      "distributionPackage": "libfreetype6:amd64",
+      "version": "2.14.2+dfsg-1ubuntu0.2"
+    },
+    {
+      "binary": "libslint_cpp.so",
+      "soname": "libgcc_s.so.1",
+      "scope": "system",
+      "distributionPackage": "libgcc-s1:amd64",
+      "version": "16-20260322-1ubuntu1.1"
+    },
+    {
+      "binary": "libslint_cpp.so",
+      "soname": "libm.so.6",
+      "scope": "system",
+      "distributionPackage": "libc6:amd64",
+      "version": "2.43-2ubuntu2.8"
+    },
+    {
+      "binary": "libslint_cpp.so",
+      "soname": "libc.so.6",
+      "scope": "system",
+      "distributionPackage": "libc6:amd64",
+      "version": "2.43-2ubuntu2.8"
+    },
+    {
+      "binary": "libslint_cpp.so",
+      "soname": "libmtdev.so.1",
+      "scope": "system",
+      "distributionPackage": "libmtdev1t64:amd64",
+      "version": "1.1.7-1build1"
+    },
+    {
+      "binary": "libslint_cpp.so",
+      "soname": "libevdev.so.2",
+      "scope": "system",
+      "distributionPackage": "libevdev2:amd64",
+      "version": "1.13.6+dfsg-1"
+    },
+    {
+      "binary": "libslint_cpp.so",
+      "soname": "libwacom.so.9",
+      "scope": "system",
+      "distributionPackage": "libwacom9:amd64",
+      "version": "2.18.0-1"
+    },
+    {
+      "binary": "libslint_cpp.so",
+      "soname": "libdrm.so.2",
+      "scope": "system",
+      "distributionPackage": "libdrm2:amd64",
+      "version": "2.4.131-1"
+    },
+    {
+      "binary": "libslint_cpp.so",
+      "soname": "libexpat.so.1",
+      "scope": "system",
+      "distributionPackage": "libexpat1:amd64",
+      "version": "2.7.4-1ubuntu0.5"
+    },
+    {
+      "binary": "libslint_cpp.so",
+      "soname": "libz.so.1",
+      "scope": "system",
+      "distributionPackage": "zlib1g:amd64",
+      "version": "1:1.3.dfsg+really1.3.1-1ubuntu3.2"
+    },
+    {
+      "binary": "libslint_cpp.so",
+      "soname": "libbz2.so.1.0",
+      "scope": "system",
+      "distributionPackage": "libbz2-1.0:amd64",
+      "version": "1.0.8-6ubuntu0.1"
+    },
+    {
+      "binary": "libslint_cpp.so",
+      "soname": "libpng16.so.16",
+      "scope": "system",
+      "distributionPackage": "libpng16-16t64:amd64",
+      "version": "1.6.57-1ubuntu0.1"
+    },
+    {
+      "binary": "libslint_cpp.so",
+      "soname": "libbrotlidec.so.1",
+      "scope": "system",
+      "distributionPackage": "libbrotli1:amd64",
+      "version": "1.2.0-3ubuntu0.1"
+    },
+    {
+      "binary": "libslint_cpp.so",
+      "soname": "libgudev-1.0.so.0",
+      "scope": "system",
+      "distributionPackage": "libgudev-1.0-0:amd64",
+      "version": "1:238-7build1"
+    },
+    {
+      "binary": "libslint_cpp.so",
+      "soname": "libgobject-2.0.so.0",
+      "scope": "system",
+      "distributionPackage": "libglib2.0-0t64:amd64",
+      "version": "2.88.0-1ubuntu0.1"
+    },
+    {
+      "binary": "libslint_cpp.so",
+      "soname": "libglib-2.0.so.0",
+      "scope": "system",
+      "distributionPackage": "libglib2.0-0t64:amd64",
+      "version": "2.88.0-1ubuntu0.1"
+    },
+    {
+      "binary": "libslint_cpp.so",
+      "soname": "libbrotlicommon.so.1",
+      "scope": "system",
+      "distributionPackage": "libbrotli1:amd64",
+      "version": "1.2.0-3ubuntu0.1"
+    },
+    {
+      "binary": "libslint_cpp.so",
+      "soname": "libffi.so.8",
+      "scope": "system",
+      "distributionPackage": "libffi8:amd64",
+      "version": "3.5.2-4"
+    },
+    {
+      "binary": "libslint_cpp.so",
+      "soname": "libatomic.so.1",
+      "scope": "system",
+      "distributionPackage": "libatomic1:amd64",
+      "version": "16-20260322-1ubuntu1.1"
+    },
+    {
+      "binary": "libslint_cpp.so",
+      "soname": "libpcre2-8.so.0",
+      "scope": "system",
+      "distributionPackage": "libpcre2-8-0:amd64",
+      "version": "10.46-1ubuntu0.1"
+    }
+  ],
+  "opensslMarkers": {}
+}

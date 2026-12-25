@@ -1,0 +1,336 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "components": [
+    {
+      "type": "library",
+      "group": "androidx.annotation",
+      "name": "annotation-linuxx64",
+      "version": "1.9.1",
+      "purl": "pkg:maven/androidx.annotation/annotation-linuxx64@1.9.1"
+    },
+    {
+      "type": "library",
+      "group": "androidx.annotation",
+      "name": "annotation",
+      "version": "1.9.1",
+      "purl": "pkg:maven/androidx.annotation/annotation@1.9.1"
+    },
+    {
+      "type": "library",
+      "group": "androidx.collection",
+      "name": "collection-linuxx64",
+      "version": "1.5.0",
+      "purl": "pkg:maven/androidx.collection/collection-linuxx64@1.5.0"
+    },
+    {
+      "type": "library",
+      "group": "androidx.collection",
+      "name": "collection",
+      "version": "1.5.0",
+      "purl": "pkg:maven/androidx.collection/collection@1.5.0"
+    },
+    {
+      "type": "library",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-viewmodel-linuxx64",
+      "version": "2.11.0",
+      "purl": "pkg:maven/androidx.lifecycle/lifecycle-viewmodel-linuxx64@2.11.0"
+    },
+    {
+      "type": "library",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-viewmodel",
+      "version": "2.11.0",
+      "purl": "pkg:maven/androidx.lifecycle/lifecycle-viewmodel@2.11.0"
+    },
+    {
+      "type": "library",
+      "group": "com.squareup.okio",
+      "name": "okio-linuxx64",
+      "version": "3.18.2",
+      "purl": "pkg:maven/com.squareup.okio/okio-linuxx64@3.18.2"
+    },
+    {
+      "type": "library",
+      "group": "com.squareup.okio",
+      "name": "okio",
+      "version": "3.18.2",
+      "purl": "pkg:maven/com.squareup.okio/okio@3.18.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-client-core-linuxx64",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-client-core-linuxx64@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-client-core",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-client-core@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-events-linuxx64",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-events-linuxx64@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-events",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-events@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-http-cio-linuxx64",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-http-cio-linuxx64@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-http-cio",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-http-cio@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-http-linuxx64",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-http-linuxx64@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-http",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-http@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-io-linuxx64",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-io-linuxx64@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-io",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-io@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-network-linuxx64",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-network-linuxx64@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-network-tls-linuxx64",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-network-tls-linuxx64@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-network-tls",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-network-tls@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-network",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-network@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-serialization-linuxx64",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-serialization-linuxx64@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-serialization",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-serialization@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-sse-linuxx64",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-sse-linuxx64@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-sse",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-sse@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-utils-linuxx64",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-utils-linuxx64@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-utils",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-utils@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-websocket-serialization-linuxx64",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-websocket-serialization-linuxx64@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-websocket-serialization",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-websocket-serialization@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-websockets-linuxx64",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-websockets-linuxx64@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-websockets",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-websockets@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "org.jetbrains.androidx.lifecycle",
+      "name": "lifecycle-viewmodel-linuxx64",
+      "version": "2.11.0",
+      "purl": "pkg:maven/org.jetbrains.androidx.lifecycle/lifecycle-viewmodel-linuxx64@2.11.0"
+    },
+    {
+      "type": "library",
+      "group": "org.jetbrains.androidx.lifecycle",
+      "name": "lifecycle-viewmodel",
+      "version": "2.11.0",
+      "purl": "pkg:maven/org.jetbrains.androidx.lifecycle/lifecycle-viewmodel@2.11.0"
+    },
+    {
+      "type": "library",
+      "group": "org.jetbrains.kotlin",
+      "name": "kotlin-stdlib",
+      "version": "2.4.21",
+      "purl": "pkg:maven/org.jetbrains.kotlin/kotlin-stdlib@2.4.21"
+    },
+    {
+      "type": "library",
+      "group": "org.jetbrains.kotlinx",
+      "name": "atomicfu-linuxx64",
+      "version": "0.33.0",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/atomicfu-linuxx64@0.33.0"
+    },
+    {
+      "type": "library",
+      "group": "org.jetbrains.kotlinx",
+      "name": "atomicfu",
+      "version": "0.33.0",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/atomicfu@0.33.0"
+    },
+    {
+      "type": "library",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-coroutines-core-linuxx64",
+      "version": "1.11.0",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/kotlinx-coroutines-core-linuxx64@1.11.0"
+    },
+    {
+      "type": "library",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-coroutines-core",
+      "version": "1.11.0",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/kotlinx-coroutines-core@1.11.0"
+    },
+    {
+      "type": "library",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-io-bytestring-linuxx64",
+      "version": "0.9.3",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/kotlinx-io-bytestring-linuxx64@0.9.3"
+    },
+    {
+      "type": "library",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-io-bytestring",
+      "version": "0.9.3",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/kotlinx-io-bytestring@0.9.3"
+    },
+    {
+      "type": "library",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-io-core-linuxx64",
+      "version": "0.9.3",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/kotlinx-io-core-linuxx64@0.9.3"
+    },
+    {
+      "type": "library",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-io-core",
+      "version": "0.9.3",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/kotlinx-io-core@0.9.3"
+    },
+    {
+      "type": "library",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-serialization-core-linuxx64",
+      "version": "1.13.0",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/kotlinx-serialization-core-linuxx64@1.13.0"
+    },
+    {
+      "type": "library",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-serialization-core",
+      "version": "1.13.0",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/kotlinx-serialization-core@1.13.0"
+    },
+    {
+      "type": "library",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-serialization-json-linuxx64",
+      "version": "1.13.0",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/kotlinx-serialization-json-linuxx64@1.13.0"
+    },
+    {
+      "type": "library",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-serialization-json",
+      "version": "1.13.0",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/kotlinx-serialization-json@1.13.0"
+    }
+  ]
+}

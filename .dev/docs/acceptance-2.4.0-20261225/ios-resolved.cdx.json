@@ -1,0 +1,350 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "components": [
+    {
+      "type": "library",
+      "group": "androidx.annotation",
+      "name": "annotation-iossimulatorarm64",
+      "version": "1.9.1",
+      "purl": "pkg:maven/androidx.annotation/annotation-iossimulatorarm64@1.9.1"
+    },
+    {
+      "type": "library",
+      "group": "androidx.annotation",
+      "name": "annotation",
+      "version": "1.9.1",
+      "purl": "pkg:maven/androidx.annotation/annotation@1.9.1"
+    },
+    {
+      "type": "library",
+      "group": "androidx.collection",
+      "name": "collection-iossimulatorarm64",
+      "version": "1.5.0",
+      "purl": "pkg:maven/androidx.collection/collection-iossimulatorarm64@1.5.0"
+    },
+    {
+      "type": "library",
+      "group": "androidx.collection",
+      "name": "collection",
+      "version": "1.5.0",
+      "purl": "pkg:maven/androidx.collection/collection@1.5.0"
+    },
+    {
+      "type": "library",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-viewmodel-iossimulatorarm64",
+      "version": "2.11.0",
+      "purl": "pkg:maven/androidx.lifecycle/lifecycle-viewmodel-iossimulatorarm64@2.11.0"
+    },
+    {
+      "type": "library",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-viewmodel",
+      "version": "2.11.0",
+      "purl": "pkg:maven/androidx.lifecycle/lifecycle-viewmodel@2.11.0"
+    },
+    {
+      "type": "library",
+      "group": "com.squareup.okio",
+      "name": "okio-iossimulatorarm64",
+      "version": "3.18.2",
+      "purl": "pkg:maven/com.squareup.okio/okio-iossimulatorarm64@3.18.2"
+    },
+    {
+      "type": "library",
+      "group": "com.squareup.okio",
+      "name": "okio",
+      "version": "3.18.2",
+      "purl": "pkg:maven/com.squareup.okio/okio@3.18.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-client-core-iossimulatorarm64",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-client-core-iossimulatorarm64@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-client-core",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-client-core@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-client-darwin-iossimulatorarm64",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-client-darwin-iossimulatorarm64@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-client-darwin",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-client-darwin@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-events-iossimulatorarm64",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-events-iossimulatorarm64@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-events",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-events@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-http-cio-iossimulatorarm64",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-http-cio-iossimulatorarm64@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-http-cio",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-http-cio@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-http-iossimulatorarm64",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-http-iossimulatorarm64@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-http",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-http@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-io-iossimulatorarm64",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-io-iossimulatorarm64@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-io",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-io@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-network-iossimulatorarm64",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-network-iossimulatorarm64@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-network-tls-iossimulatorarm64",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-network-tls-iossimulatorarm64@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-network-tls",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-network-tls@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-network",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-network@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-serialization-iossimulatorarm64",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-serialization-iossimulatorarm64@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-serialization",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-serialization@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-sse-iossimulatorarm64",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-sse-iossimulatorarm64@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-sse",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-sse@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-utils-iossimulatorarm64",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-utils-iossimulatorarm64@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-utils",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-utils@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-websocket-serialization-iossimulatorarm64",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-websocket-serialization-iossimulatorarm64@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-websocket-serialization",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-websocket-serialization@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-websockets-iossimulatorarm64",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-websockets-iossimulatorarm64@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "io.ktor",
+      "name": "ktor-websockets",
+      "version": "3.6.2",
+      "purl": "pkg:maven/io.ktor/ktor-websockets@3.6.2"
+    },
+    {
+      "type": "library",
+      "group": "org.jetbrains.androidx.lifecycle",
+      "name": "lifecycle-viewmodel-iossimulatorarm64",
+      "version": "2.11.0",
+      "purl": "pkg:maven/org.jetbrains.androidx.lifecycle/lifecycle-viewmodel-iossimulatorarm64@2.11.0"
+    },
+    {
+      "type": "library",
+      "group": "org.jetbrains.androidx.lifecycle",
+      "name": "lifecycle-viewmodel",
+      "version": "2.11.0",
+      "purl": "pkg:maven/org.jetbrains.androidx.lifecycle/lifecycle-viewmodel@2.11.0"
+    },
+    {
+      "type": "library",
+      "group": "org.jetbrains.kotlin",
+      "name": "kotlin-stdlib",
+      "version": "2.4.21",
+      "purl": "pkg:maven/org.jetbrains.kotlin/kotlin-stdlib@2.4.21"
+    },
+    {
+      "type": "library",
+      "group": "org.jetbrains.kotlinx",
+      "name": "atomicfu-iossimulatorarm64",
+      "version": "0.33.0",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/atomicfu-iossimulatorarm64@0.33.0"
+    },
+    {
+      "type": "library",
+      "group": "org.jetbrains.kotlinx",
+      "name": "atomicfu",
+      "version": "0.33.0",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/atomicfu@0.33.0"
+    },
+    {
+      "type": "library",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-coroutines-core-iossimulatorarm64",
+      "version": "1.11.0",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/kotlinx-coroutines-core-iossimulatorarm64@1.11.0"
+    },
+    {
+      "type": "library",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-coroutines-core",
+      "version": "1.11.0",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/kotlinx-coroutines-core@1.11.0"
+    },
+    {
+      "type": "library",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-io-bytestring-iossimulatorarm64",
+      "version": "0.9.3",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/kotlinx-io-bytestring-iossimulatorarm64@0.9.3"
+    },
+    {
+      "type": "library",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-io-bytestring",
+      "version": "0.9.3",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/kotlinx-io-bytestring@0.9.3"
+    },
+    {
+      "type": "library",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-io-core-iossimulatorarm64",
+      "version": "0.9.3",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/kotlinx-io-core-iossimulatorarm64@0.9.3"
+    },
+    {
+      "type": "library",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-io-core",
+      "version": "0.9.3",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/kotlinx-io-core@0.9.3"
+    },
+    {
+      "type": "library",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-serialization-core-iossimulatorarm64",
+      "version": "1.13.0",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/kotlinx-serialization-core-iossimulatorarm64@1.13.0"
+    },
+    {
+      "type": "library",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-serialization-core",
+      "version": "1.13.0",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/kotlinx-serialization-core@1.13.0"
+    },
+    {
+      "type": "library",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-serialization-json-iossimulatorarm64",
+      "version": "1.13.0",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/kotlinx-serialization-json-iossimulatorarm64@1.13.0"
+    },
+    {
+      "type": "library",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-serialization-json",
+      "version": "1.13.0",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/kotlinx-serialization-json@1.13.0"
+    }
+  ]
+}
