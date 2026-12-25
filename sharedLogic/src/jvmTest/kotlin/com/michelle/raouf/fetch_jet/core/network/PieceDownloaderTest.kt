@@ -4,6 +4,9 @@ import com.sun.net.httpserver.HttpServer
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancel
+import okio.Path.Companion.toPath
 import kotlinx.coroutines.withTimeout
 import java.net.InetSocketAddress
 import java.util.concurrent.atomic.AtomicInteger
@@ -219,6 +222,48 @@ class PieceDownloaderTest {
             assertTrue(part.readBytes().contentEquals(saved))
             assertEquals(bad, manifest.readText())
             assertFalse(out.exists())
+        }
+    }
+
+    @Test
+    fun assemblyCancellationPreservesOriginalPartsAndRetryWritesExactBytes() = runBlocking {
+        val root = createTempDirectory("fj-assembly-").toFile()
+        try {
+            val a = ByteArray(512 * 1024) { 17 }
+            val b = ByteArray(512 * 1024) { (it % 251).toByte() }
+            val first = root.resolve("media.part0").apply { writeBytes(a) }
+            val second = root.resolve("media.part1").apply { writeBytes(b) }
+            val out = root.resolve("stream.tmp")
+            val parts = listOf(0 to a.size.toLong(), 1 to b.size.toLong())
+            val total = a.size.toLong() + b.size
+            val paths: (Int) -> okio.Path = { if (it == 0) first.path.toPath() else second.path.toPath() }
+            val reached = java.util.concurrent.atomic.AtomicBoolean(false)
+            kotlinx.coroutines.coroutineScope {
+                val job = launch {
+                    val self = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]!!
+                    assembleMediaParts(parts, { index ->
+                        if (index == 1) {
+                            reached.set(true)
+                            self.cancel()
+                        }
+                        paths(index)
+                    }, out.path.toPath(), total)
+                }
+                job.join()
+                assertTrue(job.isCancelled)
+            }
+            assertTrue(reached.get())
+            assertTrue(out.length() < total)
+            assertTrue(first.readBytes().contentEquals(a))
+            assertTrue(second.readBytes().contentEquals(b))
+            assembleMediaParts(parts, paths, out.path.toPath(), total)
+            assertTrue(out.readBytes().contentEquals(a + b))
+            second.writeBytes(b.copyOf(100))
+            assertFailsWith<IllegalStateException> { assembleMediaParts(parts, paths, out.path.toPath(), total) }
+            assertTrue(first.readBytes().contentEquals(a))
+            assertTrue(second.readBytes().contentEquals(b.copyOf(100)))
+        } finally {
+            root.deleteRecursively()
         }
     }
 

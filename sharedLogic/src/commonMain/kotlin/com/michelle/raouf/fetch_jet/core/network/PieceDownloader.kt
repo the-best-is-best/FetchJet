@@ -271,35 +271,12 @@ class PieceDownloader(private val client: HttpClient) {
             }
         }
 
-        // assemble
         val out = outputFile.toPath()
-        out.parent?.let {
-            try {
-                AppFileSystem.createDirectories(it)
-            } catch (_: Exception) {
-            }
-        }
-        AppFileSystem.sink(out).buffer().use { sink ->
-            for (piece in layout.ordered()) {
-                val pp = partPath(piece.index)
-                if (!AppFileSystem.exists(pp)) throw Exception("Piece ${piece.index} is missing")
-                AppFileSystem.source(pp).buffer().use { src ->
-                    var left = piece.length
-                    val buf = ByteArray(256 * 1024)
-                    while (left > 0) {
-                        currentCoroutineContext().ensureActive()
-                        val r = src.read(buf, 0, min(buf.size.toLong(), left).toInt())
-                        check(r > 0) { "Incomplete media part" }
-                        sink.write(buf, 0, r); left -= r
-                    }
-                }
-            }
-        }
-        val size = AppFileSystem.metadataOrNull(out)?.size ?: 0L
-        if (size != total) throw Exception("Assembled $size bytes, expected $total")
+        assembleMediaParts(layout.ordered().map { it.index to it.length }, ::partPath, out, total)
         if (verified) localWrite {
             val tmp = "$ready.tmp".toPath()
             val digest = localDigest(out)
+            currentCoroutineContext().ensureActive()
             AppFileSystem.write(tmp) { writeUtf8("$fingerprint $digest") }
             AppFileSystem.atomicMove(tmp, ready)
         }
@@ -547,4 +524,38 @@ class PieceDownloader(private val client: HttpClient) {
         private const val UA =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
     }
+}
+
+internal suspend fun assembleMediaParts(
+    pieces: List<Pair<Int, Long>>,
+    partPath: (Int) -> Path,
+    out: Path,
+    total: Long
+) {
+    currentCoroutineContext().ensureActive()
+    out.parent?.let {
+        try {
+            AppFileSystem.createDirectories(it)
+        } catch (_: Exception) {
+        }
+    }
+    AppFileSystem.sink(out).buffer().use { sink ->
+        for ((index, length) in pieces) {
+            val pp = partPath(index)
+            if (!AppFileSystem.exists(pp)) throw Exception("Piece $index is missing")
+            AppFileSystem.source(pp).buffer().use { src ->
+                var left = length
+                val buf = ByteArray(256 * 1024)
+                while (left > 0) {
+                    currentCoroutineContext().ensureActive()
+                    val r = src.read(buf, 0, min(buf.size.toLong(), left).toInt())
+                    check(r > 0) { "Incomplete media part" }
+                    sink.write(buf, 0, r); left -= r
+                }
+            }
+        }
+    }
+    currentCoroutineContext().ensureActive()
+    val size = AppFileSystem.metadataOrNull(out)?.size ?: 0L
+    if (size != total) throw Exception("Assembled $size bytes, expected $total")
 }
