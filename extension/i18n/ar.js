@@ -166,6 +166,7 @@ fjAddLanguage("ar", {
   "optDetectMediaHint": "تُعرض البثوث التي تشغّلها الصفحة (MP4، WebM، HLS، DASH…) في النافذة المنبثقة. أما YouTube فيتولاه yt-dlp.",
   "optAutoResolve": "طلب جودات الفيديو من FetchJet تلقائيًا",
   "optAutoResolveHint": "عندما تشغّل صفحة فيديو (YouTube، Facebook، Instagram، TikTok، X، Vimeo…)، تُعرض الجودات التي وجدها yt-dlp في النافذة المنبثقة وعلى زر الصفحة.",
+  "optImageDiscovery": "اكتشاف الصور في الصفحات تلقائيًا",
   "optPagePanel": "إظهار زر «تنزيل هذا الفيديو» في الصفحات",
   "optCookies": "إرسال ملفات تعريف الارتباط للموقع مع كل رابط",
   "optCookiesHint": "مطلوبة للتنزيلات التي تتطلب تسجيل الدخول. تذهب ملفات تعريف الارتباط إلى تطبيق FetchJet على هذا الكمبيوتر فقط (127.0.0.1).",

@@ -166,6 +166,7 @@ fjAddLanguage("de", {
   "optDetectMediaHint": "Streams, die die Seite abspielt (MP4, WebM, HLS, DASH…), werden im Pop-up angezeigt. YouTube wird stattdessen von yt-dlp verarbeitet.",
   "optAutoResolve": "FetchJet automatisch nach Videoqualitäten fragen",
   "optAutoResolveHint": "Wenn eine Seite ein Video abspielt (YouTube, Facebook, Instagram, TikTok, X, Vimeo…), werden die von yt-dlp gefundenen Qualitäten im Pop-up und an der Schaltfläche auf der Seite angezeigt.",
+  "optImageDiscovery": "Bilder auf Seiten automatisch erkennen",
   "optPagePanel": "Schaltfläche „Dieses Video herunterladen“ auf Seiten anzeigen",
   "optCookies": "Cookies der Website mit jedem Link senden",
   "optCookiesHint": "Erforderlich für Downloads hinter einer Anmeldung. Cookies gehen nur an die FetchJet-App auf diesem Computer (127.0.0.1).",

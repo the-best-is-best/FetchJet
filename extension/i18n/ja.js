@@ -166,6 +166,7 @@ fjAddLanguage("ja", {
   "optDetectMediaHint": "ページで再生されるストリーム（MP4、WebM、HLS、DASH…）はポップアップに表示されます。YouTube は yt-dlp が処理します。",
   "optAutoResolve": "動画の画質を FetchJet に自動で問い合わせる",
   "optAutoResolveHint": "ページで動画が再生されると（YouTube、Facebook、Instagram、TikTok、X、Vimeo…）、yt-dlp が見つけた画質がポップアップとページのボタンに表示されます。",
+  "optImageDiscovery": "ページ内の画像を自動検出する",
   "optPagePanel": "ページに「この動画をダウンロード」ボタンを表示",
   "optCookies": "各リンクにサイトの Cookie を付けて送信",
   "optCookiesHint": "ログインが必要なダウンロードに必要です。Cookie はこのパソコンの FetchJet アプリ (127.0.0.1) にのみ送信されます。",

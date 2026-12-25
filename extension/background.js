@@ -59,6 +59,7 @@ const DEFAULT_SETTINGS = {
   notifications: true,
   autoLaunch: true,           // start FetchJet when it is not running (off = browser downloads it)
   openDirectly: false,        // open the app with fetchjet://download instead of the silent local send
+  imageDiscovery: true,
   autoResolve: true,          // ask the app (yt-dlp) for qualities when a page plays a video
   pagePanel: true             // floating "Download this video" button on pages
 };

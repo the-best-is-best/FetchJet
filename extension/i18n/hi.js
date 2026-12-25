@@ -166,6 +166,7 @@ fjAddLanguage("hi", {
   "optDetectMediaHint": "पेज जो स्ट्रीम चलाता है (MP4, WebM, HLS, DASH…) वे पॉपअप में दिखती हैं। YouTube को yt-dlp संभालता है।",
   "optAutoResolve": "वीडियो क्वालिटी अपने आप FetchJet से पूछें",
   "optAutoResolveHint": "जब कोई पेज वीडियो चलाता है (YouTube, Facebook, Instagram, TikTok, X, Vimeo…), yt-dlp द्वारा मिली क्वालिटी पॉपअप में और पेज बटन पर दिखती हैं।",
+  "optImageDiscovery": "पृष्ठों पर छवियों को अपने आप पहचानें",
   "optPagePanel": "पेजों पर “यह वीडियो डाउनलोड करें” बटन दिखाएँ",
   "optCookies": "हर लिंक के साथ साइट की कुकीज़ भेजें",
   "optCookiesHint": "लॉगिन वाले डाउनलोड के लिए ज़रूरी। कुकीज़ केवल इसी कंप्यूटर पर FetchJet ऐप को जाती हैं (127.0.0.1)।",

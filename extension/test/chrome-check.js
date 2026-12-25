@@ -8,6 +8,7 @@ const { spawn } = require("child_process");
 const root = path.join(__dirname, "..", "..");
 const built = process.env.FJ_CHROME_EXTENSION || path.join(root, "build", "extension", "chrome");
 const overlayOnly = process.env.FJ_OVERLAY_ONLY === "1";
+const imageOnly = process.env.FJ_IMAGE_ONLY === "1";
 const chrome = process.env.CHROME || "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const SITE_PORT = 18460;
 const TLS_PORT = 18461;
@@ -52,6 +53,15 @@ const site = http.createServer((req, res) => {
   if (url.pathname === "/drm.html") {
     res.writeHead(200, { "Content-Type": "text/html" });
     return res.end(drmPage);
+  }
+  if (url.pathname === "/image-discovery.html") {
+    res.writeHead(200,{"Content-Type":"text/html"});
+    return res.end('<!doctype html><title>images</title><body style="min-height:3000px"><article><img src="/img/a.svg"><img src="/img/a.svg"><img src="/img/b.svg"></article><article><img src="/img/c.svg"><img src="/img/d.svg"><img src="/img/tiny.svg"></article><script>addEventListener("scroll",()=>{const i=new Image();i.src="/img/lazy.svg";document.querySelector("article").append(i);},{once:true});</script></body>');
+  }
+  if (/^\/img\/[a-z]+\.svg$/.test(url.pathname)) {
+    const n=url.pathname.includes("tiny")?24:320;
+    res.writeHead(200,{"Content-Type":"image/svg+xml"});
+    return res.end('<svg xmlns="http://www.w3.org/2000/svg" width="'+n+'" height="'+n+'"><rect width="100%" height="100%" fill="#357"/></svg>');
   }
   if (url.pathname === "/plain.html") {
     res.writeHead(200, { "Content-Type": "text/html" });
@@ -154,6 +164,32 @@ async function main() {
       check("the service worker is not in the iOS mode and reports the manifest version", s.ios === false && s.version === JSON.parse(fs.readFileSync(path.join(built, "manifest.json"), "utf8")).version, s);
     }
 
+    if (imageOnly) {
+      const url="http://127.0.0.1:"+SITE_PORT+"/image-discovery.html";
+      const tab=await openTab(cdp,url);
+      await sleep(2500);
+      const getImages=async()=>JSON.parse(await evaluate(cdp,workerSession,`(async()=>{const [tab]=await chrome.tabs.query({url:"http://127.0.0.1:${SITE_PORT}/*"});return JSON.stringify(await chrome.tabs.sendMessage(tab.id,{action:"getPageImages"},{frameId:0}));})()`));
+      let list=await getImages();
+      check("real page discovers four images, not duplicate and tiny icon",list.images.length===4,list);
+      check("real page separates adjacent post groups",new Set(list.images.map(x=>x.group)).size===2,list);
+      await evaluate(cdp,tab.sessionId,"window.scrollTo(0,1000)");
+      await sleep(900);
+      list=await getImages();
+      check("real scroll-loaded image is discovered",list.images.length===5&&list.images.some(x=>x.url.endsWith("/lazy.svg")),list);
+      await evaluate(cdp,workerSession,"saveSettings({imageDiscovery:false})");
+      await sleep(250);
+      check("real opt-out clears the cache",(await getImages()).images.length===0);
+      await evaluate(cdp,workerSession,"saveSettings({imageDiscovery:true,pagePanel:false})");
+      await sleep(350);
+      check("real image discovery works with video panel disabled",(await getImages()).images.length===5);
+      await evaluate(cdp,tab.sessionId,`history.pushState({}, "", "/image-discovery.html?next=1"); document.body.innerHTML='<img src="/img/new.svg">'`);
+      await sleep(400);
+      list=await getImages();
+      check("real SPA navigation clears stale images",list.images.length===1&&list.images[0].url.endsWith("/new.svg"),list);
+      const downloads=await evaluate(cdp,workerSession,"chrome.downloads.search({}).then(d=>d.length)");
+      check("discovery made no download requests",downloads===0,downloads);
+      process.exitCode=failed?1:0;return;
+    }
     const plain = await openTab(cdp, "http://127.0.0.1:" + SITE_PORT + "/test/real.html");
     await sleep(3500);
     const plainButtons = await evaluate(cdp, plain.sessionId, "document.querySelectorAll('fetchjet-button').length");

@@ -2,7 +2,7 @@ const api = typeof browser !== "undefined" ? browser : chrome;
 const $ = (id) => document.getElementById(id);
 const send = (msg) => api.runtime.sendMessage(msg);
 
-const BOOLS = ["enabled", "captureDownloads", "limitToListed", "captureLinks", "captureMedia", "sendCookies", "notifications", "autoLaunch", "openDirectly", "autoResolve", "pagePanel"];
+const BOOLS = ["enabled", "captureDownloads", "limitToListed", "captureLinks", "captureMedia", "imageDiscovery", "sendCookies", "notifications", "autoLaunch", "openDirectly", "autoResolve", "pagePanel"];
 
 function parseList(text, lower = true) {
   return text.split(/[\s,;]+/).map(s => s.trim().replace(/^\./, "")).filter(Boolean).map(s => lower ? s.toLowerCase() : s);

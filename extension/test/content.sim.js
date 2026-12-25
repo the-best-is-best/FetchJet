@@ -14,6 +14,7 @@ function makePage(options) {
   const sent = [];
   const timers = [];
   const messages = [];
+  const storageChanges = [];
   const anchor = (href, attrs) => {
     const a = {
       tagName: "A", href, parentElement: null,
@@ -35,6 +36,7 @@ function makePage(options) {
     createElement: (t) => node(t),
     createElementNS: () => node(),
     querySelectorAll: () => [],
+    get images() { return options.images || []; },
     documentElement: node(),
     body: node(),
     elementsFromPoint: () => [],
@@ -47,6 +49,7 @@ function makePage(options) {
     innerWidth: 1280, innerHeight: 800,
     getSelection: () => null
   };
+  if (options.top) win.top = win;
   const api = {
     runtime: {
       sendMessage(msg) {
@@ -57,7 +60,7 @@ function makePage(options) {
       },
       onMessage: { addListener(fn) { messages.push(fn); } }
     },
-    storage: { onChanged: { addListener() {} }, local: { get: () => Promise.resolve({}), set: () => Promise.resolve() } }
+    storage: { onChanged: { addListener(fn) { storageChanges.push(fn); } }, local: { get: () => Promise.resolve({}), set: () => Promise.resolve() } }
   };
   const context = {
     window: win, document, chrome: api, navigator: { userAgent: "Mozilla/5.0 Windows", maxTouchPoints: 0 },
@@ -79,7 +82,7 @@ function makePage(options) {
   document.documentElement.appendChild = (n) => { shownNodes.add(n); };
   const picker = () => [...shownNodes].find((n) => n.localName === "fetchjet-selection") || null;
   const settle = () => { for (const fn of timers.splice(0)) fn(); };
-  return { listeners, sent, anchor, win, document, messages, timers, picker, settle };
+  return { listeners, sent, anchor, win, document, messages, timers, picker, settle, storageChanges };
 }
 
 function click(page, target, extra) {
@@ -98,7 +101,54 @@ function click(page, target, extra) {
 
 const settings = { enabled: true, captureLinks: true, extensions: ["zip", "pdf", "exe"], excludedHosts: [], holdKey: "alt" };
 
+async function imageDiscovery() {
+  const image = (url,w=480,h=320,group=null) => ({
+    tagName:"IMG",localName:"img",currentSrc:url,complete:true,isConnected:true,naturalWidth:w,naturalHeight:h,
+    getBoundingClientRect:()=>({width:w,height:h}),closest:()=>group
+  });
+  const group1={},group2={};
+  const first=image("https://img.example/a.jpg",480,320,group1);
+  const small=image("https://img.example/icon.png",24,24);
+  const other=image("https://img.example/another.jpg",480,320,group2);
+  const variant=image("https://pbs.twimg.com/media/photo?format=jpg&name=small",320,240,group1);
+  const orig=image("https://pbs.twimg.com/media/photo?format=jpg&name=orig",1200,800,group1);
+  const images=[first,small,first,other,variant,orig,image("blob:no"),image("https://img.example/private?signature=a"),image("https://img.example/private?signature=b")];
+  const pg=makePage({settings:{...settings,imageDiscovery:true},top:true,images});
+  await new Promise(r=>setImmediate(r)); pg.settle();
+  function collected() {
+    let response;
+    pg.messages.forEach(f=>f({action:"getPageImages"},{},r=>{response=r;}));
+    return response || {images:[],truncated:false};
+  }
+  let result=collected();
+  check("image discovery sees loaded photos, not tiny/icon/blob or duplicates",result.images.length===5,result);
+  check("known X image variants keep original resolution",result.images.some(x=>x.url.endsWith("name=orig"))&&!result.images.some(x=>x.url.endsWith("name=small")));
+  check("signed query variants are kept distinct",result.images.filter(x=>x.url.includes("signature=")).length===2);
+  check("adjacent posts have separate scope",result.images.find(x=>x.url.endsWith("/a.jpg"))?.group!==result.images.find(x=>x.url.endsWith("/another.jpg"))?.group);
+  const lazy=image("https://img.example/lazy.jpg");
+  pg.listeners.filter(l=>l.type==="load").forEach(l=>l.fn({target:lazy}));
+  check("lazy image load is retained even after element leaves DOM",collected().images.some(x=>x.url.endsWith("/lazy.jpg")));
+  check("discovery never starts downloads",!pg.sent.some(m=>/download|sendToFetchJet|handoff/i.test(m.action)));
+  for (let i=0;i<300;i++) images.push(image("https://img.example/"+i+".jpg"));
+  result=collected();
+  check("image cache is bounded and reports partial when capped",result.images.length===256&&result.truncated===true,result.images.length);
+  pg.storageChanges.forEach(f=>f({settings:{newValue:{...settings,imageDiscovery:false}}},"local"));
+  check("image setting independently stops discovery",collected().images.length===0);
+  pg.storageChanges.forEach(f=>f({settings:{newValue:{...settings,imageDiscovery:true,pagePanel:false}}},"local"));
+  check("video-panel switch does not disable images",collected().images.length>0);
+  pg.win.location.href="https://example.com/new";
+  images.splice(0,images.length,image("https://img.example/new.jpg"));
+  result=collected();
+  check("navigation clears previous images",result.images.length===1&&result.images[0].url.endsWith("/new.jpg"));
+  const failedSettings=makePage({settings:null,top:true,images:[first]});
+  await new Promise(r=>setImmediate(r)); failedSettings.settle();
+  let unavailable;
+  failedSettings.messages.forEach(f=>f({action:"getPageImages"},{},r=>{unavailable=r;}));
+  check("image discovery stays off until settings are available",unavailable?.images.length===0);
+}
+
 async function run() {
+  await imageDiscovery();
   const page = makePage({ settings });
   await new Promise((r) => setImmediate(r));
   await new Promise((r) => setImmediate(r));

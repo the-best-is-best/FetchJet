@@ -166,6 +166,7 @@ fjAddLanguage("fr", {
   "optDetectMediaHint": "Les flux lus par la page (MP4, WebM, HLS, DASH…) sont listés dans la fenêtre de l'extension. YouTube est géré par yt-dlp.",
   "optAutoResolve": "Demander automatiquement les qualités vidéo à FetchJet",
   "optAutoResolveHint": "Quand une page lit une vidéo (YouTube, Facebook, Instagram, TikTok, X, Vimeo…), les qualités trouvées par yt-dlp sont listées dans la fenêtre de l'extension et sur le bouton de la page.",
+  "optImageDiscovery": "Détecter automatiquement les images sur les pages",
   "optPagePanel": "Afficher le bouton « Télécharger cette vidéo » sur les pages",
   "optCookies": "Envoyer les cookies du site avec chaque lien",
   "optCookiesHint": "Nécessaire pour les téléchargements derrière une connexion. Les cookies ne vont qu'à l'application FetchJet de cet ordinateur (127.0.0.1).",

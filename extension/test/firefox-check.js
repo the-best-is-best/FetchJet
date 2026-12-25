@@ -23,6 +23,16 @@ const zoomPage = '<!doctype html><title>zoom test</title><body style="margin:0">
   '<audio controls preload="none" src="/rec/play/audio.m4a"></audio></div></body>';
 
 const site = http.createServer((req, res) => {
+  if (req.url === "/images") {
+    res.writeHead(200,{"Content-Type":"text/html"});
+    return res.end('<!doctype html><title>images</title><article><img src="/image/a.svg"><img src="/image/a.svg"><img src="/image/b.svg"></article><article><img src="/image/c.svg"><img src="/image/d.svg"><img src="/image/tiny.svg"></article>');
+  }
+  if (/^\/image\/[a-z]+\.svg$/.test(req.url)) {
+    const n=req.url.includes("tiny")?24:320;
+    res.writeHead(200,{"Content-Type":"image/svg+xml"});
+    return res.end('<svg xmlns="http://www.w3.org/2000/svg" width="'+n+'" height="'+n+'"><rect width="100%" height="100%" fill="#357"/></svg>');
+  }
+
   const url = new URL(req.url, "http://x");
   if (url.pathname === "/frame-overlay") {
     res.writeHead(200, { "Content-Type": "text/html" });
@@ -127,6 +137,23 @@ async function main() {
       args: []
     });
     check("the options page opens with the new option and no iOS row", options.limit && !options.iosRow && options.length > 200, options);
+    const images=await wd("POST",S+"/execute/async",{script:`const done=arguments[arguments.length-1];(async()=>{
+      const tab=await browser.tabs.create({url:"http://127.0.0.1:${SITE_PORT}/images",active:false});
+      try {
+        await new Promise(r=>setTimeout(r,2000));
+        const read=()=>browser.tabs.sendMessage(tab.id,{action:"getPageImages"},{frameId:0});
+        const initial=await read();
+        await browser.runtime.sendMessage({action:"saveSettings",settings:{imageDiscovery:false}});
+        await new Promise(r=>setTimeout(r,250));const off=await read();
+        await browser.runtime.sendMessage({action:"saveSettings",settings:{imageDiscovery:true,pagePanel:false}});
+        await new Promise(r=>setTimeout(r,350));const independent=await read();
+        done({initial:initial.images.length,groups:new Set(initial.images.map(x=>x.group)).size,off:off.images.length,independent:independent.images.length,downloads:(await browser.downloads.search({})).length});
+      }catch(e){done({error:String(e)});}finally{await browser.tabs.remove(tab.id);await browser.runtime.sendMessage({action:"saveSettings",settings:{imageDiscovery:true,pagePanel:true}});}
+    })();`,args:[]});
+    check("Firefox real image discovery deduplicates and groups",images.initial===4&&images.groups===2,images);
+    check("Firefox images can be switched independently",images.off===0&&images.independent===4,images);
+    check("Firefox discovery starts no download",images.downloads===0,images);
+
 
     await wd("POST", S + "/url", { url: "http://127.0.0.1:" + SITE_PORT + "/test/real.html" });
     await sleep(4500);

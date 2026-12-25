@@ -9,22 +9,23 @@
   let settings = {
     enabled: true,
     captureLinks: true,
+    imageDiscovery: true,
     extensions: [],
     excludedHosts: [],
     holdKey: "alt",
     forceKey: "none"
   };
 
-  let settingsReady = false;
+  let settingsReady = false, imageSettingsReady = false;
   function refreshSettings() {
     try {
-      api.runtime.sendMessage({ action: "getSettings" }).then((s) => { if (s) settings = s; settingsReady = true; }).catch(() => { settingsReady = true; });
+      api.runtime.sendMessage({ action: "getSettings" }).then((s) => { if (s) { settings = s; imageSettingsReady = true; } settingsReady = true; scheduleImageScan(); }).catch(() => { settingsReady = true; });
     } catch (_) { settingsReady = true; }
   }
   refreshSettings();
   try {
     api.storage.onChanged.addListener((changes, area) => {
-      if (area === "local" && changes.settings && changes.settings.newValue) settings = { ...settings, ...changes.settings.newValue };
+      if (area === "local" && changes.settings && changes.settings.newValue) { settings = { ...settings, ...changes.settings.newValue }; imageSettingsReady=true; resetImageScope(); scheduleImageScan(); }
     });
   } catch (_) {}
 
@@ -298,6 +299,82 @@
   // placed over the video's top-right corner, draggable, with the quality menu.
 
   const TOP = window.top === window;
+
+  const IMAGE_LIMIT = 256;
+  const IMAGE_SCAN_LIMIT = 1500;
+  const imageCache = new Map();
+  let imagePage = "", imageTruncated = false, pendingImageScan = false;
+  let imageGroups = new WeakMap(), nextImageGroup = 0;
+  function imageDiscoveryOn() {
+    return TOP && imageSettingsReady && settings.enabled && settings.imageDiscovery !== false &&
+      !isExcludedHost(window.location.hostname);
+  }
+  function resetImageScope() {
+    const current = window.location.href;
+    if (current !== imagePage || !imageDiscoveryOn()) {
+      imageCache.clear();
+      imagePage = current;
+      imageTruncated = false;
+      imageGroups = new WeakMap();
+      nextImageGroup = 0;
+    }
+  }
+  function imageGroup(img) {
+    const scope = img.closest?.('article,[role="article"]') || img.closest?.('figure');
+    if (!scope) return "page";
+    if (!imageGroups.has(scope)) imageGroups.set(scope,"group-"+(++nextImageGroup));
+    return imageGroups.get(scope);
+  }
+  function imageVariantKey(url) {
+    if (url.hostname !== "pbs.twimg.com" || !url.pathname.startsWith("/media/")) return url.href;
+    const name = url.searchParams.get("name");
+    if (name && /^(?:orig|large|medium|small|thumb|\d+x\d+)$/.test(name)) {
+      const key = new URL(url.href);
+      key.searchParams.delete("name");
+      return key.href;
+    }
+    return url.href;
+  }
+  function recordImage(img) {
+    resetImageScope();
+    if (!imageDiscoveryOn() || img?.tagName !== "IMG" || !img.complete || !img.isConnected) return;
+    const width = Number(img.naturalWidth), height = Number(img.naturalHeight);
+    if (!Number.isFinite(width) || !Number.isFinite(height) || width < 120 || height < 120 || width*height < 25000) return;
+    const rect = img.getBoundingClientRect();
+    if (rect.width < 48 || rect.height < 48) return;
+    const raw = String(img.currentSrc || "");
+    if (!raw || raw.length > 8192) return;
+    let url;
+    try { url = new URL(raw, window.location.href); } catch (_) { return; }
+    if (!/^https?:$/.test(url.protocol) || url.username || url.password || isExcludedHost(url.hostname)) return;
+    const group = imageGroup(img);
+    const key = group+"\n"+imageVariantKey(url);
+    const old = imageCache.get(key);
+    const originalVariant = url.hostname === "pbs.twimg.com" && url.searchParams.get("name") === "orig";
+    if (old && (old.originalVariant || (!originalVariant && old.width*old.height >= width*height))) return;
+    if (!old && imageCache.size >= IMAGE_LIMIT) { imageTruncated = true; return; }
+    imageCache.set(key,{url:url.href,width,height,group,originalVariant});
+  }
+  function scanImages() {
+    resetImageScope();
+    if (!imageDiscoveryOn()) return;
+    const imgs = document.images || [];
+    if (imgs.length > IMAGE_SCAN_LIMIT) imageTruncated = true;
+    for (let i=0;i<Math.min(imgs.length,IMAGE_SCAN_LIMIT);i++) recordImage(imgs[i]);
+  }
+  function scheduleImageScan() {
+    resetImageScope();
+    if (!imageDiscoveryOn() || pendingImageScan) return;
+    pendingImageScan = true;
+    setTimeout(()=>{pendingImageScan=false;scanImages();},150);
+  }
+  document.addEventListener("load",e=>{if(e.target?.tagName==="IMG") recordImage(e.target);},true);
+  addEventListener("scroll",scheduleImageScan,{passive:true,capture:true});
+  addEventListener("pageshow",scheduleImageScan);
+  addEventListener("popstate",scheduleImageScan);
+  addEventListener("hashchange",scheduleImageScan);
+  try { new MutationObserver(records=>{if(window.location.href!==imagePage||records.some(r=>r.type==="attributes"&&r.target?.tagName==="IMG"||Array.from(r.addedNodes||[]).some(n=>n.tagName==="IMG"||n.querySelector?.("img")))) scheduleImageScan();}).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:["src","srcset","sizes"]}); } catch (_) {}
+
   let items = [];            // what the background found for this tab (main video)
   const bubbles = new Map(); // video -> bubble
   let lastPage = "";
@@ -1890,6 +1967,12 @@
   fjOnLanguage(() => { for (const b of bubbles.values()) renderOne(b); });
 
   api.runtime.onMessage.addListener((request, sender, sendResponse) => {
+    if (request && request.action === "getPageImages") {
+      if (sender?.id && api.runtime.id && sender.id !== api.runtime.id) return false;
+      scanImages();
+      sendResponse({images:[...imageCache.values()].map(({url,width,height,group,originalVariant})=>({url,width,height,group,originalVariant})),truncated:imageTruncated});
+      return false;
+    }
     if (request && request.action === "fetchjetItems") {
       update(request.items);
       return false;

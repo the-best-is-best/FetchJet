@@ -166,6 +166,7 @@ fjAddLanguage("ko", {
   "optDetectMediaHint": "페이지에서 재생되는 스트림(MP4, WebM, HLS, DASH…)이 팝업에 표시됩니다. YouTube는 yt-dlp가 처리합니다.",
   "optAutoResolve": "FetchJet에 동영상 화질 자동 요청",
   "optAutoResolveHint": "페이지에서 동영상이 재생되면(YouTube, Facebook, Instagram, TikTok, X, Vimeo…) yt-dlp가 찾은 화질이 팝업과 페이지 버튼에 표시됩니다.",
+  "optImageDiscovery": "페이지에서 이미지를 자동으로 찾기",
   "optPagePanel": "페이지에 “이 동영상 다운로드” 버튼 표시",
   "optCookies": "각 링크와 함께 사이트 쿠키 보내기",
   "optCookiesHint": "로그인이 필요한 다운로드에 필요합니다. 쿠키는 이 컴퓨터의 FetchJet 앱(127.0.0.1)으로만 전송됩니다.",

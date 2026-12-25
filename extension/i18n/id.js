@@ -166,6 +166,7 @@ fjAddLanguage("id", {
   "optDetectMediaHint": "Stream yang diputar halaman (MP4, WebM, HLS, DASH…) ditampilkan di popup. YouTube ditangani oleh yt-dlp.",
   "optAutoResolve": "Minta kualitas video dari FetchJet secara otomatis",
   "optAutoResolveHint": "Saat halaman memutar video (YouTube, Facebook, Instagram, TikTok, X, Vimeo…), kualitas yang ditemukan yt-dlp ditampilkan di popup dan di tombol halaman.",
+  "optImageDiscovery": "Temukan gambar di halaman secara otomatis",
   "optPagePanel": "Tampilkan tombol “Unduh video ini” di halaman",
   "optCookies": "Kirim cookie situs bersama setiap link",
   "optCookiesHint": "Diperlukan untuk unduhan yang butuh login. Cookie hanya dikirim ke aplikasi FetchJet di komputer ini (127.0.0.1).",

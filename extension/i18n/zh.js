@@ -166,6 +166,7 @@ fjAddLanguage("zh", {
   "optDetectMediaHint": "页面播放的流（MP4、WebM、HLS、DASH…）会列在弹出窗口中。YouTube 则由 yt-dlp 处理。",
   "optAutoResolve": "自动向 FetchJet 获取视频画质",
   "optAutoResolveHint": "当页面播放视频时（YouTube、Facebook、Instagram、TikTok、X、Vimeo…），yt-dlp 找到的画质会列在弹出窗口和页面按钮中。",
+  "optImageDiscovery": "自动检测网页中的图片",
   "optPagePanel": "在页面上显示“下载此视频”按钮",
   "optCookies": "随每个链接发送网站的 Cookie",
   "optCookiesHint": "需要登录才能下载的内容需要此项。Cookie 仅发送到此电脑上的 FetchJet 应用 (127.0.0.1)。",

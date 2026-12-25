@@ -166,6 +166,7 @@ fjAddLanguage("fa", {
   "optDetectMediaHint": "جریان‌هایی که صفحه پخش می‌کند (MP4، WebM، HLS، DASH…) در پنجره بازشو فهرست می‌شوند. YouTube به‌جای آن با yt-dlp مدیریت می‌شود.",
   "optAutoResolve": "درخواست خودکار کیفیت‌های ویدیو از FetchJet",
   "optAutoResolveHint": "وقتی صفحه‌ای ویدیو پخش می‌کند (YouTube، Facebook، Instagram، TikTok، X، Vimeo…)، کیفیت‌هایی که yt-dlp پیدا کرده در پنجره بازشو و روی دکمه صفحه فهرست می‌شوند.",
+  "optImageDiscovery": "شناسایی خودکار تصاویر در صفحات",
   "optPagePanel": "نمایش دکمه «دانلود این ویدیو» در صفحات",
   "optCookies": "ارسال کوکی‌های سایت با هر پیوند",
   "optCookiesHint": "برای دانلودهایی که ورود لازم دارند. کوکی‌ها فقط به برنامه FetchJet روی همین رایانه (127.0.0.1) می‌روند.",

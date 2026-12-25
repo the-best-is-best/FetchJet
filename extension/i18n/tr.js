@@ -166,6 +166,7 @@ fjAddLanguage("tr", {
   "optDetectMediaHint": "Sayfanın oynattığı akışlar (MP4, WebM, HLS, DASH…) açılır pencerede listelenir. YouTube ise yt-dlp tarafından işlenir.",
   "optAutoResolve": "Video kalitelerini FetchJet'ten otomatik iste",
   "optAutoResolveHint": "Bir sayfa video oynattığında (YouTube, Facebook, Instagram, TikTok, X, Vimeo…), yt-dlp'nin bulduğu kaliteler açılır pencerede ve sayfa düğmesinde listelenir.",
+  "optImageDiscovery": "Sayfalardaki görselleri otomatik algıla",
   "optPagePanel": "Sayfalarda “Bu videoyu indir” düğmesini göster",
   "optCookies": "Her bağlantıyla sitenin çerezlerini gönder",
   "optCookiesHint": "Giriş gerektiren indirmeler için gerekli. Çerezler yalnızca bu bilgisayardaki FetchJet uygulamasına gider (127.0.0.1).",
