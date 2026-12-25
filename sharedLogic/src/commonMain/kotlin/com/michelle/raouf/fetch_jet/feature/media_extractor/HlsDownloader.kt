@@ -10,6 +10,7 @@ import com.michelle.raouf.fetch_jet.feature.http_downloader.HostTransfers
 import com.michelle.raouf.fetch_jet.feature.http_downloader.ServerBusyException
 import com.michelle.raouf.fetch_jet.feature.http_downloader.Speedometer
 import com.michelle.raouf.fetch_jet.feature.http_downloader.parseRetryAfterMs
+import com.michelle.raouf.fetch_jet.feature.http_downloader.stableHttpQuery
 import com.michelle.raouf.fetch_jet.core.network.bindRequestHeaders
 import com.michelle.raouf.fetch_jet.core.network.sameOriginAs
 import com.michelle.raouf.fetch_jet.core.network.CapturedHeaders
@@ -1072,23 +1073,9 @@ object HlsDownloader {
     /** Size of one virtual segment slot in the pieces map (segments have unknown byte sizes). */
     private const val UNIT = 1000L
 
-    private val VOLATILE_QUERY_PARAMS = setOf(
-        "signature", "sig", "policy", "key-pair-id", "expires", "exp", "token", "auth",
-        "hdnts", "hdnea", "st", "e", "h",
-        "x-amz-signature", "x-amz-credential", "x-amz-date", "x-amz-security-token", "x-amz-expires",
-        "x-goog-signature", "x-goog-credential", "x-goog-date", "x-goog-expires"
-    )
-
     internal fun stableIdentityUrl(url: String): String {
         val base = url.substringBefore('#')
-        val qIdx = base.indexOf('?')
-        if (qIdx < 0) return base
-        val prefix = base.substring(0, qIdx)
-        val kept = base.substring(qIdx + 1).split('&').filter { part ->
-            val key = part.substringBefore('=').lowercase()
-            key !in VOLATILE_QUERY_PARAMS
-        }
-        return if (kept.isEmpty()) prefix else "$prefix?${kept.joinToString("&")}"
+        return base.substringBefore('?') + stableHttpQuery(base, includeShortCdnKeys = true)
     }
 
     private val cachedPart = Regex("""(?:seg[0-9]+[.]ts(?:[.]verified)?|key[0-9]+[.]bin)""")

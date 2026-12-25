@@ -393,6 +393,9 @@ class PieceDownloader(private val client: HttpClient) {
                 throw IllegalStateException("Invalid media Content-Range")
             }
             val last = if (code == 206) range!!.substringBefore('/').substringAfter('-').trim().toLong() else end
+            if (code == 206 && r.headers[HttpHeaders.ContentLength]?.toLongOrNull()?.let { it != last - from + 1 } == true) {
+                throw IllegalStateException("Invalid media Content-Length")
+            }
             val ch: ByteReadChannel = r.downloadChannel()
             val sink = localWrite { AppFileSystem.appendingSink(partPath).buffer() }
             try {
@@ -421,6 +424,7 @@ class PieceDownloader(private val client: HttpClient) {
             } finally {
                 localWrite { sink.close() }
             }
+            if (piece.start + piece.downloaded <= from) throw IllegalStateException("Empty media range response")
         }
     }
 

@@ -25,9 +25,26 @@ internal data class ResolvedHttpMetadata(
     val identity: FileIdentity get() = FileIdentity(etag, lastModified, contentLength, httpResourceKey(answeredBy))
 }
 
+private val volatileUrlCredentials = setOf(
+    "signature", "sig", "policy", "key-pair-id", "expires", "exp", "token", "auth",
+    "hdnts", "hdnea", "x-amz-signature", "x-amz-credential", "x-amz-date", "x-amz-security-token", "x-amz-expires",
+    "x-goog-signature", "x-goog-credential", "x-goog-date", "x-goog-expires"
+)
+
+internal fun stableHttpQuery(value: String, includeShortCdnKeys: Boolean = false): String {
+    val base = value.substringBefore('#')
+    val qIdx = base.indexOf('?')
+    if (qIdx < 0) return ""
+    val kept = base.substring(qIdx + 1).split('&').filter { part ->
+        val key = part.substringBefore('=').lowercase()
+        key !in volatileUrlCredentials && !(includeShortCdnKeys && key in setOf("st", "e", "h"))
+    }
+    return if (kept.isEmpty()) "" else "?${kept.joinToString("&")}"
+}
+
 internal fun httpResourceKey(value: String): String {
     val url = runCatching { Url(value) }.getOrNull() ?: return ""
-    return "${url.protocol.name}://${url.host}:${url.port}${url.encodedPath}".encodeUtf8().sha256().hex()
+    return "${url.protocol.name}://${url.host}:${url.port}${url.encodedPath}${stableHttpQuery(value)}".encodeUtf8().sha256().hex()
 }
 
 /** What tells one version of a file on a server from another. */
