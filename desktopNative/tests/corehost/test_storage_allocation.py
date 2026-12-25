@@ -98,6 +98,7 @@ def main():
     parser.add_argument("--core", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--connections", type=int, choices=(1, 4), required=True)
+    parser.add_argument("--fixture-archive", type=Path, help="Previously validated local ZIP, RAR or 7z fixture")
     parser.add_argument("--mib", type=int, choices=(3, 32, 64), default=32)
     parser.add_argument("--expect-insufficient-space", action="store_true")
     args = parser.parse_args()
@@ -111,16 +112,27 @@ def main():
     import corehost as host
     host.dll_path = lambda release=False: str(core_path)
 
-    mem = io.BytesIO()
-    with zipfile.ZipFile(mem, "w", compression=zipfile.ZIP_STORED) as archive:
-        entry = zipfile.ZipInfo("fixture.bin", (2020, 1, 1, 0, 0, 0))
-        entry.compress_type = zipfile.ZIP_STORED
-        entry.create_system = 3
-        entry.external_attr = 0o100644 << 16
-        archive.writestr(entry, random.Random(2512).randbytes(args.mib * 1024 * 1024))
-    body = mem.getvalue()
-    with zipfile.ZipFile(io.BytesIO(body)) as archive:
-        assert archive.testzip() is None
+    if args.fixture_archive:
+        archive_path = args.fixture_archive.resolve(strict=True)
+        suffix = archive_path.suffix.lower()
+        assert suffix in (".zip", ".rar", ".7z"), suffix
+        assert 0 < archive_path.stat().st_size <= 128 * 1024 * 1024, "Fixture must be <= 128 MiB"
+        body = archive_path.read_bytes()
+    else:
+        suffix = ".zip"
+        mem = io.BytesIO()
+        with zipfile.ZipFile(mem, "w", compression=zipfile.ZIP_STORED) as archive:
+            entry = zipfile.ZipInfo("fixture.bin", (2020, 1, 1, 0, 0, 0))
+            entry.compress_type = zipfile.ZIP_STORED
+            entry.create_system = 3
+            entry.external_attr = 0o100644 << 16
+            archive.writestr(entry, random.Random(2512).randbytes(args.mib * 1024 * 1024))
+        body = mem.getvalue()
+        with zipfile.ZipFile(io.BytesIO(body)) as archive:
+            assert archive.testzip() is None
+    filename = "fixture" + suffix
+    content_type = {".zip": "application/zip", ".rar": "application/vnd.rar",
+                    ".7z": "application/x-7z-compressed"}[suffix]
     digest = hashlib.sha256(body).hexdigest()
     requests = []
     current = 0
@@ -136,7 +148,7 @@ def main():
         def head(self, start, end, ranged):
             self.send_response(206 if ranged else 200)
             self.send_header("Content-Length", str(end - start + 1))
-            self.send_header("Content-Type", "application/zip")
+            self.send_header("Content-Type", content_type)
             self.send_header("Accept-Ranges", "bytes")
             self.send_header("ETag", '"storage-fixture-1"')
             if ranged:
@@ -198,8 +210,8 @@ def main():
         sampler = Sampler(core.work, core.downloads)
         worker = threading.Thread(target=sampler.run, daemon=True)
         worker.start()
-        url = f"http://127.0.0.1:{server.server_port}/fixture.zip"
-        assert core.debug("addDirect", {"url": url, "fileName": "fixture.zip"}) == "ok"
+        url = f"http://127.0.0.1:{server.server_port}/{filename}"
+        assert core.debug("addDirect", {"url": url, "fileName": filename}) == "ok"
         deadline = time.monotonic() + 90
         max_connections = 0
         while time.monotonic() < deadline:
@@ -221,7 +233,7 @@ def main():
             error = task.get("error", "")
             summary = {
                 "core_sha256": host.sha256_of_file(str(core_path)),
-                "archive_bytes": len(body), "archive_sha256": digest,
+                "archive_format": suffix[1:], "archive_bytes": len(body), "archive_sha256": digest,
                 "status": task["status"], "error": error,
                 "downloaded_bytes": task.get("downloadedBytes", 0),
                 "output_exists": saved.exists(), "requests": requests,
@@ -244,7 +256,7 @@ def main():
         peak = max(sampler.rows, key=lambda row: row[1] + row[2])
         result = {
             "core_sha256": host.sha256_of_file(str(core_path)), "platform": sys.platform,
-            "archive_bytes": len(body), "archive_sha256": digest, "connections_setting": args.connections,
+            "archive_format": suffix[1:], "archive_bytes": len(body), "archive_sha256": digest, "connections_setting": args.connections,
             "observed_max_task_connections": max_connections, "peak_parallel_body_requests": peak_requests,
             "peak_parallel_substantial_ranges": peak_ranges, "observed_connections_match": connections_match,
             "samples": len(sampler.rows), "stat_races": sampler.races,
