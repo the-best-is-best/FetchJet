@@ -552,103 +552,127 @@ internal suspend fun HttpChunkDownloader.downloadSingleStream(
         )
     }
 
-    val completedSize = fetchWithRetry {
-        var existingBytes = 0L
-        if (AppFileSystem.exists(targetOkioPath)) {
-            existingBytes = AppFileSystem.metadataOrNull(targetOkioPath)?.size ?: 0L
-        }
-        val startByte =
-            if (validator != null && existingBytes in 1 until totalLength) existingBytes else 0L
-
-        val downloaded = HostTransfers.shared.transfer(url, taskId, ConnectionTuner.START_CONNECTIONS) {
-            client.prepareGet(url) {
-                applyDownloadHeaders(url, taskHeaders(taskId, url))
-                if (startByte > 0) {
-                    header(HttpHeaders.Range, "bytes=$startByte-")
-                    header(HttpHeaders.IfRange, checkNotNull(validator))
-                }
-            }.execute { response ->
-                if (response.status.value == 429 || response.status.value == 503) {
-                    throw ServerBusyException(
-                        "HTTP ${response.status.value}",
-                        parseRetryAfterMs(response.headers[HttpHeaders.RetryAfter], currentEpochMs())
-                    )
-                }
-                if (!response.status.isSuccess() && response.status.value != 206) {
-                    if (isHttpLinkUnavailable(response.status.value)) {
-                        throw HttpLinkUnavailableException("HTTP ${response.status.value}")
-                    }
-                    throw Exception("HTTP Error ${response.status.value}")
-                }
-                // Resume asked for a Range but the server sent the whole file (200):
-                // start over from byte 0 instead of appending a second copy.
-                val resumed = startByte > 0 && response.status.value == 206
-                if (response.status.value == 206 && !resumed) {
-                    check(totalLength > 0 && matchesPieceRange(response.headers[HttpHeaders.ContentRange],
-                        0, totalLength - 1, totalLength)) { "Unexpected partial response" }
-                }
-                val responseTag = response.headers[HttpHeaders.ETag]
-                if (validator != null && responseTag != null && responseTag != validator) {
-                    throw FileChangedException("The file changed on the server while it was downloading")
-                }
-                if (resumed && !matchesPieceRange(response.headers[HttpHeaders.ContentRange], startByte, totalLength - 1, totalLength)) {
-                    throw Exception("Invalid Content-Range for bytes=$startByte-")
-                }
-
-                val channel: ByteReadChannel = response.downloadChannel()
-                val writer = PartWriter(targetOkioPath, truncate = !resumed)
-
-                var downloaded = if (resumed) startByte else 0L
-                val timeSource = TimeSource.Monotonic
-                val startMark = timeSource.markNow()
-                val speedometer = Speedometer(windowDurationMs = 1200L)
-                val rateLimiter = com.michelle.raouf.fetch_jet.core.network.RateLimiter {
-                    speedLimitProvider(taskId)
-                }
-
-                try {
-                    var lastUpdateMs = 0L
-                    val updateIntervalMs = 200L
-
-                    while (!channel.isClosedForRead) {
-                        val read = channel.readAvailable(writer.array, writer.position, writer.room)
-                        if (read <= 0) break
-
-                        writer.added(read)
-                        downloaded += read
-                        rateLimiter.acquire(read)
-
-                        val nowMs = startMark.elapsedNow().inWholeMilliseconds
-                        if (nowMs - lastUpdateMs >= updateIntervalMs) {
-                            lastUpdateMs = nowMs
-                            val speed = speedometer.recordSample(nowMs, downloaded)
-
-                            val prog = if (totalLength > 0) (downloaded.toFloat() / totalLength).coerceIn(0f, 0.99f) else 0f
-                            updateTaskState(taskId) {
-                                it.copy(
-                                    downloadedBytes = downloaded,
-                                    totalBytes = totalLength.coerceAtLeast(0L),
-                                    progress = prog,
-                                    downloadSpeedBytesPerSec = speed
-                                )
-                            }
-                        }
-                    }
-                    writer.flush()
-                } finally {
-                    writer.close()
-                }
-
-                // A connection that closed early is not a finished file.
-                if (totalLength > 0 && downloaded != totalLength) {
-                    throw Exception("Connection closed early: got $downloaded of $totalLength bytes")
-                }
-                downloaded
+    var completedSize: Long
+    do {
+        completedSize = fetchWithRetry {
+            var existingBytes = 0L
+            if (AppFileSystem.exists(targetOkioPath)) {
+                existingBytes = AppFileSystem.metadataOrNull(targetOkioPath)?.size ?: 0L
             }
-        }
+            val startByte =
+                if (validator != null && existingBytes in 1 until totalLength) existingBytes else 0L
 
-        downloaded
-    }
+            val downloaded = HostTransfers.shared.transfer(url, taskId, ConnectionTuner.START_CONNECTIONS) {
+                client.prepareGet(url) {
+                    applyDownloadHeaders(url, taskHeaders(taskId, url))
+                    if (startByte > 0) {
+                        header(HttpHeaders.Range, "bytes=$startByte-")
+                        header(HttpHeaders.IfRange, checkNotNull(validator))
+                    }
+                }.execute { response ->
+                    if (response.status.value == 429 || response.status.value == 503) {
+                        throw ServerBusyException(
+                            "HTTP ${response.status.value}",
+                            parseRetryAfterMs(response.headers[HttpHeaders.RetryAfter], currentEpochMs())
+                        )
+                    }
+                    if (!response.status.isSuccess() && response.status.value != 206) {
+                        if (isHttpLinkUnavailable(response.status.value)) {
+                            throw HttpLinkUnavailableException("HTTP ${response.status.value}")
+                        }
+                        throw Exception("HTTP Error ${response.status.value}")
+                    }
+                    // Resume asked for a Range but the server sent the whole file (200):
+                    // start over from byte 0 instead of appending a second copy.
+                    val resumed = startByte > 0 && response.status.value == 206
+                    if (response.status.value == 206 && !resumed) {
+                        check(totalLength > 0 && matchesPieceRange(response.headers[HttpHeaders.ContentRange],
+                            0, totalLength - 1, totalLength)) { "Unexpected partial response" }
+                    }
+                    val responseTag = response.headers[HttpHeaders.ETag]
+                    if (validator != null && responseTag != null && responseTag != validator) {
+                        throw FileChangedException("The file changed on the server while it was downloading")
+                    }
+                    if (resumed && !matchesPieceRange(response.headers[HttpHeaders.ContentRange], startByte, totalLength - 1, totalLength)) {
+                        throw Exception("Invalid Content-Range for bytes=$startByte-")
+                    }
+
+                    val partial = response.status.value == 206
+                    val responseEnd = if (partial) {
+                        response.headers[HttpHeaders.ContentRange]!!
+                            .substringBefore('/').substringAfter('-').trim().toLong() + 1
+                    } else totalLength
+                    if (partial && responseEnd < totalLength &&
+                        (validator == null || (!resumed && responseTag != validator))) {
+                        throw RangeNotHonouredException("Cannot continue partial responses without a verified file identity")
+                    }
+
+                    val channel: ByteReadChannel = response.downloadChannel()
+                    val writer = PartWriter(targetOkioPath, truncate = !resumed)
+
+                    var downloaded = if (resumed) startByte else 0L
+                    val timeSource = TimeSource.Monotonic
+                    val startMark = timeSource.markNow()
+                    val speedometer = Speedometer(windowDurationMs = 1200L)
+                    val rateLimiter = com.michelle.raouf.fetch_jet.core.network.RateLimiter {
+                        speedLimitProvider(taskId)
+                    }
+
+                    var excess = false
+                    try {
+                        try {
+                            var lastUpdateMs = 0L
+                            val updateIntervalMs = 200L
+
+                            while (!channel.isClosedForRead) {
+                                val read = channel.readAvailable(writer.array, writer.position, writer.room)
+                                if (read <= 0) break
+
+                                if (responseEnd > 0 && read.toLong() > responseEnd - downloaded) {
+                                    excess = true
+                                    error("Response exceeds its declared range or file length")
+                                }
+                                writer.added(read)
+                                downloaded += read
+                                rateLimiter.acquire(read)
+
+                                val nowMs = startMark.elapsedNow().inWholeMilliseconds
+                                if (nowMs - lastUpdateMs >= updateIntervalMs) {
+                                    lastUpdateMs = nowMs
+                                    val speed = speedometer.recordSample(nowMs, downloaded)
+
+                                    val prog = if (totalLength > 0) (downloaded.toFloat() / totalLength).coerceIn(0f, 0.99f) else 0f
+                                    updateTaskState(taskId) {
+                                        it.copy(
+                                            downloadedBytes = downloaded,
+                                            totalBytes = totalLength.coerceAtLeast(0L),
+                                            progress = prog,
+                                            downloadSpeedBytesPerSec = speed
+                                        )
+                                    }
+                                }
+                            }
+                            writer.flush()
+                        } finally {
+                            writer.close()
+                        }
+
+                        if (responseEnd > 0 && downloaded != responseEnd) {
+                            throw Exception("Connection closed early: got $downloaded of $responseEnd bytes")
+                        }
+                    } catch (e: Exception) {
+                        if ((partial || excess) && e !is CancellationException && e !is LocalWriteFailure) {
+                            trimFile(targetOkioPath, if (resumed) startByte else 0L)
+                        }
+                        throw e
+                    }
+                    downloaded
+                }
+            }
+
+            downloaded
+        }
+    } while (totalLength > 0 && completedSize < totalLength)
 
     val integrity = checkAssembledFile(taskId, targetOkioPath, finalDestPath.toPath().name, serverChecksum)
     val savedPath = publishVerified(taskId, cachePath, true, finalDestPath.toPath(), completedSize, integrity)
