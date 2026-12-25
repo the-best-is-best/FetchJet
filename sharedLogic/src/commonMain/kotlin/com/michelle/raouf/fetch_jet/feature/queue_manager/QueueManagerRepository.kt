@@ -1641,14 +1641,9 @@ class QueueManagerRepository(
                 // The file being replaced was readable (we loaded it): keep it as the backup.
                 if (AppFileSystem.exists(persistencePath)) {
                     try {
-                        // A file from before encryption holds plain links and cookies:
-                        // the backup gets the new (encrypted) list instead.
                         val old = AppFileSystem.read(persistencePath) { readUtf8() }
-                        if (old.contains("\"url\":\"http")) {
-                            AppFileSystem.write(backupPath) { writeUtf8(jsonArray) }
-                        } else {
-                            AppFileSystem.copy(persistencePath, backupPath)
-                        }
+                        val safeBackup = TaskCache.backupContent(old, jsonArray)
+                        AppFileSystem.write(backupPath) { writeUtf8(safeBackup) }
                     } catch (_: Exception) {
                     }
                 }

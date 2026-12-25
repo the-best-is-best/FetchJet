@@ -93,17 +93,29 @@ internal object TaskCache {
         val records = tasks.map { task ->
             val prior = locked[task.id]
             var failed = false
-            val fresh = task.toPersisted { value ->
-                if (value.isEmpty()) "" else try {
-                    protect(value)
+            fun protectOrEmpty(value: String, onFailure: () -> Unit): String {
+                if (value.isEmpty() || Secrets.isProtected(value)) return value
+                return try {
+                    protect(value).takeIf(Secrets::isProtected) ?: run {
+                        onFailure()
+                        ""
+                    }
                 } catch (_: Secrets.ProtectionUnavailable) {
-                    failed = true
+                    onFailure()
                     ""
                 }
             }
+            val fresh = task.toPersisted { value -> protectOrEmpty(value) { failed = true } }
             val keep = if (failed) old[task.id] else prior
             val record = when {
-                failed && keep != null -> keep
+                failed && keep != null -> {
+                    // A legacy record may mix ciphertext and raw credentials. Never copy
+                    // raw fields into the new cache just because a different field failed.
+                    var lost = false
+                    val safe = keep.mapProtectedFields { value -> protectOrEmpty(value) { lost = true } }
+                    if (lost) safe.copy(status = DownloadStatus.ERROR.name, errorMessage = "Secure storage unavailable")
+                    else safe
+                }
                 failed -> fresh.copy(status = DownloadStatus.ERROR.name, errorMessage = "Secure storage unavailable")
                 prior != null && fresh.url == prior.url -> fresh.copy(
                     hdrCookie = fresh.hdrCookie.ifEmpty { prior.hdrCookie },
@@ -118,6 +130,18 @@ internal object TaskCache {
         return json.encodeToString(ListSerializer(PersistedTask.serializer()), records)
     }
 
+    // A legacy or malformed backup must not duplicate raw protected-field values.
+    fun backupContent(previous: String, current: String): String {
+        var broken = false
+        val records = runCatching {
+            val raw = json.parseToJsonElement(previous).jsonArray
+            decode(previous) { broken = true }.also { if (it.size != raw.size) broken = true }
+        }.getOrNull()
+        return if (records != null && !broken && records.all { record ->
+            record.mapProtectedFields { value -> value.takeIf { it.isEmpty() || Secrets.isProtected(it) }.orEmpty() } == record
+        }) json.encodeToString(ListSerializer(PersistedTask.serializer()), records) else current
+    }
+
     fun decode(text: String, onBroken: (Throwable) -> Unit = {}): List<PersistedTask> =
         json.parseToJsonElement(text).jsonArray.mapNotNull { element ->
             try {
@@ -129,6 +153,24 @@ internal object TaskCache {
             }
         }
 }
+
+// Keep the previous record's identity/metadata; migrate or clear only the fields
+// that are encrypted by toPersisted. Subtitle metadata is not a URL.
+private fun PersistedTask.mapProtectedFields(transform: (String) -> String) = copy(
+    url = transform(url),
+    originalUrl = transform(originalUrl),
+    pairedAudioUrl = transform(pairedAudioUrl),
+    hdrCookie = transform(hdrCookie),
+    hdrReferer = transform(hdrReferer),
+    hdrExtra = transform(hdrExtra),
+    sourceUrl = transform(sourceUrl),
+    hdrSourceCookie = transform(hdrSourceCookie),
+    subtitles = subtitles.split('\u0002').mapNotNull { entry ->
+        val fields = entry.split('\u0001')
+        if (fields.size != 6) null
+        else (fields.take(5) + transform(fields[5])).joinToString("\u0001")
+    }.joinToString("\u0002")
+)
 
 internal fun PersistedTask.lockedHeaders(): PersistedTask? {
     fun locked(text: String) = text.takeIf { Secrets.isProtected(it) && Secrets.reveal(it) == null }.orEmpty()

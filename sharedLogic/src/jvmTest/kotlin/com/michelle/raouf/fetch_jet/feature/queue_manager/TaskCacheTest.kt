@@ -28,6 +28,61 @@ class TaskCacheTest {
     }
 
     @Test
+    fun encryptionFailureMustNotRewriteLegacyPlaintextFromPriorRecord() {
+        val legacy = PersistedTask(id = "legacy", url = "fjenc1:prior",
+            hdrCookie = "synthetic-legacy-cookie", hdrReferer = "https://example.invalid/private-referer",
+            hdrExtra = "synthetic-legacy-extra", hdrSourceCookie = "synthetic-legacy-source-cookie")
+        val task = legacy.toTask("/default", DownloadStatus.PAUSED)
+        val other = task.copy(id = "other", url = "https://example.invalid/other",
+            requestHeaders = emptyMap(), sourceCookie = null)
+        val saved = TaskCache.encode(listOf(task, other), previous = { mapOf(task.id to legacy) }) {
+            if (it == "synthetic-legacy-cookie") throw com.michelle.raouf.fetch_jet.core.security.Secrets.ProtectionUnavailable()
+            "fjenc1:fixture"
+        }
+        assertEquals(false, saved.contains("synthetic-legacy-"))
+        assertEquals(false, saved.contains("private-referer"))
+        val records = TaskCache.decode(saved)
+        assertEquals("fjenc1:prior", records.first().url)
+        assertEquals(DownloadStatus.ERROR.name, records.first().status)
+        assertEquals("other", records.last().id)
+        assertEquals("fjenc1:fixture", records.last().url)
+    }
+
+    @Test
+    fun newTaskWithUnavailableProtectionKeepsOtherTasksAndNeverSavesFailedField() {
+        val task = TaskCache.decode(oldFormat).first().toTask("/default", DownloadStatus.PAUSED)
+        val other = task.copy(id = "other", url = "https://example.invalid/other", requestHeaders = emptyMap())
+        val saved = TaskCache.encode(listOf(task, other)) {
+            if (it.startsWith("a=1")) throw com.michelle.raouf.fetch_jet.core.security.Secrets.ProtectionUnavailable()
+            "fjenc1:fixture"
+        }
+        val records = TaskCache.decode(saved)
+        assertEquals("", records.first().hdrCookie)
+        assertEquals(false, saved.contains("a=1"))
+        assertEquals(DownloadStatus.ERROR.name, records.first().status)
+        assertEquals("Secure storage unavailable", records.first().errorMessage)
+        assertEquals("other", records.last().id)
+        assertEquals("fjenc1:fixture", records.last().url)
+    }
+
+    @Test
+    fun mixedLegacyBackupDoesNotDuplicatePlaintext() {
+        val clean = """[{"id":"one","url":"fjenc1:already","hdrCookie":"fjenc1:cookie"}]"""
+        val raw = """[{"id":"one","url":"fjenc1:already","hdrCookie":"synthetic-cookie"}]"""
+        val rawSubtitle = """[{"id":"one","url":"fjenc1:already","subtitles":"en\u0001English\u0001vtt\u00010\u00011\u0001https://example.invalid/private"}]"""
+        assertEquals(clean, TaskCache.backupContent(raw, clean))
+        assertEquals(clean, TaskCache.backupContent(rawSubtitle, clean))
+        assertEquals(clean, TaskCache.backupContent("broken", clean))
+        val unknown = """[{"id":"one","url":"fjenc1:already","hdrCookie":"fjenc1:cookie","legacyUnknown":"synthetic-unknown-secret"}]"""
+        val blankId = """[{"id":"","url":"https://example.invalid/legacy"}]"""
+        assertEquals(clean, TaskCache.backupContent(blankId, clean))
+        val rewritten = TaskCache.backupContent(unknown, "replacement")
+        assertEquals(TaskCache.decode(clean), TaskCache.decode(rewritten))
+        assertEquals(false, rewritten.contains("synthetic-unknown-secret"))
+        assertEquals(TaskCache.decode(clean), TaskCache.decode(TaskCache.backupContent(clean, "replacement")))
+    }
+
+    @Test
     fun explicitPauseSurvivesCacheAndOldEntriesRemainEligible() {
         val entry = TaskCache.decode(oldFormat).first()
         assertEquals(false, entry.manualPause)
