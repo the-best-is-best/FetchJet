@@ -227,13 +227,17 @@ class HttpPublicationTest {
     }
 
     @Test fun copyFallbackVerifiesBytesAndPreservesOldTargetOnCancellation() = fixture { dir ->
-        val output = createTempDirectory(File(".").toPath(), "fj-publication-").toFile()
+        val requiredDestination = System.getenv("FETCHJET_TEST_CROSS_VOLUME_DEST")?.takeIf { it.isNotBlank() }
+        val output = createTempDirectory(File(requiredDestination ?: ".").toPath(), "fj-publication-").toFile()
         try {
             val bytes = kotlin.random.Random(165).nextBytes(2 * IO_BLOCK + 11)
             val from = File(dir, "data").apply { writeBytes(bytes) }
             val target = File(output, "target").apply { writeText("original") }
-            if (java.nio.file.Files.getFileStore(from.toPath()) == java.nio.file.Files.getFileStore(target.toPath()))
+            if (java.nio.file.Files.getFileStore(from.toPath()) == java.nio.file.Files.getFileStore(target.toPath())) {
+                assertNull(requiredDestination, "Configured cross-volume destination is on the same file store")
+                println("Cross-volume path not exercised: configure FETCHJET_TEST_CROSS_VOLUME_DEST")
                 return@fixture
+            }
             println("Cross-volume fixture ${dir.toPath().root} -> ${output.absoluteFile.toPath().root}")
             assertFailsWith<CancellationException> {
                 copyIntoPlace(from.toOkioPath(), target.toOkioPath()) { done, _ ->
