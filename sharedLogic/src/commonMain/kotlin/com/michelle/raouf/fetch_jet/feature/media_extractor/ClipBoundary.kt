@@ -8,6 +8,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import okio.Path
 import kotlin.random.Random
 
+internal expect val ffmpegDemuxerTimeBase: String
+
 internal const val PROBE_INPUT = "-seekable 1 -noaccurate_seek"
 
 internal fun probeVideoSelector(id: String, format: String) =
@@ -16,7 +18,7 @@ internal fun probeVideoSelector(id: String, format: String) =
 internal fun probeVideoOutput(format: String): String {
     val key = if (format == "webm") "*key" else ""
     return "ffmpeg_o:-xerror -an -vf 'trim=end_frame=602,trim=end=0.12,select=(not(n)+gte(t\\,0))$key' " +
-        "-frames:v 2 -c:v rawvideo -fps_mode:v passthrough -enc_time_base:v demux -avoid_negative_ts disabled -f framehash"
+        "-frames:v 2 -c:v rawvideo -fps_mode:v passthrough -enc_time_base:v $ffmpegDemuxerTimeBase -avoid_negative_ts disabled -f framehash"
 }
 
 private fun readBoundary(file: Path): String? {
@@ -79,7 +81,7 @@ internal suspend fun matchesClipStart(file: Path, expected: String): Boolean {
         return runLocalFfmpeg(listOf(
             "-n", "-nostdin", "-v", "error", "-xerror", "-protocol_whitelist", "file",
             "-i", file.toString(), "-map", "0:v:0", "-an", "-frames:v", "1", "-c:v", "rawvideo",
-            "-fps_mode:v", "passthrough", "-enc_time_base:v", "demux", "-avoid_negative_ts", "disabled",
+            "-fps_mode:v", "passthrough", "-enc_time_base:v", ffmpegDemuxerTimeBase, "-avoid_negative_ts", "disabled",
             "-f", "framehash", report.toString()
         )) && readBoundary(report) == expected
     } finally {

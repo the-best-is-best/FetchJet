@@ -16,6 +16,12 @@ Updated 2026-12-25. **Release HOLD.** Keep each checkbox open until its normal a
 - Linux: baseline native media/name checks passed 35/35, but existing pinned FFmpeg static binary reproduces a standalone HLS segfault. Alternative FFmpeg candidate is being evaluated; 5 of 105 JVM cases still fail with that candidate (1 skipped). Linux full media acceptance is incomplete.
 - Remaining iOS UI/background changes are not part of this verified push. Re-run platform acceptance on the updated branch before release.
 
+#### iOS first-frame compatibility, 25 December
+
+- Actual iPhone 17e simulator app failed at 0% on Earth in 4K MP4 Clip Only. The app log recorded FFmpeg exit 1.
+- Reproduced with the actual embedded iOS FFmpeg N-110285-ga3f49168dc (April 2023), using a standalone simulator harness linked to its exact static libraries. Both framehash and framecrc commands rejected the named demux time-base option. Legacy -1 passed both and preserved the 1/90000 video and 1/48000 audio timebases in a synthetic MP4. Frame hashing and validation remain enabled; no forced re-encoding and no change to non-iOS command arguments.
+- Platform-specific time-base selection and iOS/JVM regression tests added; Windows affected regression run: 79 passed, 1 skipped, 0 failed (80 total). iOS Kotlin test, rebuilt app, and real-video retry remain pending. Embedded library has not been upgraded. Release remains HOLD.
+
 ### Consolidated execution and acceptance, 24 December
 
 Local evidence in `E:\tbib\FetchJet-audit\FetchJet-2.4.0-round{1,3}-2026-12-24.md` supplements the IDs below. Each row extends those steps once. Use this sequence for the repair batches before feature work.

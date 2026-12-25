@@ -8,6 +8,7 @@ import com.michelle.raouf.fetch_jet.domain.model.DownloadStatus
 import com.michelle.raouf.fetch_jet.domain.model.DownloadTask
 import com.michelle.raouf.fetch_jet.domain.model.EngineType
 import com.michelle.raouf.fetch_jet.feature.audio_compress.AudioCompress
+import com.michelle.raouf.fetch_jet.feature.media_extractor.ffmpegDemuxerTimeBase
 import com.michelle.raouf.fetch_jet.feature.media_extractor.runLocalFfmpeg
 import com.michelle.raouf.fetch_jet.feature.media_player.MediaPlayback
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
@@ -272,7 +273,7 @@ object VideoCut {
         return try {
             val ok = runLocalFfmpeg(listOf(
                 "-y", "-nostdin", "-v", "error", "-xerror", "-copyts", "-i", input,
-                "-map", "0:v", "-map", "0:a?", "-fps_mode:v", "passthrough", "-enc_time_base:v", "demux",
+                "-map", "0:v", "-map", "0:a?", "-fps_mode:v", "passthrough", "-enc_time_base:v", ffmpegDemuxerTimeBase,
                 "-c:v", "wrapped_avframe", "-c:a", "pcm_s16le", "-f", "framecrc", report.toString()
             ))
             if (!ok) return SectionBounds.INVALID

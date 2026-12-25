@@ -82,6 +82,9 @@ fun isSystemFfmpegInstalled(): Boolean {
     return result
 }
 
+// Modern desktop FFmpeg supports the explicit demuxer time base name.
+internal actual val ffmpegDemuxerTimeBase: String = "demux"
+
 actual suspend fun runLocalFfmpeg(args: List<String>, timeoutMs: Long): Boolean = withContext(Dispatchers.IO) {
     val bin = getExistingFfmpegBinary()
         ?: (if (isSystemFfmpegInstalled()) "ffmpeg" else null)
