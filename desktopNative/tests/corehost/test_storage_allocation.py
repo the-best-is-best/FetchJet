@@ -124,6 +124,8 @@ def main():
     requests = []
     current = 0
     peak_requests = 0
+    active_ranges = 0
+    peak_ranges = 0
     lock = threading.Lock()
 
     class Handler(BaseHTTPRequestHandler):
@@ -144,7 +146,7 @@ def main():
             self.head(0, len(body) - 1, False)
 
         def do_GET(self):
-            nonlocal current, peak_requests
+            nonlocal current, peak_requests, active_ranges, peak_ranges
             range_header = self.headers.get("Range")
             if range_header:
                 match = re.fullmatch(r"bytes=(\d+)-(\d*)", range_header)
@@ -164,6 +166,9 @@ def main():
                 if substantial:
                     current += 1
                     peak_requests = max(peak_requests, current)
+                    if range_header:
+                        active_ranges += 1
+                        peak_ranges = max(peak_ranges, active_ranges)
             try:
                 self.head(start, end, bool(range_header))
                 for pos in range(start, end + 1, 65536):
@@ -175,6 +180,8 @@ def main():
                 if substantial:
                     with lock:
                         current -= 1
+                        if range_header:
+                            active_ranges -= 1
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -213,12 +220,14 @@ def main():
         assert saved.is_file() and saved.stat().st_size == len(body)
         assert host.sha256_of_file(str(saved)) == digest
         assert sampler.scratch_seen, "No scratch data seen in isolated work directory"
-        assert peak_requests == 1 if args.connections == 1 else peak_requests > 1
+        connections_match = max_connections == args.connections and (
+            peak_ranges <= 1 if args.connections == 1 else peak_ranges > 1)
         peak = max(sampler.rows, key=lambda row: row[1] + row[2])
         result = {
             "core_sha256": host.sha256_of_file(str(core_path)), "platform": sys.platform,
             "archive_bytes": len(body), "archive_sha256": digest, "connections_setting": args.connections,
             "observed_max_task_connections": max_connections, "peak_parallel_body_requests": peak_requests,
+            "peak_parallel_substantial_ranges": peak_ranges, "observed_connections_match": connections_match,
             "samples": len(sampler.rows), "stat_races": sampler.races,
             "peak_scratch_allocated": max(row[1] for row in sampler.rows),
             "peak_destination_allocated": max(row[2] for row in sampler.rows),
@@ -230,7 +239,9 @@ def main():
         }
         (out / "summary.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
         (out / "samples.json").write_text(json.dumps(sampler.rows), encoding="utf-8")
+        (out / "requests.json").write_text(json.dumps(requests), encoding="utf-8")
         print(json.dumps(result, indent=2), flush=True)
+        assert connections_match, (max_connections, peak_ranges, requests)
         if not result["within_sampled_target"]:
             raise AssertionError("Sampled storage allocation exceeded target")
     finally:
