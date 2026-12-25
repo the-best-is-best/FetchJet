@@ -10,10 +10,11 @@ const built = process.env.FJ_CHROME_EXTENSION || path.join(root, "build", "exten
 const overlayOnly = process.env.FJ_OVERLAY_ONLY === "1";
 const imageOnly = process.env.FJ_IMAGE_ONLY === "1";
 const imageSelectionOnly = process.env.FJ_IMAGE_SELECTION_ONLY === "1";
+const realImageDir = process.env.FJ_REAL_IMAGE_DIR;
 const chrome = process.env.CHROME || "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
-const SITE_PORT = 18460;
+const SITE_PORT = Number(process.env.FJ_SITE_PORT||18460);
 const TLS_PORT = 18461;
-const DEBUG_PORT = 9334;
+const DEBUG_PORT = Number(process.env.FJ_DEBUG_PORT||9334);
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), "fj-chrome-"));
 
 let failed = 0;
@@ -55,6 +56,16 @@ const site = http.createServer((req, res) => {
     res.writeHead(200, { "Content-Type": "text/html" });
     return res.end(drmPage);
   }
+  if (realImageDir && url.pathname === "/actual-gallery.html") {
+    res.writeHead(200,{"Content-Type":"text/html"});
+    return res.end('<!doctype html><title>actual images</title><body><article><img src="/actual-img/a.jpg"><img src="/actual-img/b.jpg"><img src="/actual-img/c.jpg"></article></body>');
+  }
+  if (realImageDir && /^\/actual-img\/[abc]\.jpg$/.test(url.pathname)) {
+    const bytes=fs.readFileSync(path.join(realImageDir,path.basename(url.pathname)));
+    res.writeHead(200,{"Content-Type":"image/jpeg","Content-Length":bytes.length});
+    return res.end(bytes);
+  }
+
   if (url.pathname === "/image-discovery.html") {
     res.writeHead(200,{"Content-Type":"text/html"});
     return res.end('<!doctype html><title>images</title><body style="min-height:3000px"><article><img src="/img/a.svg"><img src="/img/a.svg"><img src="/img/b.svg"></article><article><img src="/img/c.svg"><img src="/img/d.svg"><img src="/img/tiny.svg"></article><script>addEventListener("scroll",()=>{for(let n=0;n<16;n++){const i=new Image();i.src="/img/"+(n===0?"lazy":String.fromCharCode(101+n))+".svg";document.querySelector("article").append(i);}},{once:true});</script></body>');
@@ -130,7 +141,7 @@ function tlsSite() {
 
 async function main() {
   await new Promise((r) => site.listen(SITE_PORT, "127.0.0.1", r));
-  const tls = tlsSite();
+  const tls = realImageDir ? null : tlsSite();
   if (tls) await new Promise((r) => tls.listen(TLS_PORT, "127.0.0.1", r));
   const child = spawn(chrome, [
     "--headless=new", "--remote-debugging-port=" + DEBUG_PORT, "--remote-allow-origins=*", "--user-data-dir=" + profile,
@@ -164,6 +175,30 @@ async function main() {
       const s = JSON.parse(state);
       check("the service worker is not in the iOS mode and reports the manifest version", s.ios === false && s.version === JSON.parse(fs.readFileSync(path.join(built, "manifest.json"), "utf8")).version, s);
     }
+
+    if (realImageDir) {
+      check("actual native core pairing accepted",await evaluate(cdp,workerSession,"pairWithApp()"));
+      const url="http://127.0.0.1:"+SITE_PORT+"/actual-gallery.html";
+      const page=await openTab(cdp,url);
+      await sleep(2000);
+      const gallery=await openTab(cdp,"chrome-extension://"+id+"/popup.html");
+      await sleep(1000);
+      await evaluate(cdp,gallery.sessionId,"(async()=>{[currentTab]=await chrome.tabs.query({url:"+JSON.stringify(url)+"});await openImages();})()");
+      const view=JSON.parse(await evaluate(cdp,gallery.sessionId,'JSON.stringify([...document.querySelectorAll("#imageList label")].map(row=>({url:row.querySelector("img").src,selected:row.querySelector("input").checked})))'));
+      check("three real JPEG thumbnails unselected",view.length===3&&view.every(i=>!i.selected&&i.url.endsWith(".jpg")),view);
+      await evaluate(cdp,gallery.sessionId,'[...document.querySelectorAll("#imageList label")].find(row=>row.querySelector("img").src.endsWith("/b.jpg")).querySelector("input").click();true');
+      await evaluate(cdp,gallery.sessionId,"sendSelectedImages()");
+      const status=await evaluate(cdp,gallery.sessionId,'document.getElementById("imageStatus").textContent');
+      check("native core acknowledges exactly one image",status===await evaluate(cdp,gallery.sessionId,'fjT("popupItemsSentOne",{n:1})'),status);
+      if(failed)throw new Error("actual paired gallery checks failed");
+      if(process.env.FJ_REAL_IMAGE_DONE){
+        for(let retry=0;retry<100&&!fs.existsSync(process.env.FJ_REAL_IMAGE_DONE);retry++)await sleep(250);
+        if(!fs.existsSync(process.env.FJ_REAL_IMAGE_DONE))throw new Error("real core did not confirm file completion");
+      }
+      console.log("actual paired gallery selected only B");
+      return;
+    }
+
 
     if (imageSelectionOnly) {
       const url="http://127.0.0.1:"+SITE_PORT+"/image-discovery.html";
@@ -383,7 +418,7 @@ async function main() {
     site.close();
     if (tls) tls.close();
     await sleep(1500);
-    try { fs.rmSync(profile, { recursive: true, force: true }); } catch (_) {}
+    try { const resolved=fs.realpathSync(profile),temp=fs.realpathSync(os.tmpdir()); if(path.dirname(resolved)===temp&&path.basename(resolved).startsWith("fj-chrome-"))fs.rmSync(resolved,{recursive:true,force:true}); } catch (_) {}
   }
   console.log(failed ? failed + " failed" : "all passed");
   process.exit(failed ? 1 : 0);

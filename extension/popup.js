@@ -8,12 +8,28 @@ let currentTab = null;
 let settings = null;
 let online = false;
 
-let imageSnapshot=null,imageSelected=new Set(),imageSubmitting=false,imageBlocked="";
+let imageSnapshot=null,imageSelected=new Set(),imageSubmitting=false,imageBlocked=null;
+
+function imageBlockedFor(snapshot=imageSnapshot) {
+  return !!snapshot&&imageBlocked?.tabId===snapshot.tabId&&imageBlocked.generation===snapshot.generation;
+}
+function isImageBlocked(id) {return imageBlockedFor()&&imageBlocked.ids.has(id);}
+function blockSubmittedImages(tabId,generation,ids) {
+  if(!imageBlockedFor({tabId,generation}))imageBlocked={tabId,generation,ids:new Set()};
+  for(const id of ids)imageBlocked.ids.add(id);
+  if(!imageBlockedFor())return;
+  for(const id of ids)imageSelected.delete(id);
+  for(const check of $("imageList").querySelectorAll("input")){
+    const id=Number(check.dataset.imageId);
+    if(isImageBlocked(id)){check.checked=false;check.disabled=true;}
+  }
+}
+
 
 function imageSelectionCount() {
   const count=imageSelected.size;
   $("imageSend").textContent=fjT("popupImagesDownload",{n:count});
-  $("imageSend").disabled=!count||imageSubmitting||!!imageBlocked&&imageBlocked===imageSnapshot?.generation;
+  $("imageSend").disabled=!count||imageSubmitting||[...imageSelected].some(isImageBlocked);
 }
 function imageStatus(text) {$("imageStatus").textContent=text;}
 async function openImages(targetTab=currentTab) {
@@ -22,15 +38,15 @@ async function openImages(targetTab=currentTab) {
   try {
     const result=await send({action:"getPageImagesSnapshot",tabId:targetTab.id});
     if(!result||!Array.isArray(result.images))throw Error("no images");
-    if(imageSnapshot?.generation!==result.generation)imageSelected.clear();
+    if(imageSnapshot?.generation!==result.generation||imageSnapshot?.tabId!==targetTab.id)imageSelected.clear();
     imageSnapshot={...result,tabId:targetTab.id};
     const ids=new Set(result.images.map(i=>i.id));
-    imageSelected=new Set([...imageSelected].filter(id=>ids.has(id)));
+    imageSelected=new Set([...imageSelected].filter(id=>ids.has(id)&&!isImageBlocked(id)));
     let lastGroup="";
     const rows=result.images.map(i=>{
       const row=document.createElement("label");row.className="image-choice"+(lastGroup&&lastGroup!==i.group?" new-group":"");lastGroup=i.group;
-      const check=document.createElement("input");check.type="checkbox";check.checked=imageSelected.has(i.id);
-      check.addEventListener("change",()=>{if(check.checked)imageSelected.add(i.id);else imageSelected.delete(i.id);imageSelectionCount();});
+      const check=document.createElement("input");check.type="checkbox";check.checked=imageSelected.has(i.id);check.disabled=isImageBlocked(i.id);
+      check.addEventListener("change",()=>{if(check.checked&&!isImageBlocked(i.id))imageSelected.add(i.id);else imageSelected.delete(i.id);imageSelectionCount();});
       check.dataset.imageId=String(i.id);
       const thumb=document.createElement("img");thumb.loading="lazy";thumb.referrerPolicy="no-referrer";thumb.alt="";thumb.src=i.url;
       const detail=document.createElement("span");detail.textContent=i.width+" × "+i.height;
@@ -38,28 +54,28 @@ async function openImages(targetTab=currentTab) {
     });
     $("imageList").replaceChildren(...rows);
     imageStatus(result.truncated?fjT("popupImagesPartial"):rows.length?"":fjT("popupImagesEmpty"));
-    if(imageBlocked===result.generation)imageStatus(fjT("popupImagesUncertain"));
+    if(imageBlockedFor())imageStatus(fjT("popupImagesUncertain"));
     imageSelectionCount();
   } catch (_) {imageSnapshot=null;imageSelected.clear();$("imageList").replaceChildren();imageStatus(fjT("popupImagesEmpty"));imageSelectionCount();}
 }
 function selectImages(on) {
   imageSelected.clear();
-  if(on)for(const i of imageSnapshot?.images||[])imageSelected.add(i.id);
+  if(on)for(const i of imageSnapshot?.images||[])if(!isImageBlocked(i.id))imageSelected.add(i.id);
   for(const checked of $("imageList").querySelectorAll("input"))checked.checked=imageSelected.has(Number(checked.dataset.imageId));
   imageSelectionCount();
 }
 async function sendSelectedImages() {
-  if(imageSubmitting||!imageSnapshot||!imageSelected.size||imageBlocked===imageSnapshot.generation)return;
+  if(imageSubmitting||!imageSnapshot||!imageSelected.size||[...imageSelected].some(isImageBlocked))return;
   imageSubmitting=true;imageSelectionCount();
-  const generation=imageSnapshot.generation;
+  const {generation,tabId}=imageSnapshot;const ids=[...imageSelected];
   try {
-    const r=await send({action:"submitPageImages",tabId:imageSnapshot.tabId,generation,ids:[...imageSelected]});
-    if(r?.handedOff){imageBlocked=generation;imageStatus(fjT("popupOpened"));}
-    else if(r?.uncertain){imageBlocked=generation;const totals=Number.isInteger(r.rejected)||Number.isInteger(r.unknown)?fjT("popupImagesOutcome",{accepted:r.accepted||0,rejected:r.rejected||0,unknown:r.unknown||0})+" · ":"";imageStatus(totals+fjT("popupImagesUncertain"));}
+    const r=await send({action:"submitPageImages",tabId,generation,ids});
+    if(r?.handedOff){blockSubmittedImages(tabId,generation,ids);imageStatus(fjT("popupOpened"));}
+    else if(r?.uncertain){blockSubmittedImages(tabId,generation,ids);const totals=Number.isInteger(r.rejected)||Number.isInteger(r.unknown)?fjT("popupImagesOutcome",{accepted:r.accepted||0,rejected:r.rejected||0,unknown:r.unknown||0})+" · ":"";imageStatus(totals+fjT("popupImagesUncertain"));}
     else if(r?.ok){imageStatus([r.accepted?fjT(r.accepted===1?"popupItemsSentOne":"popupItemsSent",{n:r.accepted}):"",r.already?fjT("popupImagesAlready",{n:r.already}):""].filter(Boolean).join(" · "));selectImages(false);}
     else if(r?.reason==="image batch too large")imageStatus(fjT("popupImagesTooLarge"));
     else imageStatus(r?.rejected?fjT("popupImagesOutcome",{accepted:0,rejected:r.rejected,unknown:0})+" · "+fjT("popupCouldNotSend"):fjT("popupCouldNotSend"));
-  } catch (_) {imageBlocked=generation;imageStatus(fjT("popupImagesUncertain"));}
+  } catch (_) {blockSubmittedImages(tabId,generation,ids);imageStatus(fjT("popupImagesUncertain"));}
   finally {imageSubmitting=false;imageSelectionCount();}
 }
 

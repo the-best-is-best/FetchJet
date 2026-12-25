@@ -205,6 +205,8 @@ Run the [EXT regression cases](.dev/docs/audit-2.4.0.md#5-browser-extension-revi
 
 - [ ] **6.4** **IMG-4 · Verification and distribution.** Record compatibility, performance and recovery by platform and site. Carry the image scenarios into step 8.5.
 
+6.4 verification evidence (2026-12-25): a deterministic popup regression reproduced the whole-page block after an uncertain/iOS handoff (RED: a disjoint unsubmitted image was disabled). GREEN: remember only submitted IDs for that tab and document generation; previously uncertain IDs remain blocked, select-all excludes them, changed selection during an outstanding handoff remains available, and no automatic retry. Desktop and iOS background ledger tests passed for disjoint and duplicate requests. Actual Chrome 159 extension paired with isolated native Windows Release core after its real pairing dialog; local gallery had three genuine 320x320 JPEGs, none selected initially. Only B explicitly selected; actual /links accepted one, exactly one task completed and only b.jpg (2230 bytes) was saved, SHA-256 5811859bc690fdb4187a529c139a835951e0ef56e602c56798843b32a238fb3d identical to fixture. No mocked bridge; isolated extension copy changed only loopback test port. Real Safari/iOS cancel and disjoint save, Android actual image acceptance, broad site coverage and public distribution remain open.
+
 Use the [cross-platform image implementation plan](.dev/docs/image-engine-2.4.0-plan.md) and [IMG acceptance tests](.dev/docs/audit-2.4.0.md#6-image-capture-acceptance). Retire a legacy plugin only after tested parity on every dependent site and platform.
 
 <a id="performance"></a>
