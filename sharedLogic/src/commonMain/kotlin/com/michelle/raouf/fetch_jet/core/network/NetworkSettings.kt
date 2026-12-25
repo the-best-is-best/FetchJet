@@ -17,6 +17,7 @@ import io.ktor.http.encodeURLParameter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okio.Path.Companion.toPath
@@ -247,7 +248,7 @@ object NetworkSettings {
     }
 
     private fun save() {
-        _revision.value++
+        _revision.update { it + 1 }
         val p = _proxy.value
         try {
             val onDisk = NetworkFile(
@@ -326,20 +327,33 @@ fun HttpClientConfig<*>.useNetworkSettings() {
 internal expect fun applyProxyLogin(config: HttpClientEngineConfig, proxy: ProxySettings)
 
 /** An HTTP client that is built again after the network settings change. */
-class NetworkClient(private val build: () -> HttpClient) {
+class NetworkClient internal constructor(
+    private val revision: () -> Int,
+    private val build: () -> HttpClient,
+) {
+    constructor(build: () -> HttpClient) : this({ NetworkSettings.revision.value }, build)
+
     private val clientLock = com.michelle.raouf.fetch_jet.feature.hidden.newStoreLock()
     private var builtAt = -1
     private var client: HttpClient? = null
 
     val current: HttpClient
-        get() = clientLock.withLock {
-            val rev = NetworkSettings.revision.value
+        get() = clientLock.withLock { currentLocked() }
+
+    private fun currentLocked(): HttpClient {
+        while (true) {
+            val rev = revision()
             val previous = client
-            if (previous != null && builtAt == rev) return@withLock previous
+            if (previous != null && builtAt == rev) return previous
             val next = build()
+            if (revision() != rev) {
+                if (next !== previous) next.close()
+                continue
+            }
             client = next
             builtAt = rev
             if (previous !== next) previous?.close()
-            next
+            return next
         }
+    }
 }
