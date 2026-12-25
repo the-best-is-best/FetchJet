@@ -512,4 +512,32 @@ class ArchiveExtractorTest {
         assertEquals(120L * chunk.size, result.bytes)
         assertTrue(megabytes / seconds > 8.0, "too slow: %.1f MB/s".format(megabytes / seconds))
     }
+
+    @Test
+    fun dangerousWindowsArchiveNamesAreRejectedRatherThanRenamed() {
+        val unsafe = listOf(
+            "folder/file:stream", "nested/CON.txt", "NUL", "LPT1.log",
+            "COM¹.bin", "LPT²", "CON .txt", "dir/trailing. ", "CONIN$", "CONOUT$", "CLOCK$"
+        )
+        unsafe.forEach { name ->
+            assertNull(ArchiveExtractor.safeParts(name), name)
+            assertFalse(ArchiveExtractor.isSafeEntryPath(name), name)
+        }
+        assertEquals(listOf("nested", "report-v2.txt"), ArchiveExtractor.safeParts("nested/report-v2.txt"))
+        assertTrue(ArchiveExtractor.isSafeEntryPath("nested/report-v2.txt"))
+    }
+
+    @Test
+    fun zipSkipsAdsAndReservedDeviceEntriesWithoutRenaming() {
+        val good = "safe contents".encodeToByteArray()
+        val rejected = listOf("folder/file:stream", "nested/CON.txt")
+        val archive = zip("names.zip", rejected.map { Triple(it, good, JavaZipEntry.DEFLATED) } +
+            listOf(Triple("good.txt", good, JavaZipEntry.DEFLATED), Triple("other.txt", good, JavaZipEntry.DEFLATED)))
+        val result = extract(archive)
+        assertEquals(2, result.files)
+        assertEquals(rejected.toSet(), result.skipped.toSet())
+        assertContentEquals(good, File(work, "names/good.txt").readBytes())
+        assertFalse(File(work, "names/folder/file_stream").exists())
+        assertFalse(File(work, "names/nested/_CON.txt").exists())
+    }
 }

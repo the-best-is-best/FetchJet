@@ -33,7 +33,13 @@ class ExtractResult(
 )
 
 object ArchiveExtractor {
-    private val RESERVED_NAMES = setOf("CON", "PRN", "AUX", "NUL") + (1..9).flatMap { listOf("COM$it", "LPT$it") }
+    private val RESERVED_NAMES = setOf("CON", "PRN", "AUX", "NUL", "CLOCK$", "CONIN$", "CONOUT$") +
+        "0123456789¹²³".flatMap { listOf("COM$it", "LPT$it") }
+
+    private fun unsafeArchiveComponent(part: String): Boolean =
+        part == ".." || ':' in part || part.endsWith(' ') || (part != "." && part.endsWith('.')) ||
+            part.any { it.code < 32 || it.code == 127 } ||
+            part.substringBefore('.').trimEnd(' ').uppercase() in RESERVED_NAMES
 
     private val SUFFIXES = listOf(
         ".tar.gz" to ArchiveKind.TAR_GZ,
@@ -93,11 +99,10 @@ object ArchiveExtractor {
         val parts = ArrayList<String>()
         for (part in unified.split('/')) {
             if (part.isEmpty() || part == ".") continue
-            if (part == "..") return null
+            if (unsafeArchiveComponent(part)) return null
             val cleaned = part.map { if (it.code < 32 || it in "<>:\"|?*") '_' else it }.joinToString("").trimEnd(' ', '.')
-            if (cleaned.isEmpty()) return null
-            val clean = if (cleaned.substringBefore('.').uppercase() in RESERVED_NAMES) "_$cleaned" else cleaned
-            parts.add(clean)
+            if (cleaned.isEmpty() || unsafeArchiveComponent(cleaned)) return null
+            parts.add(cleaned)
         }
         return parts.ifEmpty { null }
     }
@@ -305,10 +310,7 @@ object ArchiveExtractor {
         val unified = name.replace('\\', '/')
         if (unified.isEmpty() || unified.startsWith("/") || unified.any { it.code == 0 }) return false
         if (unified.length >= 2 && unified[1] == ':' && unified[0].isLetter()) return false
-        return unified.split('/').none {
-            it == ".." || ':' in it || it.endsWith(' ') || (it != "." && it.endsWith('.')) ||
-                it.substringBefore('.').trimEnd().uppercase() in RESERVED_NAMES
-        }
+        return unified.split('/').none(::unsafeArchiveComponent)
     }
 
     private suspend fun external(archive: Path, work: Path, password: String?, run: Run) {
