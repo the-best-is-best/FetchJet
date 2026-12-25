@@ -154,7 +154,12 @@ internal class Presenter(notifier: ChangeNotifier, val headless: Boolean) {
         tr, shell, chrome, status, tasks, effects, details, detailPieces, detailConnections, detailFiles, alerts, add,
         addMedia, addQualities, addSubtitles, addPlaylist, clipPickerChannel, choices, settingsNav, settingsRows, moreRows, updateDialog, addLinks, deviceSheet,
         deviceRows, devicePairing, addTorrent, addTorrentFiles, audioCompress, torrentDetails, rowMenu, subtitlesPage,
-    )
+    ).also { registered ->
+        check(registered.size <= 32) { "32-bit notification mask cannot register more than 32 channels" }
+        check(registered.size == Channels.COUNT && registered.map { it.id }.toSet() == (0 until Channels.COUNT).toSet()) {
+            "Desktop channel registry does not match the protocol"
+        }
+    }
 
     @kotlin.concurrent.Volatile
     var shownOrder: List<String> = emptyList()

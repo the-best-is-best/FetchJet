@@ -24,6 +24,7 @@ class ChangeNotifier(private val post: HostPostFn, private val notify: HostNotif
     val deliveries = AtomicLong(0)
 
     fun mark(channel: Int) {
+        require(channel in 0..31) { "32-bit notification mask: invalid channel $channel" }
         marks.incrementAndGet()
         val bit = 1 shl channel
         while (true) {

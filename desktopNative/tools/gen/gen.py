@@ -179,9 +179,15 @@ def parse_dtos():
         for m in re.finditer(r"@Serializable\s+data\s+class\s+(\w+)\s*\(", text):
             end = matching_paren(text, m.end() - 1)
             structs.append({"name": m.group(1), "fields": parse_fields(text[m.end():end], m.group(1))})
-        for m in re.finditer(r'val\s+(\w+)\s*=\s*ChannelSpec\(\s*(\d+)\s*,\s*"(\w+)"\s*,\s*ChannelKind\.(\w+)\s*,\s*"(\w*)"\s*\)', text):
+        for m in re.finditer(r'val\s+(\w+)\s*=\s*ChannelSpec\(\s*(-?\d+)\s*,\s*"(\w+)"\s*,\s*ChannelKind\.(\w+)\s*,\s*"(\w*)"\s*\)', text):
             channels.append({"const": m.group(1), "id": int(m.group(2)), "name": m.group(3), "kind": m.group(4), "dto": m.group(5)})
     channels.sort(key=lambda c: c["id"])
+    # HostNotifyFn carries a UInt mask; shifts outside 0..31 alias another channel.
+    ids = [c["id"] for c in channels]
+    if len(ids) > 32 or any(channel < 0 or channel >= 32 for channel in ids):
+        raise SystemExit("32-bit notification mask supports channel IDs 0..31 only")
+    if len(ids) != len(set(ids)):
+        raise SystemExit("duplicate channel ID in desktop protocol")
     names = {s["name"] for s in structs}
     for s in structs:
         for f in s["fields"]:
