@@ -153,8 +153,18 @@ async function main() {
     });
     check("the iframe's button is drawn in the parent page above the frame", overlay && overlay.w > 0 && overlay.top < overlay.frame, overlay);
     if (overlay) {
+      check("the iframe overlay rests as a compact icon", overlay.w <= 38 && overlay.h <= 38, overlay);
+      const x=Math.round(overlay.x+12), y=Math.round(overlay.y+overlay.h/2);
+      const measure=()=>wd("POST", S+"/execute/sync",{script:"const r=document.querySelector('fetchjet-button').getBoundingClientRect();return {w:r.width,right:r.right};",args:[]});
+      await wd("POST", S+"/actions",{actions:[{type:"pointer",id:"mouse",parameters:{pointerType:"mouse"},actions:[{type:"pointerMove",duration:0,x,y}]}]});
+      await sleep(350);
+      const expanded=await measure();
+      check("iframe hover expands without shifting the right anchor",expanded.w>=overlay.w+40&&Math.abs(expanded.right-overlay.x-overlay.w)<2,expanded);
+      await wd("POST", S+"/actions",{actions:[{type:"pointer",id:"mouse",parameters:{pointerType:"mouse"},actions:[{type:"pointerMove",duration:0,x:10,y:10}]}]});
+      await sleep(350);
+      check("iframe hover leave returns to compact size",Math.abs((await measure()).w-overlay.w)<2);
       await wd("POST", S + "/actions", { actions: [{ type: "pointer", id: "mouse", parameters: { pointerType: "mouse" }, actions: [
-        { type: "pointerMove", duration: 0, x: Math.round(overlay.x + 12), y: Math.round(overlay.y + overlay.h / 2) },
+        { type: "pointerMove", duration: 0, x, y },
         { type: "pointerDown", button: 0 }, { type: "pointerUp", button: 0 }
       ] }] });
       await sleep(900);

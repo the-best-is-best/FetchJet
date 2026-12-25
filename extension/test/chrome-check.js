@@ -6,7 +6,8 @@ const http = require("http");
 const { spawn } = require("child_process");
 
 const root = path.join(__dirname, "..", "..");
-const built = path.join(root, "build", "extension", "chrome");
+const built = process.env.FJ_CHROME_EXTENSION || path.join(root, "build", "extension", "chrome");
+const overlayOnly = process.env.FJ_OVERLAY_ONLY === "1";
 const chrome = process.env.CHROME || "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const SITE_PORT = 18460;
 const TLS_PORT = 18461;
@@ -150,7 +151,7 @@ async function main() {
       await cdp.send("Runtime.enable", {}, sessionId);
       const state = await evaluate(cdp, sessionId, "JSON.stringify({ios: typeof ON_IOS !== 'undefined' ? ON_IOS : 'missing', version: chrome.runtime.getManifest().version, open: typeof openPageInApp, session: typeof iosSessionPage})");
       const s = JSON.parse(state);
-      check("the service worker is not in the iOS mode and reports 3.7.0", s.ios === false && s.version === "3.7.0", s);
+      check("the service worker is not in the iOS mode and reports the manifest version", s.ios === false && s.version === JSON.parse(fs.readFileSync(path.join(built, "manifest.json"), "utf8")).version, s);
     }
 
     const plain = await openTab(cdp, "http://127.0.0.1:" + SITE_PORT + "/test/real.html");
@@ -167,6 +168,52 @@ async function main() {
     })()`));
     check("a Zoom recording page with only audio gets one page button", zoomInfo.buttons.length === 1, zoomInfo);
     const zb = zoomInfo.buttons[0];
+    const readOverlay = async () => JSON.parse(await evaluate(cdp, zoom.sessionId, `(() => {
+      const r = document.querySelector('fetchjet-button').getBoundingClientRect();
+      return JSON.stringify({x:r.x,y:r.y,w:r.width,h:r.height,right:r.right});
+    })()`));
+    const resting = await readOverlay();
+    check("desktop overlay rests as a single compact icon", resting.w <= 38 && resting.h <= 38, resting);
+    await cdp.send("Input.dispatchMouseEvent", {type:"mouseMoved",x:resting.right-10,y:resting.y+resting.h/2}, zoom.sessionId);
+    await sleep(350);
+    const hovered = await readOverlay();
+    check("hover expands the icon without moving its right anchor", hovered.w >= resting.w+40 && Math.abs(hovered.right-resting.right)<2, hovered);
+    await cdp.send("Input.dispatchMouseEvent", {type:"mouseMoved",x:10,y:10}, zoom.sessionId);
+    await sleep(350);
+    const collapsed = await readOverlay();
+    check("moving away restores compact size", Math.abs(collapsed.w-resting.w)<2, collapsed);
+    await cdp.send("DOM.enable", {}, zoom.sessionId);
+    const tree = await cdp.send("DOM.getDocument", {depth:-1,pierce:true}, zoom.sessionId);
+    const locate = (n) => n.attributes && n.attributes.includes("main") && n.attributes.includes("btn") ? n :
+      [...(n.children||[]), ...(n.shadowRoots||[])].map(locate).find(Boolean);
+    const focus = locate(tree.root);
+    check("overlay has a keyboard focus target", !!focus);
+    if (focus) {
+      await cdp.send("DOM.focus", {nodeId:focus.nodeId}, zoom.sessionId);
+      await sleep(350);
+      check("keyboard focus expands the overlay", (await readOverlay()).w >= resting.w+40);
+      await evaluate(cdp, zoom.sessionId, "document.querySelector('audio').focus()");
+      await sleep(350);
+      check("keyboard blur collapses the overlay", Math.abs((await readOverlay()).w-resting.w)<2);
+    }
+    if (overlayOnly) {
+      await cdp.send("Emulation.setTouchEmulationEnabled", {enabled:true,maxTouchPoints:1}, zoom.sessionId);
+      await cdp.send("Page.reload", {}, zoom.sessionId);
+      await sleep(3500);
+      const touch = await readOverlay();
+      const coarse = await evaluate(cdp, zoom.sessionId, "matchMedia('(pointer: coarse)').matches");
+      check("touch overlay stays reachable without hover", coarse && touch.h >= 44 && touch.w >= 44, touch);
+      const t = await cdp.send("DOM.getDocument", {depth:-1,pierce:true}, zoom.sessionId);
+      const findId = (n,id) => n.attributes && n.attributes.includes("id") && n.attributes.includes(id) ? n :
+        [...(n.children||[]),...(n.shadowRoots||[])].map((x)=>findId(x,id)).find(Boolean);
+      for (const id of ["grab","go"]) {
+        const n = findId(t.root,id);
+        const bounds = n && await cdp.send("DOM.getBoxModel", {nodeId:n.nodeId}, zoom.sessionId);
+        check("touch "+id+" target is at least 44x44", bounds && bounds.model.width >= 44 && bounds.model.height >= 44, bounds?.model?.width);
+      }
+      process.exitCode = failed ? 1 : 0; return;
+    }
+
     check("the button sits on the 600x340 block that holds the audio", !!zb && zb.x >= zoomInfo.hero.x - 5 && zb.y >= zoomInfo.hero.y - 5 &&
       zb.x <= zoomInfo.hero.x + zoomInfo.hero.w && zb.y <= zoomInfo.hero.y + zoomInfo.hero.h, zoomInfo);
     const rows = await evaluate(cdp, zoom.sessionId, "document.querySelector('fetchjet-button') ? 'present' : 'none'");

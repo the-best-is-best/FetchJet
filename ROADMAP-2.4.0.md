@@ -180,6 +180,8 @@ Use [Android network tests](.dev/docs/audit-2.4.0.md#7-android-reliability) and 
 
 - [ ] **5.5** Owner-requested download overlay sizing (2026-12-25). Keep the on-page media download icon compact by default; on pointer hover or keyboard focus expand smoothly without obscuring the video/image, and collapse on pointer leave/blur. Touch targets remain reachable without hover on Android and iOS. Test mouse enter/leave, adjacent media, scrolling/resizing, the correct target, repeated interaction, keyboard focus, RTL and touch; confirm no automatic download and no breakage of existing video/image actions on supported browsers.
 
+5.5 implementation evidence (2026-12-25; Safari/physical touch and image/RTL acceptance remain open): real Chrome regression RED at 226.48px resting width; GREEN on Chrome 159 and Edge 159 (14 checks each), 34px resting icon, stable right anchor, hover/leave, focus/blur, 44x44 emulated touch controls. Firefox 162 temporary extension passed 14 checks, including compact remote iframe overlay, hover/leave and menu click. Seven existing JS suites (arrow, capture, content, direct, Canva and Udemy) exit 0; selected target, no automatic download and prior iOS handoff behavior retained. No store upload.
+
 Run the [EXT regression cases](.dev/docs/audit-2.4.0.md#5-browser-extension-review), [automatic handoff checks](#p0-browser-handoff) and [link replacement checks](#p1-replace-an-expired-direct-link). Keep explicit page actions distinct from video selection.
 
 <a id="backlog-gallery-dl-as-the-picture-engine-idea-of-2026-12-06-not-230-version-not-chosen"></a>

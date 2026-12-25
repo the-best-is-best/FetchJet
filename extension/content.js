@@ -942,8 +942,26 @@
     /* The page above this frame shows the bar: only the menu is drawn here, under it. */
     .wrap.remote { visibility: hidden; }
     .wrap.above .list { top: auto; bottom: calc(100% + 6px); }
+    @media (hover: hover) and (pointer: fine) {
+      .wrap .btn, .wrap.bar .btn { flex-direction: row-reverse; border-radius: 999px; }
+      .wrap[dir="rtl"] .btn, .wrap.bar[dir="rtl"] .btn { flex-direction: row; }
+      .wrap .btn .part, .wrap.bar .btn .part { flex-direction: row-reverse; width: auto; min-width: 34px; height: 34px; padding: 0; gap: 0; }
+      .wrap[dir="rtl"] .btn .part, .wrap.bar[dir="rtl"] .btn .part { flex-direction: row; }
+      .wrap .btn #label, .wrap.bar .btn #label { display: inline-block; padding: 0; max-width: 0; overflow: hidden; opacity: 0; transition: max-width .15s, opacity .15s, padding .15s; }
+      .wrap .btn:is(:hover,:focus-within,.open) #label { max-width: 180px; padding-inline: 8px; opacity: 1; text-overflow: ellipsis; }
+      .wrap .btn .go, .wrap.bar .btn .go { max-width: 0; height: 34px; border: 0; opacity: 0; overflow: hidden; visibility: hidden; border-radius: 999px; transition: max-width .15s, opacity .15s; }
+      .wrap .btn:is(:hover,:focus-within,.open) .go { max-width: 30px; opacity: 1; visibility: visible; }
+      .wrap.bar .btn .side { max-width: 0; height: 34px; border: 0; opacity: 0; overflow: hidden; visibility: hidden; transition: max-width .15s, opacity .15s; }
+      .wrap.bar .btn:is(:hover,:focus-within,.open) .side { max-width: 28px; opacity: 1; visibility: visible; }
+      .wrap .btn:focus-within { opacity: 1; }
+      .wrap.bar .list { top: 40px; }
+      @media (prefers-reduced-motion: reduce) {
+        .wrap .btn #label, .wrap .btn .go, .wrap.bar .btn .side { transition: none; }
+      }
+    }
     @media (pointer: coarse) {
-      .wrap.frame-overlay .btn, .wrap.frame-overlay .part, .wrap.frame-overlay .go { min-height: 44px; }
+      .wrap .btn, .wrap .part, .wrap .go { min-height: 44px; }
+      .wrap .part, .wrap .go { min-width: 44px; }
     }`;
 
   function layer() {
@@ -1273,8 +1291,8 @@
     const bar = !TOUCH && !small && r.width >= BAR_MIN_VIDEO;
     if (wrapNow && wrapNow.classList.contains("bar") !== bar) { wrapNow.classList.toggle("bar", bar); renderOne(b); }
     const barWidth = bar ? Math.ceil(b.host.getBoundingClientRect().width) || 220 : 0;
-    const w = b.open ? 340 : bar ? barWidth : ON_IOS ? 34 : 64; // keep the anchor stable while the label expands on hover
-    const h = bar ? 30 : 34;
+    const w = b.open ? 340 : bar ? barWidth : TOUCH ? (ON_IOS ? 44 : 88) : 34; // keep the anchor stable while the label expands on hover
+    const h = TOUCH ? 44 : 34;
     const sp = spot;
     // The bar sits on top of the video's edge, covering none of it; with no room there (the top of
     // the window or of the player's frame, full screen) it goes inside the corner.
@@ -1297,7 +1315,7 @@
       b.host.style.flexDirection = "row-reverse";
     } else {
       let x = r.left + sp[0] * r.width;
-      x = Math.max(r.left, Math.min(x, r.right - (bar ? barWidth : 34)));
+      x = Math.max(r.left, Math.min(x, r.right - (bar ? barWidth : TOUCH ? (ON_IOS ? 44 : 88) : 34)));
       b.host.style.right = "auto";
       b.host.style.left = `${Math.max(4, Math.min(x, innerWidth - w))}px`;
     }
