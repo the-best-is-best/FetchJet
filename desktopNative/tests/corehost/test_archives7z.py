@@ -1,4 +1,6 @@
 import os
+import hashlib
+import random
 import shutil
 import subprocess
 import sys
@@ -34,6 +36,10 @@ def make_site(folder, tool):
     run("a", "-t7z", os.path.join(folder, "plain.7z"), "a.txt", "inner")
     run("a", "-t7z", "-v120k", os.path.join(folder, "split.7z"), "a.txt", "inner", "noise.bin")
     run("a", "-tzip", "-psecret", "-mem=AES256", os.path.join(folder, "locked.zip"), "a.txt", "inner")
+    rar = os.path.join(folder, "stored.rar")
+    subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__),
+                    "make_storage_rar_fixture.py"), rar, "--mib", "3"], check=True)
+    subprocess.run([tool, "t", rar], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     shutil.rmtree(src)
     return sorted(n for n in os.listdir(folder) if n.startswith("split.7z."))
 
@@ -73,6 +79,18 @@ def run():
         core.wait_for("the plain folder", lambda: os.path.isfile(os.path.join(downloads, "plain", "inner", "b.txt")), 30)
         core.check("both files are there", os.path.isfile(os.path.join(downloads, "plain", "a.txt")))
         core.check("no work folder is left", not any(n.startswith(".plain") for n in os.listdir(downloads)), os.listdir(downloads))
+
+        print("a RAR5 stored archive is validated and extracted as a separate format")
+        rar = add(core, "stored.rar")
+        core.action("RowExtract", id=rar["id"])
+        # One top-level file is extracted adjacent to the archive.
+        output = os.path.join(downloads, "fixture.bin")
+        core.wait_for("the RAR output", lambda: os.path.isfile(output), 30)
+        with open(output, "rb") as restored:
+            digest = hashlib.sha256(restored.read()).hexdigest()
+        expected = hashlib.sha256(random.Random(2512).randbytes(3 * 1024 * 1024)).hexdigest()
+        core.check("RAR content is exact", digest == expected, digest)
+        core.check("original RAR kept", os.path.isfile(os.path.join(downloads, "stored.rar")))
 
         print("a split .7z waits for every part")
         core.action("SettingToggle", id="extractArchives", on=True)
