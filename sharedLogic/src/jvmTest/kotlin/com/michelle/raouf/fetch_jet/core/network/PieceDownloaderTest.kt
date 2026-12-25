@@ -174,6 +174,55 @@ class PieceDownloaderTest {
     }
 
     @Test
+    fun invalidSavedMediaMapDoesNotReassignOrDeleteVerifiedPart() = fixture { server, client, base, root ->
+        val bytes = ByteArray(128 * 1024) { (it % 251).toByte() }
+        val bodyRequests = AtomicInteger()
+        server.createContext("/saved-map") { e ->
+            val range = e.requestHeaders.getFirst("Range").removePrefix("bytes=").split('-')
+            val first = range[0].toInt()
+            val end = range[1].toInt()
+            val probe = first == 0 && end == 0
+            if (!probe) bodyRequests.incrementAndGet()
+            if (first > 0) {
+                e.sendResponseHeaders(403, -1)
+                e.close()
+            } else {
+                val last = if (probe) 0 else minOf(end, 8191)
+                val body = bytes.copyOfRange(first, last + 1)
+                e.responseHeaders.add("ETag", "\"v1\"")
+                e.responseHeaders.add("Content-Range", "bytes $first-$last/${bytes.size}")
+                e.sendResponseHeaders(206, body.size.toLong())
+                e.responseBody.use { it.write(body) }
+            }
+        }
+        val url = "$base/saved-map"
+        val out = root.resolve("output.bin")
+        val partBase = root.resolve("media").path
+        assertFailsWith<PieceDownloader.ExpiredLinkException> {
+            withTimeout(15_000) {
+                PieceDownloader(client).download({ url }, emptyMap(), partBase, out.path, connections = 1) {}
+            }
+        }
+        val part = root.listFiles().orEmpty().single { it.name.endsWith(".part0") }
+        val manifest = root.listFiles().orEmpty().single { it.name.endsWith(".chunks") }
+        assertTrue(part.readBytes().contentEquals(bytes.copyOf(8192)))
+        val saved = part.readBytes()
+        val before = bodyRequests.get()
+        for (bad in listOf("0 0 8191", "0 0 8191\n0 8192 131071", "0 0 8191\n1 8191 131071")) {
+            manifest.writeText(bad)
+            assertFailsWith<IllegalStateException> {
+                withTimeout(15_000) {
+                    PieceDownloader(client).download({ url }, emptyMap(), partBase, out.path, connections = 1) {}
+                }
+            }
+            assertEquals(before, bodyRequests.get())
+            assertTrue(part.readBytes().contentEquals(saved))
+            assertEquals(bad, manifest.readText())
+            assertFalse(out.exists())
+        }
+    }
+
+    @Test
     fun directResourceKeyKeepsSelectorsAndOnlyIgnoresKnownCredentials() {
         val key: (String) -> String = { com.michelle.raouf.fetch_jet.feature.http_downloader.httpResourceKey(it) }
         val base="https://example.test:443/download"
