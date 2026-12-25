@@ -18,7 +18,6 @@ internal class StreamProcessExtractor(
     private val callback: ((Float, Long, String) -> Unit)?
 ) : Thread() {
     private val p = Pattern.compile("\\[download\\]\\s+(\\d+\\.\\d)% .* ETA (\\d+):(\\d+)")
-    private val pFFmpeg = Pattern.compile("size=.*")
     private var progress = PERCENT
     private var eta = ETA
 
@@ -69,10 +68,6 @@ internal class StreamProcessExtractor(
             return matcher.group(GROUP_PERCENT)!!.toFloat().also { progress = it }
         }
 
-        val mFFmpeg = pFFmpeg.matcher(line)
-        if (mFFmpeg.find()) {
-            return 99f.also { progress = it }
-        }
 
         return progress
     }

@@ -1,10 +1,56 @@
 package com.michelle.raouf.fetch_jet.feature.media_extractor
 
+import com.michelle.raouf.fetch_jet.feature.queue_manager.toPersisted
+import com.michelle.raouf.fetch_jet.feature.queue_manager.toTask
+import com.michelle.raouf.fetch_jet.domain.model.etaSeconds
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ClipSizeEstimateTest {
+    @Test
+    fun clipProgressUsesBytesWhileTimeIsUnknown() {
+        val estimate = ClipSizeEstimate(100_000_000L)
+        val first = estimate.observe(-1f, 3_000_000L)
+        assertEquals(3_000_000L, first.bytes)
+        assertEquals(100_000_000L, first.total)
+        assertEquals(0.03f, first.progress, 0.001f)
+        val later = estimate.observe(-1f, 26_500_000L)
+        assertEquals(0.265f, later.progress, 0.001f)
+        assertEquals(100_000_000L, later.total)
+        val unknown = ClipSizeEstimate(0).observe(-1f, 26_500_000L)
+        assertEquals(0f, unknown.progress)
+        assertEquals(0L, unknown.total)
+        assertEquals(26_500_000L, unknown.bytes)
+    }
+
+    @Test
+    fun approximateClipSizeSurvivesTaskRestoration() {
+        val task = com.michelle.raouf.fetch_jet.domain.model.DownloadTask(
+            id = "clip-progress", url = "https://example.invalid/video", fileName = "clip.mp4",
+            destinationPath = "test", engineType = com.michelle.raouf.fetch_jet.domain.model.EngineType.MEDIA_STREAM,
+            clipStart = "00:04:55", clipEnd = "00:06:05", totalBytes = 100_000_000L,
+            approximateTotalBytes = 100_000_000L
+        )
+        val restored = task.toPersisted { it }.toTask("test")
+        assertEquals(100_000_000L, restored.totalBytes)
+        assertEquals(100_000_000L, restored.approximateTotalBytes)
+    }
+    @Test
+    fun clipEtaNeverClaimsZeroForRemainingEstimatedBytes() {
+        val task = com.michelle.raouf.fetch_jet.domain.model.DownloadTask(
+            id = "eta", url = "https://example.invalid/video", fileName = "clip.mp4",
+            destinationPath = "test", engineType = com.michelle.raouf.fetch_jet.domain.model.EngineType.MEDIA_STREAM,
+            status = com.michelle.raouf.fetch_jet.domain.model.DownloadStatus.DOWNLOADING,
+            clipStart = "00:04:55", clipEnd = "00:06:05", serverSupportsResume = false,
+            totalBytes = 100_000_000L, approximateTotalBytes = 100_000_000L,
+            downloadedBytes = 26_500_000L, downloadSpeedBytesPerSec = 10_000_000L, progress = 0.265f
+        )
+        assertEquals(8L, task.etaSeconds())
+        assertEquals(1L, task.copy(downloadedBytes = 99_500_000L, progress = 0.995f).etaSeconds())
+        assertEquals(null, task.copy(downloadedBytes = 100_000_000L, progress = 0.99f).etaSeconds())
+    }
+
     @Test
     fun onlyKnownSectionDurationsSeedTheCounter() {
         assertEquals(125_000L, sectionSizeSeed(1_000_000, 2000.0, "05:55", "10:05"))

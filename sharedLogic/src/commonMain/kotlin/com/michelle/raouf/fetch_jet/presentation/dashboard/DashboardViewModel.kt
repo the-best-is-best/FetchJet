@@ -1389,9 +1389,7 @@ class DashboardViewModel(
             val selected = s.inspectedMediaQualities.firstOrNull { it.isSelected }
             val title = s.inspectedMediaTitle ?: selected?.videoTitle
             val fromTitle = if (!title.isNullOrBlank()) {
-                val ext = mediaExt(selected, s.audioConvertFormat)
-                val clean = queueRepository.pathResolver.sanitizeFileName(title)
-                if (clean.endsWith(".$ext", ignoreCase = true)) clean else "$clean.$ext"
+                mediaQualityFileName(title, selected, s.audioConvertFormat)
             } else null
             resolveTargetFileName(s, url, fromTitle)
         } catch (_: Exception) {

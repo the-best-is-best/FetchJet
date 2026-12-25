@@ -100,11 +100,15 @@ internal fun DashboardViewModel.addDownload(
 
     // 1. Check for duplicate in queue. A name the user typed that differs from the existing
     // task's name means "download it again as a separate file", so it is not a duplicate.
-    if (!skipDuplicateCheck) {
+    val selectedQualities = currentState.inspectedMediaQualities.filter { it.isSelected }
+    val selectedQuality = selectedQualities.firstOrNull()
+    if (!skipDuplicateCheck && !(currentState.detectedEngine == EngineType.MEDIA_STREAM && selectedQualities.size > 1)) {
         val suggestedExt = currentState.suggestedFileName.substringAfterLast('.', "")
         val typedFullName = typedFileName
         val duplicate = allTasks.find { task ->
-            isSameDownload(task, url) && when {
+            isSameDownload(task, url) &&
+                (currentState.detectedEngine != EngineType.MEDIA_STREAM || selectedQuality == null ||
+                    sameMediaVariant(task, selectedQuality, clipStartArg, clipEndArg)) && when {
                 typedFullName != null -> task.fileName.trim().equals(typedFullName, ignoreCase = true)
                 currentState.detectedEngine == EngineType.MEDIA_STREAM &&
                         suggestedExt.isNotBlank() && task.fileName.contains('.') ->
@@ -119,7 +123,6 @@ internal fun DashboardViewModel.addDownload(
     }
 
     // Several qualities ticked: each one is its own download ("Title (720p).mp4", ...).
-    val selectedQualities = currentState.inspectedMediaQualities.filter { it.isSelected }
     if (currentState.detectedEngine == EngineType.MEDIA_STREAM && selectedQualities.size > 1) {
         addSeveralQualities(
             state = currentState,
@@ -132,12 +135,9 @@ internal fun DashboardViewModel.addDownload(
         return
     }
 
-    val selectedQuality = currentState.inspectedMediaQualities.firstOrNull { it.isSelected }
     val videoTitle = currentState.inspectedMediaTitle ?: selectedQuality?.videoTitle
     val customFileName = overrideFileName ?: typedFileName ?: if (!videoTitle.isNullOrBlank()) {
-        val ext = mediaExt(selectedQuality, currentState.audioConvertFormat)
-        val sanitized = queueRepository.pathResolver.sanitizeFileName(videoTitle)
-        if (sanitized.endsWith(".$ext", ignoreCase = true)) sanitized else "$sanitized.$ext"
+        mediaQualityFileName(videoTitle, selectedQuality, currentState.audioConvertFormat)
     } else null
 
     val destDir =
@@ -193,7 +193,8 @@ internal fun DashboardViewModel.addDownload(
             expectedChecksum = currentState.checksumInput,
             subtitleTracks = if (currentState.subtitlesOffered) currentState.inspectedSubtitles else emptyList(),
             embedSubtitles = currentState.embedSubtitles,
-            subtitleFormat = currentState.subtitleFormat
+            subtitleFormat = currentState.subtitleFormat,
+            keepExistingFiles = currentState.detectedEngine == EngineType.MEDIA_STREAM && !forceOverwrite
         ).onSuccess { task ->
             if (currentState.addHidden && startedHidden(task)) noteHiddenDone()
             if (!task.hidden && pendingExternalUrl == url) {
@@ -305,7 +306,8 @@ internal fun DashboardViewModel.addSeveralQualities(
                 clipEnd = clipEnd,
                 clipByCutting = clipByCutting,
                 requestHeaders = headersForLink(url),
-                scheduledAtMs = state.scheduleStartMs
+                scheduledAtMs = state.scheduleStartMs,
+                keepExistingFiles = true
             ).onSuccess { added++; if (state.addHidden && startedHidden(it)) hiddenStarted = true }.onFailure { failed++ }
         }
         if (hiddenStarted) noteHiddenDone()
@@ -769,6 +771,37 @@ internal fun DashboardViewModel.inspectListedTorrents() {
                 }
         }
     }
+}
+
+/** A shared title/extension does not identify a selected media stream or requested clip. */
+internal fun sameMediaVariant(
+    task: com.michelle.raouf.fetch_jet.domain.model.DownloadTask,
+    quality: com.michelle.raouf.fetch_jet.domain.model.MediaQualityEntry,
+    clipStart: String?,
+    clipEnd: String?
+): Boolean {
+    if (task.engineType != EngineType.MEDIA_STREAM) return false
+    if (task.clipStart.orEmpty() != clipStart.orEmpty() || task.clipEnd.orEmpty() != clipEnd.orEmpty()) return false
+    val storedId = task.formatId?.takeIf { it.isNotBlank() }
+    val chosenId = quality.formatId?.takeIf { it.isNotBlank() }
+    if (storedId != chosenId) return false
+    if (storedId != null && storedId != com.michelle.raouf.fetch_jet.feature.media_extractor.HlsDownloader.FORMAT_ID) return true
+    // HLS uses a single generic selector across variants. The direct stream URL must match.
+    return quality.directUrl.isNotBlank() && quality.directUrl != quality.originalUrl &&
+        quality.directUrl != task.originalUrl && sameAddress(task.url, quality.directUrl)
+}
+
+internal fun DashboardViewModel.mediaQualityFileName(
+    title: String,
+    quality: com.michelle.raouf.fetch_jet.domain.model.MediaQualityEntry?,
+    audioConvertFormat: String?
+): String {
+    val ext = mediaExt(quality, audioConvertFormat)
+    val clean = queueRepository.pathResolver.sanitizeFileName(title)
+    val base = if (clean.endsWith(".$ext", ignoreCase = true)) clean.dropLast(ext.length + 1) else clean
+    val tag = quality?.qualityLabel?.substringBefore(" (")?.replace("Audio Only", "Audio")?.trim()
+        ?.takeIf { it.isNotBlank() }?.let(queueRepository.pathResolver::sanitizeFileName)
+    return if (tag == null || base.endsWith(" ($tag)", ignoreCase = true)) "$base.$ext" else "$base ($tag).$ext"
 }
 
 internal fun mediaExt(

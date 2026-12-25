@@ -443,7 +443,7 @@ object UpdateManager {
                 if (!verifyUpdateSignature(target.toString(), sig)) {
                     throw Exception("the release file signature is not valid")
                 }
-                AppFileSystem.write(dir / sigAsset.name) { writeUtf8(sig) }
+                AppFileSystem.write(signatureSidecar(target)) { writeUtf8(sig) }
             }
             ok.onSuccess {
                 _state.update {
@@ -473,6 +473,8 @@ object UpdateManager {
             }
         }
     }
+
+    internal fun signatureSidecar(target: okio.Path): okio.Path = "$target.sig".toPath()
 
     private const val UPDATE_TASK_ID = "fetchjet-update"
     private val updateEngine by lazy { HttpChunkDownloader() }

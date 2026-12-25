@@ -157,7 +157,7 @@ actual suspend fun downloadMediaWithPlatformTool(
         Regex("""\[download\]\s+([0-9.]+)%\s+of\s+(~\s*)?([0-9.]+\s*[a-zA-Z]+)(?:.*?\bat\s+([0-9.]+\s*[a-zA-Z/]+))?""")
     val percentOnlyRegex = Regex("""\[download\]\s+([0-9.]+)%""")
     val ffmpegProgressRegex =
-        Regex("""(?:size|Lsize)=\s*([0-9.]+)\s*([a-zA-Z]+).*?time=([0-9:.]+)""")
+        Regex("""(?:size|Lsize)=\s*([0-9.]+)\s*([a-zA-Z]+).*?time=([0-9:.]+|N/A)""")
     val standaloneSpeedRegex =
         Regex("""\b(?:at\s+)?([0-9.]+)\s*([kmg]?i?[b]?/s)\b""", RegexOption.IGNORE_CASE)
 
@@ -369,8 +369,9 @@ actual suspend fun downloadMediaWithPlatformTool(
                             }
 
                             val timeStr = fm.groupValues[3]
-                            val currentTimeSec = parseTimeToSeconds(timeStr)
-                            val percent = if (clipDurationSec > 0.0) {
+                            val currentTimeSec = if (timeStr == "N/A") -1.0 else parseTimeToSeconds(timeStr)
+                            val percent = if (currentTimeSec < 0.0) -1f
+                            else if (clipDurationSec > 0.0) {
                                 (currentTimeSec / clipDurationSec).toFloat().coerceIn(0f, 0.99f)
                             } else 0f
 
@@ -387,7 +388,8 @@ actual suspend fun downloadMediaWithPlatformTool(
                             val totFmt =
                                 if (clipDurationSec > 0.0) formatDurationSeconds(clipDurationSec.toLong()) else ""
                             currentPhase =
-                                if (totFmt.isNotEmpty()) "Clipping Video ($curFmt / $totFmt)" else "Clipping Video ($curFmt)"
+                                if (currentTimeSec < 0.0) "Clipping Video..."
+                                else if (totFmt.isNotEmpty()) "Clipping Video ($curFmt / $totFmt)" else "Clipping Video ($curFmt)"
 
                             onProgress(
                                 percent,
@@ -456,7 +458,7 @@ actual suspend fun downloadMediaWithPlatformTool(
                                         fileOnDisk.exists() -> fileOnDisk.length()
                                         else -> 0L
                                     }
-                                    downloadedBytes = if (recordedTotalBytes > 0) {
+                                    downloadedBytes = if (!isClipping && recordedTotalBytes > 0) {
                                         (recordedTotalBytes * percent).toLong()
                                     } else maxOf(diskBytes, downloadedBytes)
 
@@ -467,8 +469,8 @@ actual suspend fun downloadMediaWithPlatformTool(
                                         effectiveSpeed,
                                         currentPhase
                                     )
-                                } else if (progressPercent >= 0f) {
-                                    val percent = (progressPercent / 100f).coerceIn(0f, 1f)
+                                } else if (progressPercent >= 0f || isClipping) {
+                                    val percent = if (isClipping) -1f else (progressPercent / 100f).coerceIn(0f, 1f)
                                     val fileOnDisk = File(outputTemplate)
                                     val partFile = File("$outputTemplate.part")
                                     val diskBytes = when {
@@ -476,7 +478,7 @@ actual suspend fun downloadMediaWithPlatformTool(
                                         fileOnDisk.exists() -> fileOnDisk.length()
                                         else -> 0L
                                     }
-                                    downloadedBytes = if (recordedTotalBytes > 0) {
+                                    downloadedBytes = if (!isClipping && recordedTotalBytes > 0) {
                                         (recordedTotalBytes * percent).toLong()
                                     } else maxOf(diskBytes, downloadedBytes)
 

@@ -402,14 +402,7 @@ internal fun DownloadTaskItem(
                         // "~" while the total is still an estimate (video downloading, audio size not known yet)
                         val totalIsEstimate = task.status == DownloadStatus.DOWNLOADING &&
                                 task.approximateTotalBytes > 0L && task.approximateTotalBytes == task.totalBytes
-                        // A clip downloaded as a section has no known size until it ends (only a guess):
-                        // like other download managers, show only what has been downloaded; the step line
-                        // already shows the clip time (09:49 / 10:00).
-                        val sectionClipRunning =
-                            task.status == DownloadStatus.DOWNLOADING && !task.clipByCutting &&
-                                    (!task.clipStart.isNullOrBlank() || !task.clipEnd.isNullOrBlank())
-                        val bytesText = if (sectionClipRunning) formatBytes(task.downloadedBytes)
-                        else "${formatBytes(task.downloadedBytes)} / ${
+                        val bytesText = "${formatBytes(task.downloadedBytes)} / ${
                             if (task.totalBytes > 0) (if (totalIsEstimate) "~" else "") + formatBytes(
                                 task.totalBytes
                             ) else LocalizationManager.Strings.detailsUnknownSize

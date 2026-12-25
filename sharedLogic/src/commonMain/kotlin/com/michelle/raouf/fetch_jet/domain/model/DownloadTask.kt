@@ -183,15 +183,18 @@ fun DownloadTask.etaSeconds(): Long? {
         } == true) return null
     val speed = downloadSpeedBytesPerSec
     if (speed <= 0L) return null
+    val section = engineType == EngineType.MEDIA_STREAM && canResume() == false
     val remaining = when {
-        // A section clip has no real total: extrapolate from the share of the clip time done.
-        engineType == EngineType.MEDIA_STREAM && canResume() == false ->
-            if (progress in 0.02f..0.999f && downloadedBytes > 0L) (downloadedBytes * (1f - progress) / progress).toLong() else return null
-
+        // A section has an estimated total, or a measured fraction of its requested time.
+        section && totalBytes > downloadedBytes && totalBytes > 0L -> totalBytes - downloadedBytes
+        section && totalBytes > 0L -> return null
+        section -> if (progress in 0.02f..0.999f && downloadedBytes > 0L)
+            (downloadedBytes * (1f - progress) / progress).toLong() else return null
         totalBytes > 0L -> (totalBytes - downloadedBytes).coerceAtLeast(0L)
         else -> return null
     }
-    return remaining / speed
+    return if (section && remaining > 0L) (remaining - 1L) / speed + 1L
+    else if (section) null else remaining / speed
 }
 
 fun DownloadTask.displayChunks(): List<DownloadChunk> {

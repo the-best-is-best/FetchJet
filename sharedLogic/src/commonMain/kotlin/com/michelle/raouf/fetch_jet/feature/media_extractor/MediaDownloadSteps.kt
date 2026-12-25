@@ -136,27 +136,35 @@ internal class ClipSizeEstimate(seed: Long) {
     data class Sample(val progress: Float, val bytes: Long, val total: Long)
 
     private var current = Sample(0f, 0L, seed.coerceAtLeast(0L))
+    private var clockProgress = 0f
     private var observations = 0
     private var lastUpdate = 0f
 
-    fun observe(time: Float, bytes: Long): Sample {
+    fun observe(time: Float, bytes: Long, reportedTotal: Long = 0L): Sample {
         val previous = current
-        val progress = if (time.isFinite() && time in previous.progress..1f) time else previous.progress
+        val previousClock = clockProgress
+        if (time.isFinite() && time in clockProgress..1f) clockProgress = time
         val got = maxOf(previous.bytes, bytes)
-        var total = previous.total
-        if (progress > previous.progress && bytes > previous.bytes) {
+        var total = previous.total.takeIf { it > 0L } ?: reportedTotal.takeIf { it > got } ?: 0L
+        if (clockProgress > previousClock && bytes > previous.bytes) {
             observations++
-            if (observations >= 3 && progress >= 0.15f && progress - lastUpdate >= 0.05f - 1e-6f) {
-                val projected = got / progress.toDouble()
+            if (observations >= 3 && clockProgress >= 0.15f && clockProgress - lastUpdate >= 0.05f - 1e-6f) {
+                val projected = got / clockProgress.toDouble()
                 total = if (total == 0L) projected.toLong() else {
                     val change = (projected - total) * 0.2
                     val limit = total * 0.05
                     (total + change.coerceIn(-limit, limit)).toLong()
                 }
-                lastUpdate = progress
+                lastUpdate = clockProgress
             }
         }
-        if (total > 0L && got > total) total = got
+        if (total > 0L && got >= total && clockProgress == 0f) total = 0L
+        else if (total > 0L && got > total) total = got
+        // Without a real timestamp, use a valid size estimate; after it is exceeded,
+        // progress is unknown rather than nearly complete.
+        val progress = if (clockProgress > 0f) clockProgress
+        else if (total > got && got > 0L) (got.toDouble() / total).toFloat().coerceIn(0f, 0.98f)
+        else 0f
         return Sample(progress, got, total).also { current = it }
     }
 }
@@ -185,7 +193,7 @@ internal suspend fun MediaStreamDownloader.downloadWithYtDlp(
         requestHeaders = initialTask.requestHeaders,
         onProgress = { progress, downloadedBytes, reportedTotalBytes, speedBytesPerSec, stepText ->
             if (tasksState.value[taskId]?.status != DownloadStatus.PAUSED) {
-                val sample = estimate?.observe(progress, downloadedBytes)
+                val sample = estimate?.observe(progress, downloadedBytes, reportedTotalBytes)
                 val combined = if (isClipping) null
                 else streams.update(
                     progress,
@@ -209,12 +217,12 @@ internal suspend fun MediaStreamDownloader.downloadWithYtDlp(
                     } else if (sample != null) {
                         it.copy(
                             status = DownloadStatus.DOWNLOADING,
-                            progress = sample.progress,
+                            progress = sample.progress.coerceAtMost(0.99f),
                             downloadedBytes = sample.bytes,
                             totalBytes = sample.total,
                             approximateTotalBytes = sample.total,
                             downloadSpeedBytesPerSec = if (speedBytesPerSec > 0L) speedBytesPerSec else it.downloadSpeedBytesPerSec,
-                            currentStepText = if (progress >= sample.progress) stepText ?: it.currentStepText else it.currentStepText
+                            currentStepText = stepText ?: it.currentStepText
                         )
                     } else {
                         val newTotal = when {

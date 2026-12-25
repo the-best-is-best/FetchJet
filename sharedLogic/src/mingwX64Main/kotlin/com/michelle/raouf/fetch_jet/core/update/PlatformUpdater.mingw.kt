@@ -1,6 +1,6 @@
 package com.michelle.raouf.fetch_jet.core.update
 
-import com.michelle.raouf.fetch_jet.core.filesystem.DesktopPaths
+import com.michelle.raouf.fetch_jet.platform.desktop.DesktopOs
 import com.michelle.raouf.fetch_jet.feature.archive_extract.ArchiveExtractor
 import com.michelle.raouf.fetch_jet.feature.archive_extract.ExtractPlace
 import com.michelle.raouf.fetch_jet.platform.desktop.HostHooks
@@ -61,13 +61,17 @@ internal object WindowsUpdater {
     fun installAndExit(installerPath: String) {
         val installer = installerPath.replace('/', '\\')
         if (WinApp.isPortable) return PortableUpdater.installAndExit(installer)
-        val folder = DesktopPaths.parentOf(installer) ?: DesktopPaths.temp()
+        val signature = checkNotNull(DesktopOs.readText("$installer.sig"))
+        val folder = checkUpdateFileBeforeInstall(installer, signature)
         val command = installerCommand(installer)
-        runAfterExit(command, folder, emptyMap(), "Update: starting ${command.first()} after the app closed")
+        runAfterExit(command, folder, emptyMap(), "Update: starting ${command.first()} after the app closed") {
+            check(verifyUpdateSignature(installer, signature)) { "the installer changed before launch" }
+        }
     }
 
-    fun runAfterExit(command: List<String>, folder: String, environment: Map<String, String?>, note: String) {
+    fun runAfterExit(command: List<String>, folder: String, environment: Map<String, String?>, note: String, verify: () -> Unit = {}) {
         val launch = {
+            verify()
             println(note)
             WinProcess.start(command, environment = environment, workDir = folder, captureOutput = false, detached = true).close()
         }
@@ -122,11 +126,14 @@ internal object PortableUpdater {
     }
 
     fun unpack(zipPath: String, root: String): String {
+        val signature = checkNotNull(DesktopOs.readText("$zipPath.sig"))
+        checkUpdateFileBeforeInstall(zipPath, signature)
         val staging = "$root\\$STAGING"
         winDeleteRecursively(staging)
-        check(winCreateDirectories(staging)) { "cannot write in $root" }
+        check(winCreateDirectories(staging) && DesktopOs.restrictToOwner(staging)) { "cannot write in $root" }
         val zip = "$staging\\update.zip"
         check(winMove(zipPath, zip)) { "cannot move the update into $root (${GetLastError()})" }
+        check(verifyUpdateSignature(zip, signature)) { "the portable update changed before extraction" }
         val result = runBlocking { ArchiveExtractor.extract(zip.toPath(), place = ExtractPlace.ALWAYS_FOLDER) }
         val fresh = result.destination.replace('/', '\\')
         check(winExists("$fresh\\FetchJet.exe") && winExists("$fresh\\${WinApp.PORTABLE_MARKER}")) {
@@ -214,6 +221,10 @@ actual object PlatformUpdater {
 
     actual fun launchInstallerAndExit(installerPath: String): Result<Unit> = runCatching {
         check(winExists(installerPath)) { "installer not found" }
+        val dir = checkNotNull(com.michelle.raouf.fetch_jet.core.filesystem.DesktopPaths.parentOf(installerPath))
+        check(dir.replace('\\', '/').substringAfterLast('/') == "fetchjet-update" && DesktopOs.restrictToOwner(dir)) {
+            "Cannot secure update folder"
+        }
         WindowsUpdater.installAndExit(installerPath)
     }
 }

@@ -12,13 +12,18 @@ private val VERSION = Regex("""7-Zip\D*?(?:\[\d+]\s*)?(\d{1,2})\.(\d{2})""")
 private const val NO_PASSWORD = "fetchjet-no-password-1f8a"
 private const val SAFE_MAJOR = 25
 
+internal fun externalArchiverVersion(output: String?): Pair<Int, Int>? = output?.let { VERSION.find(it) }
+    ?.let { it.groupValues[1].toInt() to it.groupValues[2].toInt() }
+
+internal fun safeExternalArchiverVersion(version: Pair<Int, Int>?): Boolean =
+    (version?.first ?: 0) >= SAFE_MAJOR
+
 actual object ExternalArchiver {
     private val found: String? by lazy { locate() }
 
     private val version: Pair<Int, Int>? by lazy {
         val tool = found ?: return@lazy null
-        DesktopOs.runForOutput(listOf(tool), 10_000)?.let { VERSION.find(it) }
-            ?.let { it.groupValues[1].toInt() to it.groupValues[2].toInt() }
+        externalArchiverVersion(DesktopOs.runForOutput(listOf(tool), 10_000))
             .also { v ->
                 if (v == null) AppLog.e("7-Zip: version not known ($tool)")
                 else if (v.first < SAFE_MAJOR) AppLog.e("7-Zip ${v.first}.${v.second} is older than $SAFE_MAJOR.00: update it from 7-zip.org ($tool)")
@@ -44,9 +49,10 @@ actual object ExternalArchiver {
         return candidates.firstOrNull { DesktopOs.exists(it) }
     }
 
-    actual fun available(): Boolean = found != null
+    actual fun available(): Boolean = found != null && safeExternalArchiverVersion(version)
 
-    internal fun tool(): String = found ?: throw ArchiveException("this kind of archive needs 7-Zip: install it from 7-zip.org, then try again")
+    internal fun tool(): String = found?.takeIf { available() }
+        ?: throw ArchiveException("this kind of archive needs a verified 7-Zip version $SAFE_MAJOR.00 or newer")
 
     private fun utf8Console(): List<String> = version?.takeIf { it.first >= 21 }?.let { listOf("-sccUTF-8") } ?: emptyList()
 
