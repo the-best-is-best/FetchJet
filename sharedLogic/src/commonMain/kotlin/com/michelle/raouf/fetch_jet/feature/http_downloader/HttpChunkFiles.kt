@@ -180,6 +180,11 @@ internal class PartWriter(path: okio.Path, truncate: Boolean = false, private va
         lastFlush = kotlin.time.TimeSource.Monotonic.markNow()
     }
 
+    fun sync() = localWrite {
+        flush()
+        handle.flush()
+    }
+
     fun close() = localWrite {
         try {
             flush()

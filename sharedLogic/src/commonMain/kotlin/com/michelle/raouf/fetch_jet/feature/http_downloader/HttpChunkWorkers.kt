@@ -383,9 +383,13 @@ internal suspend fun HttpChunkDownloader.downloadPiece(
             }
             val last = response.headers[HttpHeaders.ContentRange]!!.substringBefore('/').substringAfter('-').trim().toLong()
             val before = piece.downloaded
+            var durable = before
+            val checkpoint: (suspend () -> Unit)? = if (stage != null && ifRange.length >= 2 && ifRange.startsWith("\"") && ifRange.endsWith("\"") && responseTag == ifRange) {
+                { localWrite { stage.checkpoint(piece) }; durable = piece.downloaded }
+            } else null
             try {
                 pumpPiece(response.downloadChannel(), piece, stage?.path ?: partPath, rateLimiter, layout,
-                    if (stage == null) null else from, last - from + 1)
+                    if (stage == null) null else from, last - from + 1, checkpoint)
                 check(piece.downloaded > before) { "No range progress" }
                 if (stage != null) localWrite { stage.checkpoint(piece) }
             } catch (e: CancellationException) {
@@ -399,7 +403,13 @@ internal suspend fun HttpChunkDownloader.downloadPiece(
                 if (stage != null && e !is LocalWriteFailure &&
                     piece.downloaded > before && !piece.isCompleted && e !is IllegalStateException) {
                     localWrite { stage.checkpoint(piece) }
-                } else if (stage != null) piece.downloaded = before
+                } else if (stage != null) {
+                    if (e is LocalWriteFailure) piece.downloaded = durable
+                    else {
+                        piece.downloaded = before
+                        if (durable > before) localWrite { stage.checkpoint(piece) }
+                    }
+                }
                 throw e
             }
         }
@@ -435,13 +445,16 @@ internal suspend fun pumpPiece(
     rateLimiter: com.michelle.raouf.fetch_jet.core.network.RateLimiter,
     layout: ChunkLayout,
     positionAt: Long? = null,
-    responseLength: Long = Long.MAX_VALUE
+    responseLength: Long = Long.MAX_VALUE,
+    checkpoint: (suspend () -> Unit)? = null
 ) {
     val writer = PartWriter(partPath, positionAt = positionAt)
     var windowStart = TimeSource.Monotonic.markNow()
     var windowBytes = 0L
     val runStart = TimeSource.Monotonic.markNow()
     val runFrom = piece.downloaded
+    fun nextCheckpoint(count: Long) = count + maxOf(2L * IO_BLOCK, count).coerceAtMost(Long.MAX_VALUE - count)
+    var checkpointAt = nextCheckpoint(runFrom)
     try {
         while (!channel.isClosedForRead) {
             val read = channel.readAvailable(writer.array, writer.position, writer.room)
@@ -453,6 +466,11 @@ internal suspend fun pumpPiece(
             val n = min(read.toLong(), allowed).toInt()
             writer.added(n)
             piece.downloaded += n
+            if (checkpoint != null && !piece.isCompleted && piece.downloaded >= checkpointAt) {
+                writer.sync()
+                checkpoint()
+                checkpointAt = nextCheckpoint(piece.downloaded)
+            }
             piece.lastError = null
             layout.lastProgressMs = layout.nowMs()
             windowBytes += n

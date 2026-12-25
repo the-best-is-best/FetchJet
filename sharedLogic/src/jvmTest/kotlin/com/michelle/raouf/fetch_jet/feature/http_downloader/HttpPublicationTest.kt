@@ -335,6 +335,108 @@ class HttpPublicationTest {
         }
     }
 
+    @Test fun liveRangeCheckpointIsDurableBeforeResponseFinishes() = fixture { root ->
+        val body = kotlin.random.Random(72).nextBytes(8 * IO_BLOCK)
+        val gate = java.util.concurrent.CountDownLatch(1)
+        val sent = java.util.concurrent.CountDownLatch(1)
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val executor = java.util.concurrent.Executors.newCachedThreadPool()
+        server.executor = executor
+        server.createContext("/") { ex ->
+            try {
+                val range = ex.requestHeaders.getFirst("Range")?.removePrefix("bytes=")
+                val start = range?.substringBefore('-')?.toInt() ?: 0
+                val end = range?.substringAfter('-')?.toIntOrNull() ?: body.lastIndex
+                val count = end - start + 1
+                ex.responseHeaders.add("ETag", "\"live-v1\"")
+                ex.responseHeaders.add("Accept-Ranges", "bytes")
+                if (range != null) ex.responseHeaders.add("Content-Range", "bytes $start-$end/${body.size}")
+                ex.sendResponseHeaders(if (range != null) 206 else 200, count.toLong())
+                if (range != null && count > 3 * IO_BLOCK) {
+                    ex.responseBody.write(body, start, 3 * IO_BLOCK)
+                    ex.responseBody.flush()
+                    sent.countDown()
+                    gate.await(15, java.util.concurrent.TimeUnit.SECONDS)
+                    ex.responseBody.write(body, start + 3 * IO_BLOCK, count - 3 * IO_BLOCK)
+                } else ex.responseBody.write(body, start, count)
+            } catch (_: java.io.IOException) {
+            } finally { ex.close() }
+        }
+        server.start()
+        val engine = HttpChunkDownloader()
+        val id = "live-checkpoint-${System.nanoTime()}"
+        val name = "live.bin"
+        val task = DownloadTask(id, "http://127.0.0.1:${server.address.port}/data", name, root.path,
+            EngineType.HTTP_DIRECT, maxConnections = 1)
+        try {
+            engine.start(task).getOrThrow()
+            assertTrue(sent.await(10, java.util.concurrent.TimeUnit.SECONDS))
+            val scratch = File(engine.pathResolver.getTempDirectory(), "task_$id")
+            val data = File(scratch, name)
+            val map = File(scratch, "$name.ranges")
+            withTimeout(6000) {
+                while (!map.isFile || runCatching { readRanges(data.toOkioPath(), body.size.toLong()).first().count }.getOrDefault(0L) < 2L * IO_BLOCK)
+                    kotlinx.coroutines.delay(50)
+            }
+            assertEquals(DownloadStatus.DOWNLOADING, engine.tasksState.value.getValue(id).status)
+            val saved = readRanges(data.toOkioPath(), body.size.toLong()).first()
+            assertTrue(saved.count >= 2L * IO_BLOCK && saved.count < saved.end - saved.start + 1)
+            assertEquals(saved.hash, rangeHash(data.toOkioPath(), saved.start, saved.count))
+            assertTrue(data.readBytes().copyOf(saved.count.toInt()).contentEquals(body.copyOf(saved.count.toInt())))
+            assertFalse(File(root, name).exists())
+            gate.countDown()
+            withTimeout(15000) { engine.tasksState.first { it[id]?.status == DownloadStatus.COMPLETED } }
+            assertContentEquals(body, File(root, name).readBytes())
+        } finally {
+            gate.countDown()
+            engine.cancel(id)
+            server.stop(0)
+            executor.shutdownNow()
+        }
+    }
+
+    @Test fun oversizedRangeRollsBackLiveCheckpointBeforeRetry() = fixture { root ->
+        val body = kotlin.random.Random(83).nextBytes(8 * IO_BLOCK)
+        val badOnce = java.util.concurrent.atomic.AtomicBoolean(true)
+        val starts = java.util.concurrent.ConcurrentLinkedQueue<Int>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { ex ->
+            try {
+                val range = ex.requestHeaders.getFirst("Range")?.removePrefix("bytes=")
+                val start = range?.substringBefore('-')?.toInt() ?: 0
+                val requestedEnd = range?.substringAfter('-')?.toIntOrNull() ?: body.lastIndex
+                val bad = range != null && requestedEnd - start > 4 * IO_BLOCK &&
+                    badOnce.compareAndSet(true, false)
+                val end = if (bad) start + 4 * IO_BLOCK - 1 else requestedEnd
+                val count = end - start + 1
+                ex.responseHeaders.add("ETag", "\"stable-v1\"")
+                ex.responseHeaders.add("Accept-Ranges", "bytes")
+                if (range != null) ex.responseHeaders.add("Content-Range", "bytes $start-$end/${body.size}")
+                if (range != null && requestedEnd > start) starts.add(start)
+                ex.sendResponseHeaders(if (range != null) 206 else 200, (count + if (bad) 1 else 0).toLong())
+                if (bad) ex.responseBody.write(ByteArray(count + 1) { 99 })
+                else ex.responseBody.write(body, start, count)
+            } catch (_: java.io.IOException) {
+            } finally { ex.close() }
+        }
+        server.start()
+        val engine = HttpChunkDownloader()
+        val id = "rollback-checkpoint-${System.nanoTime()}"
+        val name = "rollback.bin"
+        val task = DownloadTask(id, "http://127.0.0.1:${server.address.port}/data", name, root.path,
+            EngineType.HTTP_DIRECT, maxConnections = 1)
+        try {
+            engine.start(task).getOrThrow()
+            withTimeout(20000) { engine.tasksState.first { it[id]?.status == DownloadStatus.COMPLETED } }
+            assertFalse(badOnce.get())
+            assertEquals(listOf(0, 0), starts.toList().take(2))
+            assertContentEquals(body, File(root, name).readBytes())
+        } finally {
+            engine.cancel(id)
+            server.stop(0)
+        }
+    }
+
     @Test fun actualEngineRetriesPlacementWithoutNetwork() = fixture { root ->
         val body = kotlin.random.Random(77).nextBytes(32 * IO_BLOCK + 5)
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
