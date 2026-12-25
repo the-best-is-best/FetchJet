@@ -482,6 +482,44 @@ class HttpPublicationTest {
         }
     }
 
+    @Test fun cancelledRepairRestoresEveryOriginalPartAndReassemblesExactly() = fixture { dir ->
+        val first = File(dir, "repair.part0").apply { writeText("abcdefgh") }
+        val second = File(dir, "repair.part1").apply { writeText("ijklmnop") }
+        val pieces = listOf(ChunkLayout.Piece(0, 0, 7, 8), ChunkLayout.Piece(1, 8, 15, 8))
+        val repaired = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val parts: (Int) -> okio.Path = { File(dir, "repair.part$it").toOkioPath() }
+        kotlinx.coroutines.coroutineScope {
+            val job = launch {
+                refetchDamagedRanges(listOf(2L..3L, 10L..11L), pieces, parts) { piece ->
+                    File(dir, "repair.part${piece.index}").writeText("bad")
+                    piece.downloaded = 3L
+                    repaired.complete(Unit)
+                    kotlinx.coroutines.awaitCancellation()
+                }
+            }
+            try {
+                withTimeout(10000) { repaired.await() }
+                assertTrue(File(dir, "repair.part0.bak").exists())
+                assertTrue(File(dir, "repair.part1.bak").exists())
+                job.cancelAndJoin()
+            } finally { job.cancelAndJoin() }
+        }
+        assertEquals("abcdefgh", first.readText())
+        assertEquals("ijklmnop", second.readText())
+        assertTrue(pieces.all { it.isCompleted })
+        assertFalse(File(dir, "repair.part0.bak").exists())
+        assertFalse(File(dir, "repair.part1.bak").exists())
+        val output = File(dir, "assembled.bin")
+        assemblePieces(pieces, parts, output.toOkioPath())
+        assertEquals("abcdefghijklmnop", output.readText())
+        second.writeText("ij")
+        assertFails { assemblePieces(pieces, parts, output.toOkioPath()) }
+        assertEquals("abcdefgh", first.readText())
+        assertEquals("ij", second.readText())
+        assertTrue(output.length() < 16L)
+        assertFalse(File(dir, "assembled.bin.assembled").exists())
+    }
+
     @Test fun rejectsTruncationAndRestoresInterruptedRepair() = fixture { dir ->
         val part = File(dir, "a.part0").apply { writeText("short") }
         val pieces = listOf(ChunkLayout.Piece(0, 0, 5, 6))
