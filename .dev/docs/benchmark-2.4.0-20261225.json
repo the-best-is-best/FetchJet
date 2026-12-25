@@ -1,0 +1,4651 @@
+{
+  "date": "2026-12-25",
+  "host": "Windows Dell, native Release core and synthetic loopback fixture",
+  "baseline_revision": "5daada1",
+  "candidate_revision": "eedf3a4",
+  "fixture": "matched local binary 24 MiB and 96 MiB; historical ZIP not proven identical",
+  "timing": "dispatch to first observed terminal task state; CPU is host-process time, memory is sampled core plus Python; server bytes include metadata/probe bytes",
+  "energy": "not measured",
+  "installer_size": "not measured; DLL size only",
+  "runs": {
+    "benchmark-75-20261225": {
+      "summary": {
+        "baseline": {
+          "bytes": 33699328,
+          "sha256": "ccd9e09ff9f3f4417538b08accbe4b27cfb38ca9a70601e335f9c19332772def"
+        },
+        "candidate": {
+          "bytes": 33708032,
+          "sha256": "fa4a5a634d46fdc582688d664380a17589b2b91600dfc175cfe2330fb2872d04"
+        },
+        "cases": {
+          "fast/fast": {
+            "baseline": {
+              "times": [
+                2.3537251000016113,
+                2.354762799997843,
+                2.4202077000009012
+              ],
+              "median_seconds": 2.354762799997843,
+              "median_cpu_seconds": 0.765625,
+              "median_peak_working_set": 61878272,
+              "median_peak_private_bytes": 38580224,
+              "peaks": [
+                4,
+                4,
+                4
+              ],
+              "statuses": [
+                {
+                  "200": 1,
+                  "206": 32
+                },
+                {
+                  "200": 1,
+                  "206": 32
+                },
+                {
+                  "200": 1,
+                  "206": 32
+                }
+              ],
+              "bytes": [
+                25231360,
+                25231360,
+                25231360
+              ],
+              "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d"
+            },
+            "candidate": {
+              "times": [
+                2.3662108999997145,
+                2.4296312000005855,
+                2.3582612999998673
+              ],
+              "median_seconds": 2.3662108999997145,
+              "median_cpu_seconds": 0.953125,
+              "median_peak_working_set": 60370944,
+              "median_peak_private_bytes": 37347328,
+              "peaks": [
+                4,
+                4,
+                4
+              ],
+              "statuses": [
+                {
+                  "200": 1,
+                  "206": 32
+                },
+                {
+                  "200": 1,
+                  "206": 32
+                },
+                {
+                  "200": 1,
+                  "206": 32
+                }
+              ],
+              "bytes": [
+                25231360,
+                25231360,
+                25231360
+              ],
+              "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d"
+            }
+          },
+          "cap/cap": {
+            "baseline": {
+              "times": [
+                6.840304499997728,
+                6.898883300000307,
+                6.769159999999829
+              ],
+              "median_seconds": 6.840304499997728,
+              "median_cpu_seconds": 1.09375,
+              "median_peak_working_set": 58736640,
+              "median_peak_private_bytes": 35426304,
+              "peaks": [
+                2,
+                2,
+                2
+              ],
+              "statuses": [
+                {
+                  "429": 3,
+                  "200": 1,
+                  "206": 32
+                },
+                {
+                  "429": 3,
+                  "200": 1,
+                  "206": 32
+                },
+                {
+                  "429": 3,
+                  "200": 1,
+                  "206": 32
+                }
+              ],
+              "bytes": [
+                25231423,
+                25231423,
+                25231423
+              ],
+              "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d"
+            },
+            "candidate": {
+              "times": [
+                8.888732700001128,
+                6.832539399998495,
+                6.691078100000595
+              ],
+              "median_seconds": 6.832539399998495,
+              "median_cpu_seconds": 1.21875,
+              "median_peak_working_set": 59170816,
+              "median_peak_private_bytes": 35766272,
+              "peaks": [
+                2,
+                2,
+                2
+              ],
+              "statuses": [
+                {
+                  "429": 3,
+                  "200": 1,
+                  "206": 32
+                },
+                {
+                  "429": 3,
+                  "200": 1,
+                  "206": 32
+                },
+                {
+                  "429": 3,
+                  "200": 1,
+                  "206": 32
+                }
+              ],
+              "bytes": [
+                25231423,
+                25231423,
+                25231423
+              ],
+              "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d"
+            }
+          },
+          "slow/slow": {
+            "baseline": {
+              "times": [
+                4.274707699998544,
+                4.226903599999787,
+                4.226750099998753
+              ],
+              "median_seconds": 4.226903599999787,
+              "median_cpu_seconds": 1.125,
+              "median_peak_working_set": 60682240,
+              "median_peak_private_bytes": 37957632,
+              "peaks": [
+                5,
+                4,
+                4
+              ],
+              "statuses": [
+                {
+                  "200": 1,
+                  "206": 33
+                },
+                {
+                  "200": 1,
+                  "206": 33
+                },
+                {
+                  "200": 1,
+                  "206": 33
+                }
+              ],
+              "bytes": [
+                25360384,
+                25360384,
+                25360384
+              ],
+              "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d"
+            },
+            "candidate": {
+              "times": [
+                4.226430499998969,
+                4.221649300001445,
+                4.224536300000182
+              ],
+              "median_seconds": 4.224536300000182,
+              "median_cpu_seconds": 0.921875,
+              "median_peak_working_set": 60747776,
+              "median_peak_private_bytes": 37335040,
+              "peaks": [
+                4,
+                4,
+                5
+              ],
+              "statuses": [
+                {
+                  "200": 1,
+                  "206": 33
+                },
+                {
+                  "200": 1,
+                  "206": 33
+                },
+                {
+                  "200": 1,
+                  "206": 33
+                }
+              ],
+              "bytes": [
+                25360384,
+                25360384,
+                25360384
+              ],
+              "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d"
+            }
+          },
+          "warm/cold-cap": {
+            "baseline": {
+              "times": [
+                6.77540560000125,
+                9.067124299999705,
+                6.827316100003372
+              ],
+              "median_seconds": 6.827316100003372,
+              "median_cpu_seconds": 1.0625,
+              "median_peak_working_set": 58478592,
+              "median_peak_private_bytes": 35028992,
+              "peaks": [
+                2,
+                2,
+                2
+              ],
+              "statuses": [
+                {
+                  "429": 3,
+                  "200": 1,
+                  "206": 32
+                },
+                {
+                  "200": 1,
+                  "429": 3,
+                  "206": 32
+                },
+                {
+                  "429": 3,
+                  "200": 1,
+                  "206": 32
+                }
+              ],
+              "bytes": [
+                25231423,
+                25231423,
+                25231423
+              ],
+              "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d"
+            },
+            "candidate": {
+              "times": [
+                6.771267500000249,
+                6.760509700001421,
+                6.775418799999898
+              ],
+              "median_seconds": 6.771267500000249,
+              "median_cpu_seconds": 1.015625,
+              "median_peak_working_set": 57901056,
+              "median_peak_private_bytes": 35020800,
+              "peaks": [
+                2,
+                2,
+                2
+              ],
+              "statuses": [
+                {
+                  "429": 3,
+                  "200": 1,
+                  "206": 32
+                },
+                {
+                  "429": 3,
+                  "200": 1,
+                  "206": 32
+                },
+                {
+                  "429": 3,
+                  "200": 1,
+                  "206": 32
+                }
+              ],
+              "bytes": [
+                25231423,
+                25231423,
+                25231423
+              ],
+              "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d"
+            }
+          },
+          "warm/warm-cap": {
+            "baseline": {
+              "times": [
+                8.618286699998862,
+                10.815711999999621,
+                8.625268399999186
+              ],
+              "median_seconds": 8.625268399999186,
+              "median_cpu_seconds": 0.96875,
+              "median_peak_working_set": 58867712,
+              "median_peak_private_bytes": 35565568,
+              "peaks": [
+                2,
+                2,
+                2
+              ],
+              "statuses": [
+                {
+                  "200": 1,
+                  "206": 32
+                },
+                {
+                  "429": 1,
+                  "200": 1,
+                  "206": 32
+                },
+                {
+                  "200": 1,
+                  "206": 32
+                }
+              ],
+              "bytes": [
+                25231360,
+                25231381,
+                25231360
+              ],
+              "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d"
+            },
+            "candidate": {
+              "times": [
+                8.627521499998693,
+                8.920381100000668,
+                8.804499500001839
+              ],
+              "median_seconds": 8.804499500001839,
+              "median_cpu_seconds": 1.109375,
+              "median_peak_working_set": 58916864,
+              "median_peak_private_bytes": 35598336,
+              "peaks": [
+                2,
+                2,
+                2
+              ],
+              "statuses": [
+                {
+                  "200": 1,
+                  "206": 32
+                },
+                {
+                  "200": 1,
+                  "206": 32
+                },
+                {
+                  "200": 1,
+                  "206": 32
+                }
+              ],
+              "bytes": [
+                25231360,
+                25231360,
+                25231360
+              ],
+              "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d"
+            }
+          },
+          "warm/lifted-cap": {
+            "baseline": {
+              "times": [
+                8.946457200003351,
+                8.939406800000143,
+                8.943035600001167
+              ],
+              "median_seconds": 8.943035600001167,
+              "median_cpu_seconds": 0.90625,
+              "median_peak_working_set": 59654144,
+              "median_peak_private_bytes": 36528128,
+              "peaks": [
+                2,
+                2,
+                2
+              ],
+              "statuses": [
+                {
+                  "200": 1,
+                  "206": 32
+                },
+                {
+                  "200": 1,
+                  "206": 32
+                },
+                {
+                  "200": 1,
+                  "206": 32
+                }
+              ],
+              "bytes": [
+                25231360,
+                25231360,
+                25231360
+              ],
+              "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d"
+            },
+            "candidate": {
+              "times": [
+                9.006650399998762,
+                8.924136600002385,
+                8.61184829999911
+              ],
+              "median_seconds": 8.924136600002385,
+              "median_cpu_seconds": 1.28125,
+              "median_peak_working_set": 59109376,
+              "median_peak_private_bytes": 35926016,
+              "peaks": [
+                2,
+                2,
+                2
+              ],
+              "statuses": [
+                {
+                  "200": 1,
+                  "206": 32
+                },
+                {
+                  "200": 1,
+                  "206": 32
+                },
+                {
+                  "200": 1,
+                  "206": 32
+                }
+              ],
+              "bytes": [
+                25231360,
+                25231360,
+                25231360
+              ],
+              "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d"
+            }
+          }
+        }
+      },
+      "measurements": {
+        "cap-1-baseline": [
+          {
+            "label": "cap",
+            "query": "throttle=3000&maxconn=2&retryafter=2",
+            "seconds": 6.840304499997728,
+            "first_observed_progress_seconds": 0.3112665999979072,
+            "process_cpu_seconds": 1.53125,
+            "memory_before": {
+              "privateBytes": 28598272,
+              "workingSet": 47448064,
+              "gcTarget": 10485760
+            },
+            "memory_peak": {
+              "privateBytes": 35426304,
+              "workingSet": 58736640,
+              "gcTarget": 10485760
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 36,
+              "active": 0,
+              "maxActive": 2,
+              "bytes": 25231423,
+              "liveBytes": 25231360,
+              "statuses": {
+                "429": 3,
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=1572864-2359295",
+                "bytes=0-786431",
+                "bytes=786432-1572863",
+                "bytes=2359296-3145727",
+                "bytes=0-786431",
+                "bytes=786432-1572863",
+                "bytes=2359296-3145727",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 36
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0622
+              ],
+              [
+                "COMPLETED",
+                6.8403
+              ]
+            ],
+            "port": 52920
+          }
+        ],
+        "cap-1-candidate": [
+          {
+            "label": "cap",
+            "query": "throttle=3000&maxconn=2&retryafter=2",
+            "seconds": 8.888732700001128,
+            "first_observed_progress_seconds": 0.3096125000010943,
+            "process_cpu_seconds": 1.21875,
+            "memory_before": {
+              "privateBytes": 28844032,
+              "workingSet": 47407104,
+              "gcTarget": 10485760
+            },
+            "memory_peak": {
+              "privateBytes": 36233216,
+              "workingSet": 59731968,
+              "gcTarget": 10485760
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 36,
+              "active": 0,
+              "maxActive": 2,
+              "bytes": 25231423,
+              "liveBytes": 25231360,
+              "statuses": {
+                "429": 3,
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=786432-1572863",
+                "bytes=0-786431",
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=0-786431",
+                "bytes=1572864-2359295",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=6291456-7077887",
+                "bytes=5505024-6291455",
+                "bytes=5505024-6291455",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=10223616-11010047",
+                "bytes=9437184-10223615",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 36
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0628
+              ],
+              [
+                "COMPLETED",
+                8.8887
+              ]
+            ],
+            "port": 51691
+          }
+        ],
+        "cap-2-baseline": [
+          {
+            "label": "cap",
+            "query": "throttle=3000&maxconn=2&retryafter=2",
+            "seconds": 6.898883300000307,
+            "first_observed_progress_seconds": 0.3111819999976433,
+            "process_cpu_seconds": 1.09375,
+            "memory_before": {
+              "privateBytes": 29270016,
+              "workingSet": 47570944,
+              "gcTarget": 10485760
+            },
+            "memory_peak": {
+              "privateBytes": 35610624,
+              "workingSet": 59293696,
+              "gcTarget": 10485760
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 36,
+              "active": 0,
+              "maxActive": 2,
+              "bytes": 25231423,
+              "liveBytes": 25231360,
+              "statuses": {
+                "429": 3,
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=0-786431",
+                "bytes=786432-1572863",
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=786432-1572863",
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 36
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0633
+              ],
+              [
+                "COMPLETED",
+                6.8989
+              ]
+            ],
+            "port": 63515
+          }
+        ],
+        "cap-2-candidate": [
+          {
+            "label": "cap",
+            "query": "throttle=3000&maxconn=2&retryafter=2",
+            "seconds": 6.832539399998495,
+            "first_observed_progress_seconds": 0.31125059999976656,
+            "process_cpu_seconds": 1.25,
+            "memory_before": {
+              "privateBytes": 29147136,
+              "workingSet": 47755264,
+              "gcTarget": 10485760
+            },
+            "memory_peak": {
+              "privateBytes": 35766272,
+              "workingSet": 59170816,
+              "gcTarget": 10485760
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 36,
+              "active": 0,
+              "maxActive": 2,
+              "bytes": 25231423,
+              "liveBytes": 25231360,
+              "statuses": {
+                "429": 3,
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=0-786431",
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=786432-1572863",
+                "bytes=786432-1572863",
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 36
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0626
+              ],
+              [
+                "COMPLETED",
+                6.8325
+              ]
+            ],
+            "port": 60306
+          }
+        ],
+        "cap-3-baseline": [
+          {
+            "label": "cap",
+            "query": "throttle=3000&maxconn=2&retryafter=2",
+            "seconds": 6.769159999999829,
+            "first_observed_progress_seconds": 0.3084369999996852,
+            "process_cpu_seconds": 0.859375,
+            "memory_before": {
+              "privateBytes": 29409280,
+              "workingSet": 47890432,
+              "gcTarget": 10485760
+            },
+            "memory_peak": {
+              "privateBytes": 34832384,
+              "workingSet": 57700352,
+              "gcTarget": 10485760
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 36,
+              "active": 0,
+              "maxActive": 2,
+              "bytes": 25231423,
+              "liveBytes": 25231360,
+              "statuses": {
+                "429": 3,
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=2359296-3145727",
+                "bytes=1572864-2359295",
+                "bytes=786432-1572863",
+                "bytes=0-786431",
+                "bytes=0-786431",
+                "bytes=786432-1572863",
+                "bytes=1572864-2359295",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 36
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0626
+              ],
+              [
+                "COMPLETED",
+                6.7692
+              ]
+            ],
+            "port": 57399
+          }
+        ],
+        "cap-3-candidate": [
+          {
+            "label": "cap",
+            "query": "throttle=3000&maxconn=2&retryafter=2",
+            "seconds": 6.691078100000595,
+            "first_observed_progress_seconds": 0.248187200002576,
+            "process_cpu_seconds": 0.96875,
+            "memory_before": {
+              "privateBytes": 29028352,
+              "workingSet": 47665152,
+              "gcTarget": 10485760
+            },
+            "memory_peak": {
+              "privateBytes": 34799616,
+              "workingSet": 58138624,
+              "gcTarget": 10485760
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 36,
+              "active": 0,
+              "maxActive": 2,
+              "bytes": 25231423,
+              "liveBytes": 25231360,
+              "statuses": {
+                "429": 3,
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=2359296-3145727",
+                "bytes=0-786431",
+                "bytes=1572864-2359295",
+                "bytes=786432-1572863",
+                "bytes=0-786431",
+                "bytes=786432-1572863",
+                "bytes=1572864-2359295",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 36
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0624
+              ],
+              [
+                "COMPLETED",
+                6.6911
+              ]
+            ],
+            "port": 58440
+          }
+        ],
+        "fast-1-baseline": [
+          {
+            "label": "fast",
+            "query": "throttle=3000",
+            "seconds": 2.3537251000016113,
+            "first_observed_progress_seconds": 0.30150830000275164,
+            "process_cpu_seconds": 0.75,
+            "memory_before": {
+              "privateBytes": 28397568,
+              "workingSet": 47132672,
+              "gcTarget": 10485760
+            },
+            "memory_peak": {
+              "privateBytes": 39378944,
+              "workingSet": 62992384,
+              "gcTarget": 10485760
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 33,
+              "active": 0,
+              "maxActive": 4,
+              "bytes": 25231360,
+              "liveBytes": 25231360,
+              "statuses": {
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=786432-1572863",
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=0-786431",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 33
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0533
+              ],
+              [
+                "COMPLETED",
+                2.3537
+              ]
+            ],
+            "port": 52900
+          }
+        ],
+        "fast-1-candidate": [
+          {
+            "label": "fast",
+            "query": "throttle=3000",
+            "seconds": 2.3662108999997145,
+            "first_observed_progress_seconds": 0.30965740000101505,
+            "process_cpu_seconds": 0.828125,
+            "memory_before": {
+              "privateBytes": 29265920,
+              "workingSet": 47673344,
+              "gcTarget": 10485760
+            },
+            "memory_peak": {
+              "privateBytes": 40488960,
+              "workingSet": 63602688,
+              "gcTarget": 11364100
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 33,
+              "active": 0,
+              "maxActive": 4,
+              "bytes": 25231360,
+              "liveBytes": 25231360,
+              "statuses": {
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=786432-1572863",
+                "bytes=1572864-2359295",
+                "bytes=0-786431",
+                "bytes=2359296-3145727",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 33
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.062
+              ],
+              [
+                "COMPLETED",
+                2.3662
+              ]
+            ],
+            "port": 52910
+          }
+        ],
+        "fast-2-baseline": [
+          {
+            "label": "fast",
+            "query": "throttle=3000",
+            "seconds": 2.354762799997843,
+            "first_observed_progress_seconds": 0.30923319999783416,
+            "process_cpu_seconds": 0.765625,
+            "memory_before": {
+              "privateBytes": 29003776,
+              "workingSet": 47714304,
+              "gcTarget": 10485760
+            },
+            "memory_peak": {
+              "privateBytes": 35270656,
+              "workingSet": 58224640,
+              "gcTarget": 10485760
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 33,
+              "active": 0,
+              "maxActive": 4,
+              "bytes": 25231360,
+              "liveBytes": 25231360,
+              "statuses": {
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=786432-1572863",
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=0-786431",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=11010048-11796479",
+                "bytes=10223616-11010047",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 33
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0615
+              ],
+              [
+                "COMPLETED",
+                2.3548
+              ]
+            ],
+            "port": 53460
+          }
+        ],
+        "fast-2-candidate": [
+          {
+            "label": "fast",
+            "query": "throttle=3000",
+            "seconds": 2.4296312000005855,
+            "first_observed_progress_seconds": 0.31094069999744534,
+            "process_cpu_seconds": 1.390625,
+            "memory_before": {
+              "privateBytes": 29396992,
+              "workingSet": 48001024,
+              "gcTarget": 10485760
+            },
+            "memory_peak": {
+              "privateBytes": 37347328,
+              "workingSet": 60370944,
+              "gcTarget": 10485760
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 33,
+              "active": 0,
+              "maxActive": 4,
+              "bytes": 25231360,
+              "liveBytes": 25231360,
+              "statuses": {
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=786432-1572863",
+                "bytes=0-786431",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 33
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.062
+              ],
+              [
+                "COMPLETED",
+                2.4296
+              ]
+            ],
+            "port": 53450
+          }
+        ],
+        "fast-3-baseline": [
+          {
+            "label": "fast",
+            "query": "throttle=3000",
+            "seconds": 2.4202077000009012,
+            "first_observed_progress_seconds": 0.3112700000019686,
+            "process_cpu_seconds": 1.03125,
+            "memory_before": {
+              "privateBytes": 29118464,
+              "workingSet": 47599616,
+              "gcTarget": 10485760
+            },
+            "memory_peak": {
+              "privateBytes": 38580224,
+              "workingSet": 61878272,
+              "gcTarget": 11385260
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 33,
+              "active": 0,
+              "maxActive": 4,
+              "bytes": 25231360,
+              "liveBytes": 25231360,
+              "statuses": {
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=2359296-3145727",
+                "bytes=0-786431",
+                "bytes=1572864-2359295",
+                "bytes=786432-1572863",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 33
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0643
+              ],
+              [
+                "COMPLETED",
+                2.4202
+              ]
+            ],
+            "port": 57379
+          }
+        ],
+        "fast-3-candidate": [
+          {
+            "label": "fast",
+            "query": "throttle=3000",
+            "seconds": 2.3582612999998673,
+            "first_observed_progress_seconds": 0.3107724000001326,
+            "process_cpu_seconds": 0.953125,
+            "memory_before": {
+              "privateBytes": 29425664,
+              "workingSet": 47915008,
+              "gcTarget": 10485760
+            },
+            "memory_peak": {
+              "privateBytes": 35713024,
+              "workingSet": 58355712,
+              "gcTarget": 10485760
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 33,
+              "active": 0,
+              "maxActive": 4,
+              "bytes": 25231360,
+              "liveBytes": 25231360,
+              "statuses": {
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=786432-1572863",
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=0-786431",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=21233664-22020095",
+                "bytes=20447232-21233663",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 33
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0631
+              ],
+              [
+                "COMPLETED",
+                2.3583
+              ]
+            ],
+            "port": 57389
+          }
+        ],
+        "slow-1-baseline": [
+          {
+            "label": "slow",
+            "query": "throttle=3000&slowreq=5:100",
+            "seconds": 4.274707699998544,
+            "first_observed_progress_seconds": 0.3096779000006791,
+            "process_cpu_seconds": 0.953125,
+            "memory_before": {
+              "privateBytes": 29093888,
+              "workingSet": 47509504,
+              "gcTarget": 10485760
+            },
+            "memory_peak": {
+              "privateBytes": 38346752,
+              "workingSet": 60682240,
+              "gcTarget": 10485760
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 34,
+              "active": 0,
+              "maxActive": 5,
+              "bytes": 25360384,
+              "liveBytes": 25360384,
+              "statuses": {
+                "200": 1,
+                "206": 33
+              },
+              "ranges": [
+                "bytes=2359296-3145727",
+                "bytes=0-786431",
+                "bytes=1572864-2359295",
+                "bytes=786432-1572863",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18874368-19660799",
+                "bytes=18087936-18874367",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823",
+                "bytes=1056768-1572863"
+              ],
+              "methods": {
+                "GET": 34
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0619
+              ],
+              [
+                "COMPLETED",
+                4.2747
+              ]
+            ],
+            "port": 51702
+          }
+        ],
+        "slow-1-candidate": [
+          {
+            "label": "slow",
+            "query": "throttle=3000&slowreq=5:100",
+            "seconds": 4.226430499998969,
+            "first_observed_progress_seconds": 0.30976469999950496,
+            "process_cpu_seconds": 0.921875,
+            "memory_before": {
+              "privateBytes": 28975104,
+              "workingSet": 47448064,
+              "gcTarget": 10485760
+            },
+            "memory_peak": {
+              "privateBytes": 38395904,
+              "workingSet": 61538304,
+              "gcTarget": 10485760
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 34,
+              "active": 0,
+              "maxActive": 4,
+              "bytes": 25360384,
+              "liveBytes": 25360384,
+              "statuses": {
+                "200": 1,
+                "206": 33
+              },
+              "ranges": [
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=0-786431",
+                "bytes=786432-1572863",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823",
+                "bytes=1056768-1572863"
+              ],
+              "methods": {
+                "GET": 34
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0609
+              ],
+              [
+                "COMPLETED",
+                4.2264
+              ]
+            ],
+            "port": 51714
+          }
+        ],
+        "slow-2-baseline": [
+          {
+            "label": "slow",
+            "query": "throttle=3000&slowreq=5:100",
+            "seconds": 4.226903599999787,
+            "first_observed_progress_seconds": 0.30875920000107726,
+            "process_cpu_seconds": 1.125,
+            "memory_before": {
+              "privateBytes": 28831744,
+              "workingSet": 47497216,
+              "gcTarget": 10485760
+            },
+            "memory_peak": {
+              "privateBytes": 37957632,
+              "workingSet": 61325312,
+              "gcTarget": 10485760
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 34,
+              "active": 0,
+              "maxActive": 4,
+              "bytes": 25360384,
+              "liveBytes": 25360384,
+              "statuses": {
+                "200": 1,
+                "206": 33
+              },
+              "ranges": [
+                "bytes=2359296-3145727",
+                "bytes=786432-1572863",
+                "bytes=0-786431",
+                "bytes=1572864-2359295",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823",
+                "bytes=1843200-2359295"
+              ],
+              "methods": {
+                "GET": 34
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0621
+              ],
+              [
+                "COMPLETED",
+                4.2269
+              ]
+            ],
+            "port": 63536
+          }
+        ],
+        "slow-2-candidate": [
+          {
+            "label": "slow",
+            "query": "throttle=3000&slowreq=5:100",
+            "seconds": 4.221649300001445,
+            "first_observed_progress_seconds": 0.3106163000011293,
+            "process_cpu_seconds": 1.0625,
+            "memory_before": {
+              "privateBytes": 30003200,
+              "workingSet": 48263168,
+              "gcTarget": 10485760
+            },
+            "memory_peak": {
+              "privateBytes": 37335040,
+              "workingSet": 60747776,
+              "gcTarget": 10485760
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 34,
+              "active": 0,
+              "maxActive": 4,
+              "bytes": 25360384,
+              "liveBytes": 25360384,
+              "statuses": {
+                "200": 1,
+                "206": 33
+              },
+              "ranges": [
+                "bytes=0-786431",
+                "bytes=2359296-3145727",
+                "bytes=786432-1572863",
+                "bytes=1572864-2359295",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823",
+                "bytes=1843200-2359295"
+              ],
+              "methods": {
+                "GET": 34
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0624
+              ],
+              [
+                "COMPLETED",
+                4.2216
+              ]
+            ],
+            "port": 63526
+          }
+        ],
+        "slow-3-baseline": [
+          {
+            "label": "slow",
+            "query": "throttle=3000&slowreq=5:100",
+            "seconds": 4.226750099998753,
+            "first_observed_progress_seconds": 0.2475635999981023,
+            "process_cpu_seconds": 1.125,
+            "memory_before": {
+              "privateBytes": 28602368,
+              "workingSet": 47431680,
+              "gcTarget": 10485760
+            },
+            "memory_peak": {
+              "privateBytes": 35237888,
+              "workingSet": 58368000,
+              "gcTarget": 10485760
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 34,
+              "active": 0,
+              "maxActive": 4,
+              "bytes": 25360384,
+              "liveBytes": 25360384,
+              "statuses": {
+                "200": 1,
+                "206": 33
+              },
+              "ranges": [
+                "bytes=1572864-2359295",
+                "bytes=786432-1572863",
+                "bytes=2359296-3145727",
+                "bytes=0-786431",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823",
+                "bytes=270336-786431"
+              ],
+              "methods": {
+                "GET": 34
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0611
+              ],
+              [
+                "COMPLETED",
+                4.2268
+              ]
+            ],
+            "port": 52377
+          }
+        ],
+        "slow-3-candidate": [
+          {
+            "label": "slow",
+            "query": "throttle=3000&slowreq=5:100",
+            "seconds": 4.224536300000182,
+            "first_observed_progress_seconds": 0.3109875000009197,
+            "process_cpu_seconds": 0.828125,
+            "memory_before": {
+              "privateBytes": 28811264,
+              "workingSet": 47403008,
+              "gcTarget": 10485760
+            },
+            "memory_peak": {
+              "privateBytes": 35217408,
+              "workingSet": 57741312,
+              "gcTarget": 10485760
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 34,
+              "active": 0,
+              "maxActive": 5,
+              "bytes": 25360384,
+              "liveBytes": 25360384,
+              "statuses": {
+                "200": 1,
+                "206": 33
+              },
+              "ranges": [
+                "bytes=0-786431",
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=786432-1572863",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823",
+                "bytes=1056768-1572863"
+              ],
+              "methods": {
+                "GET": 34
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0622
+              ],
+              [
+                "COMPLETED",
+                4.2245
+              ]
+            ],
+            "port": 52387
+          }
+        ],
+        "warm-1-baseline": [
+          {
+            "label": "cold-cap",
+            "query": "throttle=3000&maxconn=2&retryafter=2",
+            "seconds": 6.77540560000125,
+            "first_observed_progress_seconds": 0.3102130000006582,
+            "process_cpu_seconds": 1.0625,
+            "memory_before": {
+              "privateBytes": 28889088,
+              "workingSet": 47423488,
+              "gcTarget": 10485760
+            },
+            "memory_peak": {
+              "privateBytes": 35028992,
+              "workingSet": 58478592,
+              "gcTarget": 10485760
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 36,
+              "active": 0,
+              "maxActive": 2,
+              "bytes": 25231423,
+              "liveBytes": 25231360,
+              "statuses": {
+                "429": 3,
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=0-786431",
+                "bytes=786432-1572863",
+                "bytes=0-786431",
+                "bytes=786432-1572863",
+                "bytes=2359296-3145727",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 36
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.061
+              ],
+              [
+                "COMPLETED",
+                6.7754
+              ]
+            ],
+            "port": 51724
+          },
+          {
+            "label": "warm-cap",
+            "query": "throttle=3000&maxconn=2&retryafter=2",
+            "seconds": 8.618286699998862,
+            "first_observed_progress_seconds": 0.24725199999738834,
+            "process_cpu_seconds": 0.96875,
+            "memory_before": {
+              "privateBytes": 34222080,
+              "workingSet": 57483264,
+              "gcTarget": 5242880,
+              "gcEpoch": 53,
+              "gcBefore": 4949216,
+              "gcAfter": 1417664
+            },
+            "memory_peak": {
+              "privateBytes": 35520512,
+              "workingSet": 58867712,
+              "gcTarget": 5242880,
+              "gcEpoch": 96,
+              "gcBefore": 5293744,
+              "gcAfter": 1777520
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 33,
+              "active": 0,
+              "maxActive": 2,
+              "bytes": 25231360,
+              "liveBytes": 25231360,
+              "statuses": {
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=0-786431",
+                "bytes=786432-1572863",
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 33
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0615
+              ],
+              [
+                "COMPLETED",
+                8.6183
+              ]
+            ],
+            "port": 51724
+          },
+          {
+            "label": "lifted-cap",
+            "query": "throttle=3000",
+            "seconds": 8.946457200003351,
+            "first_observed_progress_seconds": 0.24762880000344012,
+            "process_cpu_seconds": 0.90625,
+            "memory_before": {
+              "privateBytes": 32960512,
+              "workingSet": 56553472,
+              "gcTarget": 5242880,
+              "gcEpoch": 96,
+              "gcBefore": 5054808,
+              "gcAfter": 1329400
+            },
+            "memory_peak": {
+              "privateBytes": 36466688,
+              "workingSet": 59334656,
+              "gcTarget": 5242880,
+              "gcEpoch": 142,
+              "gcBefore": 5672096,
+              "gcAfter": 3313936
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 33,
+              "active": 0,
+              "maxActive": 2,
+              "bytes": 25231360,
+              "liveBytes": 25231360,
+              "statuses": {
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=0-786431",
+                "bytes=786432-1572863",
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 33
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.061
+              ],
+              [
+                "COMPLETED",
+                8.9465
+              ]
+            ],
+            "port": 51724
+          }
+        ],
+        "warm-1-candidate": [
+          {
+            "label": "cold-cap",
+            "query": "throttle=3000&maxconn=2&retryafter=2",
+            "seconds": 6.771267500000249,
+            "first_observed_progress_seconds": 0.3116048000010778,
+            "process_cpu_seconds": 0.890625,
+            "memory_before": {
+              "privateBytes": 29147136,
+              "workingSet": 47673344,
+              "gcTarget": 10485760
+            },
+            "memory_peak": {
+              "privateBytes": 35434496,
+              "workingSet": 58322944,
+              "gcTarget": 10485760
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 36,
+              "active": 0,
+              "maxActive": 2,
+              "bytes": 25231423,
+              "liveBytes": 25231360,
+              "statuses": {
+                "429": 3,
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=0-786431",
+                "bytes=786432-1572863",
+                "bytes=0-786431",
+                "bytes=786432-1572863",
+                "bytes=2359296-3145727",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 36
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.062
+              ],
+              [
+                "COMPLETED",
+                6.7713
+              ]
+            ],
+            "port": 51742
+          },
+          {
+            "label": "warm-cap",
+            "query": "throttle=3000&maxconn=2&retryafter=2",
+            "seconds": 8.627521499998693,
+            "first_observed_progress_seconds": 0.246460999998817,
+            "process_cpu_seconds": 0.875,
+            "memory_before": {
+              "privateBytes": 33935360,
+              "workingSet": 57122816,
+              "gcTarget": 5242880,
+              "gcEpoch": 57,
+              "gcBefore": 4982440,
+              "gcAfter": 1794504
+            },
+            "memory_peak": {
+              "privateBytes": 34766848,
+              "workingSet": 58122240,
+              "gcTarget": 5242880,
+              "gcEpoch": 100,
+              "gcBefore": 5292104,
+              "gcAfter": 1881136
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 33,
+              "active": 0,
+              "maxActive": 2,
+              "bytes": 25231360,
+              "liveBytes": 25231360,
+              "statuses": {
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=0-786431",
+                "bytes=786432-1572863",
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 33
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0608
+              ],
+              [
+                "COMPLETED",
+                8.6275
+              ]
+            ],
+            "port": 51742
+          },
+          {
+            "label": "lifted-cap",
+            "query": "throttle=3000",
+            "seconds": 9.006650399998762,
+            "first_observed_progress_seconds": 0.24745939999775146,
+            "process_cpu_seconds": 1.34375,
+            "memory_before": {
+              "privateBytes": 32141312,
+              "workingSet": 55840768,
+              "gcTarget": 5242880,
+              "gcEpoch": 100,
+              "gcBefore": 5056000,
+              "gcAfter": 1314496
+            },
+            "memory_peak": {
+              "privateBytes": 35405824,
+              "workingSet": 58875904,
+              "gcTarget": 5242880,
+              "gcEpoch": 145,
+              "gcBefore": 5672416,
+              "gcAfter": 3306704
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 33,
+              "active": 0,
+              "maxActive": 2,
+              "bytes": 25231360,
+              "liveBytes": 25231360,
+              "statuses": {
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=0-786431",
+                "bytes=786432-1572863",
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 33
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0629
+              ],
+              [
+                "COMPLETED",
+                9.0067
+              ]
+            ],
+            "port": 51742
+          }
+        ],
+        "warm-2-baseline": [
+          {
+            "label": "cold-cap",
+            "query": "throttle=3000&maxconn=2&retryafter=2",
+            "seconds": 9.067124299999705,
+            "first_observed_progress_seconds": 0.37303049999900395,
+            "process_cpu_seconds": 1.28125,
+            "memory_before": {
+              "privateBytes": 29110272,
+              "workingSet": 47620096,
+              "gcTarget": 10485760
+            },
+            "memory_peak": {
+              "privateBytes": 36143104,
+              "workingSet": 59404288,
+              "gcTarget": 10485760
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 36,
+              "active": 0,
+              "maxActive": 2,
+              "bytes": 25231423,
+              "liveBytes": 25231360,
+              "statuses": {
+                "200": 1,
+                "429": 3,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=2359296-3145727",
+                "bytes=1572864-2359295",
+                "bytes=786432-1572863",
+                "bytes=0-786431",
+                "bytes=786432-1572863",
+                "bytes=0-786431",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=6291456-7077887",
+                "bytes=5505024-6291455",
+                "bytes=5505024-6291455",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 36
+              }
+            },
+            "transitions": [
+              [
+                "CONNECTING",
+                0.0625
+              ],
+              [
+                "DOWNLOADING",
+                0.187
+              ],
+              [
+                "COMPLETED",
+                9.0671
+              ]
+            ],
+            "port": 57361
+          },
+          {
+            "label": "warm-cap",
+            "query": "throttle=3000&maxconn=2&retryafter=2",
+            "seconds": 10.815711999999621,
+            "first_observed_progress_seconds": 0.24857429999974556,
+            "process_cpu_seconds": 0.890625,
+            "memory_before": {
+              "privateBytes": 34279424,
+              "workingSet": 57692160,
+              "gcTarget": 5242880,
+              "gcEpoch": 57,
+              "gcBefore": 4962120,
+              "gcAfter": 1868872
+            },
+            "memory_peak": {
+              "privateBytes": 36909056,
+              "workingSet": 59695104,
+              "gcTarget": 5242880,
+              "gcEpoch": 102,
+              "gcBefore": 5193432,
+              "gcAfter": 3288048
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 34,
+              "active": 0,
+              "maxActive": 2,
+              "bytes": 25231381,
+              "liveBytes": 25231360,
+              "statuses": {
+                "429": 1,
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=0-786431",
+                "bytes=786432-1572863",
+                "bytes=786432-1572863",
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 34
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0617
+              ],
+              [
+                "COMPLETED",
+                10.8157
+              ]
+            ],
+            "port": 57361
+          },
+          {
+            "label": "lifted-cap",
+            "query": "throttle=3000",
+            "seconds": 8.939406800000143,
+            "first_observed_progress_seconds": 0.24883870000121533,
+            "process_cpu_seconds": 1.03125,
+            "memory_before": {
+              "privateBytes": 36163584,
+              "workingSet": 59650048,
+              "gcTarget": 5242880,
+              "gcEpoch": 102,
+              "gcBefore": 4956192,
+              "gcAfter": 1953088
+            },
+            "memory_peak": {
+              "privateBytes": 36528128,
+              "workingSet": 59654144,
+              "gcTarget": 5242880,
+              "gcEpoch": 149,
+              "gcBefore": 5562592,
+              "gcAfter": 3347936
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 33,
+              "active": 0,
+              "maxActive": 2,
+              "bytes": 25231360,
+              "liveBytes": 25231360,
+              "statuses": {
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=0-786431",
+                "bytes=786432-1572863",
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 33
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0609
+              ],
+              [
+                "COMPLETED",
+                8.9394
+              ]
+            ],
+            "port": 57361
+          }
+        ],
+        "warm-2-candidate": [
+          {
+            "label": "cold-cap",
+            "query": "throttle=3000&maxconn=2&retryafter=2",
+            "seconds": 6.760509700001421,
+            "first_observed_progress_seconds": 0.31020820000048843,
+            "process_cpu_seconds": 1.21875,
+            "memory_before": {
+              "privateBytes": 28839936,
+              "workingSet": 47529984,
+              "gcTarget": 10485760
+            },
+            "memory_peak": {
+              "privateBytes": 33656832,
+              "workingSet": 56811520,
+              "gcTarget": 10485760
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 36,
+              "active": 0,
+              "maxActive": 2,
+              "bytes": 25231423,
+              "liveBytes": 25231360,
+              "statuses": {
+                "429": 3,
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=786432-1572863",
+                "bytes=2359296-3145727",
+                "bytes=0-786431",
+                "bytes=1572864-2359295",
+                "bytes=0-786431",
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 36
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0628
+              ],
+              [
+                "COMPLETED",
+                6.7605
+              ]
+            ],
+            "port": 57344
+          },
+          {
+            "label": "warm-cap",
+            "query": "throttle=3000&maxconn=2&retryafter=2",
+            "seconds": 8.920381100000668,
+            "first_observed_progress_seconds": 0.2510365999987698,
+            "process_cpu_seconds": 1.109375,
+            "memory_before": {
+              "privateBytes": 32808960,
+              "workingSet": 56004608,
+              "gcTarget": 5242880,
+              "gcEpoch": 52,
+              "gcBefore": 5003552,
+              "gcAfter": 1788792
+            },
+            "memory_peak": {
+              "privateBytes": 35926016,
+              "workingSet": 58916864,
+              "gcTarget": 5242880,
+              "gcEpoch": 95,
+              "gcBefore": 5280408,
+              "gcAfter": 3298584
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 33,
+              "active": 0,
+              "maxActive": 2,
+              "bytes": 25231360,
+              "liveBytes": 25231360,
+              "statuses": {
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=0-786431",
+                "bytes=786432-1572863",
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 33
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0645
+              ],
+              [
+                "COMPLETED",
+                8.9204
+              ]
+            ],
+            "port": 57344
+          },
+          {
+            "label": "lifted-cap",
+            "query": "throttle=3000",
+            "seconds": 8.924136600002385,
+            "first_observed_progress_seconds": 0.24647130000084871,
+            "process_cpu_seconds": 1.203125,
+            "memory_before": {
+              "privateBytes": 35926016,
+              "workingSet": 59043840,
+              "gcTarget": 5242880,
+              "gcEpoch": 95,
+              "gcBefore": 4951400,
+              "gcAfter": 1986832
+            },
+            "memory_peak": {
+              "privateBytes": 35926016,
+              "workingSet": 59109376,
+              "gcTarget": 5242880,
+              "gcEpoch": 143,
+              "gcBefore": 5293624,
+              "gcAfter": 3340064
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 33,
+              "active": 0,
+              "maxActive": 2,
+              "bytes": 25231360,
+              "liveBytes": 25231360,
+              "statuses": {
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=0-786431",
+                "bytes=786432-1572863",
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 33
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.06
+              ],
+              [
+                "COMPLETED",
+                8.9241
+              ]
+            ],
+            "port": 57344
+          }
+        ],
+        "warm-3-baseline": [
+          {
+            "label": "cold-cap",
+            "query": "throttle=3000&maxconn=2&retryafter=2",
+            "seconds": 6.827316100003372,
+            "first_observed_progress_seconds": 0.24807630000213976,
+            "process_cpu_seconds": 0.984375,
+            "memory_before": {
+              "privateBytes": 29347840,
+              "workingSet": 47874048,
+              "gcTarget": 10485760
+            },
+            "memory_peak": {
+              "privateBytes": 34906112,
+              "workingSet": 57937920,
+              "gcTarget": 10485760
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 36,
+              "active": 0,
+              "maxActive": 2,
+              "bytes": 25231423,
+              "liveBytes": 25231360,
+              "statuses": {
+                "429": 3,
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=0-786431",
+                "bytes=1572864-2359295",
+                "bytes=786432-1572863",
+                "bytes=2359296-3145727",
+                "bytes=786432-1572863",
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 36
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0626
+              ],
+              [
+                "COMPLETED",
+                6.8273
+              ]
+            ],
+            "port": 64704
+          },
+          {
+            "label": "warm-cap",
+            "query": "throttle=3000&maxconn=2&retryafter=2",
+            "seconds": 8.625268399999186,
+            "first_observed_progress_seconds": 0.24898509999911766,
+            "process_cpu_seconds": 1.21875,
+            "memory_before": {
+              "privateBytes": 34914304,
+              "workingSet": 58097664,
+              "gcTarget": 5242880,
+              "gcEpoch": 52,
+              "gcBefore": 4953816,
+              "gcAfter": 1887840
+            },
+            "memory_peak": {
+              "privateBytes": 35565568,
+              "workingSet": 58855424,
+              "gcTarget": 5242880,
+              "gcEpoch": 95,
+              "gcBefore": 5293664,
+              "gcAfter": 3092368
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 33,
+              "active": 0,
+              "maxActive": 2,
+              "bytes": 25231360,
+              "liveBytes": 25231360,
+              "statuses": {
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=0-786431",
+                "bytes=786432-1572863",
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 33
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0617
+              ],
+              [
+                "COMPLETED",
+                8.6253
+              ]
+            ],
+            "port": 64704
+          },
+          {
+            "label": "lifted-cap",
+            "query": "throttle=3000",
+            "seconds": 8.943035600001167,
+            "first_observed_progress_seconds": 0.24661420000120415,
+            "process_cpu_seconds": 0.78125,
+            "memory_before": {
+              "privateBytes": 35565568,
+              "workingSet": 58798080,
+              "gcTarget": 5242880,
+              "gcEpoch": 95,
+              "gcBefore": 4961536,
+              "gcAfter": 1959376
+            },
+            "memory_peak": {
+              "privateBytes": 36794368,
+              "workingSet": 60080128,
+              "gcTarget": 5242880,
+              "gcEpoch": 142,
+              "gcBefore": 5251152,
+              "gcAfter": 3338440
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 33,
+              "active": 0,
+              "maxActive": 2,
+              "bytes": 25231360,
+              "liveBytes": 25231360,
+              "statuses": {
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=0-786431",
+                "bytes=786432-1572863",
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 33
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0602
+              ],
+              [
+                "COMPLETED",
+                8.943
+              ]
+            ],
+            "port": 64704
+          }
+        ],
+        "warm-3-candidate": [
+          {
+            "label": "cold-cap",
+            "query": "throttle=3000&maxconn=2&retryafter=2",
+            "seconds": 6.775418799999898,
+            "first_observed_progress_seconds": 0.24847779999981867,
+            "process_cpu_seconds": 1.015625,
+            "memory_before": {
+              "privateBytes": 29110272,
+              "workingSet": 47689728,
+              "gcTarget": 10485760
+            },
+            "memory_peak": {
+              "privateBytes": 35020800,
+              "workingSet": 57901056,
+              "gcTarget": 10485760
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 36,
+              "active": 0,
+              "maxActive": 2,
+              "bytes": 25231423,
+              "liveBytes": 25231360,
+              "statuses": {
+                "429": 3,
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=786432-1572863",
+                "bytes=2359296-3145727",
+                "bytes=1572864-2359295",
+                "bytes=0-786431",
+                "bytes=0-786431",
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 36
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0621
+              ],
+              [
+                "COMPLETED",
+                6.7754
+              ]
+            ],
+            "port": 50470
+          },
+          {
+            "label": "warm-cap",
+            "query": "throttle=3000&maxconn=2&retryafter=2",
+            "seconds": 8.804499500001839,
+            "first_observed_progress_seconds": 0.2480868000020564,
+            "process_cpu_seconds": 1.359375,
+            "memory_before": {
+              "privateBytes": 34062336,
+              "workingSet": 57094144,
+              "gcTarget": 5242880,
+              "gcEpoch": 54,
+              "gcBefore": 4982984,
+              "gcAfter": 2459512
+            },
+            "memory_peak": {
+              "privateBytes": 35598336,
+              "workingSet": 59109376,
+              "gcTarget": 5242880,
+              "gcEpoch": 97,
+              "gcBefore": 5305000,
+              "gcAfter": 2459512
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 33,
+              "active": 0,
+              "maxActive": 2,
+              "bytes": 25231360,
+              "liveBytes": 25231360,
+              "statuses": {
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=0-786431",
+                "bytes=786432-1572863",
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 33
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0624
+              ],
+              [
+                "COMPLETED",
+                8.8045
+              ]
+            ],
+            "port": 50470
+          },
+          {
+            "label": "lifted-cap",
+            "query": "throttle=3000",
+            "seconds": 8.61184829999911,
+            "first_observed_progress_seconds": 0.24599289999969187,
+            "process_cpu_seconds": 1.28125,
+            "memory_before": {
+              "privateBytes": 34279424,
+              "workingSet": 57561088,
+              "gcTarget": 5242880,
+              "gcEpoch": 97,
+              "gcBefore": 5043576,
+              "gcAfter": 1452936
+            },
+            "memory_peak": {
+              "privateBytes": 36429824,
+              "workingSet": 59924480,
+              "gcTarget": 5242880,
+              "gcEpoch": 143,
+              "gcBefore": 5792160,
+              "gcAfter": 3345560
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 33,
+              "active": 0,
+              "maxActive": 2,
+              "bytes": 25231360,
+              "liveBytes": 25231360,
+              "statuses": {
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=0-786431",
+                "bytes=786432-1572863",
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 33
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0604
+              ],
+              [
+                "COMPLETED",
+                8.6118
+              ]
+            ],
+            "port": 50470
+          }
+        ]
+      }
+    },
+    "benchmark-75-long-recovery-20261225": {
+      "summary": {
+        "baseline": {
+          "bytes": 33699328,
+          "sha256": "ccd9e09ff9f3f4417538b08accbe4b27cfb38ca9a70601e335f9c19332772def"
+        },
+        "candidate": {
+          "bytes": 33708032,
+          "sha256": "fa4a5a634d46fdc582688d664380a17589b2b91600dfc175cfe2330fb2872d04"
+        },
+        "cases": {
+          "long-warm/cold-cap": {
+            "baseline": {
+              "times": [
+                6.573984099999507,
+                6.820025699998951,
+                6.837419100000261
+              ],
+              "median_seconds": 6.820025699998951,
+              "median_cpu_seconds": 1.125,
+              "median_peak_working_set": 58216448,
+              "median_peak_private_bytes": 34816000,
+              "peaks": [
+                2,
+                2,
+                2
+              ],
+              "statuses": [
+                {
+                  "429": 3,
+                  "200": 1,
+                  "206": 32
+                },
+                {
+                  "429": 3,
+                  "200": 1,
+                  "206": 32
+                },
+                {
+                  "429": 3,
+                  "200": 1,
+                  "206": 32
+                }
+              ],
+              "bytes": [
+                25231423,
+                25231423,
+                25231423
+              ],
+              "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d"
+            },
+            "candidate": {
+              "times": [
+                8.794718899996951,
+                8.87838019999981,
+                6.749827399999049
+              ],
+              "median_seconds": 8.794718899996951,
+              "median_cpu_seconds": 1.34375,
+              "median_peak_working_set": 59961344,
+              "median_peak_private_bytes": 36712448,
+              "peaks": [
+                2,
+                2,
+                2
+              ],
+              "statuses": [
+                {
+                  "200": 1,
+                  "429": 3,
+                  "206": 32
+                },
+                {
+                  "429": 3,
+                  "200": 1,
+                  "206": 32
+                },
+                {
+                  "429": 3,
+                  "200": 1,
+                  "206": 32
+                }
+              ],
+              "bytes": [
+                25231423,
+                25231423,
+                25231423
+              ],
+              "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d"
+            }
+          },
+          "long-warm/long-lift": {
+            "baseline": {
+              "times": [
+                22.70863069999905,
+                22.541338399998494,
+                22.61913750000167
+              ],
+              "median_seconds": 22.61913750000167,
+              "median_cpu_seconds": 2.96875,
+              "median_peak_working_set": 61353984,
+              "median_peak_private_bytes": 38928384,
+              "peaks": [
+                3,
+                3,
+                3
+              ],
+              "statuses": [
+                {
+                  "200": 1,
+                  "206": 32
+                },
+                {
+                  "200": 1,
+                  "206": 32
+                },
+                {
+                  "200": 1,
+                  "206": 32
+                }
+              ],
+              "bytes": [
+                100728832,
+                100728832,
+                100728832
+              ],
+              "sha256": "604e3783e7f4f691610e9e5b3d807ea22e8f7fd4e2c7ef740a08c60f3f693ab9"
+            },
+            "candidate": {
+              "times": [
+                15.699540000001434,
+                15.786481799998,
+                22.590714100002515
+              ],
+              "median_seconds": 15.786481799998,
+              "median_cpu_seconds": 2.890625,
+              "median_peak_working_set": 62500864,
+              "median_peak_private_bytes": 39419904,
+              "peaks": [
+                3,
+                3,
+                3
+              ],
+              "statuses": [
+                {
+                  "200": 1,
+                  "206": 32
+                },
+                {
+                  "200": 1,
+                  "206": 32
+                },
+                {
+                  "200": 1,
+                  "206": 32
+                }
+              ],
+              "bytes": [
+                100728832,
+                100728832,
+                100728832
+              ],
+              "sha256": "604e3783e7f4f691610e9e5b3d807ea22e8f7fd4e2c7ef740a08c60f3f693ab9"
+            }
+          }
+        }
+      },
+      "measurements": {
+        "long-warm-1-baseline": [
+          {
+            "label": "cold-cap",
+            "query": "throttle=3000&maxconn=2&retryafter=2",
+            "seconds": 6.573984099999507,
+            "first_observed_progress_seconds": 0.30083749999903375,
+            "process_cpu_seconds": 1.171875,
+            "memory_before": {
+              "privateBytes": 29876224,
+              "workingSet": 48365568,
+              "gcTarget": 10485760
+            },
+            "memory_peak": {
+              "privateBytes": 34766848,
+              "workingSet": 58216448,
+              "gcTarget": 10485760
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 36,
+              "active": 0,
+              "maxActive": 2,
+              "bytes": 25231423,
+              "liveBytes": 25231360,
+              "statuses": {
+                "429": 3,
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=0-786431",
+                "bytes=1572864-2359295",
+                "bytes=786432-1572863",
+                "bytes=2359296-3145727",
+                "bytes=786432-1572863",
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 36
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0527
+              ],
+              [
+                "COMPLETED",
+                6.574
+              ]
+            ],
+            "port": 63686
+          },
+          {
+            "label": "long-lift",
+            "query": "throttle=3000",
+            "seconds": 22.70863069999905,
+            "first_observed_progress_seconds": 0.24052859999937937,
+            "process_cpu_seconds": 3.046875,
+            "memory_before": {
+              "privateBytes": 33624064,
+              "workingSet": 57143296,
+              "gcTarget": 5242880,
+              "gcEpoch": 50,
+              "gcBefore": 4982616,
+              "gcAfter": 1431208
+            },
+            "memory_peak": {
+              "privateBytes": 39243776,
+              "workingSet": 61997056,
+              "gcTarget": 5242880,
+              "gcEpoch": 242,
+              "gcBefore": 7671536,
+              "gcAfter": 4273216
+            },
+            "file_bytes": 100663296,
+            "sha256": "604e3783e7f4f691610e9e5b3d807ea22e8f7fd4e2c7ef740a08c60f3f693ab9",
+            "server": {
+              "requests": 33,
+              "active": 0,
+              "maxActive": 3,
+              "bytes": 100728832,
+              "liveBytes": 100728832,
+              "statuses": {
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=0-3145727",
+                "bytes=3145728-6291455",
+                "bytes=6291456-9437183",
+                "bytes=9437184-12582911",
+                "bytes=12582912-15728639",
+                "bytes=15728640-18874367",
+                "bytes=18874368-22020095",
+                "bytes=22020096-25165823",
+                "bytes=25165824-28311551",
+                "bytes=28311552-31457279",
+                "bytes=31457280-34603007",
+                "bytes=34603008-37748735",
+                "bytes=37748736-40894463",
+                "bytes=40894464-44040191",
+                "bytes=44040192-47185919",
+                "bytes=47185920-50331647",
+                "bytes=50331648-53477375",
+                "bytes=53477376-56623103",
+                "bytes=56623104-59768831",
+                "bytes=59768832-62914559",
+                "bytes=62914560-66060287",
+                "bytes=66060288-69206015",
+                "bytes=69206016-72351743",
+                "bytes=72351744-75497471",
+                "bytes=75497472-78643199",
+                "bytes=78643200-81788927",
+                "bytes=81788928-84934655",
+                "bytes=84934656-88080383",
+                "bytes=88080384-91226111",
+                "bytes=91226112-94371839",
+                "bytes=94371840-97517567",
+                "bytes=97517568-100663295"
+              ],
+              "methods": {
+                "GET": 33
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0554
+              ],
+              [
+                "COMPLETED",
+                22.7086
+              ]
+            ],
+            "port": 63686
+          }
+        ],
+        "long-warm-1-candidate": [
+          {
+            "label": "cold-cap",
+            "query": "throttle=3000&maxconn=2&retryafter=2",
+            "seconds": 8.794718899996951,
+            "first_observed_progress_seconds": 0.30319179999787593,
+            "process_cpu_seconds": 1.046875,
+            "memory_before": {
+              "privateBytes": 30011392,
+              "workingSet": 48443392,
+              "gcTarget": 10485760
+            },
+            "memory_peak": {
+              "privateBytes": 37306368,
+              "workingSet": 59961344,
+              "gcTarget": 10485760
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 36,
+              "active": 0,
+              "maxActive": 2,
+              "bytes": 25231423,
+              "liveBytes": 25231360,
+              "statuses": {
+                "200": 1,
+                "429": 3,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=786432-1572863",
+                "bytes=0-786431",
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=0-786431",
+                "bytes=2359296-3145727",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=5505024-6291455",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 36
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.054
+              ],
+              [
+                "COMPLETED",
+                8.7947
+              ]
+            ],
+            "port": 53298
+          },
+          {
+            "label": "long-lift",
+            "query": "throttle=3000",
+            "seconds": 15.699540000001434,
+            "first_observed_progress_seconds": 0.3021943000021565,
+            "process_cpu_seconds": 2.890625,
+            "memory_before": {
+              "privateBytes": 37314560,
+              "workingSet": 59531264,
+              "gcTarget": 5242880,
+              "gcEpoch": 55,
+              "gcBefore": 4950560,
+              "gcAfter": 2113608
+            },
+            "memory_peak": {
+              "privateBytes": 42160128,
+              "workingSet": 64380928,
+              "gcTarget": 7800950,
+              "gcEpoch": 249,
+              "gcBefore": 7987440,
+              "gcAfter": 6388296
+            },
+            "file_bytes": 100663296,
+            "sha256": "604e3783e7f4f691610e9e5b3d807ea22e8f7fd4e2c7ef740a08c60f3f693ab9",
+            "server": {
+              "requests": 33,
+              "active": 0,
+              "maxActive": 3,
+              "bytes": 100728832,
+              "liveBytes": 100728832,
+              "statuses": {
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=0-3145727",
+                "bytes=3145728-6291455",
+                "bytes=6291456-9437183",
+                "bytes=9437184-12582911",
+                "bytes=12582912-15728639",
+                "bytes=15728640-18874367",
+                "bytes=18874368-22020095",
+                "bytes=22020096-25165823",
+                "bytes=25165824-28311551",
+                "bytes=28311552-31457279",
+                "bytes=31457280-34603007",
+                "bytes=34603008-37748735",
+                "bytes=37748736-40894463",
+                "bytes=40894464-44040191",
+                "bytes=44040192-47185919",
+                "bytes=47185920-50331647",
+                "bytes=50331648-53477375",
+                "bytes=53477376-56623103",
+                "bytes=56623104-59768831",
+                "bytes=59768832-62914559",
+                "bytes=62914560-66060287",
+                "bytes=66060288-69206015",
+                "bytes=69206016-72351743",
+                "bytes=72351744-75497471",
+                "bytes=75497472-78643199",
+                "bytes=78643200-81788927",
+                "bytes=81788928-84934655",
+                "bytes=84934656-88080383",
+                "bytes=88080384-91226111",
+                "bytes=91226112-94371839",
+                "bytes=94371840-97517567",
+                "bytes=97517568-100663295"
+              ],
+              "methods": {
+                "GET": 33
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0559
+              ],
+              [
+                "COMPLETED",
+                15.6995
+              ]
+            ],
+            "port": 53298
+          }
+        ],
+        "long-warm-2-baseline": [
+          {
+            "label": "cold-cap",
+            "query": "throttle=3000&maxconn=2&retryafter=2",
+            "seconds": 6.820025699998951,
+            "first_observed_progress_seconds": 0.30704830000104266,
+            "process_cpu_seconds": 1.046875,
+            "memory_before": {
+              "privateBytes": 29245440,
+              "workingSet": 47902720,
+              "gcTarget": 10485760
+            },
+            "memory_peak": {
+              "privateBytes": 36253696,
+              "workingSet": 58650624,
+              "gcTarget": 10485760
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 36,
+              "active": 0,
+              "maxActive": 2,
+              "bytes": 25231423,
+              "liveBytes": 25231360,
+              "statuses": {
+                "429": 3,
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=0-786431",
+                "bytes=786432-1572863",
+                "bytes=0-786431",
+                "bytes=786432-1572863",
+                "bytes=2359296-3145727",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 36
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0571
+              ],
+              [
+                "COMPLETED",
+                6.82
+              ]
+            ],
+            "port": 53330
+          },
+          {
+            "label": "long-lift",
+            "query": "throttle=3000",
+            "seconds": 22.541338399998494,
+            "first_observed_progress_seconds": 0.24849429999812855,
+            "process_cpu_seconds": 2.96875,
+            "memory_before": {
+              "privateBytes": 34922496,
+              "workingSet": 57974784,
+              "gcTarget": 5242880,
+              "gcEpoch": 50,
+              "gcBefore": 4999800,
+              "gcAfter": 1786432
+            },
+            "memory_peak": {
+              "privateBytes": 38928384,
+              "workingSet": 61353984,
+              "gcTarget": 5242880,
+              "gcEpoch": 234,
+              "gcBefore": 5552704,
+              "gcAfter": 4233248
+            },
+            "file_bytes": 100663296,
+            "sha256": "604e3783e7f4f691610e9e5b3d807ea22e8f7fd4e2c7ef740a08c60f3f693ab9",
+            "server": {
+              "requests": 33,
+              "active": 0,
+              "maxActive": 3,
+              "bytes": 100728832,
+              "liveBytes": 100728832,
+              "statuses": {
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=0-3145727",
+                "bytes=3145728-6291455",
+                "bytes=6291456-9437183",
+                "bytes=9437184-12582911",
+                "bytes=12582912-15728639",
+                "bytes=15728640-18874367",
+                "bytes=18874368-22020095",
+                "bytes=22020096-25165823",
+                "bytes=25165824-28311551",
+                "bytes=28311552-31457279",
+                "bytes=31457280-34603007",
+                "bytes=34603008-37748735",
+                "bytes=37748736-40894463",
+                "bytes=40894464-44040191",
+                "bytes=44040192-47185919",
+                "bytes=47185920-50331647",
+                "bytes=50331648-53477375",
+                "bytes=53477376-56623103",
+                "bytes=56623104-59768831",
+                "bytes=59768832-62914559",
+                "bytes=62914560-66060287",
+                "bytes=66060288-69206015",
+                "bytes=69206016-72351743",
+                "bytes=72351744-75497471",
+                "bytes=75497472-78643199",
+                "bytes=78643200-81788927",
+                "bytes=81788928-84934655",
+                "bytes=84934656-88080383",
+                "bytes=88080384-91226111",
+                "bytes=91226112-94371839",
+                "bytes=94371840-97517567",
+                "bytes=97517568-100663295"
+              ],
+              "methods": {
+                "GET": 33
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0654
+              ],
+              [
+                "COMPLETED",
+                22.5413
+              ]
+            ],
+            "port": 53330
+          }
+        ],
+        "long-warm-2-candidate": [
+          {
+            "label": "cold-cap",
+            "query": "throttle=3000&maxconn=2&retryafter=2",
+            "seconds": 8.87838019999981,
+            "first_observed_progress_seconds": 0.31315859999813256,
+            "process_cpu_seconds": 1.34375,
+            "memory_before": {
+              "privateBytes": 29425664,
+              "workingSet": 48066560,
+              "gcTarget": 10485760
+            },
+            "memory_peak": {
+              "privateBytes": 36712448,
+              "workingSet": 59985920,
+              "gcTarget": 10485760
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 36,
+              "active": 0,
+              "maxActive": 2,
+              "bytes": 25231423,
+              "liveBytes": 25231360,
+              "statuses": {
+                "429": 3,
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=786432-1572863",
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=0-786431",
+                "bytes=2359296-3145727",
+                "bytes=1572864-2359295",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=6291456-7077887",
+                "bytes=5505024-6291455",
+                "bytes=5505024-6291455",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=10223616-11010047",
+                "bytes=9437184-10223615",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 36
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0642
+              ],
+              [
+                "COMPLETED",
+                8.8784
+              ]
+            ],
+            "port": 53315
+          },
+          {
+            "label": "long-lift",
+            "query": "throttle=3000",
+            "seconds": 15.786481799998,
+            "first_observed_progress_seconds": 0.25212140000076033,
+            "process_cpu_seconds": 2.828125,
+            "memory_before": {
+              "privateBytes": 35241984,
+              "workingSet": 58388480,
+              "gcTarget": 5242880,
+              "gcEpoch": 56,
+              "gcBefore": 4968904,
+              "gcAfter": 1917448
+            },
+            "memory_peak": {
+              "privateBytes": 39419904,
+              "workingSet": 62500864,
+              "gcTarget": 7753320,
+              "gcEpoch": 244,
+              "gcBefore": 7645496,
+              "gcAfter": 6345736
+            },
+            "file_bytes": 100663296,
+            "sha256": "604e3783e7f4f691610e9e5b3d807ea22e8f7fd4e2c7ef740a08c60f3f693ab9",
+            "server": {
+              "requests": 33,
+              "active": 0,
+              "maxActive": 3,
+              "bytes": 100728832,
+              "liveBytes": 100728832,
+              "statuses": {
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=0-3145727",
+                "bytes=3145728-6291455",
+                "bytes=6291456-9437183",
+                "bytes=9437184-12582911",
+                "bytes=12582912-15728639",
+                "bytes=15728640-18874367",
+                "bytes=18874368-22020095",
+                "bytes=22020096-25165823",
+                "bytes=25165824-28311551",
+                "bytes=28311552-31457279",
+                "bytes=31457280-34603007",
+                "bytes=34603008-37748735",
+                "bytes=37748736-40894463",
+                "bytes=40894464-44040191",
+                "bytes=44040192-47185919",
+                "bytes=47185920-50331647",
+                "bytes=50331648-53477375",
+                "bytes=53477376-56623103",
+                "bytes=56623104-59768831",
+                "bytes=59768832-62914559",
+                "bytes=62914560-66060287",
+                "bytes=66060288-69206015",
+                "bytes=69206016-72351743",
+                "bytes=72351744-75497471",
+                "bytes=75497472-78643199",
+                "bytes=78643200-81788927",
+                "bytes=81788928-84934655",
+                "bytes=84934656-88080383",
+                "bytes=88080384-91226111",
+                "bytes=91226112-94371839",
+                "bytes=94371840-97517567",
+                "bytes=97517568-100663295"
+              ],
+              "methods": {
+                "GET": 33
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.065
+              ],
+              [
+                "COMPLETED",
+                15.7865
+              ]
+            ],
+            "port": 53315
+          }
+        ],
+        "long-warm-3-baseline": [
+          {
+            "label": "cold-cap",
+            "query": "throttle=3000&maxconn=2&retryafter=2",
+            "seconds": 6.837419100000261,
+            "first_observed_progress_seconds": 0.25203250000049593,
+            "process_cpu_seconds": 1.125,
+            "memory_before": {
+              "privateBytes": 29315072,
+              "workingSet": 47816704,
+              "gcTarget": 10485760
+            },
+            "memory_peak": {
+              "privateBytes": 34816000,
+              "workingSet": 57663488,
+              "gcTarget": 10485760
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 36,
+              "active": 0,
+              "maxActive": 2,
+              "bytes": 25231423,
+              "liveBytes": 25231360,
+              "statuses": {
+                "429": 3,
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=786432-1572863",
+                "bytes=2359296-3145727",
+                "bytes=0-786431",
+                "bytes=1572864-2359295",
+                "bytes=0-786431",
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 36
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0641
+              ],
+              [
+                "COMPLETED",
+                6.8374
+              ]
+            ],
+            "port": 53347
+          },
+          {
+            "label": "long-lift",
+            "query": "throttle=3000",
+            "seconds": 22.61913750000167,
+            "first_observed_progress_seconds": 0.24270590000014636,
+            "process_cpu_seconds": 2.9375,
+            "memory_before": {
+              "privateBytes": 34906112,
+              "workingSet": 57905152,
+              "gcTarget": 5242880,
+              "gcEpoch": 53,
+              "gcBefore": 4951112,
+              "gcAfter": 1959704
+            },
+            "memory_peak": {
+              "privateBytes": 37785600,
+              "workingSet": 60764160,
+              "gcTarget": 5242880,
+              "gcEpoch": 241,
+              "gcBefore": 5333744,
+              "gcAfter": 4270848
+            },
+            "file_bytes": 100663296,
+            "sha256": "604e3783e7f4f691610e9e5b3d807ea22e8f7fd4e2c7ef740a08c60f3f693ab9",
+            "server": {
+              "requests": 33,
+              "active": 0,
+              "maxActive": 3,
+              "bytes": 100728832,
+              "liveBytes": 100728832,
+              "statuses": {
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=0-3145727",
+                "bytes=3145728-6291455",
+                "bytes=6291456-9437183",
+                "bytes=9437184-12582911",
+                "bytes=12582912-15728639",
+                "bytes=15728640-18874367",
+                "bytes=18874368-22020095",
+                "bytes=22020096-25165823",
+                "bytes=25165824-28311551",
+                "bytes=28311552-31457279",
+                "bytes=31457280-34603007",
+                "bytes=34603008-37748735",
+                "bytes=37748736-40894463",
+                "bytes=40894464-44040191",
+                "bytes=44040192-47185919",
+                "bytes=47185920-50331647",
+                "bytes=50331648-53477375",
+                "bytes=53477376-56623103",
+                "bytes=56623104-59768831",
+                "bytes=59768832-62914559",
+                "bytes=62914560-66060287",
+                "bytes=66060288-69206015",
+                "bytes=69206016-72351743",
+                "bytes=72351744-75497471",
+                "bytes=75497472-78643199",
+                "bytes=78643200-81788927",
+                "bytes=81788928-84934655",
+                "bytes=84934656-88080383",
+                "bytes=88080384-91226111",
+                "bytes=91226112-94371839",
+                "bytes=94371840-97517567",
+                "bytes=97517568-100663295"
+              ],
+              "methods": {
+                "GET": 33
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0563
+              ],
+              [
+                "COMPLETED",
+                22.6191
+              ]
+            ],
+            "port": 53347
+          }
+        ],
+        "long-warm-3-candidate": [
+          {
+            "label": "cold-cap",
+            "query": "throttle=3000&maxconn=2&retryafter=2",
+            "seconds": 6.749827399999049,
+            "first_observed_progress_seconds": 0.3023018999992928,
+            "process_cpu_seconds": 1.578125,
+            "memory_before": {
+              "privateBytes": 28905472,
+              "workingSet": 47538176,
+              "gcTarget": 10485760
+            },
+            "memory_peak": {
+              "privateBytes": 34369536,
+              "workingSet": 57511936,
+              "gcTarget": 10485760
+            },
+            "file_bytes": 25165824,
+            "sha256": "d78c24cbbb68039007b863f20f122a257953076c9437c522cd20e3babf22811d",
+            "server": {
+              "requests": 36,
+              "active": 0,
+              "maxActive": 2,
+              "bytes": 25231423,
+              "liveBytes": 25231360,
+              "statuses": {
+                "429": 3,
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=0-786431",
+                "bytes=1572864-2359295",
+                "bytes=786432-1572863",
+                "bytes=2359296-3145727",
+                "bytes=786432-1572863",
+                "bytes=1572864-2359295",
+                "bytes=2359296-3145727",
+                "bytes=3145728-3932159",
+                "bytes=3932160-4718591",
+                "bytes=4718592-5505023",
+                "bytes=5505024-6291455",
+                "bytes=6291456-7077887",
+                "bytes=7077888-7864319",
+                "bytes=7864320-8650751",
+                "bytes=8650752-9437183",
+                "bytes=9437184-10223615",
+                "bytes=10223616-11010047",
+                "bytes=11010048-11796479",
+                "bytes=11796480-12582911",
+                "bytes=12582912-13369343",
+                "bytes=13369344-14155775",
+                "bytes=14155776-14942207",
+                "bytes=14942208-15728639",
+                "bytes=15728640-16515071",
+                "bytes=16515072-17301503",
+                "bytes=17301504-18087935",
+                "bytes=18087936-18874367",
+                "bytes=18874368-19660799",
+                "bytes=19660800-20447231",
+                "bytes=20447232-21233663",
+                "bytes=21233664-22020095",
+                "bytes=22020096-22806527",
+                "bytes=22806528-23592959",
+                "bytes=23592960-24379391",
+                "bytes=24379392-25165823"
+              ],
+              "methods": {
+                "GET": 36
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0529
+              ],
+              [
+                "COMPLETED",
+                6.7498
+              ]
+            ],
+            "port": 56769
+          },
+          {
+            "label": "long-lift",
+            "query": "throttle=3000",
+            "seconds": 22.590714100002515,
+            "first_observed_progress_seconds": 0.3027581000023929,
+            "process_cpu_seconds": 3.0625,
+            "memory_before": {
+              "privateBytes": 33644544,
+              "workingSet": 57016320,
+              "gcTarget": 5242880,
+              "gcEpoch": 50,
+              "gcBefore": 4952344,
+              "gcAfter": 1746976
+            },
+            "memory_peak": {
+              "privateBytes": 37339136,
+              "workingSet": 60592128,
+              "gcTarget": 5242880,
+              "gcEpoch": 235,
+              "gcBefore": 5218760,
+              "gcAfter": 4244664
+            },
+            "file_bytes": 100663296,
+            "sha256": "604e3783e7f4f691610e9e5b3d807ea22e8f7fd4e2c7ef740a08c60f3f693ab9",
+            "server": {
+              "requests": 33,
+              "active": 0,
+              "maxActive": 3,
+              "bytes": 100728832,
+              "liveBytes": 100728832,
+              "statuses": {
+                "200": 1,
+                "206": 32
+              },
+              "ranges": [
+                "bytes=0-3145727",
+                "bytes=3145728-6291455",
+                "bytes=6291456-9437183",
+                "bytes=9437184-12582911",
+                "bytes=12582912-15728639",
+                "bytes=15728640-18874367",
+                "bytes=18874368-22020095",
+                "bytes=22020096-25165823",
+                "bytes=25165824-28311551",
+                "bytes=28311552-31457279",
+                "bytes=31457280-34603007",
+                "bytes=34603008-37748735",
+                "bytes=37748736-40894463",
+                "bytes=40894464-44040191",
+                "bytes=44040192-47185919",
+                "bytes=47185920-50331647",
+                "bytes=50331648-53477375",
+                "bytes=53477376-56623103",
+                "bytes=56623104-59768831",
+                "bytes=59768832-62914559",
+                "bytes=62914560-66060287",
+                "bytes=66060288-69206015",
+                "bytes=69206016-72351743",
+                "bytes=72351744-75497471",
+                "bytes=75497472-78643199",
+                "bytes=78643200-81788927",
+                "bytes=81788928-84934655",
+                "bytes=84934656-88080383",
+                "bytes=88080384-91226111",
+                "bytes=91226112-94371839",
+                "bytes=94371840-97517567",
+                "bytes=97517568-100663295"
+              ],
+              "methods": {
+                "GET": 33
+              }
+            },
+            "transitions": [
+              [
+                "DOWNLOADING",
+                0.0554
+              ],
+              [
+                "COMPLETED",
+                22.5907
+              ]
+            ],
+            "port": 56769
+          }
+        ]
+      }
+    }
+  }
+}
