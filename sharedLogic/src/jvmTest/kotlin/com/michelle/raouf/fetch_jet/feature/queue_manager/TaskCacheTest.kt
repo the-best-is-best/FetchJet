@@ -5,6 +5,7 @@ import com.michelle.raouf.fetch_jet.domain.model.EngineType
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
 class TaskCacheTest {
@@ -142,6 +143,33 @@ class TaskCacheTest {
         assertEquals(true, sealed.hdrReferer.startsWith("fjenc1:"))
         assertEquals("Synthetic-UA", sealed.hdrUserAgent)
         assertEquals(task, sealed.toTask("/default"))
+    }
+
+    @Test
+    fun concurrentLocalCacheAndBackupSerializationSurviveEviction() {
+        val executor = java.util.concurrent.Executors.newFixedThreadPool(4)
+        val start = java.util.concurrent.CountDownLatch(1)
+        try {
+            val workers = (0..3).map { worker ->
+                java.util.concurrent.Callable {
+                    start.await()
+                    repeat(520) { index ->
+                        val marker = "local-fixture-$worker-$index"
+                        val task = PersistedTask(id = marker, url = "https://example.invalid/$marker",
+                            hdrCookie = "value=$marker").toTask("/default")
+                        val encoded = TaskCache.encode(listOf(task))
+                        assertFalse(encoded.contains("value=$marker"))
+                        assertEquals(task, TaskCache.decode(encoded).single().toTask("/default"))
+                        // Portable backup generation calls toPersisted directly.
+                        assertEquals(task, task.toPersisted().toTask("/default"))
+                    }
+                }
+            }.map(executor::submit)
+            start.countDown()
+            workers.forEach { it.get(120, java.util.concurrent.TimeUnit.SECONDS) }
+        } finally {
+            executor.shutdownNow()
+        }
     }
 
     @Test

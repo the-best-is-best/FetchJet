@@ -479,7 +479,20 @@ class DashboardRecoveryBackupTest {
         BehaviorSettings.setCategoryFolder("Video", "")
         LearnedMediaHosts.forget("videos.example.org")
         val other = switchToSecondHome()
-        val first = AppBackup.restore(made.text, other)
+        // Simulate a legacy exporter that accidentally included raw session headers.
+        val root = Json.parseToJsonElement(made.text).jsonObject
+        val legacyTasks = root.getValue("tasks").jsonArray.map { element ->
+            val fields = element.jsonObject.toMutableMap()
+            if (fields["id"] == JsonPrimitive("part1")) {
+                fields["hdrCookie"] = JsonPrimitive("legacy-cookie=synthetic")
+                fields["hdrReferer"] = JsonPrimitive("https://example.invalid/private-ref")
+                fields["hdrSourceCookie"] = JsonPrimitive("legacy-source-cookie=synthetic")
+                fields["hdrExtra"] = JsonPrimitive("""{"Authorization":"Bearer synthetic","X-FetchJet-Header-Scope":"https://example.invalid:443|Authorization"}""")
+            }
+            JsonObject(fields)
+        }
+        val legacy = JsonObject(root.toMutableMap().apply { put("tasks", JsonArray(legacyTasks)) })
+        val first = AppBackup.restore(legacy.toString(), other)
         assertTrue(first.valid)
         assertEquals(2, first.tasksAdded)
         assertEquals(0, first.tasksSkipped)
@@ -497,6 +510,9 @@ class DashboardRecoveryBackupTest {
         assertEquals(listOf("https://seed.example.invalid/file?sig=synthetic-seed"), part.webSeedUrls)
         assertNull(part.requestHeaders["Cookie"])
         assertNull(part.requestHeaders["Referer"])
+        assertNull(part.requestHeaders["Authorization"])
+        assertNull(part.requestHeaders["X-FetchJet-Header-Scope"])
+        assertNull(part.sourceCookie)
         assertEquals("dark", AppSettingsRepository(other.pathResolver).loadSettings().themeMode)
         assertEquals("fr", AppSettingsRepository(other.pathResolver).loadSettings().language)
         assertTrue(BehaviorSettings.sortIntoFolders.value)

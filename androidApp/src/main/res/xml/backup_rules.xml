@@ -9,6 +9,8 @@
     <exclude domain="file" path="settings/bridge.json" />
     <exclude domain="file" path="settings/devices.json" />
     <exclude domain="file" path="settings/torrent.json" />
+    <exclude domain="file" path="settings/torrent.json.tmp" />
+    <exclude domain="file" path="settings/task_protection_warning" />
     <exclude domain="file" path="settings/network.json.tmp" />
     <exclude domain="file" path="settings/bridge.json.tmp" />
     <exclude domain="file" path="settings/devices.json.tmp" />
