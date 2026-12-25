@@ -506,7 +506,15 @@ object HlsDownloader {
                     val saved = fs.read(marker) { readUtf8() }
                     if (!saved.startsWith("$identity ")) unverifiedSource()
                     val current = verify() ?: unverifiedSource()
-                    if (saved != "$identity $current ${localDigest(target)}") unverifiedSource()
+                    val digest = localDigest(target)
+                    val stableProof = "$identity ${current.stable} $digest"
+                    val exactProof = "$identity ${current.exact} $digest"
+                    if (saved != stableProof && saved != exactProof) unverifiedSource()
+                    if (saved != stableProof) {
+                        val temp = dir / "$name.joined.tmp"
+                        fs.write(temp) { writeUtf8(stableProof) }
+                        fs.atomicMove(temp, marker)
+                    }
                     reused = true
                     progress(1f, size, size, 0)
                 }
@@ -598,7 +606,7 @@ object HlsDownloader {
         onVerifiedPart: (() -> Unit)? = null,
         refreshed: Boolean = false,
         onJoined: ((String?) -> Unit)? = null,
-        reuseJoined: suspend (String, suspend () -> String?) -> Boolean = { _, _ -> false }
+        reuseJoined: suspend (String, suspend () -> ResourceStamp?) -> Boolean = { _, _ -> false }
     ): Boolean = withContext(Dispatchers.IO) {
         val fs = AppFileSystem
         val dir = workDir.toPath()
@@ -650,15 +658,19 @@ object HlsDownloader {
             }
         }.encodeUtf8().sha256().hex()
         val segName: (Int) -> String = { i -> "seg${i.toString().padStart(6, '0')}.ts" }
-        suspend fun verifyJoined(): String? {
+        suspend fun verifyJoined(): ResourceStamp? {
             if (!canVerify) return null
-            val stamps = StringBuilder()
+            val stableStamps = StringBuilder()
+            val exactStamps = StringBuilder()
             for (segment in segments) {
                 if (isCancelled()) throw CancellationException("paused")
                 val scoped = headersFor(playlistUrl, segment.url, headers)
-                stamps.append(remoteStamp(client, segment, scoped) ?: return null)
+                val stamp = remoteStamp(client, segment, scoped) ?: return null
+                stableStamps.append(stamp.stable)
+                exactStamps.append(stamp.exact)
             }
-            return stamps.toString().encodeUtf8().sha256().hex()
+            return ResourceStamp(stableStamps.toString().encodeUtf8().sha256().hex(),
+                exactStamps.toString().encodeUtf8().sha256().hex())
         }
         if (reuseJoined(identity, ::verifyJoined)) {
             onClipOffset(clipOffsetSec)
@@ -929,7 +941,9 @@ object HlsDownloader {
         fs.atomicMove(clean, part)
     }
 
-    private fun responseStamp(response: io.ktor.client.statement.HttpResponse): String? {
+    private data class ResourceStamp(val stable: String, val exact: String)
+
+    private fun responseStamp(response: io.ktor.client.statement.HttpResponse): ResourceStamp? {
         val etag = response.headers.getAll(HttpHeaders.ETag)?.singleOrNull() ?: return null
         if (response.status.value == 200 && response.headers[HttpHeaders.ContentRange] != null) return null
         if (etag.length <= 2 || etag.first() != '"' || etag.last() != '"' ||
@@ -938,7 +952,9 @@ object HlsDownloader {
         if (response.headers[HttpHeaders.ContentEncoding]?.lowercase()?.let { it != "identity" } == true) return null
         val size = (response.headers[HttpHeaders.ContentRange]?.substringAfterLast('/')
             ?: response.headers[HttpHeaders.ContentLength])?.toLongOrNull()?.takeIf { it > 0 } ?: return null
-        return "${response.call.request.url} $etag $size".encodeUtf8().sha256().hex()
+        val url = response.call.request.url.toString()
+        fun proof(identityUrl: String) = "$identityUrl $etag $size".encodeUtf8().sha256().hex()
+        return ResourceStamp(proof(stableIdentityUrl(url)), proof(url))
     }
 
     private suspend fun verifiedPart(
@@ -952,12 +968,21 @@ object HlsDownloader {
         if (expected != null && expected != size) return null
         val saved = fs.read(record) { readUtf8() }
         val stamp = remoteStamp(client, segment, headers) ?: return null
-        return stamp.takeIf { saved == "$identity ${file.name} $stamp ${localDigest(file)}" }
+        val digest = localDigest(file)
+        val stableProof = "$identity ${file.name} ${stamp.stable} $digest"
+        val exactProof = "$identity ${file.name} ${stamp.exact} $digest"
+        if (saved != stableProof && saved != exactProof) return null
+        if (saved != stableProof) {
+            val temp = checkNotNull(record.parent) / "${record.name}.tmp"
+            fs.write(temp) { writeUtf8(stableProof) }
+            fs.atomicMove(temp, record)
+        }
+        return stamp.stable
     }
 
     private fun unverifiedSource(): Nothing = throw IllegalStateException(LocalizationManager.Strings.hlsSourceUnverified)
 
-    private suspend fun remoteStamp(client: HttpClient, segment: Segment, headers: Map<String, String>): String? {
+    private suspend fun remoteStamp(client: HttpClient, segment: Segment, headers: Map<String, String>): ResourceStamp? {
         val response = client.head(segment.url) {
             applyHeaders(headers)
             timeout { connectTimeoutMillis = 15_000L; socketTimeoutMillis = 15_000L }
@@ -1037,7 +1062,7 @@ object HlsDownloader {
         if (byteRange != null) checkRange(byteRange, r.status.value, contentRange, data.size.toLong())
         if (data.isEmpty()) throw Exception("Empty HLS response")
         if (r.headers[HttpHeaders.ContentLength]?.toLongOrNull() == data.size.toLong()) {
-            onValidator?.invoke(responseStamp(r))
+            onValidator?.invoke(responseStamp(r)?.stable)
         }
         return data
     }

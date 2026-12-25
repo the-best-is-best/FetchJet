@@ -923,6 +923,7 @@ class ClipCutTest {
         val source = File(dir, "av.mp4")
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val requested = java.util.concurrent.ConcurrentLinkedQueue<String>()
+        val signedSegments = java.util.concurrent.ConcurrentLinkedQueue<String>()
         val waiting = CompletableDeferred<Unit>()
         val gate = java.util.concurrent.CountDownLatch(1)
         try {
@@ -942,13 +943,21 @@ class ClipCutTest {
             val allFiles = vFiles + aFiles
             server.createContext("/") { ex ->
                 val path = ex.requestURI.path
+                val signature = ex.requestURI.rawQuery.orEmpty().split('&').firstOrNull { it.startsWith("signature=") }.orEmpty()
+                if (path.endsWith(".ts")) signedSegments.add(signature)
                 if (path == "/a/audio2.ts" && waiting.complete(Unit)) {
                     gate.await(10, java.util.concurrent.TimeUnit.SECONDS)
                     ex.close()
                     return@createContext
                 }
                 requested.add("${ex.requestMethod} $path")
-                val body = allFiles[path]?.readBytes()
+                val body = allFiles[path]?.let { file ->
+                    if (path.endsWith(".m3u8")) {
+                        file.readLines().joinToString("\n", postfix = "\n") { line ->
+                            if (line.isNotBlank() && !line.startsWith("#")) "$line?$signature" else line
+                        }.encodeToByteArray()
+                    } else file.readBytes()
+                }
                 if (body == null) ex.sendResponseHeaders(404, -1) else {
                     ex.responseHeaders.add("Content-Type", if (path.endsWith(".ts")) "video/mp2t" else "application/vnd.apple.mpegurl")
                     ex.responseHeaders.add("ETag", "\"dual-v1\"")
@@ -979,7 +988,9 @@ class ClipCutTest {
             withTimeout(15_000) { waiting.await() }
             downloader.pause(task.id).getOrThrow()
             gate.countDown()
+            assertTrue(signedSegments.isNotEmpty() && signedSegments.all { it == "signature=sig1" })
             requested.clear()
+            signedSegments.clear()
 
             val refreshed = downloader.tasksState.value.getValue(task.id).copy(
                 url = "$base/v/video.m3u8?itag=137&signature=sig2",
@@ -993,7 +1004,15 @@ class ClipCutTest {
             val done = engine2.tasksState.value.getValue(refreshed.id)
             assertEquals(DownloadStatus.COMPLETED, done.status, done.errorMessage)
             assertTrue(requested.none { it == "GET /v/video1.ts" }, "verified video segment should not be re-fetched: $requested")
-            assertTrue(File(out, done.fileName).length() > 1024L)
+            assertTrue(signedSegments.isNotEmpty() && signedSegments.all { it == "signature=sig2" })
+            val actualFile = File(out, done.fileName)
+            assertTrue(actualFile.length() > 1024L)
+            fun frameHashes(file: File) = run("-v", "error", "-i", file.path, "-map", "0:v:0",
+                "-fps_mode", "passthrough", "-f", "framemd5", "-").lineSequence()
+                .filter { it.startsWith("0,") }.map { it.substringAfterLast(',').trim() }.toList()
+            val expected = frameHashes(source).drop(60).take(120)
+            assertEquals(120, expected.size)
+            assertEquals(expected, frameHashes(actualFile))
         } finally {
             gate.countDown()
             server.stop(0)

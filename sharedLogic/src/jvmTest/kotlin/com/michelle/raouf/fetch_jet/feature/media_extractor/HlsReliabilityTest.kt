@@ -37,6 +37,98 @@ class HlsReliabilityTest {
         }
     }
 
+    @Test fun legacyExactUrlStampMigratesOnlyAfterRemoteProof() = fixture { server,client,base,root ->
+        val gets=AtomicInteger()
+        server.createContext("/legacy.m3u8") { e ->
+            val signature=e.requestURI.rawQuery.orEmpty()
+            val text="#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXTINF:2,\n$base/legacy-seg/one?$signature\n#EXTINF:2,\n$base/legacy-seg/two?$signature\n#EXT-X-ENDLIST\n"
+            val b=text.encodeToByteArray();e.sendResponseHeaders(200,b.size.toLong());e.responseBody.use{it.write(b)}
+        }
+        server.createContext("/legacy-seg/") { e ->
+            val b=ByteArray(64){it.toByte()};e.responseHeaders.add("ETag","\"v1\"")
+            if(e.requestMethod=="HEAD") {e.responseHeaders.add("Content-Length","64");e.sendResponseHeaders(200,-1);e.close()}
+            else {gets.incrementAndGet();e.sendResponseHeaders(200,64);e.responseBody.use{it.write(b)}}
+        }
+        val work=root.resolve("legacy").apply{mkdirs()};val out=root.resolve("legacy.mp4")
+        suspend fun pauseAfterOne(signature:String,resume:Boolean) {
+            val paused=java.util.concurrent.atomic.AtomicBoolean(false)
+            try {
+                HlsDownloader.download(client,"$base/legacy.m3u8?signature=$signature",emptyMap(),work.path,out.path,parallel=1,
+                    isCancelled={paused.get()},onProgress={_,got,_,_->if(got>0)paused.set(true)},resumeTask=resume)
+            } catch (_:CancellationException) { }
+            assertFalse(out.exists())
+        }
+        pauseAfterOne("old",false)
+        assertEquals(1,gets.get())
+        val record=work.walkTopDown().single{it.name=="seg000000.ts.verified"}
+        val file=work.walkTopDown().single{it.name=="seg000000.ts"}
+        val original=file.readBytes().toList();val stable=record.readText();val parts=stable.split(' ')
+        fun sha(text:String)=java.security.MessageDigest.getInstance("SHA-256").digest(text.encodeToByteArray()).joinToString(""){"%02x".format(it)}
+        val legacy=sha("$base/legacy-seg/one?signature=old \"v1\" 64")
+        assertTrue(legacy!=parts[2]);record.writeText("${parts[0]} ${parts[1]} $legacy ${parts[3]}")
+        gets.set(0);pauseAfterOne("old",true)
+        assertEquals(0,gets.get());assertEquals(stable,record.readText());assertEquals(original,file.readBytes().toList())
+        gets.set(0);pauseAfterOne("new",true)
+        assertEquals(0,gets.get());assertEquals(stable,record.readText());assertEquals(original,file.readBytes().toList())
+    }
+
+    @Test fun changedRenditionInitKeyOrValidatorKeepsSavedHlsParts() = fixture { server,client,base,root ->
+        val variant = java.util.concurrent.atomic.AtomicReference("original")
+        val gets = AtomicInteger()
+        server.createContext("/identity.m3u8") { e ->
+            val mode = variant.get()
+            val signature = e.requestURI.rawQuery.orEmpty().split('&').first { it.startsWith("signature=") }
+            val key = if (mode == "encrypted-original" || mode == "changed-key") {
+                val keyName = if (mode == "changed-key") "second" else "first"
+                "#EXT-X-KEY:METHOD=AES-128,URI=\"$base/identity-key/$keyName?$signature\",IV=0x00000000000000000000000000000001\n"
+            } else ""
+            val init = if (mode == "changed-init") "initial2" else "initial1"
+            val seq = if (mode == "changed-sequence") 6 else 5
+            val text = "#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:$seq\n" +
+                key + "#EXT-X-MAP:URI=\"$base/identity-seg/$init?$signature\"\n" +
+                "#EXTINF:2,\n$base/identity-seg/one?$signature\n#EXTINF:2,\n$base/identity-seg/two?$signature\n#EXT-X-ENDLIST\n"
+            val b = text.encodeToByteArray()
+            e.sendResponseHeaders(200,b.size.toLong()); e.responseBody.use { it.write(b) }
+        }
+        server.createContext("/identity-seg/") { e ->
+            val mode = variant.get()
+            val b = ByteArray(if (mode == "changed-length") 96 else 64) { it.toByte() }
+            e.responseHeaders.add("ETag", if (mode == "changed-etag") "\"v2\"" else "\"v1\"")
+            if (e.requestMethod == "HEAD") {
+                e.responseHeaders.add("Content-Length", b.size.toString()); e.sendResponseHeaders(200,-1); e.close()
+            } else {
+                gets.incrementAndGet(); e.sendResponseHeaders(200,b.size.toLong()); e.responseBody.use { it.write(b) }
+            }
+        }
+        server.createContext("/identity-key/") { e ->
+            gets.incrementAndGet(); val b=ByteArray(16){1}; e.sendResponseHeaders(200,16); e.responseBody.use{it.write(b)}
+        }
+        fun snapshot(dir: java.io.File) = dir.walkTopDown().filter { it.isFile }.associate { it.relativeTo(dir).path to it.readBytes().toList() }
+        for (change in listOf("changed-rendition","changed-init","changed-sequence","changed-key","changed-etag","changed-length")) {
+            variant.set(if (change == "changed-key") "encrypted-original" else "original")
+            val work = root.resolve(change).apply { mkdirs() }; val out = root.resolve("$change.mp4")
+            val oldUrl="$base/identity.m3u8?itag=137&signature=old"
+            val paused = java.util.concurrent.atomic.AtomicBoolean(false)
+            try {
+                HlsDownloader.download(client,oldUrl,emptyMap(),work.path,out.path,parallel=1,
+                    isCancelled={paused.get()}, onProgress={_,got,_,_-> if(got>0)paused.set(true)})
+            } catch (_: CancellationException) { }
+            val saved=snapshot(work)
+            assertTrue(saved.keys.any { it.endsWith(".ts") }, change)
+            assertFalse(out.exists())
+            variant.set(change); gets.set(0)
+            val itag=if(change=="changed-rendition")136 else 137
+            val failure=assertFailsWith<IllegalStateException> {
+                HlsDownloader.download(client,"$base/identity.m3u8?itag=$itag&signature=new",emptyMap(),work.path,out.path,
+                    parallel=1,resumeTask=true)
+            }
+            assertTrue(failure.message.orEmpty().isNotBlank(),change)
+            assertEquals(0,gets.get(),change)
+            assertEquals(saved,snapshot(work),change)
+            assertFalse(out.exists())
+        }
+    }
+
     @Test fun malformedMasterDoesNotStealNextRendition() = fixture { server,client,base,_ ->
         server.playlist("/master.m3u8","""
             #EXTM3U
