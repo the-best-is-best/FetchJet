@@ -70,7 +70,7 @@ internal class HostTransfers(
             waiting.values.forEach { queue -> queue.forEach { it.wake.complete(Unit) } }
         }
 
-        fun completed(time: Long, size: Long) {
+        fun completed(time: Long, size: Long, pending: Int) {
             if (time < until) return
             if (ceiling < ChunkLayout.MAX_CONNECTIONS && ++healthy >= maxOf(4, ceiling)) {
                 ceiling++
@@ -78,12 +78,13 @@ internal class HostTransfers(
             }
             if (size <= 0 || running.any { !it.hls }) return
             bytes += size
-            tuner.onSample(time, bytes, running.size, if (waiting.isEmpty()) 0L else Long.MAX_VALUE)
+            val outstanding = pending.toLong() + running.size - 1 + waiting.values.sumOf { it.size }
+            tuner.onSample(time, bytes, running.size, outstanding * size)
         }
     }
 
     suspend fun <T> transfer(
-        url: String, owner: Any, limit: Int, hls: Boolean = false, block: suspend (Int) -> T
+        url: String, owner: Any, limit: Int, hls: Boolean = false, pending: Int = 0, block: suspend (Int) -> T
     ): T {
         val key = HostLimits.hostOf(url)
         if (key.isEmpty()) return block(limit)
@@ -123,7 +124,7 @@ internal class HostTransfers(
                     host.lastUsed = time
                     if (request in host.running) {
                         busy?.let { host.busy(time, it.retryAfterMs ?: 500L) }
-                        if (success) host.completed(time, size)
+                        if (success) host.completed(time, size, pending)
                         host.running.remove(request)
                     } else {
                         val queue = host.waiting[owner]

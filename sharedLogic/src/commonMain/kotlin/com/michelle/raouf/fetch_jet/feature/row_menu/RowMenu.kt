@@ -2,6 +2,8 @@ package com.michelle.raouf.fetch_jet.feature.row_menu
 
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.AppLocalization
 import com.michelle.raouf.fetch_jet.domain.model.DownloadStatus
+import com.michelle.raouf.fetch_jet.domain.model.DownloadErrorClassifier
+import com.michelle.raouf.fetch_jet.domain.model.DownloadErrorAction
 import com.michelle.raouf.fetch_jet.domain.model.DownloadTask
 import com.michelle.raouf.fetch_jet.domain.model.canSendToDevice
 import com.michelle.raouf.fetch_jet.feature.archive_extract.ArchiveTasks
@@ -58,7 +60,6 @@ class RowMenuOptions(
 
 object RowMenu {
     private val PAUSABLE = setOf(DownloadStatus.QUEUED, DownloadStatus.CONNECTING, DownloadStatus.DOWNLOADING)
-    private val RESUMABLE = setOf(DownloadStatus.IDLE, DownloadStatus.PAUSED, DownloadStatus.ERROR)
 
     fun entries(task: DownloadTask, options: RowMenuOptions = RowMenuOptions()): List<RowMenuEntry> =
         grouped(task, options).sortedBy { it.section.ordinal }
@@ -72,7 +73,7 @@ object RowMenu {
         if (task.hidden) {
             if (done && !busy) add(RowMenuEntry.OPEN)
             if (task.status in PAUSABLE && !busy) add(RowMenuEntry.PAUSE)
-            if (task.status in RESUMABLE) add(RowMenuEntry.RESUME)
+            if (DownloadErrorClassifier.canResumeFromRow(task)) add(RowMenuEntry.RESUME)
             if (options.selectEntry) add(RowMenuEntry.SELECT)
             add(RowMenuEntry.DETAILS)
             add(RowMenuEntry.UNHIDE)
@@ -82,8 +83,8 @@ object RowMenu {
         if (done && !busy) add(RowMenuEntry.OPEN)
         if (task.destinationPath.isNotBlank()) add(RowMenuEntry.OPEN_FOLDER)
         if (task.status in PAUSABLE && !busy) add(RowMenuEntry.PAUSE)
-        if (task.status in RESUMABLE) add(RowMenuEntry.RESUME)
-        if (task.canReplaceHttpLink()) {
+        if (DownloadErrorClassifier.canResumeFromRow(task)) add(RowMenuEntry.RESUME)
+        if (task.canReplaceHttpLink() && DownloadErrorClassifier.classify(task)?.action != DownloadErrorAction.NONE) {
             if (BrowserRecapture.active()?.taskId == task.id) add(RowMenuEntry.CANCEL_LINK_REFRESH)
             else add(RowMenuEntry.REFRESH_LINK)
             add(RowMenuEntry.REPLACE_LINK)

@@ -17,6 +17,18 @@ class SiteCookieJarTest {
     }
 
     @Test
+    fun rememberedLoginUsesOnlyTheConfirmedOrigin() {
+        SiteCookieJar.clear()
+        val headers = mapOf("Cookie" to "session=fixture")
+        SiteCookieJar.remember("https://a.example.test/path", headers)
+        assertEquals(headers, SiteCookieJar.headersFor("https://a.example.test:443/other"))
+        for (other in listOf("https://b.example.test", "https://a.example.test:444", "http://a.example.test:443")) {
+            assertEquals(emptyMap(), SiteCookieJar.headersFor(other))
+        }
+        SiteCookieJar.clear()
+    }
+
+    @Test
     fun namedSitesKeepTheirOldGrouping() {
         assertEquals("udemy.com", SiteCookieJar.siteOf("https://www.udemy.com/course/x"))
         assertEquals("youtube.com", SiteCookieJar.siteOf("https://m.youtube.com/watch?v=1"))

@@ -132,5 +132,6 @@ expect suspend fun downloadMediaWithPlatformTool(
     /** After the download: (step label, fraction 0..1 or -1 when unknown). See PostProcessTracker. */
     onPostProcess: ((String, Float) -> Unit)? = null,
     /** Cookie / Referer / User-Agent from the browser extension (see [inspectPlatformQualities]). */
-    requestHeaders: Map<String, String> = emptyMap()
+    requestHeaders: Map<String, String> = emptyMap(),
+    boundaryProbe: Boolean = false
 ): Boolean

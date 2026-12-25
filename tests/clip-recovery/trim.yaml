@@ -1,0 +1,10 @@
+appId: ${APP_ID}
+---
+- assertVisible: ".*Check saved clip.*"
+- tapOn: ".*Check saved clip.*"
+- extendedWaitUntil:
+    visible: ".*Trim locally.*"
+    timeout: 60000
+- assertNotVisible: ".*Check saved clip.*"
+- assertVisible: "(?s).*Re-encoding may change quality and size.*"
+- assertVisible: "(?s).*V [0-9]+ ms.*"

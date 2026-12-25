@@ -82,14 +82,14 @@ internal fun DashboardViewModel.handleHiddenGroupEvent(event: DashboardUiEvent) 
             val ids = state.hiddenGroupTasks(event.playlistId, event.folder).filter {
                 it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.CONNECTING || it.status == DownloadStatus.QUEUED
             }.map { it.id }
-            scope.launch { ids.forEach { queueRepository.pauseTask(it) } }
+            queueRepository.pauseGroup(ids)
         }
 
         is DashboardUiEvent.OnHiddenGroupResume -> {
             val ids = state.hiddenGroupTasks(event.playlistId, event.folder).filter {
                 it.status == DownloadStatus.PAUSED || it.status == DownloadStatus.ERROR
             }.map { it.id }
-            scope.launch { ids.forEach { queueRepository.resumeTask(it) } }
+            queueRepository.resumeGroup(ids)
         }
 
         else -> Unit

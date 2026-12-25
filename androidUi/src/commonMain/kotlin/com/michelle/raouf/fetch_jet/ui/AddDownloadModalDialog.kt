@@ -199,8 +199,9 @@ fun AddDownloadModalDialog(
     val isStartAfterEnd = clipRange.startAfterEnd || clipRange.startInvalid || clipRange.endInvalid
     val isEndExceedingVideo = clipRange.endExceeds
     val isStartExceedingVideo = clipRange.startExceeds
-    val isClipRangeValid = clipRange.valid
-    val clipValidationErrorMessage = clipRange.message
+    val blocked = com.michelle.raouf.fetch_jet.feature.media_extractor.blocksWebmClip(inspectedMediaQualities, clipRange.isSubClip && !clipFastMode)
+    val isClipRangeValid = clipRange.valid && !blocked
+    val clipValidationErrorMessage = if (blocked) LocalizationManager.Strings.webmClipBlocked else clipRange.message
 
     if (showStartTimePicker) {
         TimeRangePickerDialog(
@@ -557,7 +558,7 @@ fun AddDownloadModalDialog(
                     isInspectionComplete = isInspectionComplete,
                     isInspecting = isInspecting,
                     isUrlValid = isUrlValid,
-                    isClipRangeValid = isClipRangeValid,
+                    isClipRangeValid = clipRange.valid,
                     isLoading = isLoading,
                     canStartDownload = canStartDownload,
                     detectedEngine = detectedEngine,

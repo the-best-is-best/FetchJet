@@ -1,5 +1,6 @@
 package com.michelle.raouf.fetch_jet.feature.media_extractor
 
+import com.michelle.raouf.fetch_jet.core.network.bindRequestHeaders
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -37,12 +38,14 @@ object MediaDrm {
         if (hlsIsProtected(text)) return true
         val firstVariant = text.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() && !it.startsWith("#") } ?: return false
         if (!text.contains("#EXT-X-STREAM-INF")) return false
-        val variantText = fetch(client, resolveAgainst(url, firstVariant), headers) ?: return false
+        val variant = resolveAgainst(url, firstVariant)
+        val variantText = fetch(client, variant, HlsDownloader.headersFor(url, variant, headers)) ?: return false
         return hlsIsProtected(variantText)
     }
 
     private suspend fun fetch(client: HttpClient, url: String, headers: Map<String, String>): String? = try {
         val response = client.get(url) {
+            bindRequestHeaders(headers.keys)
             headers.forEach { (k, v) -> if (k.isNotBlank() && v.isNotBlank()) header(k, v) }
         }
         if (response.status.isSuccess()) response.bodyAsText().take(2_000_000) else null

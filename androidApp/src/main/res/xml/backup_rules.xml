@@ -3,6 +3,16 @@
     <exclude
         domain="file"
         path="settings/tasks_cache.json" />
+    <exclude domain="file" path="settings/tasks_cache.json.bak" />
+    <exclude domain="file" path="settings/tasks_cache.json.tmp" />
+    <exclude domain="file" path="settings/tasks_cache.json.corrupt" />
+    <exclude domain="file" path="settings/bridge.json" />
+    <exclude domain="file" path="settings/devices.json" />
+    <exclude domain="file" path="settings/torrent.json" />
+    <exclude domain="file" path="settings/network.json.tmp" />
+    <exclude domain="file" path="settings/bridge.json.tmp" />
+    <exclude domain="file" path="settings/devices.json.tmp" />
+    <exclude domain="file" path="settings/hidden.json.tmp" />
     <exclude
         domain="file"
         path="settings/network.json" />

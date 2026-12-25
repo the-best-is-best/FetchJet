@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import okio.Path.Companion.toPath
+import com.michelle.raouf.fetch_jet.feature.http_downloader.exportRanges
 
 /**
  * ViewModel glue for "Send a download to another device" (ROADMAP-1.3.0 item 4). The transport is
@@ -172,7 +173,7 @@ private fun DashboardViewModel.placeReceivedParts(
     sentName: String,
     localName: String
 ) {
-    val destDir = "${queueRepository.pathResolver.getTempDirectory()}/task_$taskId"
+    val destDir = "${queueRepository.pathResolver.getDownloadTempDirectory(taskId, queueRepository.allTasksFlow.value.firstOrNull { it.id == taskId }?.destinationPath)}/task_$taskId"
     runCatching { AppFileSystem.createDirectories(destDir.toPath()) }
     for (path in files) {
         val src = path.toPath()
@@ -318,7 +319,20 @@ fun DashboardViewModel.loopbackDeviceSend(taskId: String): Boolean {
         received.add(target.toString())
     }
     when {
-        request.partialFiles.isNotEmpty() -> request.partialFiles.forEach { copyIn(it, it.toPath().name) }
+        request.partialFiles.isNotEmpty() -> request.partialFiles.forEach { source ->
+            val name = source.toPath().name
+            if (name == "${payload.fileName}.ranges" && payload.engineType == "HTTP_DIRECT") {
+                val (manifest, ranges) = exportRanges(source)
+                val map = "$staging/${payload.fileName}.chunks".toPath()
+                AppFileSystem.write(map) { write(manifest) }
+                received.add(map.toString())
+                for (range in ranges) {
+                    val path = "$staging/${range.name}".toPath()
+                    AppFileSystem.write(path) { range.stream(65536) { write(it) } }
+                    received.add(path.toString())
+                }
+            } else copyIn(source, name)
+        }
         request.completedFilePath.isNotBlank() && mode == SendMode.TRANSFER_AND_CONTINUE -> {
             val base = payload.fileName.ifBlank { request.completedFilePath.toPath().name }
             val manifest = "$staging/$base.chunks".toPath()
@@ -415,7 +429,7 @@ private fun DashboardViewModel.completedTransferFile(task: DownloadTask): String
 
 /** Every file in a media task's scratch folder (own-engine pieces, HLS segments, yt-dlp .part). */
 private fun DashboardViewModel.gatherScratchFiles(taskId: String): List<String> {
-    val dir = "${queueRepository.pathResolver.getTempDirectory()}/task_$taskId".toPath()
+    val dir = "${queueRepository.pathResolver.getDownloadTempDirectory(taskId, queueRepository.allTasksFlow.value.firstOrNull { it.id == taskId }?.destinationPath)}/task_$taskId".toPath()
     if (!AppFileSystem.exists(dir)) return emptyList()
     return runCatching {
         AppFileSystem.list(dir)
@@ -426,12 +440,14 @@ private fun DashboardViewModel.gatherScratchFiles(taskId: String): List<String> 
 
 /** The task's downloaded pieces: `<temp>/task_<id>/<name>.partN` + `<name>.chunks`. */
 private fun DashboardViewModel.gatherPartialFiles(taskId: String, fileName: String): List<String> {
-    val dir = "${queueRepository.pathResolver.getTempDirectory()}/task_$taskId".toPath()
+    val dir = "${queueRepository.pathResolver.getDownloadTempDirectory(taskId, queueRepository.allTasksFlow.value.firstOrNull { it.id == taskId }?.destinationPath)}/task_$taskId".toPath()
     if (!AppFileSystem.exists(dir)) return emptyList()
     return runCatching {
         AppFileSystem.list(dir).filter { p ->
             val n = p.name
-            n.startsWith("$fileName.part") || n == "$fileName.chunks" || n == "$fileName.identity"
+            n == "$fileName.ranges" || n == "$fileName.part" ||
+                (n.startsWith("$fileName.part") && n.removePrefix("$fileName.part").toIntOrNull() != null) ||
+                n == "$fileName.chunks" || n == "$fileName.identity"
         }.map { it.toString() }
     }.getOrDefault(emptyList())
 }

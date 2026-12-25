@@ -46,6 +46,7 @@ import com.michelle.raouf.fetch_jet.core.util.currentEpochMs
 import com.michelle.raouf.fetch_jet.core.util.formatLocalSchedule
 import com.michelle.raouf.fetch_jet.domain.model.DownloadStatus
 import com.michelle.raouf.fetch_jet.domain.model.DownloadTask
+import com.michelle.raouf.fetch_jet.domain.model.RetainedSectionState
 import com.michelle.raouf.fetch_jet.domain.model.EngineType
 import com.michelle.raouf.fetch_jet.domain.model.canResume
 import com.michelle.raouf.fetch_jet.domain.model.etaSeconds
@@ -129,16 +130,17 @@ fun taskStateLine(task: DownloadTask, speedUnit: String): String {
                 ?.let { append(" · ").append(LocalizationManager.Strings.homeTimeLeft(etaText(it))) }
         }
 
+        task.status == DownloadStatus.PAUSED && task.retainedSection != null ->
+            if (task.retainedSection == RetainedSectionState.BOUNDED) LocalizationManager.Strings.clipTimingBound else LocalizationManager.Strings.clipCheckSaved
         task.status == DownloadStatus.PAUSED ->
             LocalizationManager.Strings.homePausedState(pct, task.canResume() == false)
 
         task.status == DownloadStatus.ERROR -> {
             val classified = com.michelle.raouf.fetch_jet.domain.model.DownloadErrorClassifier.classify(task)?.listSummary
-            val fallback = task.errorMessage?.let { localizeStep(it) }
-            LocalizationManager.Strings.homeFailedState(classified ?: fallback)
+            LocalizationManager.Strings.homeFailedState(classified)
         }
         task.status == DownloadStatus.COMPLETED ->
-            LocalizationManager.Strings.homeCompletedState(if (task.totalBytes > 0) formatBytes(task.totalBytes) else null)
+            task.clipTimingNotice ?: LocalizationManager.Strings.homeCompletedState(if (task.totalBytes > 0) formatBytes(task.totalBytes) else null)
 
         else -> task.status.name.lowercase().replaceFirstChar { it.uppercase() }
     }
@@ -162,7 +164,7 @@ fun rowActionFor(task: DownloadTask): RowAction = when {
     task.status == DownloadStatus.DOWNLOADING || task.status == DownloadStatus.CONNECTING ||
             task.status == DownloadStatus.QUEUED -> RowAction.PAUSE
 
-    task.status == DownloadStatus.PAUSED || task.status == DownloadStatus.ERROR -> RowAction.RESUME
+    com.michelle.raouf.fetch_jet.domain.model.DownloadErrorClassifier.canResumeFromRow(task) -> RowAction.RESUME
     task.status == DownloadStatus.COMPLETED -> RowAction.OPEN
     else -> RowAction.NONE
 }

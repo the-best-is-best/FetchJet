@@ -48,6 +48,7 @@ actual class PathResolver actual constructor() {
         return dir.absolutePath
     }
 
+    actual fun getDownloadTempDirectory(taskId: String, destination: String?): String = getTempDirectory()
     actual fun getTempDirectory(): String {
         val tempDir = File(System.getProperty("java.io.tmpdir") ?: ".", "FetchJetDownloads")
         if (!tempDir.exists()) tempDir.mkdirs()

@@ -122,6 +122,9 @@ namespace DetailActionCode {
     inline constexpr int RefreshLink = 6;
     inline constexpr int OpenCredentials = 7;
     inline constexpr int OpenInBrowser = 8;
+    inline constexpr int CheckSection = 9;
+    inline constexpr int KeepSection = 10;
+    inline constexpr int TrimSection = 11;
 }
 
 namespace DetailToolCode {
@@ -1783,6 +1786,19 @@ inline void apply_tr(const Tr &tr, const fj::Json &j) {
     tr.set_clipFirst30Min(next());
     tr.set_clipFirst1Hour(next());
     tr.set_clipModeTitle(next());
+    tr.set_clipSavedTiming(next());
+    tr.set_clipStartUnavailable(next());
+    tr.set_clipMissingStart(next());
+    tr.set_clipTimingBound(next());
+    tr.set_hlsSourceUnverified(next());
+    tr.set_clipCheckSaved(next());
+    tr.set_clipLocalTrim(next());
+    tr.set_clipLocalTrimHint(next());
+    tr.set_clipKeepOriginal(next());
+    tr.set_clipContainerMismatch(next());
+    tr.set_clipSavedFileUnavailable(next());
+    tr.set_clipOriginalUnavailable(next());
+    tr.set_clipUnavailableHint(next());
     tr.set_clipOnlyTitle(next());
     tr.set_clipOnlyLine1(next());
     tr.set_clipOnlyLine2(next());
@@ -1995,6 +2011,10 @@ inline void apply_tr(const Tr &tr, const fj::Json &j) {
     tr.set_saveLocationGroup(next());
     tr.set_saveLocationFooter(next());
     tr.set_settingsFolderPath(next());
+    tr.set_cacheFull(next());
+    tr.set_destinationFull(next());
+    tr.set_spaceRequired(next());
+    tr.set_spaceAdvice(next());
     tr.set_settingsChooseFolder(next());
     tr.set_settingsUseDownloads(next());
     tr.set_settingsConnectionsGroup(next());
@@ -2177,9 +2197,12 @@ inline void apply_tr(const Tr &tr, const fj::Json &j) {
     tr.set_popUpAskLater(next());
     tr.set_driveNoDownloadError(next());
     tr.set_siteBusyRetryLater(next());
-    tr.set_videoPlaysEverywhere(next());
-    tr.set_videoPlaysEverywhereOn(next());
-    tr.set_videoPlaysEverywhereOff(next());
+    tr.set_videoPreferenceTitle(next());
+    tr.set_videoOriginal(next());
+    tr.set_videoCompatible(next());
+    tr.set_videoEfficient(next());
+    tr.set_videoOriginalHint(next());
+    tr.set_webmClipBlocked(next());
     tr.set_sysReadingChannelName(next());
     tr.set_sysReadingVideosCount(next());
     tr.set_playlistGroupDone(next());
@@ -2596,6 +2619,17 @@ inline void apply_tr(const Tr &tr, const fj::Json &j) {
     tr.set_errorTempTitle(next());
     tr.set_errorTempStepCheck(next());
     tr.set_errorTempStepWait(next());
+    tr.set_errorClipCheck(next());
+    tr.set_errorClipFormat(next());
+    tr.set_errorLowSpace(next());
+    tr.set_errorStorageAccess(next());
+    tr.set_errorSizeLimit(next());
+    tr.set_errorVerify(next());
+    tr.set_errorSourceStep(next());
+    tr.set_errorTorrentFile(next());
+    tr.set_errorTorrentUnsafe(next());
+    tr.set_errorTorrentSelect(next());
+    tr.set_errorStartOver(next());
     tr.set_errorUnknownSummary(next());
     tr.set_errorUnknownTitle(next());
     tr.set_errorUnknownStepRetry(next());

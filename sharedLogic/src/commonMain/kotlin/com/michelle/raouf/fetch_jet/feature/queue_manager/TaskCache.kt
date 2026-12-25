@@ -6,6 +6,7 @@ import com.michelle.raouf.fetch_jet.core.security.Secrets
 import com.michelle.raouf.fetch_jet.domain.model.DownloadStatus
 import com.michelle.raouf.fetch_jet.domain.model.DownloadTask
 import com.michelle.raouf.fetch_jet.domain.model.EngineType
+import com.michelle.raouf.fetch_jet.domain.model.RetainedSectionState
 import com.michelle.raouf.fetch_jet.domain.model.SubtitleTrack
 import com.michelle.raouf.fetch_jet.domain.model.TorrentFileEntry
 import kotlinx.serialization.Serializable
@@ -14,6 +15,8 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 
 @Serializable
 internal data class PersistedTask(
@@ -46,6 +49,7 @@ internal data class PersistedTask(
     val torrentFiles: String = "",
     val webSeeds: String = "",
     val scheduledAtMs: Long = 0L,
+    val manualPause: Boolean = false,
     val maxConnections: Int = 0,
     val expectedChecksum: String = "",
     val checksumVerified: String = "",
@@ -63,7 +67,11 @@ internal data class PersistedTask(
     val cutEndMs: Long = 0L,
     val sourceUrl: String = "",
     val hdrSourceCookie: String = "",
-    val restartHttpFromZero: Boolean = false
+    val restartHttpFromZero: Boolean = false,
+    val retainedSection: String = "",
+    val retainedSectionIdentity: String = "",
+    val selectedClipFormat: String = "",
+    val clipTimingDifferenceMs: Long = 0L
 )
 
 internal object TaskCache {
@@ -74,10 +82,40 @@ internal object TaskCache {
         encodeDefaults = true
     }
 
-    fun encode(tasks: List<DownloadTask>): String =
-        json.encodeToString(
-            ListSerializer(PersistedTask.serializer()),
-            tasks.map { it.toPersisted() })
+    fun encode(
+        tasks: List<DownloadTask>, manual: Set<String> = emptySet(),
+        previous: () -> Map<String, PersistedTask> = { emptyMap() },
+        locked: Map<String, PersistedTask> = emptyMap(),
+        protect: (String) -> String = ::sealed
+    ): String {
+        val old by lazy(previous)
+        val records = tasks.map { task ->
+            val prior = locked[task.id]
+            var failed = false
+            val fresh = task.toPersisted { value ->
+                if (value.isEmpty()) "" else try {
+                    protect(value)
+                } catch (_: Secrets.ProtectionUnavailable) {
+                    failed = true
+                    ""
+                }
+            }
+            val keep = if (failed) old[task.id] else prior
+            val record = when {
+                failed && keep != null -> keep
+                failed -> fresh.copy(status = DownloadStatus.ERROR.name, errorMessage = "Secure storage unavailable")
+                prior != null && fresh.url == prior.url -> fresh.copy(
+                    hdrCookie = fresh.hdrCookie.ifEmpty { prior.hdrCookie },
+                    hdrExtra = fresh.hdrExtra.ifEmpty { prior.hdrExtra },
+                    hdrReferer = fresh.hdrReferer.ifEmpty { prior.hdrReferer },
+                    hdrSourceCookie = fresh.hdrSourceCookie.ifEmpty { prior.hdrSourceCookie }
+                )
+                else -> fresh
+            }
+            record.copy(manualPause = task.id in manual && task.status == DownloadStatus.PAUSED)
+        }
+        return json.encodeToString(ListSerializer(PersistedTask.serializer()), records)
+    }
 
     fun decode(text: String, onBroken: (Throwable) -> Unit = {}): List<PersistedTask> =
         json.parseToJsonElement(text).jsonArray.mapNotNull { element ->
@@ -91,7 +129,14 @@ internal object TaskCache {
         }
 }
 
-internal fun DownloadTask.toPersisted() = PersistedTask(
+internal fun PersistedTask.lockedHeaders(): PersistedTask? {
+    fun locked(text: String) = text.takeIf { Secrets.isProtected(it) && Secrets.reveal(it) == null }.orEmpty()
+    val fields = PersistedTask(id = id, url = url, hdrCookie = locked(hdrCookie), hdrReferer = locked(hdrReferer),
+        hdrSourceCookie = locked(hdrSourceCookie), hdrExtra = locked(hdrExtra))
+    return fields.takeIf { listOf(it.hdrCookie, it.hdrReferer, it.hdrExtra, it.hdrSourceCookie).any(String::isNotEmpty) }
+}
+
+internal fun DownloadTask.toPersisted(sealed: (String) -> String = ::sealed) = PersistedTask(
     id = id,
     url = sealed(url),
     fileName = fileName,
@@ -115,7 +160,7 @@ internal fun DownloadTask.toPersisted() = PersistedTask(
     maxDownloadSpeedBytesPerSec = maxDownloadSpeedBytesPerSec,
     maxUploadSpeedBytesPerSec = maxUploadSpeedBytesPerSec,
     hdrCookie = sealed(requestHeaders["Cookie"].orEmpty()),
-    hdrReferer = requestHeaders["Referer"].orEmpty(),
+    hdrReferer = sealed(requestHeaders["Referer"].orEmpty()),
     hdrUserAgent = requestHeaders["User-Agent"].orEmpty(),
     hdrExtra = sealed(encodeCaptured(requestHeaders)),
     torrentFiles = torrentFiles.joinToString(";") {
@@ -145,7 +190,11 @@ internal fun DownloadTask.toPersisted() = PersistedTask(
     cutEndMs = cutEndMs,
     sourceUrl = sealed(sourceUrl.orEmpty()),
     hdrSourceCookie = sealed(sourceCookie.orEmpty()),
-    restartHttpFromZero = restartHttpFromZero
+    restartHttpFromZero = restartHttpFromZero,
+    retainedSection = retainedSection?.name.orEmpty(),
+    retainedSectionIdentity = retainedSectionIdentity,
+    selectedClipFormat = selectedClipFormat,
+    clipTimingDifferenceMs = clipTimingDifferenceMs
 )
 
 internal fun PersistedTask.toTask(
@@ -184,7 +233,7 @@ internal fun PersistedTask.toTask(
         maxUploadSpeedBytesPerSec = maxUploadSpeedBytesPerSec,
         requestHeaders = buildMap {
             Secrets.reveal(hdrCookie)?.ifBlank { null }?.let { put("Cookie", it) }
-            hdrReferer.ifBlank { null }?.let { put("Referer", it) }
+            Secrets.reveal(hdrReferer)?.ifBlank { null }?.let { put("Referer", it) }
             hdrUserAgent.ifBlank { null }?.let { put("User-Agent", it) }
             Secrets.reveal(hdrExtra)?.ifBlank { null }?.let { putAll(decodeCaptured(it)) }
         },
@@ -230,13 +279,19 @@ internal fun PersistedTask.toTask(
         cutEndMs = cutEndMs,
         restartHttpFromZero = restartHttpFromZero,
         sourceUrl = (Secrets.reveal(sourceUrl) ?: sourceUrl).ifBlank { null },
-        sourceCookie = Secrets.reveal(hdrSourceCookie)?.ifBlank { null }
+        sourceCookie = Secrets.reveal(hdrSourceCookie)?.ifBlank { null },
+        retainedSectionIdentity = retainedSectionIdentity,
+        selectedClipFormat = selectedClipFormat,
+        clipTimingDifferenceMs = clipTimingDifferenceMs,
+        retainedSection = retainedSection.ifBlank { null }?.let { name ->
+            runCatching { RetainedSectionState.valueOf(name) }.getOrNull()
+        }
     )
 }
 
 // Links (signed tokens, session ids) and cookies are stored encrypted. The cache is written
 // every second: encrypt each value once, not on every write.
-private val sealedValues = mutableMapOf<String, String>()
+private val sealedValues = MutableStateFlow<Map<String, String>>(emptyMap())
 
 private val capturedSerializer = MapSerializer(String.serializer(), String.serializer())
 
@@ -251,8 +306,9 @@ private fun decodeCaptured(text: String): Map<String, String> =
 
 private fun sealed(value: String): String {
     if (value.isEmpty()) return ""
-    return sealedValues[value] ?: Secrets.protect(value).also {
-        if (sealedValues.size > 2000) sealedValues.clear()
-        sealedValues[value] = it
+    return sealedValues.value[value] ?: Secrets.protect(value).also { protected ->
+        if (protected != value && protected.isNotEmpty()) sealedValues.update { cached ->
+            if (cached.size >= 2000) mapOf(value to protected) else cached + (value to protected)
+        }
     }
 }

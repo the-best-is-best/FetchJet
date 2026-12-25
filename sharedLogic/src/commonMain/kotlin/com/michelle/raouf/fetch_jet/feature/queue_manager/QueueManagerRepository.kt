@@ -9,9 +9,12 @@ import com.michelle.raouf.fetch_jet.feature.hidden.HiddenFiles
 import com.michelle.raouf.fetch_jet.feature.hidden.HiddenStore
 import com.michelle.raouf.fetch_jet.feature.hidden.logName
 import com.michelle.raouf.fetch_jet.feature.hidden.shownName
+import com.michelle.raouf.fetch_jet.domain.model.DownloadErrorAction
+import com.michelle.raouf.fetch_jet.domain.model.DownloadErrorClassifier
 import com.michelle.raouf.fetch_jet.domain.model.DownloadStatus
 import com.michelle.raouf.fetch_jet.domain.model.DownloadTask
 import com.michelle.raouf.fetch_jet.domain.model.EngineType
+import com.michelle.raouf.fetch_jet.domain.model.canResume
 import com.michelle.raouf.fetch_jet.feature.http_downloader.HttpDownloadEngine
 import com.michelle.raouf.fetch_jet.feature.http_downloader.HttpChunkDownloader
 import com.michelle.raouf.fetch_jet.feature.http_downloader.HttpLinkReplacement
@@ -20,6 +23,8 @@ import com.michelle.raouf.fetch_jet.feature.http_downloader.probeLinkReplacement
 import com.michelle.raouf.fetch_jet.feature.http_downloader.replacementSourcePage
 import com.michelle.raouf.fetch_jet.feature.http_downloader.createHttpEngine
 import com.michelle.raouf.fetch_jet.feature.media_extractor.MediaStreamDownloader
+import com.michelle.raouf.fetch_jet.feature.media_extractor.sectionSizeSeed
+import com.michelle.raouf.fetch_jet.feature.media_extractor.HlsDownloader
 import com.michelle.raouf.fetch_jet.feature.media_extractor.addSubtitlesToFinished
 import com.michelle.raouf.fetch_jet.feature.torrent_engine.TorrentDownloader
 import com.tbib.kmp_localization.LocalizationManager
@@ -56,12 +61,9 @@ class QueueManagerRepository(
 ) {
 
     companion object {
-        @Volatile
-        private var defaultInstance: QueueManagerRepository? = null
+        private val defaultInstance by lazy { QueueManagerRepository() }
 
-        fun getInstance(): QueueManagerRepository {
-            return defaultInstance ?: QueueManagerRepository().also { defaultInstance = it }
-        }
+        fun getInstance(): QueueManagerRepository = defaultInstance
     }
 
     // Lives in the app's settings folder, not in the user's Downloads (where it was
@@ -235,6 +237,7 @@ class QueueManagerRepository(
     private val resumeQueue = MutableStateFlow<Set<String>>(emptySet())
 
     private val pumpLock = Mutex()
+    private val actions = Mutex()
 
     /** Starts waiting downloads whose time has come, while there are free slots (oldest first). */
     private fun pumpQueue() {
@@ -248,18 +251,14 @@ class QueueManagerRepository(
                         compareByDescending<DownloadTask> { it.priority }
                             .thenBy { it.createdAtEpochMs }
                     )
-                // A resumed engine task shows "running" only a moment later: count it here.
-                var resumedNow = 0
-                for (task in due) {
-                    val max = _maxConcurrentDownloads.value
-                    if (max > 0 && runningCount() + resumedNow >= max) break
-                    // Taken out in one step: "Start now" / Cancel may race with this loop.
+                for (task in due.distinctBy { it.id }) {
+                    if (!hasFreeSlot()) break
                     val taken = pendingTasks.getAndUpdate { it - task.id }[task.id]
                     if (taken != null) {
                         startOnEngine(taken)
                     } else if (task.id in resumeQueue.getAndUpdate { it - task.id }) {
-                        resumeOnEngine(task)
-                        resumedNow++
+                        val current = getAllCurrentTasks().firstOrNull { it.id == task.id } ?: continue
+                        if (current.canResumeInBatch()) resumeOnEngine(current)
                     }
                 }
                 // Ids whose download is gone or no longer paused leave the line.
@@ -283,28 +282,54 @@ class QueueManagerRepository(
         Result.failure(e)
     }
 
-    /** Pauses everything that runs or waits. */
-    fun pauseAll() {
-        scope.launch {
-            resumeQueue.value = emptySet()
-            val ids = pendingTasks.value.keys + getAllCurrentTasks().filter {
-                it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.CONNECTING ||
-                        it.status == DownloadStatus.QUEUED
-            }.map { it.id }
-            ids.forEach { pauseTask(it) }
+    private val lockedTaskHeaders = MutableStateFlow<Map<String, PersistedTask>>(emptyMap())
+    private val manualPauses = MutableStateFlow<Set<String>>(emptySet())
+
+    private fun DownloadTask.canResumeInBatch() =
+        (status == DownloadStatus.PAUSED || status == DownloadStatus.ERROR) &&
+            scheduledAtMs <= nowEpochMs() && id !in manualPauses.value &&
+            (engineType != EngineType.MEDIA_STREAM || mediaEngine.sectionRecovery(this) == null)
+
+    fun pauseAll() = pauseGroup(null)
+
+    fun resumeAll() = resumeGroup(null)
+
+    internal fun pauseGroup(ids: Collection<String>?) {
+        val selected = ids?.toSet()
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            actions.withLock {
+                kotlinx.coroutines.yield()
+                val active = pumpLock.withLock {
+                    val now = nowEpochMs()
+                    val idsToPause = pendingTasks.value.values.filter { it.scheduledAtMs <= now }.map { it.id } +
+                        resumeQueue.value + getAllCurrentTasks().filter {
+                            it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.CONNECTING ||
+                                it.status == DownloadStatus.QUEUED
+                        }.map { it.id }
+                    idsToPause.distinct().filter { (selected == null || it in selected) && !pauseWaiting(it) }
+                }
+                active.forEach { pauseEngine(it) }
+            }
         }
     }
 
-    /**
-     * Puts every paused / failed download back in line; the queue runs them a few at a time
-     * (Settings -> downloads at the same time), oldest first.
-     */
-    fun resumeAll() {
-        val ids = getAllCurrentTasks().filter {
-            it.status == DownloadStatus.PAUSED || it.status == DownloadStatus.ERROR
-        }.map { it.id }
-        resumeQueue.update { it + ids }
-        pumpQueue()
+    internal fun resumeGroup(ids: Collection<String>?) {
+        val selected = ids?.toSet()
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            actions.withLock {
+                kotlinx.coroutines.yield()
+                pumpLock.withLock {
+                    val eligible = getAllCurrentTasks().filter {
+                        (selected == null || it.id in selected) && it.canResumeInBatch() &&
+                            (it.status != DownloadStatus.ERROR ||
+                                (DownloadErrorClassifier.classify(it)?.action == DownloadErrorAction.RETRY &&
+                                    (it.downloadedBytes == 0L || it.canResume() == true)))
+                    }.map { it.id }
+                    resumeQueue.update { it + eligible }
+                }
+                pumpQueue()
+            }
+        }
     }
 
     private suspend fun startOnEngine(task: DownloadTask) {
@@ -1019,6 +1044,7 @@ class QueueManagerRepository(
         var initialTotalBytes = 0L
         var initialApproximateBytes = 0L
         var selectedAudioUrl: String? = null
+        var selectedContainer = ""
         var neededReferer: String? = null
         if (mediaQualities.isNotEmpty()) {
             val selected =
@@ -1026,6 +1052,7 @@ class QueueManagerRepository(
             if (selected != null) {
                 targetUrl = selected.directUrl
                 selectedAudioUrl = selected.audioUrl
+                selectedContainer = selected.format.lowercase()
                 neededReferer = selected.referer
                 formatId = selected.formatId
                 originalMediaUrl = selected.originalUrl ?: trimmedUrl
@@ -1033,18 +1060,10 @@ class QueueManagerRepository(
                     val isClippingRequest = !clipStart.isNullOrBlank() || !clipEnd.isNullOrBlank()
                     // Fast mode downloads the whole file: its real size is the total.
                     if (isClippingRequest && !clipByCutting) {
-                        val s = parseSimpleTimeSec(clipStart)
-                        val e =
-                            if (!clipEnd.isNullOrBlank()) parseSimpleTimeSec(clipEnd) else selected.durationSeconds.toDouble()
-                        val clipDur = if (e > s) e - s else selected.durationSeconds.toDouble()
-                        val approxBytes = if (selected.durationSeconds > 0 && clipDur > 0) {
-                            ((selected.size.toDouble() * clipDur) / selected.durationSeconds.toDouble()).toLong()
-                        } else {
-                            selected.size
-                        }
-                        // If we have a realistic proportional size (> 1 MB), use it as fixed initial total!
-                        initialTotalBytes = if (approxBytes > 1024 * 1024L) approxBytes else 0L
-                        initialApproximateBytes = approxBytes
+                        initialApproximateBytes = sectionSizeSeed(
+                            selected.size, selected.durationSeconds.toDouble(), clipStart, clipEnd
+                        )
+                        initialTotalBytes = initialApproximateBytes
                     } else {
                         initialTotalBytes = selected.size
                     }
@@ -1064,8 +1083,17 @@ class QueueManagerRepository(
         // Clip mode is the user's choice in the Add dialog (default: only the clip is downloaded).
         val cutAfterDownload =
             clipByCutting && (!clipStart.isNullOrBlank() || !clipEnd.isNullOrBlank())
+        val section = engineType == EngineType.MEDIA_STREAM && !cutAfterDownload &&
+            (!clipStart.isNullOrBlank() || !clipEnd.isNullOrBlank())
+        val container = selectedContainer.takeIf { it in com.michelle.raouf.fetch_jet.feature.media_extractor.clipVideoFormats }
+        if (section && (container == "webm" || container == null && listOfNotNull(customFileName, targetUrl, trimmedUrl).any {
+                it.substringBefore('?').substringBefore('#').endsWith(".webm", true)
+            })) return Result.failure(IllegalArgumentException(LocalizationManager.Strings.webmClipBlocked))
         val taskId = generateUniqueTaskId()
-        val safeFileName = customFileName?.let {
+        val safeFileName = customFileName?.let { name ->
+            val it = if (engineType == EngineType.MEDIA_STREAM && container != null &&
+                name.substringAfterLast('.', "").lowercase() in com.michelle.raouf.fetch_jet.feature.media_extractor.clipVideoFormats
+            ) name.substringBeforeLast('.') + "." + container else name
             if (engineType == EngineType.BITTORRENT) it else pathResolver.sanitizeFileName(it).ifBlank { null }
         }
         val siteRule = com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings.siteFolderFor(
@@ -1098,7 +1126,7 @@ class QueueManagerRepository(
                 } ?: baseDir
             } else baseDir
 
-        val shownTotal = if (initialTotalBytes > 0L) initialTotalBytes else displayTotalBytes.coerceAtLeast(0L)
+        val shownTotal = if (section || initialTotalBytes > 0L) initialTotalBytes else displayTotalBytes.coerceAtLeast(0L)
         val shownDownloaded = if (shownTotal > 0L) displayDownloadedBytes.coerceIn(0L, shownTotal) else 0L
         val sameFolderList = if (playlistId.isBlank() && engineType != EngineType.BITTORRENT)
             com.michelle.raouf.fetch_jet.feature.playlist_group.PlaylistStore.inFolder(destDir) else null
@@ -1131,6 +1159,7 @@ class QueueManagerRepository(
             formatId = formatId,
             originalUrl = originalMediaUrl ?: pageUrl.takeIf { subtitlesFromPage && it.isNotBlank() },
             subtitlesFromPage = subtitlesFromPage && pageUrl.isNotBlank(),
+            selectedClipFormat = if (engineType == EngineType.MEDIA_STREAM && formatId != HlsDownloader.FORMAT_ID) container.orEmpty() else "",
             pairedAudioUrl = pairedAudioUrl?.takeIf { it.isNotBlank() } ?: selectedAudioUrl,
             clipStart = clipStart,
             clipEnd = clipEnd,
@@ -1143,6 +1172,8 @@ class QueueManagerRepository(
                     val referer = neededReferer
                     if (referer == null || sent.keys.any { it.equals("Referer", true) }) sent
                     else sent + ("Referer" to referer)
+                }.let { sent ->
+                    if (formatId == HlsDownloader.FORMAT_ID) HlsDownloader.headersFor(trimmedUrl, targetUrl, sent) else sent
                 },
             scheduledAtMs = scheduledAtMs.takeIf { it > nowEpochMs() } ?: 0L,
             maxConnections = maxConnections.coerceIn(0, 32),
@@ -1225,9 +1256,18 @@ class QueueManagerRepository(
         return updated
     }
 
-    suspend fun pauseTask(taskId: String): Result<Unit> {
+    suspend fun pauseTask(taskId: String): Result<Unit> = actions.withLock {
+        val waiting = pumpLock.withLock {
+            manualPauses.update { it + taskId }
+            pauseWaiting(taskId)
+        }
+        if (waiting) Result.success(Unit)
+        else pauseEngine(taskId).onFailure { manualPauses.update { ids -> ids - taskId } }
+    }
+
+    private fun pauseWaiting(taskId: String): Boolean {
         // In line after "Resume all": it is still paused in its engine, just leave the line.
-        if (taskId in resumeQueue.getAndUpdate { it - taskId }) return Result.success(Unit)
+        if (taskId in resumeQueue.getAndUpdate { it - taskId }) return true
         // A waiting download leaves the queue and stays paused until Resume.
         pendingTasks.getAndUpdate { it - taskId }[taskId]?.let { waiting ->
             val paused = waiting.copy(status = DownloadStatus.PAUSED, scheduledAtMs = 0L)
@@ -1236,9 +1276,13 @@ class QueueManagerRepository(
                 EngineType.BITTORRENT -> torrentEngine.enqueueTask(paused)
                 EngineType.MEDIA_STREAM -> mediaEngine.enqueueTask(paused)
             }
-            return Result.success(Unit)
+            return true
         }
-        val task = allTasksFlow.value.find { it.id == taskId }
+        return false
+    }
+
+    private suspend fun pauseEngine(taskId: String): Result<Unit> {
+        val task = getAllCurrentTasks().find { it.id == taskId }
             ?: return Result.failure(Exception("Task not found"))
         return when (task.engineType) {
             EngineType.HTTP_DIRECT -> httpEngine.pause(taskId)
@@ -1247,25 +1291,42 @@ class QueueManagerRepository(
         }
     }
 
-    suspend fun resumeTask(taskId: String): Result<Unit> {
-        // "Start now" on a waiting download: skip the queue / the schedule.
-        pendingTasks.getAndUpdate { it - taskId }[taskId]?.let { waiting ->
-            startOnEngine(waiting)
-            return Result.success(Unit)
+    suspend fun resumeTask(taskId: String): Result<Unit> = actions.withLock { resumeOne(taskId) }
+
+    private suspend fun resumeOne(taskId: String): Result<Unit> = pumpLock.withLock {
+        manualPauses.update { it - taskId }
+        val waiting = pendingTasks.value[taskId]
+        if (waiting != null) {
+            pendingTasks.update { tasks ->
+                tasks[taskId]?.let { tasks + (taskId to it.copy(scheduledAtMs = 0L)) } ?: tasks
+            }
+        } else {
+            val task = getAllCurrentTasks().find { it.id == taskId }
+                ?: return@withLock Result.failure(Exception("Task not found"))
+            if (task.status != DownloadStatus.PAUSED && task.status != DownloadStatus.ERROR)
+                return@withLock Result.success(Unit)
+            if (hasFreeSlot() && resumeQueue.value.isEmpty() && pendingTasks.value.isEmpty())
+                return@withLock resumeOnEngine(task)
+            resumeQueue.update { it + taskId }
         }
-        resumeQueue.update { it - taskId } // "Start now" on a download in line
-        val task = allTasksFlow.value.find { it.id == taskId }
-            ?: return Result.failure(Exception("Task not found"))
-        return when (task.engineType) {
-            EngineType.HTTP_DIRECT -> httpEngine.resume(taskId)
-            EngineType.BITTORRENT -> torrentEngine.resume(taskId)
-            EngineType.MEDIA_STREAM -> mediaEngine.resume(taskId)
-        }
+        pumpQueue()
+        Result.success(Unit)
     }
 
     suspend fun removeTask(taskId: String, deleteFile: Boolean): Result<Unit> {
-        resumeQueue.update { it - taskId }
-        if (pendingTasks.getAndUpdate { it - taskId }.containsKey(taskId)) {
+        val removed = actions.withLock { removeOne(taskId, deleteFile) }
+        if (removed.isSuccess) withContext(Dispatchers.IO) { flushTaskCache() }
+        return removed
+    }
+
+    private suspend fun removeOne(taskId: String, deleteFile: Boolean): Result<Unit> {
+        val waiting = pumpLock.withLock {
+            manualPauses.update { it - taskId }
+            lockedTaskHeaders.update { it - taskId }
+            resumeQueue.update { it - taskId }
+            pendingTasks.getAndUpdate { it - taskId }.containsKey(taskId)
+        }
+        if (waiting) {
             forgetHidden(taskId)
             return Result.success(Unit)
         }
@@ -1280,79 +1341,15 @@ class QueueManagerRepository(
 
         if (deleteFile) {
             try {
-                val effectiveFileName = if (task.fileName.isNotBlank()) {
-                    task.fileName
-                } else {
-                    task.url.substringBefore('?').substringAfterLast('/')
-                }
-                val baseName = effectiveFileName.substringBeforeLast('.')
-                val tempDir = pathResolver.getTempDirectory()
-
                 when (task.engineType) {
                     EngineType.HTTP_DIRECT, EngineType.MEDIA_STREAM -> {
-                        // 1. Delete destination files
-                        if (task.destinationPath.isNotBlank() && task.fileName.isNotBlank()) {
-                            val destDir = task.destinationPath
-                            val finalFile = "$destDir/${task.fileName}"
-                            val filePathsToCheck = mutableListOf(
-                                "$destDir/${task.fileName}.part",
-                                "$destDir/${task.fileName}.ytdl",
-                                "$destDir/${task.fileName}.temp"
-                            )
-                            for (i in 0..16) {
-                                filePathsToCheck.add("$destDir/${task.fileName}.part$i")
-                            }
-                            try {
-                                val okPath = finalFile.toPath()
-                                if (ownsDestinationFile(task, AppFileSystem.metadataOrNull(okPath)?.size)) {
-                                    if (!trashInsteadOfDelete(task, finalFile)) AppFileSystem.delete(okPath)
-                                }
-                            } catch (_: Exception) {
-                            }
-                            for (p in filePathsToCheck) {
-                                try {
-                                    val okPath = p.toPath()
-                                    if (AppFileSystem.exists(okPath)) AppFileSystem.delete(okPath)
-                                } catch (_: Exception) {
-                                }
-                            }
-                        }
-
-                        // 2. Delete cache/temp files
-                        if (tempDir.isNotBlank() && effectiveFileName.isNotBlank()) {
-                            val tempPathsToCheck = mutableListOf(
-                                "$tempDir/$effectiveFileName",
-                                "$tempDir/$effectiveFileName.part",
-                                "$tempDir/$effectiveFileName.ytdl",
-                                "$tempDir/$effectiveFileName.temp"
-                            )
-                            for (i in 0..16) {
-                                tempPathsToCheck.add("$tempDir/$effectiveFileName.part$i")
-                            }
-                            for (p in tempPathsToCheck) {
-                                try {
-                                    val okPath = p.toPath()
-                                    if (AppFileSystem.exists(okPath)) {
-                                        AppFileSystem.delete(okPath)
-                                    }
-                                } catch (_: Exception) {
-                                }
-                            }
-                            // Also search tempDir for any leftover files starting with baseName
-                            try {
-                                val tempOkioPath = tempDir.toPath()
-                                if (AppFileSystem.exists(tempOkioPath)) {
-                                    val list = AppFileSystem.list(tempOkioPath)
-                                    for (item in list) {
-                                        if (ownsTempItem(item.name, effectiveFileName, baseName, task.engineType)) {
-                                            try {
-                                                AppFileSystem.delete(item)
-                                            } catch (_: Exception) {
-                                            }
-                                        }
-                                    }
-                                }
-                            } catch (_: Exception) {
+                        if (task.destinationPath.isNotBlank() && task.fileName.isNotBlank() &&
+                            task.fileName !in setOf(".", "..") && task.fileName.none { it == '/' || it == '\\' }
+                        ) {
+                            val finalFile = task.destinationPath.toPath() / task.fileName
+                            val meta = AppFileSystem.metadataOrNull(finalFile)
+                            if (meta?.isRegularFile == true && ownsDestinationFile(task, meta.size)) {
+                                if (!trashInsteadOfDelete(task, finalFile.toString())) AppFileSystem.delete(finalFile)
                             }
                         }
                     }
@@ -1514,6 +1511,8 @@ class QueueManagerRepository(
                 println("QueueManager: skipped one unreadable task entry: ${e::class.simpleName}: ${e.message}")
             }
             for (entry in entries) try {
+                entry.lockedHeaders()?.let { headers -> lockedTaskHeaders.update { it + (entry.id to headers) } }
+                if (entry.manualPause) manualPauses.update { it + entry.id }
                 val task = entry.toTask(pathResolver.getDownloadsDirectory())
                 if (task.status == DownloadStatus.QUEUED) {
                     pendingTasks.update { it + (task.id to task) }
@@ -1551,6 +1550,8 @@ class QueueManagerRepository(
             val text = AppFileSystem.read(persistencePath) { readUtf8() }
             for (entry in TaskCache.decode(text)) try {
                 if (allTasksFlow.value.any { it.id == entry.id }) continue
+                entry.lockedHeaders()?.let { headers -> lockedTaskHeaders.update { it + (entry.id to headers) } }
+                if (entry.manualPause) manualPauses.update { it + entry.id }
                 val task = entry.toTask(pathResolver.getDownloadsDirectory(), DownloadStatus.PAUSED)
                 when (task.engineType) {
                     EngineType.HTTP_DIRECT -> httpEngine.enqueueTask(task)
@@ -1623,7 +1624,11 @@ class QueueManagerRepository(
                 }
             } else {
                 hasSeenTasks = true
-                val jsonArray = TaskCache.encode(tasks)
+                val jsonArray = TaskCache.encode(tasks, manualPauses.value, previous = {
+                    if (AppFileSystem.exists(persistencePath))
+                        TaskCache.decode(AppFileSystem.read(persistencePath) { readUtf8() }).associateBy { it.id }
+                    else emptyMap()
+                }, locked = lockedTaskHeaders.value)
                 // Atomic: a crash mid-write used to leave a half file and lose every task.
                 val tmp = "$persistencePath.tmp".toPath()
                 AppFileSystem.write(tmp) {
@@ -1647,23 +1652,6 @@ class QueueManagerRepository(
             }
         } catch (e: Exception) {
             e.printStackTrace()
-        }
-    }
-
-    private fun parseSimpleTimeSec(timeStr: String?): Double {
-        if (timeStr.isNullOrBlank()) return 0.0
-        val parts = timeStr.trim().removePrefix("-").split(":")
-        return try {
-            when (parts.size) {
-                3 -> (parts[0].toDoubleOrNull() ?: 0.0) * 3600.0 + (parts[1].toDoubleOrNull()
-                    ?: 0.0) * 60.0 + (parts[2].toDoubleOrNull() ?: 0.0)
-
-                2 -> (parts[0].toDoubleOrNull() ?: 0.0) * 60.0 + (parts[1].toDoubleOrNull() ?: 0.0)
-                1 -> parts[0].toDoubleOrNull() ?: 0.0
-                else -> 0.0
-            }
-        } catch (_: Exception) {
-            0.0
         }
     }
 }

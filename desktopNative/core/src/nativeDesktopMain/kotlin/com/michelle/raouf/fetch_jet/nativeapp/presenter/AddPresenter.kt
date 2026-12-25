@@ -136,6 +136,7 @@ private data class AddSlice(
     val selectedConnections: Int,
     val defaultConnections: Int,
     val clipValid: Boolean,
+    val webmClipBlocked: Boolean,
     val canGrab: Boolean,
     val engineShown: Boolean,
     val checkingLink: Boolean,
@@ -186,6 +187,7 @@ private fun DashboardUiState.addSlice() = AddSlice(
     scheduleStartMs = scheduleStartMs,
     selectedConnections = selectedConnections,
     defaultConnections = defaultConnections,
+    webmClipBlocked = webmClipBlocked,
     clipValid = clipCheck(isClipRangeEnabled, clipStartTime, clipEndTime, mediaDurationSeconds).valid,
     canGrab = canGrabPage,
     engineShown = engineChoiceShown,
@@ -281,7 +283,7 @@ private fun Presenter.buildAdd(s: AddSlice, ui: AddLocal): AddDto {
     val inspecting = s.isInspectingMedia || s.isInspectingTorrent
     val complete = s.isInspectionComplete
     val isUrlValid = s.inputUrl.isNotBlank()
-    val canStart = isUrlValid && complete && !s.isLoading && !s.isInspecting && !s.hasActiveError && s.clipValid
+    val canStart = isUrlValid && complete && !s.isLoading && !s.isInspecting && !s.hasActiveError && s.clipValid && !s.webmClipBlocked
     val engines = buildList {
         add(EngineChoiceDto(EngineType.HTTP_DIRECT.ordinal, "⚡", strings.engineDirect, s.detectedEngine == EngineType.HTTP_DIRECT))
         if (AppFeatures.mediaExtractor) {

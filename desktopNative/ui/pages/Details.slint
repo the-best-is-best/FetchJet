@@ -941,7 +941,7 @@ component DetailsBody inherits VerticalLayout {
                 DetailStat {
                     row: 0;
                     col: Dir.rtl ? 1 : 0;
-                    label: Tr.detailsDownloaded;
+                    label: Core.details.statusWord == Tr.detailsStatusCompleted ? Tr.reportSize : Tr.detailsDownloaded;
                     value: Core.details.downloaded;
                 }
                 DetailStat {
@@ -1146,7 +1146,7 @@ component DetailsBody inherits VerticalLayout {
     Rectangle {
         height: 18px;
     }
-    FilledButton {
+    if Core.details.primaryLabel != "": FilledButton {
         text: Core.details.primaryLabel;
         height: 44px;
         border-radius: 12px;

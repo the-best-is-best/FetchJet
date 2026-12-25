@@ -18,7 +18,8 @@ actual suspend fun downloadMediaWithPlatformTool(
     speedLimitProvider: (() -> Long)?,
     onProgress: (Float, Long, Long, Long, String?) -> Unit,
     onPostProcess: ((String, Float) -> Unit)?,
-    requestHeaders: Map<String, String>
+    requestHeaders: Map<String, String>,
+    boundaryProbe: Boolean
 ): Boolean = withContext(Dispatchers.IO) {
     val executableFile = getExistingYtDlpBinary() ?: return@withContext false
 
@@ -38,7 +39,7 @@ actual suspend fun downloadMediaWithPlatformTool(
         command.add("--proxy")
         command.add("http://127.0.0.1:${proxy.port}")
         command.add("--downloader-args")
-        command.add("ffmpeg_i:-http_proxy http://127.0.0.1:${proxy.port}")
+        command.add("ffmpeg_i:" + (if (boundaryProbe) PROBE_INPUT + " " else "") + "-http_proxy http://127.0.0.1:${proxy.port}")
     } else if (speedLimitBytesPerSec > 0L) {
         val rateArg = when {
             speedLimitBytesPerSec >= 1024L * 1024L -> {
@@ -55,6 +56,8 @@ actual suspend fun downloadMediaWithPlatformTool(
         command.add(rateArg)
     }
 
+    val isClipping = (!clipStart.isNullOrBlank() || !clipEnd.isNullOrBlank()) && !clipByCutting
+    val mergeFormat = clipMergeFormat(fileName, isClipping)
     val isAudio = fileName.endsWith(".m4a", ignoreCase = true) ||
             fileName.endsWith(".mp3", ignoreCase = true) ||
             fileName.endsWith(".opus", ignoreCase = true) ||
@@ -63,13 +66,18 @@ actual suspend fun downloadMediaWithPlatformTool(
             fileName.endsWith(".wav", ignoreCase = true) ||
             fileName.endsWith(".ogg", ignoreCase = true)
 
-    if (getExistingFfmpegBinary() == null && !isSystemFfmpegInstalled()) {
+    val noFfmpeg = getExistingFfmpegBinary() == null && !isSystemFfmpegInstalled()
+    if (boundaryProbe && noFfmpeg) {
+        proxy?.close()
+        return@withContext false
+    }
+    if (noFfmpeg) {
         command.add("-f")
         if (!formatId.isNullOrBlank()) {
             if (isAudio) {
-                command.add("$formatId/bestaudio/best")
+                command.add(if (isClipping) formatId else "$formatId/bestaudio/best")
             } else {
-                command.add("$formatId/${anyUpToChosen(formatId)}")
+                command.add(formatId)
             }
         } else {
             command.add("best")
@@ -78,17 +86,17 @@ actual suspend fun downloadMediaWithPlatformTool(
         if (!formatId.isNullOrBlank()) {
             command.add("-f")
             if (isAudio) {
-                command.add("$formatId/bestaudio/best")
+                command.add(if (isClipping) formatId else "$formatId/bestaudio/best")
             } else {
-                command.add(videoWithAudioSelector(formatId))
+                command.add(if (boundaryProbe) probeVideoSelector(formatId, mergeFormat) else videoWithAudioSelector(formatId, strict = true, container = mergeFormat))
                 command.add("--merge-output-format")
-                command.add("mp4")
+                command.add(mergeFormat)
             }
         } else {
             command.add("-f")
-            command.add("bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best[ext=mp4]/best")
+            command.add(defaultVideoSelector(mergeFormat))
             command.add("--merge-output-format")
-            command.add("mp4")
+            command.add(mergeFormat)
         }
 
         // Provide ffmpeg location
@@ -106,14 +114,18 @@ actual suspend fun downloadMediaWithPlatformTool(
     // and the referer is required by most players' CDNs.
     val isPlaylistUrl =
         url.substringBefore('?').lowercase().let { it.endsWith(".m3u8") || it.endsWith(".mpd") }
-    if (isPlaylistUrl) {
-        command.add("--merge-output-format"); command.add("mp4")
-        command.add("--remux-video"); command.add("mp4")
+    if (isPlaylistUrl && !boundaryProbe) {
+        command.add("--merge-output-format"); command.add(mergeFormat)
+        if (formatId.isNullOrBlank()) command.addAll(listOf("--remux-video", mergeFormat))
         command.add("--hls-prefer-ffmpeg")
     }
     // (No forced youtube:player_client: the "android" client now needs a PO token and only
     // produced warnings; yt-dlp's default client selection is the right one.)
     command.addAll(clipSectionArgs(clipStart, clipEnd, clipByCutting))
+    if (boundaryProbe) {
+        if (proxy == null) command.addAll(listOf("--downloader-args", "ffmpeg_i:$PROBE_INPUT"))
+        command.addAll(listOf("--downloader-args", probeVideoOutput(mergeFormat)))
+    } else if (isClipping && mergeFormat == "webm") command.addAll(listOf("--downloader-args", WEBM_SECTION_OUTPUT))
     command.add("-o")
     val isScript = fileName.matches(
         Regex(
@@ -123,7 +135,7 @@ actual suspend fun downloadMediaWithPlatformTool(
     )
     // "-o" is a yt-dlp *template*: a literal '%' in the title or folder must be doubled, while
     // the fallback template keeps its own %(..)s fields.
-    val outputTemplate = if (fileName.isNotBlank() && !isScript && isAudio) {
+    val outputTemplate = if (fileName.isNotBlank() && !isScript && (isAudio || isClipping)) {
         File(destinationDir, fileName.substringBeforeLast('.')).absolutePath.replace("%", "%%") + ".%(ext)s"
     } else if (fileName.isNotBlank() && !isScript) {
         File(destinationDir, fileName).absolutePath.replace("%", "%%")
@@ -175,7 +187,6 @@ actual suspend fun downloadMediaWithPlatformTool(
 
     // Progress is read the clip way (ffmpeg "time=") only in section mode; a cut-afterwards
     // clip downloads like a normal video and the cut shows on the post-processing line.
-    val isClipping = (!clipStart.isNullOrBlank() || !clipEnd.isNullOrBlank()) && !clipByCutting
     val clipStartSec = parseTimeToSeconds(clipStart)
     val clipEndSec = if (!clipEnd.isNullOrBlank()) parseTimeToSeconds(clipEnd) else 0.0
     val clipDurationSec = if (clipEndSec > clipStartSec) clipEndSec - clipStartSec else 0.0

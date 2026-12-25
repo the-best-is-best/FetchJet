@@ -1,5 +1,6 @@
 package com.michelle.raouf.fetch_jet.presentation.dashboard
 
+import com.michelle.raouf.fetch_jet.domain.model.DownloadErrorClassifier
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
 import com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings
 import com.tbib.kmp_localization.LocalizationManager
@@ -22,7 +23,7 @@ internal fun DashboardViewModel.handleSettingsEvent(event: DashboardUiEvent) {
         )
 
         is DashboardUiEvent.OnGroupByFolderChanged -> BehaviorSettings.setGroupByFolder(event.on)
-        is DashboardUiEvent.OnVideoPlaysEverywhereChanged -> BehaviorSettings.setVideoPlaysEverywhere(event.on)
+        is DashboardUiEvent.OnVideoPreferenceChanged -> com.michelle.raouf.fetch_jet.core.settings.VideoPreference.entries.firstOrNull { it.name == event.mode }?.let(BehaviorSettings::setVideoPreference)
 
         is DashboardUiEvent.OnExtractArchivesChanged -> BehaviorSettings.setExtractArchives(
             event.on
@@ -182,7 +183,11 @@ internal fun DashboardViewModel.handleSettingsEvent(event: DashboardUiEvent) {
                         .getOrElse { Result.failure(it) }
                 val torrentStatus2 =
                     runCatching { queueRepository.torrentEngine.engineStatus() }
-                        .getOrElse { LocalizationManager.Strings.sysTorrentEngineError(it.message.toString()) }
+                        .getOrElse {
+                            LocalizationManager.Strings.sysTorrentEngineError(
+                                DownloadErrorClassifier.inspectionMessage(it.message, LocalizationManager.Strings.sysUnknownError)
+                            )
+                        }
                 val torrentReady2 = torrentInstall.isSuccess ||
                         runCatching { queueRepository.torrentEngine.isSupported }.getOrDefault(
                             false
@@ -222,7 +227,9 @@ internal fun DashboardViewModel.handleSettingsEvent(event: DashboardUiEvent) {
 
                         toolsDirectoryPath = toolsDir,
                         torrentEngineStatus = torrentInstall.exceptionOrNull()?.let { e ->
-                            LocalizationManager.Strings.sysTorrentEngineInstallFailed(e.message.toString())
+                            LocalizationManager.Strings.sysTorrentEngineInstallFailed(
+                                DownloadErrorClassifier.inspectionMessage(e.message, LocalizationManager.Strings.sysUnknownError)
+                            )
                         } ?: torrentStatus2,
                         isTorrentEngineReady = torrentReady2
 

@@ -24,6 +24,8 @@ class PieceContentRangeTest {
         assertFalse(matchesPieceRange("bytes 100-200/1000", 100, 199))
         assertFalse(matchesPieceRange("bytes 100-99/1000", 100, 199))
         assertFalse(matchesPieceRange("bytes 100-199/199", 100, 199))
+        assertFalse(matchesPieceRange("bytes 100-199/999", 100, 199, 1000))
+        assertFalse(matchesPieceRange("bytes 100-199/*", 100, 199, 1000))
         assertFalse(matchesPieceRange("bytes */1000", 100, 199))
     }
 }

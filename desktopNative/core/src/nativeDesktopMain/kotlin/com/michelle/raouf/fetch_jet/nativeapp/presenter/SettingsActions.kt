@@ -85,7 +85,6 @@ internal fun Presenter.settingToggle(id: String, on: Boolean) {
         }
         "sortIntoFolders" -> vm.onEvent(DashboardUiEvent.OnSortIntoFoldersChanged(on))
         "groupByFolder" -> vm.onEvent(DashboardUiEvent.OnGroupByFolderChanged(on))
-        "videoPlaysEverywhere" -> vm.onEvent(DashboardUiEvent.OnVideoPlaysEverywhereChanged(on))
         "extractArchives" -> vm.onEvent(DashboardUiEvent.OnExtractArchivesChanged(on))
         "deleteToTrash" -> BehaviorSettings.setDeleteToTrash(on)
         "trashArchive" -> BehaviorSettings.setTrashArchiveAfterExtract(on)
@@ -240,6 +239,8 @@ internal fun Presenter.settingPick(id: String, index: Int) {
         id == "proxyKind" -> ProxyKind.entries.getOrNull(index)?.let { kind -> editProxy { copy(kind = kind) } }
         id == "reportPeriod" -> reportPick(index)
         id == "reportPeriod2" -> reportPick(index + REPORT_FIRST_LINE)
+        id == "videoPreference" -> com.michelle.raouf.fetch_jet.core.settings.VideoPreference.entries.getOrNull(index)
+            ?.let { vm.onEvent(DashboardUiEvent.OnVideoPreferenceChanged(it.name)) }
         id == "extractPlace" -> com.michelle.raouf.fetch_jet.feature.archive_extract.ExtractPlace.entries.getOrNull(index)
             ?.let { BehaviorSettings.setExtractPlace(it) }
         id == "dnsMode" -> com.michelle.raouf.fetch_jet.core.network.DnsMode.entries.getOrNull(index)?.let { mode ->

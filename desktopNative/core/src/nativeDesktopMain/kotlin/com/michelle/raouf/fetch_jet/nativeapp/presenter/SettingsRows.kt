@@ -1069,14 +1069,11 @@ private fun mediaRows(rows: Rows, v: SettingsSlice) {
     }
     if (v.ytDlpStatus.isNotBlank()) rows.bare(noteRow(localizeStep(v.ytDlpStatus), ToneCode.MUTED))
     rows.group {
-        rows.add(
-            switchRow(
-                "videoPlaysEverywhere",
-                s.videoPlaysEverywhere,
-                if (v.videoPlaysEverywhere) s.videoPlaysEverywhereOn else s.videoPlaysEverywhereOff,
-                v.videoPlaysEverywhere,
-            )
-        )
+        val mode = com.michelle.raouf.fetch_jet.core.settings.VideoPreference.entries.firstOrNull { it.name == v.videoPreference }
+            ?: com.michelle.raouf.fetch_jet.core.settings.VideoPreference.ORIGINAL
+        val hints = listOf(s.videoOriginalHint, "H.264 + AAC", "AV1 / VP9 + Opus")
+        rows.add(pickerRow("videoPreference", s.videoPreferenceTitle, hints[mode.ordinal],
+            listOf(s.videoOriginal, s.videoCompatible, s.videoEfficient), mode.ordinal + 1, below = true))
     }
 }
 

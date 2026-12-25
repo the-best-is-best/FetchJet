@@ -2,6 +2,11 @@ package com.michelle.raouf.fetch_jet.feature.media_extractor
 
 
 import com.michelle.raouf.fetch_jet.core.filesystem.AppFileSystem
+import com.michelle.raouf.fetch_jet.core.filesystem.storageAt
+import com.michelle.raouf.fetch_jet.core.filesystem.checkCapacity
+import com.michelle.raouf.fetch_jet.feature.http_downloader.copyIntoPlace
+import com.michelle.raouf.fetch_jet.feature.http_downloader.localWrite
+import com.michelle.raouf.fetch_jet.feature.http_downloader.LocalWriteFailure
 import com.michelle.raouf.fetch_jet.domain.model.DownloadStatus
 import com.michelle.raouf.fetch_jet.domain.model.DownloadTask
 import com.michelle.raouf.fetch_jet.feature.queue_manager.nowEpochMs
@@ -52,10 +57,10 @@ internal suspend fun MediaStreamDownloader.downloadWithOwnEngine(
             durationSeconds = 0L
         )
     } else
-        DirectMediaResolver.resolve(sourceUrl, task.formatId, audioTarget, headersUsed)
+        DirectMediaResolver.resolve(sourceUrl, task.formatId, audioTarget, headersUsed, fileName.substringAfterLast('.', "mp4"))
             ?: if (headersUsed.isNotEmpty()) {
                 headersUsed = emptyMap()
-                DirectMediaResolver.resolve(sourceUrl, task.formatId, audioTarget, headersUsed)
+                DirectMediaResolver.resolve(sourceUrl, task.formatId, audioTarget, headersUsed, fileName.substringAfterLast('.', "mp4"))
             } else null
     if (resolved == null) {
         updateTaskState(taskId) {
@@ -101,11 +106,6 @@ internal suspend fun MediaStreamDownloader.downloadWithOwnEngine(
         }
         val out = "$cacheDir/stream$i.${stream.ext}"
         files.add(out)
-        if (AppFileSystem.exists(out.toPath()) && knownSizes[i] > 0 &&
-            AppFileSystem.metadataOrNull(out.toPath())?.size == knownSizes[i]
-        ) {
-            doneBytes[i] = knownSizes[i]; continue // finished on an earlier run
-        }
         fetcher.download(
             urlProvider = { refresh ->
                 if (!refresh || pairedAudio != null) stream.url
@@ -125,9 +125,9 @@ internal suspend fun MediaStreamDownloader.downloadWithOwnEngine(
             connections = connections,
             rateLimiter = limiter,
             onProgress = { p ->
-                if (knownSizes[i] <= 0 && p.total > 0) knownSizes[i] = p.total
+                if (p.total > 0) knownSizes[i] = p.total
                 doneBytes[i] = p.downloaded
-                val total = knownSizes.sum()
+                val total = if (knownSizes.all { it > 0L }) knownSizes.sum() else 0L
                 val got = doneBytes.sum()
                 updateTaskState(taskId) {
                     if (it.status == DownloadStatus.PAUSED) it
@@ -150,6 +150,8 @@ internal suspend fun MediaStreamDownloader.downloadWithOwnEngine(
         )
     }
     } catch (e: CancellationException) {
+        throw e
+    } catch (e: LocalWriteFailure) {
         throw e
     } catch (e: Exception) {
         // Some sites refuse their plain file links at once (HTTP 410) while their HLS stream of
@@ -189,40 +191,19 @@ internal suspend fun MediaStreamDownloader.downloadWithOwnEngine(
         )
     }
     val target = cacheTargetPath
+    if (files.size > 1) localWrite {
+        val expected = files.sumOf { AppFileSystem.metadata(it.toPath()).size ?: 0L }
+        storageAt(target.toPath().parent)?.checkCapacity(expected, expected, "Media merge")
+    }
     val targetExt = fileName.substringAfterLast('.', "mp4").lowercase()
     val ok: Boolean = when {
         files.size == 2 -> {
             reportPostProcess(taskId, "Merging video and audio", 0.3f)
-            runLocalFfmpeg(
-                listOf(
-                    "-y",
-                    "-i",
-                    files[0],
-                    "-i",
-                    files[1],
-                    "-c",
-                    "copy",
-                    "-movflags",
-                    "+faststart",
-                    target
-                )
-            ) ||
-                    runLocalFfmpeg(
-                        listOf(
-                            "-y",
-                            "-i",
-                            files[0],
-                            "-i",
-                            files[1],
-                            "-c:v",
-                            "copy",
-                            "-c:a",
-                            "aac",
-                            "-movflags",
-                            "+faststart",
-                            target
-                        )
-                    )
+            runLocalFfmpeg(buildList {
+                addAll(listOf("-y", "-i", files[0], "-i", files[1], "-map", "0:v:0", "-map", "1:a:0", "-c", "copy"))
+                if (targetExt in setOf("mp4", "m4v", "mov")) addAll(listOf("-movflags", "+faststart"))
+                add(target)
+            })
         }
 
         isAudioConvertTarget(fileName) && !files[0].substringAfterLast('.').equals(targetExt, true) -> {
@@ -255,12 +236,12 @@ internal suspend fun MediaStreamDownloader.downloadWithOwnEngine(
                     "+faststart",
                     target
                 )
-            ) ||
+            ) || (task.selectedClipFormat.isEmpty() &&
                     try {
                         AppFileSystem.atomicMove(files[0].toPath(), target.toPath()); true
                     } catch (_: Exception) {
                         false
-                    }
+                    })
         }
     }
     if (!ok || !AppFileSystem.exists(target.toPath())) throw Exception("ffmpeg could not put the streams together")
@@ -295,7 +276,7 @@ internal suspend fun MediaStreamDownloader.downloadStreamToPath(
 
             status = DownloadStatus.DOWNLOADING,
 
-            totalBytes = if (totalLength > 0) totalLength else it.totalBytes
+            totalBytes = totalLength.coerceAtLeast(0L)
 
         )
 
@@ -400,7 +381,7 @@ internal suspend fun MediaStreamDownloader.downloadStreamToPath(
 
                         downloadedBytes = downloaded,
 
-                        totalBytes = if (totalLength > 0) totalLength else downloaded,
+                        totalBytes = totalLength.coerceAtLeast(0L),
 
                         progress = prog,
 
@@ -415,6 +396,7 @@ internal suspend fun MediaStreamDownloader.downloadStreamToPath(
         }
 
 
+        check(totalLength <= 0 || downloaded == totalLength) { "Incomplete stream" }
         val effectiveTotal = if (totalLength > 0) totalLength else downloaded
 
         updateTaskState(taskId) {
@@ -451,51 +433,16 @@ internal suspend fun MediaStreamDownloader.moveIntoPlace(
     from: okio.Path,
     target: okio.Path
 ): okio.Path {
-    val to = if (AppFileSystem.exists(target) &&
-        runCatching { AppFileSystem.delete(target) }.isFailure
-    ) freePathNextTo(target) else target
-    try {
-        AppFileSystem.atomicMove(from, to)
-        return to
-    } catch (_: Exception) {
-        // different drive: copy below
-    }
-    val total = AppFileSystem.metadataOrNull(from)?.size ?: 0L
-    val partial = "$to.fetchjet-part".toPath()
-    reportPostProcess(taskId, "Saving to folder", if (total > 0L) 0f else -1f)
-    try {
-        AppFileSystem.source(from).buffer().use { src ->
-            AppFileSystem.sink(partial).buffer().use { dst ->
-                val buffer = okio.Buffer()
-                var copied = 0L
-                var lastReport = 0L
-                while (true) {
-                    val n = src.read(buffer, 1L shl 20)
-                    if (n == -1L) break
-                    dst.write(buffer, n)
-                    copied += n
-                    coroutineContext.ensureActive()
-                    val now = nowEpochMs()
-                    if (total > 0L && now - lastReport >= 300L) {
-                        lastReport = now
-                        reportPostProcess(
-                            taskId, "Saving to folder",
-                            (copied.toDouble() / total).toFloat().coerceIn(0f, 1f)
-                        )
-                    }
-                }
-            }
+    var lastReport = 0L
+    val published = copyIntoPlace(from, target) { copied, total ->
+        val now = nowEpochMs()
+        if (copied == 0L || now - lastReport >= 300L) {
+            lastReport = now
+            reportPostProcess(taskId, "Saving to folder", if (total > 0L) copied.toFloat() / total else -1f)
         }
-        AppFileSystem.atomicMove(partial, to)
-        AppFileSystem.delete(from)
-    } catch (e: Exception) {
-        try {
-            AppFileSystem.delete(partial)
-        } catch (_: Exception) {
-        }
-        throw e
     }
-    return to
+    if (from != published) runCatching { AppFileSystem.delete(from) }
+    return published
 }
 
 internal fun freePathNextTo(path: okio.Path): okio.Path {

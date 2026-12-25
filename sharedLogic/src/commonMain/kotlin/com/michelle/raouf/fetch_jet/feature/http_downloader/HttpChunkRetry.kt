@@ -15,6 +15,8 @@ internal suspend fun <T> fetchWithRetry(
             return block()
         } catch (e: CancellationException) {
             throw e
+        } catch (e: LocalWriteFailure) {
+            throw e
         } catch (e: RangeNotHonouredException) {
             throw e // retrying will not make the server honour Range
         } catch (e: FileChangedException) {

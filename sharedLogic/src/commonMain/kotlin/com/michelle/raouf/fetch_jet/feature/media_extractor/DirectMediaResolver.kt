@@ -34,19 +34,20 @@ data class ResolvedMedia(
  */
 object DirectMediaResolver {
     /** The selector yt-dlp gets, same choices as the download path. */
-    fun selector(formatId: String?, audioOnly: Boolean): String = when {
-        formatId.isNullOrBlank() -> "bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best[ext=mp4]/best"
+    fun selector(formatId: String?, audioOnly: Boolean, container: String = "mp4"): String = when {
+        formatId.isNullOrBlank() -> if (audioOnly) "bestaudio/best" else defaultVideoSelector(container)
         audioOnly -> "$formatId/bestaudio/best"
-        else -> videoWithAudioSelector(formatId)
+        else -> videoWithAudioSelector(formatId, strict = true, container = container)
     }
 
     suspend fun resolve(
         url: String,
         formatId: String?,
         audioOnly: Boolean,
-        headers: Map<String, String>
+        headers: Map<String, String>,
+        container: String = "mp4"
     ): ResolvedMedia? {
-        val sel = selector(formatId, audioOnly)
+        val sel = selector(formatId, audioOnly, container)
         val json = runYtDlpJson(url, sel, headers)
         if (json == null) {
             com.michelle.raouf.fetch_jet.core.log.AppLog.d { "DirectMediaResolver: yt-dlp gave no JSON for -f $sel" }
@@ -54,6 +55,7 @@ object DirectMediaResolver {
         }
         val parsed = parse(json)
         if (parsed != null && parsed.hlsUrl == null) return parsed
+        if (!audioOnly && !formatId.isNullOrBlank()) return parsed
         val hlsOnly = parsed
         com.michelle.raouf.fetch_jet.core.log.AppLog.d { "DirectMediaResolver: not a plain stream (-f $sel): $lastReject" }
         // The chosen format is an HLS/DASH manifest (Android's yt-dlp often picks the iOS

@@ -6,9 +6,9 @@ import com.michelle.raouf.fetch_jet.core.util.currentEpochMs
 import com.michelle.raouf.fetch_jet.core.util.formatLocalSchedule
 import com.michelle.raouf.fetch_jet.domain.model.DownloadStatus
 import com.michelle.raouf.fetch_jet.domain.model.DownloadTask
+import com.michelle.raouf.fetch_jet.domain.model.RetainedSectionState
 import com.michelle.raouf.fetch_jet.domain.model.EngineType
 import com.michelle.raouf.fetch_jet.domain.model.canResume
-import com.michelle.raouf.fetch_jet.domain.model.etaSeconds
 import com.michelle.raouf.fetch_jet.domain.model.STEP_PREPARING_FILE
 import com.michelle.raouf.fetch_jet.domain.model.isPreparingFile
 import com.michelle.raouf.fetch_jet.nativeapp.dto.BarColorCode
@@ -53,10 +53,9 @@ internal fun taskDisplayName(task: DownloadTask): String =
         com.michelle.raouf.fetch_jet.feature.http_downloader.displayUrl(task.url).substringBefore('?').substringAfterLast('/')
     }).trim()
 
-internal fun taskStateLine(task: DownloadTask, speedUnit: String): String {
+internal fun taskStateLine(task: DownloadTask): String {
     val strings = LocalizationManager.Strings
-    val pct = (task.progress.coerceIn(0f, 1f) * 100).toInt()
-    if (task.isPreparingFile()) return preparingLine(task)
+    if (task.isPreparingFile() && task.postProcessLabel == null) return localizeStep(STEP_PREPARING_FILE)
     if (task.waitingInQueue) {
         return if (task.scheduledAtMs > currentEpochMs()) strings.homeStartsAt(formatLocalSchedule(task.scheduledAtMs))
         else if (task.queuePosition > 0) strings.homeWaitingInQueuePosition(task.queuePosition)
@@ -67,41 +66,39 @@ internal fun taskStateLine(task: DownloadTask, speedUnit: String): String {
     return when {
         task.status == DownloadStatus.CONNECTING -> strings.homeConnecting
         task.status == DownloadStatus.QUEUED -> strings.homeStarting
-        task.status == DownloadStatus.DOWNLOADING -> buildString {
-            append("$pct%")
-            task.currentStepText?.takeIf { it.startsWith("Step") }
-                ?.let { append(" · ").append(localizeStep(it.substringBefore(" ("))) }
-            if (task.downloadSpeedBytesPerSec > 0) {
-                append(" · ").append(formatSpeed(task.downloadSpeedBytesPerSec, speedUnit))
-            }
-            task.etaSeconds()?.let { append(" · ").append(strings.homeTimeLeft(etaText(it))) }
-        }
+        task.status == DownloadStatus.DOWNLOADING -> task.currentStepText
+            ?.takeIf { it.startsWith("Step") || it.startsWith("Merging") }
+            ?.let { localizeStep(it.substringBefore(" (")) } ?: strings.homeFilterDownloading
 
-        task.status == DownloadStatus.PAUSED -> strings.homePausedState(pct, task.canResume() == false)
+        task.status == DownloadStatus.PAUSED && task.retainedSection != null ->
+            if (task.retainedSection == RetainedSectionState.BOUNDED) strings.clipTimingBound else strings.clipCheckSaved
+        task.status == DownloadStatus.PAUSED -> strings.homePausedLabel(task.canResume() == false)
         task.status == DownloadStatus.ERROR -> {
             val classified = com.michelle.raouf.fetch_jet.domain.model.DownloadErrorClassifier.classify(task)?.listSummary
-            val fallback = task.errorMessage?.let { localizeStep(it) }
-            strings.homeFailedState(classified ?: fallback)
+            strings.homeFailedState(classified)
         }
         task.status == DownloadStatus.COMPLETED ->
-            strings.homeCompletedState(if (task.totalBytes > 0) formatBytes(task.totalBytes) else null)
+            task.clipTimingNotice ?: strings.homeCompletedState(null)
 
         else -> task.status.name.lowercase().replaceFirstChar { it.uppercase() }
     }
 }
 
-internal fun preparingLine(task: DownloadTask): String {
-    val step = localizeStep(STEP_PREPARING_FILE)
-    return when {
-        task.totalBytes > 0L && task.downloadedBytes > 0L -> "$step · ${formatBytes(task.downloadedBytes)} / ${formatBytes(task.totalBytes)}"
-        task.totalBytes > 0L -> "$step · ${formatBytes(task.totalBytes)}"
-        else -> step
-    }
+internal fun rowSize(task: DownloadTask): String {
+    if (task.status == DownloadStatus.COMPLETED) return sizeText(task)
+    if (task.totalBytes <= 0 && task.downloadedBytes <= 0) return "—"
+    val total = if (task.totalBytes > 0) sizeText(task) else "—"
+    return ltr(formatBytes(task.downloadedBytes) + " / " + total)
 }
 
+internal fun isEstimatedSize(task: DownloadTask): Boolean =
+    task.totalBytes > 0 && task.status != DownloadStatus.COMPLETED &&
+        ((task.status == DownloadStatus.DOWNLOADING && task.approximateTotalBytes == task.totalBytes) ||
+            (task.engineType == EngineType.MEDIA_STREAM && !task.clipByCutting &&
+                (!task.clipStart.isNullOrBlank() || !task.clipEnd.isNullOrBlank())))
+
 internal fun sizeText(task: DownloadTask): String = when {
-    task.totalBytes > 0 && task.status == DownloadStatus.DOWNLOADING &&
-        task.approximateTotalBytes == task.totalBytes -> "~" + formatBytes(task.totalBytes)
+    isEstimatedSize(task) -> "~" + formatBytes(task.totalBytes)
 
     task.totalBytes > 0 -> formatBytes(task.totalBytes)
     task.downloadedBytes > 0 -> formatBytes(task.downloadedBytes)
@@ -109,11 +106,12 @@ internal fun sizeText(task: DownloadTask): String = when {
 }
 
 internal fun rowActionFor(task: DownloadTask): RowActionCode = when {
+    task.retainedSection != null && (task.status == DownloadStatus.ERROR || task.status == DownloadStatus.PAUSED) -> RowActionCode.NONE
     task.waitingInQueue -> RowActionCode.START_NOW
     task.status == DownloadStatus.DOWNLOADING || task.status == DownloadStatus.CONNECTING ||
         task.status == DownloadStatus.QUEUED -> RowActionCode.PAUSE
 
-    task.status == DownloadStatus.PAUSED || task.status == DownloadStatus.ERROR -> RowActionCode.RESUME
+    com.michelle.raouf.fetch_jet.domain.model.DownloadErrorClassifier.canResumeFromRow(task) -> RowActionCode.RESUME
     task.status == DownloadStatus.COMPLETED -> RowActionCode.OPEN
     else -> RowActionCode.NONE
 }

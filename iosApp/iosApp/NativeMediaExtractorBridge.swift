@@ -247,14 +247,11 @@ public final class NativeMediaExtractorBridge: NSObject, IosMediaExecutionBridge
         var hookCount = 0
         // ffmpeg (clipping / merging / HLS) prints its "size= ... time= ..." progress to stderr;
         // forward it live so the Kotlin parser can animate the bar during those phases.
-        EmbeddedPython.liveToolOutput = { line in
-            progressCallback?.onProgress(progressPercent: -1, speedBytesPerSec: 0, line: line)
-        }
-        defer {
-            EmbeddedPython.liveToolOutput = nil
-        }
         let result = runYtDlp(
             argv: argv,
+            toolOutput: { line in
+                progressCallback?.onProgress(progressPercent: -1, speedBytesPerSec: 0, line: line)
+            },
             isCancelled: { [weak self] in self?.isRunCancelled(runId) ?? false },
             progress: { dict in
                 let (percent, speed, line) = Self.describeProgress(dict)
@@ -363,6 +360,7 @@ public final class NativeMediaExtractorBridge: NSObject, IosMediaExecutionBridge
     /// parse_options -> YoutubeDL(opts) with our logger / progress hook -> download(urls).
     private func runYtDlp(
         argv: [String],
+        toolOutput: ((String) -> Void)? = nil,
         isCancelled: (() -> Bool)? = nil,
         progress: (([String: PythonObject]) -> Void)?,
         log: @escaping (String, String) -> Void,
@@ -376,6 +374,8 @@ public final class NativeMediaExtractorBridge: NSObject, IosMediaExecutionBridge
                 outcome = "Download cancelled"
                 return
             }
+            EmbeddedPython.liveToolOutput = toolOutput
+            defer { EmbeddedPython.liveToolOutput = nil }
             EmbeddedPython.withGIL {
                 do {
                     let ytdlp = try Python.attemptImport("yt_dlp")

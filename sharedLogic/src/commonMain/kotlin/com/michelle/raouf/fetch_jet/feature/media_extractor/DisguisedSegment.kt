@@ -3,6 +3,7 @@ package com.michelle.raouf.fetch_jet.feature.media_extractor
 private const val TS_PACKET = 188
 private const val TS_SYNC: Byte = 0x47
 private const val DISGUISE_LIMIT = 64 * 1024
+internal const val DISGUISE_HEAD = DISGUISE_LIMIT + 2 * TS_PACKET
 
 private val IMAGE_STARTS = listOf(
     byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47),

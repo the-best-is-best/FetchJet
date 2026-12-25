@@ -53,7 +53,8 @@ actual suspend fun downloadMediaWithPlatformTool(
     speedLimitProvider: (() -> Long)?,
     onProgress: (Float, Long, Long, Long, String?) -> Unit,
     onPostProcess: ((String, Float) -> Unit)?,
-    requestHeaders: Map<String, String>
+    requestHeaders: Map<String, String>,
+    boundaryProbe: Boolean
 ): Boolean = withContext(Dispatchers.IO) {
     if (!ensureRuntimeInitialized()) {
         return@withContext false
@@ -67,6 +68,8 @@ actual suspend fun downloadMediaWithPlatformTool(
     val processId = "dl_${UUID.randomUUID()}"
 
     val cleanName = fileName.replace(Regex("""\.[^.]+$"""), "").ifBlank { "download" }
+    val isClipping = (!clipStart.isNullOrBlank() || !clipEnd.isNullOrBlank()) && !clipByCutting
+    val mergeFormat = clipMergeFormat(fileName, isClipping)
     val isAudio = fileName.endsWith(".m4a", ignoreCase = true) ||
             fileName.endsWith(".mp3", ignoreCase = true) ||
             fileName.endsWith(".opus", ignoreCase = true) ||
@@ -87,7 +90,7 @@ actual suspend fun downloadMediaWithPlatformTool(
 
     if (isAudio) {
         if (!formatId.isNullOrBlank()) {
-            request.addOption("-f", "$formatId/bestaudio/best")
+            request.addOption("-f", if (isClipping) formatId else "$formatId/bestaudio/best")
         } else {
             request.addOption("-f", "bestaudio/best")
         }
@@ -96,21 +99,25 @@ actual suspend fun downloadMediaWithPlatformTool(
             if (formatId.contains("+") || formatId.contains("/") || formatId.contains("best")) {
                 request.addOption("-f", formatId)
             } else {
-                request.addOption("-f", videoWithAudioSelector(formatId))
-                request.addOption("--merge-output-format", "mp4")
+                request.addOption("-f", if (boundaryProbe) probeVideoSelector(formatId, mergeFormat) else videoWithAudioSelector(formatId, strict = true, container = mergeFormat))
+                request.addOption("--merge-output-format", mergeFormat)
             }
         } else {
             request.addOption(
                 "-f",
-                "bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best[ext=mp4]/best"
+                defaultVideoSelector(mergeFormat)
             )
-            request.addOption("--merge-output-format", "mp4")
+            request.addOption("--merge-output-format", mergeFormat)
         }
     }
 
     clipSectionArgs(clipStart, clipEnd, clipByCutting).takeIf { it.isNotEmpty() }?.let { section ->
         request.addOption(section[0], section[1])
-        if (!isAudio) request.addOption("--merge-output-format", "mp4")
+        if (boundaryProbe) {
+            request.addOption("--downloader-args", "ffmpeg_i:$PROBE_INPUT")
+            request.addOption("--downloader-args", probeVideoOutput(mergeFormat))
+        } else if (isClipping && mergeFormat == "webm") request.addOption("--downloader-args", WEBM_SECTION_OUTPUT)
+        if (!isAudio) request.addOption("--merge-output-format", mergeFormat)
     }
 
     if (speedLimitBytesPerSec > 0) {
@@ -141,7 +148,6 @@ actual suspend fun downloadMediaWithPlatformTool(
 
     // Progress is read the clip way (ffmpeg "time=") only in section mode; a cut-afterwards
     // clip downloads like a normal video and the cut shows on the post-processing line.
-    val isClipping = (!clipStart.isNullOrBlank() || !clipEnd.isNullOrBlank()) && !clipByCutting
     val clipStartSec = parseTimeToSeconds(clipStart)
     val clipEndSec = if (!clipEnd.isNullOrBlank()) parseTimeToSeconds(clipEnd) else 0.0
     val clipDurationSec = if (clipEndSec > clipStartSec) clipEndSec - clipStartSec else 0.0
@@ -292,12 +298,12 @@ actual suspend fun downloadMediaWithPlatformTool(
                         )
                     }
 
-                    if (!isClipping && (currentLine.contains("[Merger]") || currentLine.contains("Merging formats") || currentLine.contains(
+                    if ((currentLine.contains("[Merger]") || currentLine.contains("Merging formats") || currentLine.contains(
                             "[ffmpeg] Merging"
                         ))
                     ) {
                         isMerging = true
-                        currentPhase = "Merging Audio & Video (Step 3 of 3)"
+                        currentPhase = if (isClipping) "Merging Audio & Video" else "Merging Audio & Video (Step 3 of 3)"
                         onProgress(1.0f, recordedTotalBytes, recordedTotalBytes, 0L, currentPhase)
                     }
 

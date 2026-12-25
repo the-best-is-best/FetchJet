@@ -166,7 +166,11 @@ internal fun DashboardViewModel.handleAddDialogEvent(event: DashboardUiEvent) {
             }
             if (!event.show) _uiState.update { it.copy(linkListFolder = "", checkingPlaylistId = null, siteGrab = SiteGrabUi(depth = it.siteGrab.depth)) }
             if (!event.show) clearTestLink()
-            if (!event.show) pendingExternalPlaylist = null
+            if (!event.show) {
+                pendingExternalPlaylist = null
+                pendingExternalHeaders = emptyMap()
+                pendingBatchHeaders = emptyMap()
+            }
             if (!event.show && pendingExternalUrl != null) {
                 val urlToFallback = pendingExternalUrl!!
                 pendingExternalUrl = null

@@ -11,6 +11,8 @@ import kotlin.io.encoding.ExperimentalEncodingApi
  * A copied settings file therefore does not reveal them, and does not open on another device.
  */
 object Secrets {
+    internal class ProtectionUnavailable : Exception("Secure storage unavailable")
+
     private const val PREFIX = "fjenc1:"
 
     fun isProtected(stored: String): Boolean = stored.startsWith(PREFIX)
@@ -19,15 +21,14 @@ object Secrets {
     fun randomHex(bytes: Int = 32): String =
         hexOf(SecretBox.randomBytes(bytes))
 
-    /** The text to store. Falls back to [plain] when the platform key is not available. */
     @OptIn(ExperimentalEncodingApi::class)
     fun protect(plain: String): String {
         if (plain.isEmpty() || isProtected(plain)) return plain
         return try {
             PREFIX + Base64.encode(SecretBox.seal(plain.encodeToByteArray()))
         } catch (t: Throwable) {
-            AppLog.e("Secrets: could not encrypt (${t.message}), stored as is")
-            plain
+            AppLog.e("Secrets: could not encrypt (${t::class.simpleName})")
+            throw ProtectionUnavailable()
         }
     }
 

@@ -48,7 +48,9 @@ internal suspend fun MediaStreamDownloader.resolveMediaFileName(
         else -> "$mediaTitle.mp4"
     }
     val clean = pathResolver.sanitizeFileName(rawFileName)
-    val named = withMediaExtension(clean)
+    val selected = initialTask.selectedClipFormat.takeIf { it in clipVideoFormats } ?: "mp4"
+    val named = if (initialTask.selectedClipFormat in clipVideoFormats && clean.substringAfterLast('.', "").lowercase() in clipVideoFormats)
+        clean.substringBeforeLast('.') + "." + selected else withMediaExtension(clean, selected)
     if (named == clean) return named
     // The format was added here, after any "file exists" question: never take another file's name.
     var free = named
@@ -67,12 +69,16 @@ internal suspend fun MediaStreamDownloader.downloadWithOwnHls(
     cacheTargetPath: Path
 ): Boolean {
     var step = "Downloading parts…"
-    return HlsDownloader.download(
+    val joined = HlsDownloader.download(
+        resumeTask = true,
         audioUrl = initialTask.pairedAudioUrl,
+        onVerifiedPart = {
+            updateTaskState(taskId) { it.copy(serverSupportsResume = true) }
+        },
         onStep = { step = it },
         client = client,
         playlistUrl = downloadSourceUrl,
-        headers = initialTask.requestHeaders,
+        headers = HlsDownloader.headersFor(initialTask.url, downloadSourceUrl, initialTask.requestHeaders),
         workDir = cacheDir,
         outputFile = cacheTargetPath.toString(),
         parallel = initialTask.maxConnections.takeIf { it > 0 }
@@ -112,6 +118,47 @@ internal suspend fun MediaStreamDownloader.downloadWithOwnHls(
             ?.let { parseTimeToSecondsOrNull(it) },
         onClipOffset = { offset -> hlsClipOffsetsMs.update { it + (taskId to (offset * 1000.0).toLong()) } }
     )
+    if (joined && isClipTask(initialTask) && !initialTask.clipByCutting) {
+        updateTaskState(taskId) { it.copy(serverSupportsResume = false) }
+    }
+    return joined
+}
+
+internal fun sectionSizeSeed(size: Long, duration: Double, start: String?, end: String?): Long {
+    if (size <= 0 || !duration.isFinite() || duration <= 0) return 0
+    val from = if (start.isNullOrBlank()) 0.0 else parseTimeToSecondsOrNull(start) ?: return 0
+    val to = if (end.isNullOrBlank()) duration else parseTimeToSecondsOrNull(end) ?: return 0
+    if (from !in 0.0..duration || to !in from..duration || to - from >= duration) return 0
+    return (size * ((to - from) / duration)).toLong()
+}
+
+internal class ClipSizeEstimate(seed: Long) {
+    data class Sample(val progress: Float, val bytes: Long, val total: Long)
+
+    private var current = Sample(0f, 0L, seed.coerceAtLeast(0L))
+    private var observations = 0
+    private var lastUpdate = 0f
+
+    fun observe(time: Float, bytes: Long): Sample {
+        val previous = current
+        val progress = if (time.isFinite() && time in previous.progress..1f) time else previous.progress
+        val got = maxOf(previous.bytes, bytes)
+        var total = previous.total
+        if (progress > previous.progress && bytes > previous.bytes) {
+            observations++
+            if (observations >= 3 && progress >= 0.15f && progress - lastUpdate >= 0.05f - 1e-6f) {
+                val projected = got / progress.toDouble()
+                total = if (total == 0L) projected.toLong() else {
+                    val change = (projected - total) * 0.2
+                    val limit = total * 0.05
+                    (total + change.coerceIn(-limit, limit)).toLong()
+                }
+                lastUpdate = progress
+            }
+        }
+        if (total > 0L && got > total) total = got
+        return Sample(progress, got, total).also { current = it }
+    }
 }
 
 internal suspend fun MediaStreamDownloader.downloadWithYtDlp(
@@ -123,104 +170,88 @@ internal suspend fun MediaStreamDownloader.downloadWithYtDlp(
     isClipping: Boolean,
     currentLimit: Long,
     streams: MultiStreamProgress
-): Boolean = downloadMediaWithPlatformTool(
-    url = downloadSourceUrl,
-    destinationDir = cacheDir,
-    fileName = fileName,
-    formatId = initialTask.formatId,
-    clipStart = initialTask.clipStart,
-    clipEnd = initialTask.clipEnd,
-    clipByCutting = initialTask.clipByCutting,
-    speedLimitBytesPerSec = currentLimit,
-    speedLimitProvider = { speedLimitProvider(taskId) },
-    requestHeaders = initialTask.requestHeaders,
-    onProgress = { progress, downloadedBytes, reportedTotalBytes, speedBytesPerSec, stepText ->
-        if (tasksState.value[taskId]?.status != DownloadStatus.PAUSED) {
-            val combined = if (isClipping) null
-            else streams.update(
-                progress,
-                downloadedBytes,
-                reportedTotalBytes,
-                stepText
-            )
-            updateTaskState(taskId) {
-                if (it.status == DownloadStatus.PAUSED) it
-                else if (combined != null) {
-                    // Video + audio counted together: bar == downloaded / total.
-                    it.copy(
-                        status = DownloadStatus.DOWNLOADING,
-                        progress = combined.fraction,
-                        downloadedBytes = combined.downloaded,
-                        totalBytes = combined.total,
-                        approximateTotalBytes = if (combined.totalIsEstimate) combined.total else 0L,
-                        downloadSpeedBytesPerSec = if (speedBytesPerSec > 0L) speedBytesPerSec else it.downloadSpeedBytesPerSec,
-                        currentStepText = stepText ?: it.currentStepText
-                    )
-                } else if (isClipping) {
-                    // A section clip's size is only an estimate: the one made when the
-                    // download was added (full size x clip share) assumes an even bitrate
-                    // and was shown as a fixed total - the clip then passed it
-                    // ("90.7 MB / 76.7 MB"). Follow the real rate instead: bytes so far /
-                    // share of the clip time done, never below what is already on disk.
-                    val got =
-                        if (downloadedBytes > 0L) downloadedBytes else it.downloadedBytes
-                    val live =
-                        if (got > 0L && progress >= 0.03f) (got / progress).toLong() else 0L
-                    val clipTotal = (if (live > 0L) live else maxOf(
-                        it.totalBytes,
-                        reportedTotalBytes
-                    ))
-                        .coerceAtLeast(got)
-                    it.copy(
-                        status = DownloadStatus.DOWNLOADING,
-                        progress = if (progress > 0f) progress else it.progress,
-                        downloadedBytes = got,
-                        totalBytes = clipTotal,
-                        approximateTotalBytes = clipTotal, // shown with "~"
-                        downloadSpeedBytesPerSec = if (speedBytesPerSec > 0L) speedBytesPerSec else it.downloadSpeedBytesPerSec,
-                        currentStepText = stepText ?: it.currentStepText
-                    )
-                } else {
-                    val newApprox =
-                        if (isClipping && downloadedBytes > 0 && progress > 0.02f) {
-                            (downloadedBytes / progress).toLong()
-                        } else it.approximateTotalBytes
-
-                    val newTotal = when {
-                        it.totalBytes > 0L -> it.totalBytes
-                        reportedTotalBytes > 0L -> reportedTotalBytes
-                        else -> 0L
-                    }
-
-                    val finalProgress = if (progress > 0f) progress
-                    else if (newTotal > 0L && downloadedBytes > 0L) {
-                        (downloadedBytes.toFloat() / newTotal.toFloat()).coerceIn(
-                            0f,
-                            0.99f
+): Boolean {
+    val estimate = if (isClipping) ClipSizeEstimate(initialTask.approximateTotalBytes) else null
+    return downloadMediaWithPlatformTool(
+        url = downloadSourceUrl,
+        destinationDir = cacheDir,
+        fileName = fileName,
+        formatId = initialTask.formatId,
+        clipStart = initialTask.clipStart,
+        clipEnd = initialTask.clipEnd,
+        clipByCutting = initialTask.clipByCutting,
+        speedLimitBytesPerSec = currentLimit,
+        speedLimitProvider = { speedLimitProvider(taskId) },
+        requestHeaders = initialTask.requestHeaders,
+        onProgress = { progress, downloadedBytes, reportedTotalBytes, speedBytesPerSec, stepText ->
+            if (tasksState.value[taskId]?.status != DownloadStatus.PAUSED) {
+                val sample = estimate?.observe(progress, downloadedBytes)
+                val combined = if (isClipping) null
+                else streams.update(
+                    progress,
+                    downloadedBytes,
+                    reportedTotalBytes,
+                    stepText
+                )
+                updateTaskState(taskId) {
+                    if (it.status == DownloadStatus.PAUSED) it
+                    else if (combined != null) {
+                        // Video + audio counted together: bar == downloaded / total.
+                        it.copy(
+                            status = DownloadStatus.DOWNLOADING,
+                            progress = combined.fraction,
+                            downloadedBytes = combined.downloaded,
+                            totalBytes = combined.total,
+                            approximateTotalBytes = if (combined.totalIsEstimate) combined.total else 0L,
+                            downloadSpeedBytesPerSec = if (speedBytesPerSec > 0L) speedBytesPerSec else it.downloadSpeedBytesPerSec,
+                            currentStepText = stepText ?: it.currentStepText
                         )
-                    } else it.progress
+                    } else if (sample != null) {
+                        it.copy(
+                            status = DownloadStatus.DOWNLOADING,
+                            progress = sample.progress,
+                            downloadedBytes = sample.bytes,
+                            totalBytes = sample.total,
+                            approximateTotalBytes = sample.total,
+                            downloadSpeedBytesPerSec = if (speedBytesPerSec > 0L) speedBytesPerSec else it.downloadSpeedBytesPerSec,
+                            currentStepText = if (progress >= sample.progress) stepText ?: it.currentStepText else it.currentStepText
+                        )
+                    } else {
+                        val newTotal = when {
+                            it.totalBytes > 0L -> it.totalBytes
+                            reportedTotalBytes > 0L -> reportedTotalBytes
+                            else -> 0L
+                        }
 
-                    it.copy(
-                        status = DownloadStatus.DOWNLOADING,
-                        progress = finalProgress,
-                        downloadedBytes = if (downloadedBytes > 0) downloadedBytes else it.downloadedBytes,
-                        totalBytes = newTotal,
-                        approximateTotalBytes = newApprox,
-                        downloadSpeedBytesPerSec = if (speedBytesPerSec > 0L) speedBytesPerSec else it.downloadSpeedBytesPerSec,
-                        currentStepText = stepText ?: it.currentStepText
-                    )
+                        val finalProgress = if (progress > 0f) progress
+                        else if (newTotal > 0L && downloadedBytes > 0L) {
+                            (downloadedBytes.toFloat() / newTotal.toFloat()).coerceIn(
+                                0f,
+                                0.99f
+                            )
+                        } else it.progress
+
+                        it.copy(
+                            status = DownloadStatus.DOWNLOADING,
+                            progress = finalProgress,
+                            downloadedBytes = if (downloadedBytes > 0) downloadedBytes else it.downloadedBytes,
+                            totalBytes = newTotal,
+                            downloadSpeedBytesPerSec = if (speedBytesPerSec > 0L) speedBytesPerSec else it.downloadSpeedBytesPerSec,
+                            currentStepText = stepText ?: it.currentStepText
+                        )
+                    }
                 }
             }
+        },
+        onPostProcess = { label, fraction ->
+            reportPostProcess(
+                taskId,
+                label,
+                fraction
+            )
         }
-    },
-    onPostProcess = { label, fraction ->
-        reportPostProcess(
-            taskId,
-            label,
-            fraction
-        )
-    }
-)
+    )
+}
 
 internal fun findFinishedFileInCache(
     cacheDir: String,
@@ -266,7 +297,8 @@ internal suspend fun MediaStreamDownloader.moveFinishedFileIntoPlace(
     initialTask: DownloadTask,
     foundCachePath: Path?,
     finalTargetPath: Path,
-    cacheDir: String
+    cacheDir: String,
+    timingDifferenceMs: Long = 0L
 ): Boolean {
     var downloadedRealFile = false
     if (foundCachePath != null && AppFileSystem.exists(foundCachePath)) {
@@ -297,8 +329,12 @@ internal suspend fun MediaStreamDownloader.moveFinishedFileIntoPlace(
                     progress = 1.0f,
                     downloadedBytes = completedSize,
                     totalBytes = completedSize,
+                    approximateTotalBytes = 0L,
                     downloadSpeedBytesPerSec = 0L,
-                    currentStepText = "Completed"
+                    currentStepText = "Completed",
+                    retainedSection = null,
+                    retainedSectionIdentity = "",
+                    clipTimingDifferenceMs = timingDifferenceMs
                 )
             }
             downloadedRealFile = true

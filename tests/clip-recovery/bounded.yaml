@@ -1,0 +1,10 @@
+appId: ${APP_ID}
+---
+- assertVisible: ".*Check saved clip.*"
+- tapOn: ".*Check saved clip.*"
+- extendedWaitUntil:
+    visible: ".*Keep original encoding.*"
+    timeout: 60000
+- assertNotVisible: ".*Check saved clip.*"
+- assertVisible: "(?s).*Timing may differ by one frame or up to 24 ms of audio.*"
+- assertVisible: "(?s).*V [0-9]+ ms.*"

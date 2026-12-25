@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.michelle.raouf.fetch_jet.core.filesystem.PathResolver
 import com.michelle.raouf.fetch_jet.core.network.BrowserRequests
+import com.michelle.raouf.fetch_jet.feature.media_extractor.MediaStreamDownloader.SectionAction
 import com.michelle.raouf.fetch_jet.domain.model.DownloadErrorAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -83,12 +84,16 @@ import com.michelle.raouf.fetch_jet.utils.formatBytes
 import com.michelle.raouf.fetch_jet.utils.formatSpeed
 import com.tbib.kmp_localization.LocalizationManager
 
+internal fun recoveryAction(taskId: String, dispatch: (DashboardUiEvent) -> Unit): (SectionAction) -> Unit =
+    { choice -> dispatch(DashboardUiEvent.OnRecoverSectionClicked(taskId, choice)) }
+
 @Composable
 internal fun DownloadTaskItem(
     task: DownloadTask,
     speedDisplayUnit: String = "MB/s",
     onPause: () -> Unit,
     onResume: () -> Unit,
+    onRecover: (SectionAction) -> Unit,
     onCancel: () -> Unit,
     onFileSelectionToggled: (Int, Boolean) -> Unit,
     onFilePriorityChanged: (Int, Int) -> Unit,
@@ -107,6 +112,9 @@ internal fun DownloadTaskItem(
     torrentSection: (@Composable () -> Unit)? = null,
     onRefreshLink: () -> Unit = {}
 ) {
+    val errorInfo = com.michelle.raouf.fetch_jet.domain.model.DownloadErrorClassifier.classify(task)
+    val recovery = com.michelle.raouf.fetch_jet.feature.queue_manager.QueueManagerRepository.getInstance()
+        .mediaEngine.sectionRecovery(task)
     val rawDisplayName =
         task.fileName.ifBlank {
             com.michelle.raouf.fetch_jet.feature.http_downloader.displayUrl(task.url).substringBefore('?').substringAfterLast('/')
@@ -521,8 +529,15 @@ internal fun DownloadTaskItem(
                 )
             }
 
+            task.clipTimingNotice?.let { notice ->
+                Text(
+                    text = notice,
+                    modifier = Modifier.padding(top = 10.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             if (task.status == DownloadStatus.ERROR) {
-                val errorInfo = com.michelle.raouf.fetch_jet.domain.model.DownloadErrorClassifier.classify(task)
                 if (errorInfo != null) {
                     var showErrorHelp by remember { mutableStateOf(false) }
                     var showBrowserChoice by remember { mutableStateOf(false) }
@@ -572,7 +587,7 @@ internal fun DownloadTaskItem(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 val actionLabel = errorInfo.actionLabel
-                                if (actionLabel != null) {
+                                if (actionLabel != null && recovery == null && errorInfo.action != DownloadErrorAction.RETRY) {
                                     androidx.compose.material3.TextButton(
                                         contentPadding = PaddingValues(horizontal = 0.dp),
                                         onClick = {
@@ -796,6 +811,13 @@ internal fun DownloadTaskItem(
                 task.status == DownloadStatus.DOWNLOADING || task.status == DownloadStatus.CONNECTING
             val canFolder = pathResolver.isOpenFolderSupported() && !task.hidden
             val openFolder = { pathResolver.openFileLocation(fullPath); Unit }
+            if (recovery != null && recovery.action != SectionAction.CHECK) {
+                Text(
+                    text = recovery.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -836,12 +858,26 @@ internal fun DownloadTaskItem(
                     }
 
                     else -> {
-                        val failed = task.status == DownloadStatus.ERROR
-                        DetailPrimaryButton(
-                            if (failed) "↻  ${LocalizationManager.Strings.retry}" else "⬇  ${LocalizationManager.Strings.resume}",
-                            m,
-                            onResume
-                        )
+                        if (recovery != null) {
+                            val recoveryLabel = when (recovery.action) {
+                                SectionAction.CHECK ->
+                                    LocalizationManager.Strings.clipCheckSaved
+                                SectionAction.KEEP ->
+                                    LocalizationManager.Strings.clipKeepOriginal
+                                SectionAction.TRIM ->
+                                    LocalizationManager.Strings.clipLocalTrim
+                            }
+                            DetailPrimaryButton(recoveryLabel, m) {
+                                onRecover(recovery.action)
+                            }
+                        } else if (errorInfo == null || errorInfo.action == DownloadErrorAction.RETRY) {
+                            val failed = task.status == DownloadStatus.ERROR
+                            DetailPrimaryButton(
+                                if (failed) "↻  ${LocalizationManager.Strings.retry}" else "⬇  ${LocalizationManager.Strings.resume}",
+                                m,
+                                onResume
+                            )
+                        }
                         if (canFolder) DetailSecondaryButton(
                             "📂  ${LocalizationManager.Strings.detailsOpenFolder}",
                             m,
@@ -1161,6 +1197,7 @@ internal fun TaskDetailsPane(
                 speedDisplayUnit = speedDisplayUnit,
                 onPause = { viewModel.onEvent(DashboardUiEvent.OnPauseClicked(task.id)) },
                 onResume = { viewModel.onEvent(DashboardUiEvent.OnResumeClicked(task.id)) },
+                onRecover = recoveryAction(task.id, viewModel::onEvent),
                 onRefreshLink = { viewModel.onEvent(DashboardUiEvent.OnRequestLinkRefresh(task.id)) },
                 onCancel = { viewModel.onEvent(DashboardUiEvent.OnCancelClicked(task.id)) },
                 onFileSelectionToggled = { fileIndex, selected ->

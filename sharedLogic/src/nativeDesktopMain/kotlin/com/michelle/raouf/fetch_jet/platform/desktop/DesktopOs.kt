@@ -15,6 +15,7 @@ interface OsFile {
     val size: Long
     fun read(offset: Long, bytes: ByteArray, start: Int, count: Int): Int
     fun write(offset: Long, bytes: ByteArray, start: Int, count: Int): Boolean
+    fun flush(): Boolean
     fun resize(size: Long): Boolean
     fun close()
 }
@@ -60,6 +61,7 @@ expect object DesktopOs {
     fun lastOpenBlockedByAntivirus(): Boolean
     fun deleteFile(path: String): Boolean
     fun move(source: String, target: String, replace: Boolean): Boolean
+    fun renameOnly(source: String, target: String): Boolean
     fun restrictToOwner(path: String): Boolean
 
     fun randomBytes(count: Int): ByteArray

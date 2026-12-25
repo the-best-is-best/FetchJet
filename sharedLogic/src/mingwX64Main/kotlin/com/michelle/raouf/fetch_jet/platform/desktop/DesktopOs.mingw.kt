@@ -161,6 +161,7 @@ actual object DesktopOs {
             override val size: Long get() = winFileSize(handle)
             override fun read(offset: Long, bytes: ByteArray, start: Int, count: Int): Int = winReadAt(handle, offset, bytes, start, count)
             override fun write(offset: Long, bytes: ByteArray, start: Int, count: Int): Boolean = winWriteAt(handle, offset, bytes, start, count)
+            override fun flush(): Boolean = com.michelle.raouf.fetch_jet.platform.win.winFlushFile(handle)
             override fun resize(size: Long): Boolean = winSetFileSize(handle, size)
             override fun close() = winCloseFile(handle)
         }
@@ -170,7 +171,8 @@ actual object DesktopOs {
 
     actual fun deleteFile(path: String): Boolean = winDeleteFile(path)
     actual fun move(source: String, target: String, replace: Boolean): Boolean = winMove(source, target, replace)
-    actual fun restrictToOwner(path: String): Boolean = true
+    actual fun renameOnly(source: String, target: String): Boolean = winMove(source, target, allowCopy = false)
+    actual fun restrictToOwner(path: String): Boolean = com.michelle.raouf.fetch_jet.platform.win.winRestrictToOwner(path)
 
     actual fun randomBytes(count: Int): ByteArray = winRandomBytes(count)
     actual fun aesGcmSeal(key: ByteArray, plain: ByteArray): ByteArray = winAesGcmSeal(key, plain)

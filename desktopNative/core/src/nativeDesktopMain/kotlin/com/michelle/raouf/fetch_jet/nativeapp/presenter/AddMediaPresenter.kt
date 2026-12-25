@@ -253,6 +253,19 @@ private fun Presenter.publishMedia(s: MediaSlice) {
         if (s.duration <= 0L || s.duration >= 1800L) add(ClipChipDto(strings.clipFirst30Min, "00:00:00", "00:30:00"))
         if (s.duration <= 0L || s.duration >= 3600L) add(ClipChipDto(strings.clipFirst1Hour, "00:00:00", "01:00:00"))
     }
+    val startMs = com.michelle.raouf.fetch_jet.feature.media_extractor.ClipTime.parseMs(startDisplay)
+    val endMs = com.michelle.raouf.fetch_jet.feature.media_extractor.ClipTime.parseMs(endDisplay)
+    val seconds = if (startMs != null && endMs != null) (endMs - startMs) / 1000.0 else 0.0
+    val blocked = com.michelle.raouf.fetch_jet.feature.media_extractor.blocksWebmClip(s.qualities, check.isSubClip && !s.clipFastMode)
+    val clipSummary = if (!blocked && s.clipEnabled && !s.clipFastMode && check.message.isNullOrBlank() &&
+        seconds > 0.0 && seconds < s.duration.toDouble() && s.qualities.count { it.isSelected } == 1
+    ) {
+        val estimate = selectedQuality?.size?.takeIf { it > 0 }?.let {
+            " • ~${formatBytes((it.toDouble() * seconds / s.duration.toDouble()).toLong())}"
+        }.orEmpty()
+        val shownSec = kotlin.math.round(seconds).toLong().coerceAtLeast(1L)
+        "${strings.clipOnlyTitle} • ${formatSecondsToDisplayFriendly(shownSec)}$estimate"
+    } else null
     val fullSizeText = selectedQuality?.size?.takeIf { it > 0L }?.let { " (${formatBytes(it)})" } ?: ""
 
     if (state == MediaStateCode.QUALITIES) {
@@ -331,7 +344,7 @@ private fun Presenter.publishMedia(s: MediaSlice) {
             clipAvailable = state == MediaStateCode.QUALITIES && s.duration > 0L,
             clipEnabled = s.clipEnabled,
             clipTitle = strings.clipSectionTitle(isAnyAudio),
-            clipFullRange = if (s.duration > 0) strings.mediaDurationFullRange(
+            clipFullRange = clipSummary ?: if (s.duration > 0) strings.mediaDurationFullRange(
                 isAnyAudio, clockText(s.duration), formatSecondsToDisplayFriendly(s.duration)
             ) else "",
             clipStart = startDisplay,
@@ -340,7 +353,7 @@ private fun Presenter.publishMedia(s: MediaSlice) {
             clipEnd = endDisplay,
             clipEndFriendly = formatSecondsToDisplayFriendly(parseHhMmToSeconds(endDisplay)),
             clipEndError = check.endError,
-            clipError = check.message.orEmpty(),
+            clipError = if (blocked) strings.webmClipBlocked else check.message.orEmpty(),
             clipChips = chips,
             clipFastMode = s.clipFastMode,
             fullThenCutTitle = strings.fullThenCutTitle(isAnyAudio),

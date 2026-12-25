@@ -1,5 +1,6 @@
 package com.michelle.raouf.fetch_jet.core.i18n.start
 
+import com.michelle.raouf.fetch_jet.domain.model.DownloadErrorClassifier
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.AppLocalization
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
 import com.tbib.kmp_localization.LocalizationManager
@@ -7,6 +8,16 @@ import com.tbib.kmp_localization.LocalizationManager
 fun localizeStep(text: String): String {
     if (text.isBlank()) return text
     val s = LocalizationManager.Strings
+    if (text.startsWith("Single connection$SEPARATOR", ignoreCase = true)) {
+        val reason = text.substringAfter(SEPARATOR)
+        return if (noRanges.matches(reason)) s.stepSingleConnection + SEPARATOR + s.stepServerNoRanges else s.stepSingleConnection
+    }
+    engineNotReady.matchEntire(text)?.let {
+        return s.stepMediaEngineNotReady(DownloadErrorClassifier.inspectionMessage(it.groupValues[1], s.sysUnknownError))
+    }
+    torrentEngineFailed.matchEntire(text)?.let {
+        return s.stepTorrentEngineFailed(DownloadErrorClassifier.inspectionMessage(it.groupValues[1], s.sysUnknownError))
+    }
     if (!text.contains(SEPARATOR)) return localizePart(s, text)
     return text.split(SEPARATOR).joinToString(SEPARATOR) { localizePart(s, it) }
 }
@@ -58,9 +69,6 @@ private fun mapCore(s: AppLocalization, core: String): String? {
     }
     if (noRanges.matches(core)) return s.stepServerNoRanges
     downloadingFrom.matchEntire(core)?.let { return s.stepDownloadingFrom(it.groupValues[1]) }
-    engineNotReady.matchEntire(core)?.let { return s.stepMediaEngineNotReady(it.groupValues[1]) }
-    torrentEngineFailed.matchEntire(core)
-        ?.let { return s.stepTorrentEngineFailed(it.groupValues[1]) }
     readyWith.matchEntire(core)?.let { return s.stepReadyWith(it.groupValues[1]) }
     labelWithParens.matchEntire(core)?.let { m ->
         val label = exact(s, m.groupValues[1]) ?: return null

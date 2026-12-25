@@ -8,6 +8,20 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import okio.Path.Companion.toPath
 
+enum class VideoPreference {
+    ORIGINAL, COMPATIBLE, EFFICIENT;
+
+    companion object {
+        fun load(value: String?, legacy: String?): VideoPreference =
+            if (value != null) entries.firstOrNull { it.name == value } ?: ORIGINAL
+            else when (legacy?.toBooleanStrictOrNull()) {
+                true -> COMPATIBLE
+                false -> EFFICIENT
+                null -> ORIGINAL
+            }
+    }
+}
+
 enum class LinkOpenBrowserMode {
     ASK,
     SYSTEM,
@@ -132,17 +146,12 @@ object BehaviorSettings {
 
     fun setDesktopPlayer(mode: String) = setInAppPlayer(mode)
 
-    private val _videoPlaysEverywhere =
-        MutableStateFlow(read("videoPlaysEverywhere")?.toBooleanStrictOrNull() ?: false)
+    private val _videoPreference = MutableStateFlow(VideoPreference.load(read("videoPreference"), read("videoPlaysEverywhere")))
+    val videoPreference: StateFlow<VideoPreference> = _videoPreference.asStateFlow()
 
-    /**
-     * Videos in H.264 + AAC, which every player opens. Off (default): the smaller AV1 / VP9 +
-     * Opus of the same quality; either way the other one is used when the first is missing.
-     */
-    val videoPlaysEverywhere: StateFlow<Boolean> = _videoPlaysEverywhere.asStateFlow()
-
-    fun setVideoPlaysEverywhere(on: Boolean) {
-        _videoPlaysEverywhere.value = on; write("videoPlaysEverywhere", on.toString())
+    fun setVideoPreference(mode: VideoPreference) {
+        _videoPreference.value = mode
+        write("videoPreference", mode.name)
     }
 
     private val _extractArchives =
@@ -316,7 +325,7 @@ object BehaviorSettings {
         put("sortIntoFolders", _sortIntoFolders.value.toString())
         put("groupByFolder", _groupByFolder.value.toString())
         if (_taskSort.value.isNotEmpty()) put("taskSort", _taskSort.value)
-        put("videoPlaysEverywhere", _videoPlaysEverywhere.value.toString())
+        put("videoPreference", _videoPreference.value.name)
         put("extractArchives", _extractArchives.value.toString())
         put("extractPlace", _extractPlace.value.name)
         put("deleteToTrash", _deleteToTrash.value.toString())
@@ -338,7 +347,9 @@ object BehaviorSettings {
         flag("sortIntoFolders", this::setSortIntoFolders)
         flag("groupByFolder", this::setGroupByFolder)
         values["taskSort"]?.let { setTaskSort(it) }
-        flag("videoPlaysEverywhere", this::setVideoPlaysEverywhere)
+        if ("videoPreference" in values || "videoPlaysEverywhere" in values) {
+            setVideoPreference(VideoPreference.load(values["videoPreference"], values["videoPlaysEverywhere"]))
+        }
         flag("extractArchives", this::setExtractArchives)
         flag("deleteToTrash", this::setDeleteToTrash)
         flag("trashArchiveAfterExtract", this::setTrashArchiveAfterExtract)

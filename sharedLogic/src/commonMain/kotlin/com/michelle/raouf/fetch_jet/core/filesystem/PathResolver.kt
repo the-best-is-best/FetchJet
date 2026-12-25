@@ -4,6 +4,7 @@ expect class PathResolver() {
     fun getDownloadsDirectory(): String
     fun getDocumentsDirectory(): String
     fun getDesktopDirectory(): String
+    fun getDownloadTempDirectory(taskId: String, destination: String?): String
     fun getTempDirectory(): String
     fun getSettingsDirectory(): String
     fun sanitizeFileName(fileName: String): String

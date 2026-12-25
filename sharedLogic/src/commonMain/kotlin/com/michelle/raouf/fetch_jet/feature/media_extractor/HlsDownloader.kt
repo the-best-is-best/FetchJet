@@ -1,13 +1,24 @@
 package com.michelle.raouf.fetch_jet.feature.media_extractor
 
 import com.michelle.raouf.fetch_jet.core.filesystem.AppFileSystem
+import com.michelle.raouf.fetch_jet.core.filesystem.storageAt
+import com.michelle.raouf.fetch_jet.core.filesystem.checkCapacity
+import com.michelle.raouf.fetch_jet.feature.http_downloader.localWrite
+import com.michelle.raouf.fetch_jet.feature.http_downloader.localDigest
 import com.michelle.raouf.fetch_jet.core.log.AppLog
 import com.michelle.raouf.fetch_jet.feature.http_downloader.HostTransfers
 import com.michelle.raouf.fetch_jet.feature.http_downloader.ServerBusyException
 import com.michelle.raouf.fetch_jet.feature.http_downloader.Speedometer
 import com.michelle.raouf.fetch_jet.feature.http_downloader.parseRetryAfterMs
+import com.michelle.raouf.fetch_jet.core.network.bindRequestHeaders
+import com.michelle.raouf.fetch_jet.core.network.sameOriginAs
+import com.michelle.raouf.fetch_jet.core.network.CapturedHeaders
+import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
+import com.tbib.kmp_localization.LocalizationManager
+import io.ktor.http.Url
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
+import io.ktor.client.request.head
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
@@ -114,7 +125,16 @@ object HlsDownloader {
         return r.bodyAsText()
     }
 
+    internal fun headersFor(source: String, target: String, headers: Map<String, String>): Map<String, String> {
+        if (headers.isEmpty() || CapturedHeaders.serverOf(source) == null || CapturedHeaders.serverOf(target) == null ||
+            !Url(source).sameOriginAs(Url(target))
+        ) return emptyMap()
+        val scope = headers[CapturedHeaders.SCOPE]?.substringBefore('|')
+        return if (scope == null || scope == CapturedHeaders.serverOf(target)) headers else emptyMap()
+    }
+
     private fun io.ktor.client.request.HttpRequestBuilder.applyHeaders(h: Map<String, String>) {
+        bindRequestHeaders(h.keys)
         h.forEach { (k, v) -> if (v.isNotBlank()) header(k, v) }
         if (h.keys.none { it.equals("User-Agent", true) }) header(HttpHeaders.UserAgent, BROWSER_UA)
         header(HttpHeaders.Accept, "*/*")
@@ -204,7 +224,7 @@ object HlsDownloader {
         val turns = Semaphore(SIZE_SAMPLES_AT_ONCE)
         val known = coroutineScope {
             picked.map { part ->
-                async { turns.withPermit { partBytes(client, part.url, headers)?.let { it to part.duration } } }
+                async { turns.withPermit { partBytes(client, part.url, headersFor(url, part.url, headers))?.let { it to part.duration } } }
             }.awaitAll().filterNotNull()
         }
         if (known.size < minOf(SIZE_SAMPLES_NEEDED, picked.size)) return -1L
@@ -254,18 +274,41 @@ object HlsDownloader {
     private suspend fun readMedia(
         client: HttpClient,
         url: String,
-        headers: Map<String, String>
+        headers: Map<String, String>,
+        onVod: (Boolean) -> Unit = {}
     ): Pair<List<Segment>, List<String>> {
         var text = fetchText(client, url, headers)
         var lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
         // Given a master by mistake: follow its best rendition.
         if (lines.any { it.startsWith("#EXT-X-STREAM-INF") }) {
             val best = listVariants(client, url, headers).first()
-            text = fetchText(client, best.url, headers)
+            text = fetchText(client, best.url, headersFor(url, best.url, headers))
             lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
+            onVod("#EXT-X-ENDLIST" in lines)
             return readMediaLines(best.url, lines)
         }
+        onVod("#EXT-X-ENDLIST" in lines)
         return readMediaLines(url, lines)
+    }
+
+    internal fun resolvedRange(raw: String, previous: String? = null): String {
+        val length = raw.substringBefore('@').toLongOrNull()
+        require(length != null && length > 0) { "Invalid HLS range length" }
+        val offset = if ('@' in raw) raw.substringAfter('@').toLongOrNull()
+        else previous?.let { it.substringAfter('@').toLong() + it.substringBefore('@').toLong() }
+        require(offset != null && offset >= 0 && offset <= Long.MAX_VALUE - length) { "Invalid HLS range offset" }
+        return "$length@$offset"
+    }
+
+    internal fun checkRange(range: String, status: Int, header: String?, bytes: Long?) {
+        val length = range.substringBefore('@').toLong()
+        val start = range.substringAfter('@').toLong()
+        val end = start + length - 1
+        val value = header?.trim().orEmpty()
+        check(status == 206 && value.substringBefore('/').equals("bytes $start-$end", true) &&
+            ('/' in value) && (value.substringAfter('/') == "*" ||
+                (value.substringAfter('/').toLongOrNull() ?: 0L) > end) &&
+            (bytes == null || length == bytes)) { "Invalid HLS range response" }
     }
 
     internal fun readMediaLines(
@@ -304,7 +347,7 @@ object HlsDownloader {
                                 0.0,
                                 keyUrl,
                                 iv,
-                                a["BYTERANGE"],
+                                a["BYTERANGE"]?.let { range -> resolvedRange(range) },
                                 isInit = true,
                                 discontinuity = discontinuity
                             )
@@ -319,13 +362,15 @@ object HlsDownloader {
 
                 l.startsWith("#") -> {}
                 else -> {
+                    val resource = resolve(url, l)
+                    val previous = segments.lastOrNull { !it.isInit }?.takeIf { it.url == resource }
                     segments.add(
                         Segment(
-                            resolve(url, l),
+                            resource,
                             duration,
                             keyUrl,
                             iv,
-                            byteRange,
+                            byteRange?.let { resolvedRange(it, previous?.byteRange) },
                             discontinuity = discontinuity
                         )
                     ); duration = 0.0; byteRange = null; discontinuity = false
@@ -384,7 +429,9 @@ object HlsDownloader {
         clipEndSec: Double? = null,
         onClipOffset: (Double) -> Unit = {},
         audioUrl: String? = null,
-        onStep: (String) -> Unit = {}
+        onStep: (String) -> Unit = {},
+        onVerifiedPart: () -> Unit = {},
+        resumeTask: Boolean = false
     ): Boolean = withContext(Dispatchers.Default) {
         var videoUrl = playlistUrl
         var soundUrl = audioUrl?.takeIf { it.isNotBlank() }
@@ -393,15 +440,40 @@ object HlsDownloader {
             videoUrl = best.url
             soundUrl = best.audioUrl
         }
+        val fs = AppFileSystem
+        val scope = buildString {
+            appendLine(playlistUrl)
+            appendLine(videoUrl)
+            appendLine(soundUrl)
+            headers.entries.sortedBy { it.key }.forEach { (key, value) ->
+                appendLine(key.length.toString() + ":" + key + value.length + ":" + value)
+            }
+        }.encodeUtf8().sha256().hex()
+        val root = workDir.toPath()
+        fs.createDirectories(root)
+        val source = root / "hls.source.part"
+        val previousScope = if (fs.exists(source)) fs.read(source) { readUtf8() } else null
+        val changed = previousScope != null && previousScope != scope
+        val refreshed = changed && resumeTask
+        val staging = if (changed && !resumeTask) root / "hls-$scope" else root
+        if (previousScope == null) {
+            if (resumeTask && (fs.exists(root / "hls-parts") || fs.list(root).any { cachedPart.matches(it.name) })) {
+                unverifiedSource()
+            }
+            val temp = root / "hls.source.tmp"
+            fs.write(temp) { writeUtf8(scope) }
+            fs.atomicMove(temp, source)
+        }
         if (soundUrl == null || soundUrl == videoUrl) {
+            if (refreshed && fs.exists(root / "hls-parts")) unverifiedSource()
             return@withContext downloadRendition(
-                client, videoUrl, headers, workDir, outputFile, parallel, isCancelled,
-                onProgress, onPieces, onPostProcess, clipStartSec, clipEndSec, onClipOffset
+                client, videoUrl, headersFor(playlistUrl, videoUrl, headers), staging.toString(), outputFile, parallel, isCancelled,
+                onProgress, onPieces, onPostProcess, clipStartSec, clipEndSec, onClipOffset, onVerifiedPart, refreshed
             )
         }
 
-        val fs = AppFileSystem
-        val dir = workDir.toPath() / "hls-parts"
+        if (refreshed && fs.exists(root / "hls.sha256.part")) unverifiedSource()
+        val dir = staging / "hls-parts"
         fs.createDirectories(dir)
         val videoFile = dir / "video.mp4"
         val audioFile = dir / "audio.mp4"
@@ -416,20 +488,37 @@ object HlsDownloader {
             offsetOf: (Double) -> Unit,
             progress: (Float, Long, Long, Long) -> Unit
         ): Boolean {
-            val offsetFile = dir / "$name.offset"
-            if (fs.exists(target)) {
-                if (fs.exists(offsetFile)) offsetOf(fs.read(offsetFile) { readUtf8() }.toDoubleOrNull() ?: 0.0)
-                return true
-            }
+            val marker = dir / "$name.joined"
+            var fingerprint = ""
+            var validators: String? = null
+            var reused = false
             val joining = dir / "$name.joining.mp4"
             val done = downloadRendition(
-                client, url, headers, (dir / name).toString(), joining.toString(), parallel,
-                isCancelled, progress, onPieces, null, clipStartSec, clipEndSec
-            ) {
-                offsetOf(it)
-                fs.write(offsetFile) { writeUtf8(it.toString()) }
+                client, url, headersFor(playlistUrl, url, headers), (dir / name).toString(), joining.toString(), parallel,
+                isCancelled, progress, onPieces, null, clipStartSec, clipEndSec, offsetOf, onVerifiedPart,
+                refreshed, onJoined = { validators = it }
+            ) { identity, verify ->
+                fingerprint = identity
+                val size = fs.metadataOrNull(target)?.size ?: 0
+                if (size > 0) {
+                    if (!fs.exists(marker)) unverifiedSource()
+                    val saved = fs.read(marker) { readUtf8() }
+                    if (!saved.startsWith("$identity ")) unverifiedSource()
+                    val current = verify() ?: unverifiedSource()
+                    if (saved != "$identity $current ${localDigest(target)}") unverifiedSource()
+                    reused = true
+                    progress(1f, size, size, 0)
+                }
+                reused
             }
-            if (done) fs.atomicMove(joining, target)
+            if (done && !reused) localWrite {
+                check((fs.metadata(joining).size ?: 0) > 0)
+                val digest = localDigest(joining)
+                fs.atomicMove(joining, target)
+                val temp = dir / "$name.joined.tmp"
+                fs.write(temp) { writeUtf8("$fingerprint $validators $digest") }
+                fs.atomicMove(temp, marker)
+            }
             return done
         }
 
@@ -455,6 +544,10 @@ object HlsDownloader {
         onClipOffset(videoOffset)
         // A clip starts each part on its own segment boundary: the sound is shifted to match.
         val shift = audioOffset - videoOffset
+        localWrite {
+            val expected = (fs.metadata(videoFile).size ?: 0L) + (fs.metadata(audioFile).size ?: 0L)
+            storageAt(outputFile.toPath().parent)?.checkCapacity(expected, expected, "HLS merge")
+        }
         val merged = runLocalFfmpeg(
             buildList {
                 addAll(listOf("-y", "-hide_banner", "-loglevel", "error", "-i", videoFile.toString()))
@@ -500,18 +593,27 @@ object HlsDownloader {
         /** Clip: only the parts between these seconds are fetched (null = whole video). */
         clipStartSec: Double? = null,
         clipEndSec: Double? = null,
-        onClipOffset: (Double) -> Unit = {}
+        onClipOffset: (Double) -> Unit = {},
+        onVerifiedPart: (() -> Unit)? = null,
+        refreshed: Boolean = false,
+        onJoined: ((String?) -> Unit)? = null,
+        reuseJoined: suspend (String, suspend () -> String?) -> Boolean = { _, _ -> false }
     ): Boolean = withContext(Dispatchers.Default) {
         val fs = AppFileSystem
         val dir = workDir.toPath()
         fs.createDirectories(dir)
-        val (allSegments, headerLines) = readMedia(client, playlistUrl, headers)
+        var vod = false
+        val (allSegments, headerLines) = readMedia(client, playlistUrl, headers) { vod = it }
+        val clip = clipStartSec != null || clipEndSec != null
         // Clip = the segments that overlap [start, end] (init segment always kept); ffmpeg
         // then trims the few seconds at both edges exactly.
         var clipOffsetSec = 0.0
         val segments = if (clipStartSec == null && clipEndSec == null) allSegments else {
             val start = clipStartSec ?: 0.0
             val end = clipEndSec ?: Double.MAX_VALUE
+            require(start.isFinite() && start >= 0.0 && end.isFinite() && end > start &&
+                allSegments.all { it.isInit || (it.duration.isFinite() && it.duration > 0.0) }
+            ) { "Cannot select a clip without valid segment timing" }
             var t = 0.0
             val kept = mutableListOf<Segment>()
             var firstKeptStart: Double? = null
@@ -530,22 +632,61 @@ object HlsDownloader {
             kept
         }
         if (segments.none { !it.isInit }) throw Exception("Nothing to download in that time range")
-        AppLog.d { "HLS: ${segments.size}/${allSegments.size} segments from $playlistUrl" }
+        AppLog.d { "HLS: ${segments.size}/${allSegments.size} segments" }
 
+        val canVerify = vod && onVerifiedPart != null && segments.all { it.keyUrl == null }
         val identity = buildString {
-            appendLine(playlistUrl)
+            appendLine("hls-v2")
+            if (clip) {
+                appendLine("clip-v1 $clipStartSec $clipEndSec $clipOffsetSec")
+            }
+            appendLine(stableIdentityUrl(playlistUrl))
             headerLines.forEach { appendLine(it) }
             for (seg in segments) {
-                appendLine(seg.url)
-                appendLine(seg.keyUrl)
+                appendLine(stableIdentityUrl(seg.url))
+                appendLine(seg.keyUrl?.let(::stableIdentityUrl))
                 appendLine("${seg.byteRange} ${seg.iv} ${seg.duration} ${seg.isInit} ${seg.discontinuity}")
             }
         }.encodeUtf8().sha256().hex()
+        val segName: (Int) -> String = { i -> "seg${i.toString().padStart(6, '0')}.ts" }
+        suspend fun verifyJoined(): String? {
+            if (!canVerify) return null
+            val stamps = StringBuilder()
+            for (segment in segments) {
+                if (isCancelled()) throw CancellationException("paused")
+                val scoped = headersFor(playlistUrl, segment.url, headers)
+                stamps.append(remoteStamp(client, segment, scoped) ?: return null)
+            }
+            return stamps.toString().encodeUtf8().sha256().hex()
+        }
+        if (reuseJoined(identity, ::verifyJoined)) {
+            onClipOffset(clipOffsetSec)
+            return@withContext true
+        }
         val manifest = dir / "hls.sha256.part"
         val previous = if (fs.exists(manifest)) fs.read(manifest) { readUtf8() } else null
+        val checked = mutableMapOf<Int, String>()
+        if (refreshed) {
+            val savedParts = fs.list(dir).filter { cachedPart.matches(it.name) && !it.name.endsWith(".verified") }
+            if (savedParts.isNotEmpty()) {
+                if (!canVerify || previous != identity) unverifiedSource()
+                for ((index, segment) in segments.withIndex()) {
+                    if (isCancelled()) throw CancellationException("paused")
+                    val file = dir / segName(index)
+                    if (!fs.exists(file)) continue
+                    val record = dir / (file.name + ".verified")
+                    val scoped = headersFor(playlistUrl, segment.url, headers)
+                    checked[index] = verifiedPart(client, segment, scoped, file, record, identity) ?: unverifiedSource()
+                }
+                if (checked.size != savedParts.size) unverifiedSource()
+            }
+        }
         if (previous != identity) {
-            if (previous != null) {
-                fs.list(dir).filter { cachedPart.matches(it.name) }.forEach { fs.delete(it) }
+            val old = fs.list(dir).filter { cachedPart.matches(it.name) }
+            if (old.isNotEmpty()) {
+                val isolated = dir / "hls-old-${kotlin.random.Random.nextLong()}"
+                fs.createDirectory(isolated, mustCreate = true)
+                old.forEach { fs.atomicMove(it, isolated / it.name) }
             }
             val tmpManifest = dir / "hls.sha256.tmp.part"
             fs.write(tmpManifest) { writeUtf8(identity) }
@@ -557,23 +698,30 @@ object HlsDownloader {
         segments.mapNotNull { it.keyUrl }.distinct().forEachIndexed { idx, k ->
             val name = "key$idx.bin"
             val p = dir / name
-            if (!fs.exists(p)) fs.write(p) { write(fetchBytes(client, k, headers, null)) }
+            val key = fetchBytes(client, k, headersFor(playlistUrl, k, headers), null)
+            check(key.size == 16) { "Invalid HLS key length" }
+            val tmp = dir / "$name.part"
+            fs.write(tmp) { write(key) }
+            fs.atomicMove(tmp, p)
             keyFiles[k] = name
         }
 
         val total = segments.size
         var done = 0
         var bytes = 0L
+        var reusedBytes = 0L
+        val start = kotlin.time.TimeSource.Monotonic.markNow()
+        fun elapsedMs() = start.elapsedNow().inWholeMilliseconds
         val speedometer = Speedometer(windowDurationMs = 4000L)
         val lock = Mutex()
         val limit = parallel.coerceIn(1, 16)
         val owner = Any()
         var workers = minOf(4, limit)
-        val segName: (Int) -> String = { i -> "seg${i.toString().padStart(6, '0')}.ts" }
+        val stamps = if (onJoined != null) arrayOfNulls<String>(total) else null
 
         // 0 = waiting, 1 = downloading, 2 = done — one byte per segment, read by the ticker.
         val segState = ByteArray(total)
-        var lastPiecesMs = 0L
+        var lastPiecesMs = -250L
         fun pieces(): List<com.michelle.raouf.fetch_jet.domain.model.DownloadChunk> =
             List(total) { i ->
                 val st = segState[i].toInt()
@@ -589,50 +737,55 @@ object HlsDownloader {
 
         fun publishPieces(force: Boolean = false) {
             val cb = onPieces ?: return
-            val now = nowMs()
+            val now = elapsedMs()
             if (!force && now - lastPiecesMs < 250) return
             lastPiecesMs = now
             cb(pieces(), workers)
         }
 
-        // What is already there counts (resume).
-        segments.indices.forEach { i ->
-            val p = dir / segName(i)
-            val size = fs.metadataOrNull(p)?.size ?: 0L
-            if (size > 0L) {
-                done++
-                bytes += size
-                segState[i] = 2
-            }
-        }
         onProgress(if (total > 0) done.toFloat() / total else 0f, bytes, 0L, 0L)
         publishPieces(force = true)
 
-        speedometer.recordSample(nowMs(), bytes)
+        speedometer.recordSample(elapsedMs(), bytes)
+        var notified = false
         var pending = segments.indices.filter { segState[it].toInt() != 2 }
         var attempt = 0
         while (pending.isNotEmpty()) {
             val failed = mutableListOf<Int>()
             var lastError: Exception? = null
             var next = 0
+            val queued = pending.groupingBy { com.michelle.raouf.fetch_jet.feature.http_downloader.HostLimits.hostOf(segments[it].url) }
+                .eachCount().toMutableMap()
 
             suspend fun downloadParts() {
                 while (true) {
                     if (isCancelled()) throw CancellationException("paused")
-                    val i = lock.withLock {
+                    val (i, remaining) = lock.withLock {
                         if (next == pending.size) return
-                        pending[next++]
+                        val index = pending[next++]
+                        val host = com.michelle.raouf.fetch_jet.feature.http_downloader.HostLimits.hostOf(segments[index].url)
+                        val count = queued.getValue(host) - 1
+                        queued[host] = count
+                        index to count
                     }
                     val seg = segments[i]
+                    val file = dir / segName(i)
+                    val record = dir / (segName(i) + ".verified")
+                    var validator: String? = null
                     val data = try {
-                        HostTransfers.shared.transfer(seg.url, owner, limit, hls = true) { capacity ->
+                        HostTransfers.shared.transfer(seg.url, owner, limit, hls = true, pending = remaining) { capacity ->
                             if (isCancelled()) throw CancellationException("paused")
                             lock.withLock {
                                 workers = capacity
                                 segState[i] = 1
                                 publishPieces()
                             }
-                            fetchBytes(client, seg.url, headers, seg.byteRange)
+                            val scoped = headersFor(playlistUrl, seg.url, headers)
+                            if (canVerify) {
+                                validator = checked[i] ?: verifiedPart(client, seg, scoped, file, record, identity)
+                            }
+                            if (validator != null) null
+                            else fetchBytes(client, seg.url, scoped, seg.byteRange) { validator = it }
                         }
                     } catch (e: CancellationException) {
                         throw e
@@ -648,16 +801,32 @@ object HlsDownloader {
                         }
                         continue
                     }
-                    val tmp = dir / (segName(i) + ".part")
-                    fs.write(tmp) { write(data) }
-                    fs.atomicMove(tmp, dir / segName(i))
+                    if (data != null) {
+                        val tmp = dir / (segName(i) + ".part")
+                        fs.write(tmp) { write(data) }
+                        fs.delete(record, mustExist = false)
+                        fs.atomicMove(tmp, file)
+                        val tag = validator
+                        if (canVerify && tag != null) {
+                            val digest = localDigest(file)
+                            fs.write(tmp) { writeUtf8("$identity ${file.name} $tag $digest") }
+                            fs.atomicMove(tmp, record)
+                        }
+                    }
+                    if (stamps != null && canVerify) stamps[i] = validator
+                    val size = data?.size?.toLong() ?: checkNotNull(fs.metadata(file).size)
                     lock.withLock {
+                        if (!notified && !seg.isInit && canVerify && (data == null || validator != null)) {
+                            notified = true
+                            onVerifiedPart?.invoke()
+                        }
                         segState[i] = 2
                         done++
-                        bytes += data.size
-                        val now = nowMs()
-                        publishPieces()
-                        val speed = speedometer.recordSample(now, bytes)
+                        bytes += size
+                        val now = elapsedMs()
+                        publishPieces(force = canVerify && done == 1)
+                        if (data == null) reusedBytes += size
+                        val speed = speedometer.recordSample(now, bytes - reusedBytes)
                         val est = (bytes.toDouble() / done * total).toLong()
                         onProgress(done.toFloat() / total, bytes, est, speed)
                     }
@@ -682,6 +851,9 @@ object HlsDownloader {
         // Here and not as each part arrives: parts kept from an earlier run are cleaned too.
         segments.forEachIndexed { i, s -> if (s.keyUrl == null) removeDisguise(dir / segName(i)) }
 
+        if (stamps != null && stamps.all { it != null }) {
+            onJoined?.invoke(stamps.joinToString("").encodeUtf8().sha256().hex())
+        }
         // Local playlist: same tags, files instead of URLs, local key.
         val local = buildLocalPlaylist(headerLines, segments, keyFiles, segName)
         val localPlaylist = dir / "local.m3u8"
@@ -694,6 +866,9 @@ object HlsDownloader {
             "-allowed_extensions", "ALL", "-protocol_whitelist", "file,crypto,data",
             "-i", localPlaylist.toString()
         )
+        localWrite {
+            storageAt(outputFile.toPath().parent)?.checkCapacity(bytes, bytes, "HLS join")
+        }
         val joined = try {
             runLocalFfmpeg(
                 input + listOf(
@@ -717,33 +892,89 @@ object HlsDownloader {
         // A pause kills ffmpeg too: keep the segments then, Resume joins them again.
         currentCoroutineContext().ensureActive()
         if (!joined && isCancelled()) return@withContext false
-        // Joined, or ffmpeg refused these segments (a retry fetches them fresh): the segments,
-        // AES keys and local playlist are no longer needed.
+        if (!joined || (fs.metadataOrNull(outputFile.toPath())?.size ?: 0L) <= 0)
+            throw Exception("ffmpeg could not join the parts")
         try {
             fs.list(dir)
                 .filter { it.name.startsWith("seg") || it.name.startsWith("key") || it.name == "local.m3u8" || it.name == "hls.sha256.part" }
                 .forEach { fs.delete(it) }
         } catch (_: Exception) {
         }
-        if (!joined) throw Exception("ffmpeg could not join the parts")
         true
     }
 
-    private fun removeDisguise(part: okio.Path) {
+    private suspend fun removeDisguise(part: okio.Path) {
+        val context = currentCoroutineContext()
         val fs = AppFileSystem
-        val whole = fs.read(part) { readByteArray() }
-        val extra = disguiseLength(whole)
+        val size = checkNotNull(fs.metadata(part).size)
+        val head = fs.read(part) { readByteArray(minOf(size, DISGUISE_HEAD.toLong())) }
+        val extra = disguiseLength(head)
         if (extra == 0) return
         val clean = part.parent!! / (part.name + ".part")
-        fs.write(clean) { write(whole, extra, whole.size - extra) }
+        fs.read(part) {
+            val source = this
+            source.skip(extra.toLong())
+            fs.write(clean) {
+                val buffer = ByteArray(64 * 1024)
+                var left = size - extra
+                while (left > 0) {
+                    context.ensureActive()
+                    val read = source.read(buffer, 0, minOf(left, buffer.size.toLong()).toInt())
+                    check(read > 0)
+                    write(buffer, 0, read)
+                    left -= read
+                }
+            }
+        }
         fs.atomicMove(clean, part)
+    }
+
+    private fun responseStamp(response: io.ktor.client.statement.HttpResponse): String? {
+        val etag = response.headers.getAll(HttpHeaders.ETag)?.singleOrNull() ?: return null
+        if (response.status.value == 200 && response.headers[HttpHeaders.ContentRange] != null) return null
+        if (etag.length <= 2 || etag.first() != '"' || etag.last() != '"' ||
+            etag.substring(1, etag.lastIndex).any { it == '"' || it.code <= 32 || it.code == 127 }
+        ) return null
+        if (response.headers[HttpHeaders.ContentEncoding]?.lowercase()?.let { it != "identity" } == true) return null
+        val size = (response.headers[HttpHeaders.ContentRange]?.substringAfterLast('/')
+            ?: response.headers[HttpHeaders.ContentLength])?.toLongOrNull()?.takeIf { it > 0 } ?: return null
+        return "${response.call.request.url} $etag $size".encodeUtf8().sha256().hex()
+    }
+
+    private suspend fun verifiedPart(
+        client: HttpClient, segment: Segment, headers: Map<String, String>,
+        file: okio.Path, record: okio.Path, identity: String
+    ): String? {
+        val fs = AppFileSystem
+        val size = fs.metadataOrNull(file)?.takeIf { it.isRegularFile }?.size ?: return null
+        if (size <= 0L || (fs.metadataOrNull(record)?.takeIf { it.isRegularFile }?.size ?: 0L) !in 1L..256L) return null
+        val expected = segment.byteRange?.substringBefore('@')?.toLongOrNull()
+        if (expected != null && expected != size) return null
+        val saved = fs.read(record) { readUtf8() }
+        val stamp = remoteStamp(client, segment, headers) ?: return null
+        return stamp.takeIf { saved == "$identity ${file.name} $stamp ${localDigest(file)}" }
+    }
+
+    private fun unverifiedSource(): Nothing = throw IllegalStateException(LocalizationManager.Strings.hlsSourceUnverified)
+
+    private suspend fun remoteStamp(client: HttpClient, segment: Segment, headers: Map<String, String>): String? {
+        val response = client.head(segment.url) {
+            applyHeaders(headers)
+            timeout { connectTimeoutMillis = 15_000L; socketTimeoutMillis = 15_000L }
+        }
+        if (response.status.value == 429 || response.status.value == 503) {
+            throw ServerBusyException("HTTP ${response.status.value}", parseRetryAfterMs(response.headers[HttpHeaders.RetryAfter], nowMs()))
+        }
+        if (response.status.value != 200) return null
+        return responseStamp(response)
     }
 
     private suspend fun fetchBytes(
         client: HttpClient,
         url: String,
         headers: Map<String, String>,
-        byteRange: String?
+        byteRange: String?,
+        onValidator: ((String?) -> Unit)? = null
     ): ByteArray {
         val r = client.get(url) {
             applyHeaders(headers)
@@ -762,8 +993,15 @@ object HlsDownloader {
             throw ServerBusyException("HTTP ${r.status.value}", parseRetryAfterMs(r.headers[HttpHeaders.RetryAfter], nowMs()))
         }
         if (!r.status.isSuccess()) throw Exception("HTTP ${r.status.value}")
+        val contentRange = r.headers[HttpHeaders.ContentRange]
+        if (byteRange != null) checkRange(byteRange, r.status.value, contentRange, r.headers[HttpHeaders.ContentLength]?.toLongOrNull())
+        else check(r.status.value != 206) { "Unexpected partial HLS response" }
         val data = r.bodyAsBytes()
+        if (byteRange != null) checkRange(byteRange, r.status.value, contentRange, data.size.toLong())
         if (data.isEmpty()) throw Exception("Empty HLS response")
+        if (r.headers[HttpHeaders.ContentLength]?.toLongOrNull() == data.size.toLong()) {
+            onValidator?.invoke(responseStamp(r))
+        }
         return data
     }
 
@@ -772,7 +1010,26 @@ object HlsDownloader {
     /** Size of one virtual segment slot in the pieces map (segments have unknown byte sizes). */
     private const val UNIT = 1000L
 
-    private val cachedPart = Regex("""(?:seg[0-9]+[.]ts|key[0-9]+[.]bin)""")
+    private val VOLATILE_QUERY_PARAMS = setOf(
+        "signature", "sig", "policy", "key-pair-id", "expires", "exp", "token", "auth",
+        "hdnts", "hdnea", "st", "e", "h",
+        "x-amz-signature", "x-amz-credential", "x-amz-date", "x-amz-security-token", "x-amz-expires",
+        "x-goog-signature", "x-goog-credential", "x-goog-date", "x-goog-expires"
+    )
+
+    internal fun stableIdentityUrl(url: String): String {
+        val base = url.substringBefore('#')
+        val qIdx = base.indexOf('?')
+        if (qIdx < 0) return base
+        val prefix = base.substring(0, qIdx)
+        val kept = base.substring(qIdx + 1).split('&').filter { part ->
+            val key = part.substringBefore('=').lowercase()
+            key !in VOLATILE_QUERY_PARAMS
+        }
+        return if (kept.isEmpty()) prefix else "$prefix?${kept.joinToString("&")}"
+    }
+
+    private val cachedPart = Regex("""(?:seg[0-9]+[.]ts(?:[.]verified)?|key[0-9]+[.]bin)""")
     private const val VIDEO_SHARE = 0.9f
 }
 

@@ -10,6 +10,7 @@ import com.michelle.raouf.fetch_jet.feature.http_downloader.ServerBusyException
 import com.michelle.raouf.fetch_jet.domain.model.DownloadStatus
 import com.michelle.raouf.fetch_jet.domain.model.DownloadTask
 import com.michelle.raouf.fetch_jet.domain.model.EngineType
+import com.michelle.raouf.fetch_jet.domain.model.RetainedSectionState
 import com.michelle.raouf.fetch_jet.domain.model.MediaQualityEntry
 import com.michelle.raouf.fetch_jet.domain.model.SubtitleTrack
 import com.michelle.raouf.fetch_jet.domain.model.STEP_PREPARING_FILE
@@ -25,22 +26,30 @@ import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import com.michelle.raouf.fetch_jet.feature.video_cut.VideoCut
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okio.Path.Companion.toPath
+import com.michelle.raouf.fetch_jet.feature.http_downloader.localDigest
+import okio.ByteString.Companion.encodeUtf8
 import kotlin.coroutines.coroutineContext
 
 class MediaStreamDownloader(
@@ -88,6 +97,8 @@ class MediaStreamDownloader(
 
     internal val tasksState = MutableStateFlow<Map<String, DownloadTask>>(emptyMap())
 
+    private val lifecycle = Array(64) { Mutex() }
+    private fun lock(id: String) = lifecycle[id.hashCode().and(Int.MAX_VALUE) % lifecycle.size]
     internal val activeJobs = MutableStateFlow<Map<String, Job>>(emptyMap())
 
     internal val hlsClipOffsetsMs = MutableStateFlow<Map<String, Long>>(emptyMap())
@@ -116,72 +127,373 @@ class MediaStreamDownloader(
         updateTaskState(taskId) { it.copy(destinationPath = destinationPath, fileName = fileName ?: it.fileName) }
     }
 
-    override suspend fun start(task: DownloadTask): Result<Unit> {
-        return try {
-            // Wait for a previous run to really stop (yt-dlp/ffmpeg killed, files closed)
-            // before touching its files.
-            activeJobs.getAndUpdate { it - task.id }[task.id]?.let { it.cancel(); withTimeoutOrNull(3000L) { it.join() } }
+    enum class SectionAction { CHECK, KEEP, TRIM }
+    data class SectionRecovery(val action: SectionAction, val message: String, val verified: Boolean = false)
 
-            // Only the section mode cannot resume; a cut-afterwards clip resumes like any video.
+    private data class SectionOffer(
+        val task: DownloadTask,
+        val file: okio.Path,
+        val digest: String,
+        val timing: VideoCut.SectionTiming,
+        val verified: Boolean = false
+    ) {
+        fun matches(current: DownloadTask) = task.id == current.id && task.url == current.url &&
+            task.originalUrl == current.originalUrl && task.formatId == current.formatId &&
+            task.pairedAudioUrl == current.pairedAudioUrl && task.createdAtEpochMs == current.createdAtEpochMs &&
+            task.clipStart == current.clipStart && task.clipEnd == current.clipEnd && !current.clipByCutting &&
+            task.destinationPath == current.destinationPath && current.fileName == task.fileName &&
+            task.selectedClipFormat == current.selectedClipFormat
+    }
+
+    private fun DownloadTask.sectionIdentity(digest: String): String =
+        listOf(id, createdAtEpochMs.toString(), url, originalUrl, pairedAudioUrl, formatId, fileName, clipStart, clipEnd, digest + selectedClipFormat)
+            .joinToString("") { value -> value.orEmpty().length.toString() + ":" + value.orEmpty() }
+            .encodeUtf8().sha256().hex()
+
+    private suspend fun verifyFirstFrame(id: String, file: okio.Path, expected: String) {
+        if (!matchesClipStart(file, expected)) {
+            updateTaskState(id) { it.copy(retainedSection = RetainedSectionState.MISSING_START) }
+            error(LocalizationManager.Strings.clipMissingStart)
+        }
+    }
+
+    private val sectionOffers = MutableStateFlow<Map<String, SectionOffer>>(emptyMap())
+
+    private fun sectionDir(task: DownloadTask): okio.Path {
+        require(task.id.isNotBlank() && task.id.all { it.isLetterOrDigit() || it in "_-" })
+        return "${pathResolver.getDownloadTempDirectory(task.id, task.destinationPath)}/task_${task.id}".toPath()
+    }
+
+    internal suspend fun verifySectionForPublication(expected: DownloadTask, file: okio.Path) {
+        val digest = localDigest(file)
+        val current = checkNotNull(tasksState.value[expected.id])
+        val identity = expected.sectionIdentity(digest)
+        check(expected.retainedSection == null && expected.retainedSectionIdentity.isEmpty() &&
+            current.retainedSection == RetainedSectionState.UNVERIFIED && !current.clipByCutting &&
+            current.status in setOf(DownloadStatus.CONNECTING, DownloadStatus.DOWNLOADING) &&
+            current.engineType == EngineType.MEDIA_STREAM && current.destinationPath == expected.destinationPath &&
+            current.retainedSectionIdentity == identity && current.sectionIdentity(digest) == identity &&
+            current.stagedSection(sectionDir(current)) == file
+        ) { LocalizationManager.Strings.clipSavedFileUnavailable }
+    }
+
+    internal suspend fun offerOriginalSection(
+        task: DownloadTask,
+        file: okio.Path,
+        timing: VideoCut.SectionTiming,
+        digest: String? = null,
+        verified: Boolean = false
+    ): Boolean {
+        if (file.parent != sectionDir(task) || !AppFileSystem.metadata(file).isRegularFile) return false
+        val hash = localDigest(file)
+        require(digest == null || hash == digest)
+        val offer = SectionOffer(task, file, hash, timing, verified)
+        updateTaskState(task.id) { it.copy(retainedSectionIdentity = task.sectionIdentity(hash)) }
+        sectionOffers.update { it + (task.id to offer) }
+        return true
+    }
+
+    internal fun pauseForSectionChoice(id: String, report: VideoCut.SectionTiming, verified: Boolean): String {
+        val strings = LocalizationManager.Strings
+        val nextState = when {
+            verified -> RetainedSectionState.VERIFIED
+            report.trimFrames != null -> RetainedSectionState.TRIM_READY
+            else -> RetainedSectionState.BOUNDED
+        }
+        val step = when {
+            verified -> "${strings.clipKeepOriginal} · ${report.description()}"
+            report.trimFrames != null -> "${strings.clipLocalTrimHint} ${report.description()}"
+            else -> "${strings.clipTimingBound} ${report.description()}"
+        }
+        updateTaskState(id) {
+            it.copy(
+                status = DownloadStatus.PAUSED,
+                errorMessage = null,
+                downloadSpeedBytesPerSec = 0L,
+                postProcessLabel = null,
+                postProcessProgress = -1f,
+                currentStepText = step,
+                retainedSection = nextState
+            )
+        }
+        return step
+    }
+
+    internal suspend fun inspectSection(
+        id: String, input: String, start: Long, length: Long?, measured: (VideoCut.SectionTiming) -> Unit
+    ): VideoCut.SectionBounds {
+        var missingStart = false
+        val bounds = VideoCut.sectionBounds(input, start, length, onMissingStart = { missingStart = true }, measured = measured)
+        if (missingStart) {
+            updateTaskState(id) { it.copy(retainedSection = RetainedSectionState.MISSING_START) }
+            throw Exception(LocalizationManager.Strings.clipMissingStart)
+        }
+        return bounds
+    }
+
+    fun sectionRecovery(task: DownloadTask): SectionRecovery? {
+        if (task.retainedSection == RetainedSectionState.MISSING_START) return null
+        val eligibleStatus = task.status == DownloadStatus.ERROR ||
+            (task.status == DownloadStatus.PAUSED && (task.retainedSection != null || sectionOffers.value.containsKey(task.id)))
+        if (!eligibleStatus || task.engineType != EngineType.MEDIA_STREAM ||
+            task.clipByCutting || !isClipTask(task) || VideoCut.isAudioName(task.fileName)) return null
+        val strings = LocalizationManager.Strings
+        val offer = sectionOffers.value[task.id]
+        if (offer == null) {
+            if (task.retainedSection != null || task.retainedSectionIdentity.isNotBlank() ||
+                (task.fileName.endsWith(".webm", true) && runCatching { task.legacySection(sectionDir(task)) }.getOrNull() != null)
+            ) {
+                return SectionRecovery(SectionAction.CHECK, strings.clipCheckSaved)
+            }
+            val error = task.errorMessage.orEmpty()
+            if (task.downloadedBytes <= 0L || (!error.startsWith(strings.clipOriginalUnavailable) &&
+                !error.startsWith(strings.clipTimingBound) && !error.startsWith(strings.clipLocalTrimHint))) return null
+            return SectionRecovery(SectionAction.CHECK, strings.clipCheckSaved)
+        }
+        if (!offer.matches(task)) return null
+        if (offer.verified) {
+            return SectionRecovery(SectionAction.KEEP, "${strings.clipKeepOriginal} · ${offer.timing.description()}", verified = true)
+        }
+        val trim = offer.timing.trimFrames != null
+        val hint = if (trim) strings.clipLocalTrimHint else strings.clipTimingBound
+        return SectionRecovery(if (trim) SectionAction.TRIM else SectionAction.KEEP, "$hint ${offer.timing.description()}")
+    }
+
+    internal fun canKeepOriginal(task: DownloadTask) = sectionRecovery(task)?.action == SectionAction.KEEP
+
+    internal suspend fun keepOriginalSection(id: String) = recoverSection(id, SectionAction.KEEP)
+
+    suspend fun recoverSection(id: String, choice: SectionAction): Boolean {
+        val job = lock(id).withLock {
+            val task = tasksState.value[id] ?: return false
+            if (sectionRecovery(task)?.action != choice || activeJobs.value[id]?.isActive == true) return false
+            val job = scope.async(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+                processSection(task, choice)
+            }
+            activeJobs.update { it + (id to job) }
+            job.start()
+            job
+        }
+        return try {
+            job.await()
+        } catch (e: CancellationException) {
+            job.cancel()
+            throw e
+        }
+    }
+
+    private suspend fun processSection(task: DownloadTask, choice: SectionAction): Boolean {
+        val id = task.id
+        val strings = LocalizationManager.Strings
+        val label = if (choice == SectionAction.TRIM) STEP_CUTTING_CLIP else strings.stepCheckingFile
+        updateTaskState(id) {
+            it.copy(
+                status = DownloadStatus.DOWNLOADING, errorMessage = null, postProcessLabel = label,
+                retainedSection = it.retainedSection ?: RetainedSectionState.UNVERIFIED
+            )
+        }
+        var temporary: okio.Path? = null
+        var stagedFile: okio.Path? = null
+        var stagedDigest: String? = null
+        return try {
+            val dir = sectionDir(task)
+            val format = task.clipFormat()
+            val file = task.stagedSection(dir)
+            stagedFile = file
+            val digest = localDigest(file)
+            val identity = task.sectionIdentity(digest)
+            val saved = task.retainedSectionIdentity
+            val pending = saved.substringAfter(':', "").takeIf { it.matches(Regex("[0-9a-f]{64}")) }
+            check(saved.isEmpty() || saved == identity || pending != null && choice == SectionAction.CHECK &&
+                (saved == "$identity:$pending" || saved == task.sectionIdentity("first:$pending") + ":" + pending)
+            ) { strings.clipOriginalUnavailable }
+            stagedDigest = digest
+            val checkpoint = if (pending == null) identity else "$identity:$pending"
+            updateTaskState(id) { it.copy(retainedSectionIdentity = checkpoint) }
+            val source = probeClipContainer(file)
+            val ready = if (!source.matches(format) || file.name != task.fileName) {
+                val sub = dir / "remux-${kotlin.random.Random.nextLong()}"
+                AppFileSystem.createDirectory(sub, mustCreate = true)
+                temporary = sub
+                val out = sub / task.fileName
+                copyClipContainer(file, source, out, format)
+                out
+            } else file
+            if (choice == SectionAction.CHECK) {
+                if (pending != null) verifyFirstFrame(id, ready, pending)
+                validateClipRange(task)
+                val start = clipTimeMs(task.clipStart) ?: 0L
+                val length = clipTimeMs(task.clipEnd)?.minus(start)
+                var measured: VideoCut.SectionTiming? = null
+                val bounds = inspectSection(id, ready.toString(), start, length) { measured = it }
+                val report = checkNotNull(measured) { strings.clipOriginalUnavailable }
+                val verified = bounds == VideoCut.SectionBounds.MATCH
+                check(offerOriginalSection(task, file, report, digest, verified = verified))
+                coroutineContext.ensureActive()
+                pauseForSectionChoice(id, report, verified)
+                return true
+            }
+            val offer = checkNotNull(sectionOffers.value[id])
+            require(offer.file == file && digest == offer.digest && offer.matches(task))
+            val selected = if (choice == SectionAction.TRIM) {
+                val length = checkNotNull(clipTimeMs(task.clipEnd)) - (clipTimeMs(task.clipStart) ?: 0L)
+                val sub = dir / "trim-${kotlin.random.Random.nextLong()}"
+                AppFileSystem.createDirectory(sub, mustCreate = true)
+                temporary = sub
+                check(ready == file && format in setOf("mp4", "m4v", "mov")) { strings.clipContainerMismatch }
+                val out = sub / task.fileName
+                check(VideoCut.cut(file.toString(), out.toString(), 0L, length, {
+                    reportPostProcess(id, STEP_CUTTING_CLIP, it.fraction.coerceIn(0f, 0.99f))
+                }))
+                var result: VideoCut.SectionTiming? = null
+                val bounds = VideoCut.sectionBounds(out.toString(), 0L, length) { result = it }
+                check(bounds != VideoCut.SectionBounds.INVALID && result?.frames == offer.timing.trimFrames)
+                check(probeClipContainer(out).matches(format)) { strings.clipContainerMismatch }
+                out
+            } else if (ready != file) {
+                val start = clipTimeMs(task.clipStart) ?: 0L
+                var measured: VideoCut.SectionTiming? = null
+                val bounds = VideoCut.sectionBounds(ready.toString(), start, clipTimeMs(task.clipEnd)?.minus(start)) { measured = it }
+                check(bounds != VideoCut.SectionBounds.INVALID && measured == offer.timing) { strings.clipOriginalUnavailable }
+                ready
+            } else file
+            coroutineContext.ensureActive()
+            val current = checkNotNull(tasksState.value[id])
+            check(current.status == DownloadStatus.DOWNLOADING && offer.matches(current))
+            val target = "${task.destinationPath}/${selected.name}".toPath()
+            check(localDigest(file) == digest)
+            check(moveFinishedFileIntoPlace(id, task, selected, target, dir.toString()))
+            sectionOffers.update { it - id }
+            true
+        } catch (e: CancellationException) {
+            withContext(NonCancellable) {
+                temporary?.let { runCatching { deleteRecursively(it) } }
+                temporary = null
+                updateTaskState(id) {
+                    it.copy(
+                        status = DownloadStatus.PAUSED,
+                        postProcessLabel = null,
+                        postProcessProgress = -1f,
+                        downloadSpeedBytesPerSec = 0L
+                    )
+                }
+            }
+            throw e
+        } catch (e: Exception) {
+            val preserved = stagedFile != null && stagedDigest != null &&
+                runCatching { AppFileSystem.metadataOrNull(stagedFile)?.isRegularFile == true && localDigest(stagedFile) == stagedDigest }
+                    .getOrDefault(false)
+            if (!preserved) {
+                sectionOffers.update { it - id }
+            }
+            val message = e.message?.takeIf { it.isNotBlank() } ?: strings.videoCutFailed
+            updateTaskState(id) {
+                if (it.status == DownloadStatus.PAUSED) it else it.copy(
+                    status = DownloadStatus.ERROR,
+                    postProcessLabel = null,
+                    postProcessProgress = -1f,
+                    errorMessage = message
+                )
+            }
+            false
+        } finally {
+            temporary?.let { runCatching { deleteRecursively(it) } }
+        }
+    }
+
+    override suspend fun start(task: DownloadTask): Result<Unit> = lock(task.id).withLock {
+        startLocked(task)
+    }
+
+    private suspend fun startLocked(task: DownloadTask): Result<Unit> {
+        return try {
+            activeJobs.value[task.id]?.let { previous ->
+                if (previous.isActive) return Result.success(Unit)
+                previous.join()
+            }
+
             val isClip =
                 (!task.clipStart.isNullOrBlank() || !task.clipEnd.isNullOrBlank()) && !task.clipByCutting
-            if (isClip) {
-                // A clip is cut by ffmpeg while it downloads and cannot be resumed: yt-dlp took
-                // the half-written file left by a pause as finished and the task completed with
-                // only the part downloaded before the pause. Start the clip again cleanly.
+            val keepSegments = isClip &&
+                (task.formatId == HlsDownloader.FORMAT_ID ||
+                    (task.formatId.isNullOrBlank() && HlsDownloader.isHlsUrl(task.originalUrl ?: task.url)))
+            if (isClip && !keepSegments) {
+                val retained = sectionRecovery(task.copy(status = DownloadStatus.ERROR))
+                if (retained != null || task.retainedSection != null || task.retainedSectionIdentity.isNotBlank()) {
+                    return Result.failure(Exception(retained?.message ?: LocalizationManager.Strings.clipCheckSaved))
+                }
+            }
+            sectionOffers.update { it - task.id }
+            if (isClip && !keepSegments) {
                 try {
-                    deleteRecursively("${pathResolver.getTempDirectory()}/task_${task.id}".toPath())
+                    deleteRecursively("${pathResolver.getDownloadTempDirectory(task.id, task.destinationPath)}/task_${task.id}".toPath())
                 } catch (_: Exception) {
                 }
             }
             val fresh = if (isClip) task.copy(
+                serverSupportsResume = null,
+                chunks = emptyList(),
+                connections = 0,
                 downloadedBytes = 0L,
                 progress = 0f,
+                postProcessLabel = null,
+                postProcessProgress = -1f,
                 currentStepText = null,
-                errorMessage = null
+                errorMessage = null,
+                retainedSection = null,
+                retainedSectionIdentity = "",
+                clipTimingDifferenceMs = 0L
             ) else task
             enqueueTask(fresh.copy(status = DownloadStatus.QUEUED, downloadSpeedBytesPerSec = 0L))
 
-            val job = scope.launch {
+            val job = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
                 executeMediaDownload(task.id)
             }
             activeJobs.update { it + (task.id to job) }
+            job.start()
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
-    override suspend fun pause(taskId: String): Result<Unit> {
+    override suspend fun pause(taskId: String): Result<Unit> = lock(taskId).withLock {
         updateTaskState(taskId) {
             it.copy(
                 status = DownloadStatus.PAUSED,
+                chunks = it.chunks.map { chunk -> chunk.copy(isActive = false) },
+                connections = 0,
                 downloadSpeedBytesPerSec = 0L
             )
         }
-        val currentJob = activeJobs.getAndUpdate { it - taskId }[taskId]
+        val currentJob = activeJobs.value[taskId]
         currentJob?.cancel()
         // Wait (briefly) until yt-dlp/ffmpeg is really gone, so an immediate Resume never works
         // on files the old process is still writing. Capped: on iOS the in-app engine cannot
         // be interrupted and an unbounded wait would freeze Pause.
         currentJob?.let { withTimeoutOrNull(3000L) { it.join() } }
-        return Result.success(Unit)
+        Result.success(Unit)
     }
 
-    override suspend fun resume(taskId: String): Result<Unit> {
+    override suspend fun resume(taskId: String): Result<Unit> = lock(taskId).withLock {
         val currentTask =
-            tasksState.value[taskId] ?: return Result.failure(Exception("Task not found"))
-        return start(currentTask)
+            tasksState.value[taskId] ?: return@withLock Result.failure(Exception("Task not found"))
+        if (currentTask.status == DownloadStatus.COMPLETED) return@withLock Result.success(Unit)
+        startLocked(currentTask)
     }
 
-    override suspend fun cancel(taskId: String): Result<Unit> {
-        val currentJob = activeJobs.getAndUpdate { it - taskId }[taskId]
-        currentJob?.cancel()
-        currentJob?.let { withTimeoutOrNull(3000L) { it.join() } } // capped: see pause()
+    override suspend fun cancel(taskId: String): Result<Unit> = lock(taskId).withLock {
+        activeJobs.value[taskId]?.let {
+            it.cancel()
+            it.join()
+        }
+        sectionOffers.update { it - taskId }
+        activeJobs.update { it - taskId }
+        val destination = tasksState.value[taskId]?.destinationPath
         tasksState.update { current -> current - taskId }
         // The task's scratch folder (yt-dlp .part files, temp copies) is of no use any more.
-        try { deleteRecursively("${pathResolver.getTempDirectory()}/task_$taskId".toPath()) } catch (_: Exception) {}
-        return Result.success(Unit)
+        try { deleteRecursively("${pathResolver.getDownloadTempDirectory(taskId, destination)}/task_$taskId".toPath()) } catch (_: Exception) {}
+        Result.success(Unit)
     }
 
     internal suspend fun executeMediaDownload(taskId: String) {
@@ -212,12 +524,13 @@ class MediaStreamDownloader(
         )
 
         val fileName = resolveMediaFileName(initialTask, effectiveUrl)
+        initialTask = initialTask.copy(fileName = fileName)
 
         updateTaskState(taskId) {
             it.copy(fileName = fileName)
         }
 
-        val baseCacheDir = pathResolver.getTempDirectory()
+        val baseCacheDir = pathResolver.getDownloadTempDirectory(taskId, initialTask.destinationPath)
         val cacheDir = "$baseCacheDir/task_$taskId"
         val cacheTargetPath = "$cacheDir/$fileName".toPath()
         val finalTargetPath = "${initialTask.destinationPath}/$fileName".toPath()
@@ -229,14 +542,14 @@ class MediaStreamDownloader(
         var downloadedRealFile = false
 
         try {
-            // Check if yt-dlp native download is possible
-            if (isMediaExtractorToolInstalled()) {
+            val isClipping = isClipTask(initialTask) && !initialTask.clipByCutting
+            val useOwnHls = initialTask.formatId == HlsDownloader.FORMAT_ID ||
+                (HlsDownloader.isHlsUrl(downloadSourceUrl) && initialTask.formatId.isNullOrBlank())
+            val sectionVideo = isClipping && !useOwnHls && !VideoCut.isAudioName(fileName)
+            if (isClipping) validateClipRange(initialTask)
+            if (sectionVideo) initialTask.clipFormat()
+            if (isMediaExtractorToolInstalled() || (useOwnHls && isClipping)) {
                 val currentLimit = speedLimitProvider(taskId)
-                // Only the section mode is read as a clip; a cut-afterwards clip downloads like a
-                // normal video (steps 1-3) and the cut shows on the post-processing line.
-                val isClipping =
-                    (!initialTask.clipStart.isNullOrBlank() || !initialTask.clipEnd.isNullOrBlank()) &&
-                            !initialTask.clipByCutting
                 // The platform layer names the real steps as soon as yt-dlp has chosen the formats.
                 val initialStep = if (isClipping) "Clipping Video..." else "Preparing download..."
                 val streams = MultiStreamProgress()
@@ -247,13 +560,6 @@ class MediaStreamDownloader(
                         currentStepText = initialStep
                     )
                 }
-                val useOwnHls = initialTask.formatId == HlsDownloader.FORMAT_ID ||
-                        (HlsDownloader.isHlsUrl(downloadSourceUrl) && initialTask.formatId.isNullOrBlank())
-
-                // Own engine first (YouTube & co.): yt-dlp only resolves the direct stream
-                // URLs; FetchJet downloads them in pieces (several connections, pause/resume,
-                // piece map) and merges with the local ffmpeg. Anything it cannot do — HLS/DASH
-                // fragments, section clips, a failure midway — falls back to yt-dlp below.
                 val hlsOutputPath = hlsOutputFor(cacheDir, fileName, cacheTargetPath)
                 var directDone = false
                 if (!useOwnHls && !isClipping) {
@@ -270,6 +576,7 @@ class MediaStreamDownloader(
                         if (tasksState.value[taskId]?.status == DownloadStatus.PAUSED) return
                         throw e
                     } catch (e: Exception) {
+                        if (e is com.michelle.raouf.fetch_jet.feature.http_downloader.LocalWriteFailure) throw e
                         if (e is HlsSegmentFailure) {
                             val savedBytes = tasksState.value[taskId]?.downloadedBytes ?: 0L
                             val retryAfter = (e.cause as? ServerBusyException)?.retryAfterMs
@@ -290,6 +597,10 @@ class MediaStreamDownloader(
                                 }",
                                 chunks = emptyList(),
                                 connections = 0,
+                                postProcessLabel = null,
+                                postProcessProgress = -1f,
+                                postProcessStartedAtMs = 0L,
+                                totalBytes = 0L,
                                 progress = 0f,
                                 downloadedBytes = 0L
                             )
@@ -299,6 +610,10 @@ class MediaStreamDownloader(
                     if (tasksState.value[taskId]?.status == DownloadStatus.PAUSED) return
                 }
 
+                val firstFrame = if (sectionVideo) {
+                    probeClipStart(initialTask, downloadSourceUrl, cacheDir.toPath(), currentLimit)
+                } else null
+                if (!coroutineContext.isActive || tasksState.value[taskId]?.status == DownloadStatus.PAUSED) return
                 val success = if (directDone) true else try {
                     if (useOwnHls) {
                         updateTaskState(taskId) {
@@ -315,11 +630,7 @@ class MediaStreamDownloader(
                         )
                     } else {
                         com.michelle.raouf.fetch_jet.core.log.AppLog.d {
-                            "MediaStream: yt-dlp downloads ${
-                                downloadSourceUrl.take(
-                                    80
-                                )
-                            } format=${initialTask.formatId}"
+                            "MediaStream: yt-dlp download started"
                         }
                         downloadWithYtDlp(
                             taskId, initialTask, downloadSourceUrl, cacheDir, fileName,
@@ -340,12 +651,8 @@ class MediaStreamDownloader(
 
                 // yt-dlp failed (or a merge failed): the cache may still hold an intermediate
                 // file like "name.f137.mp4". Do NOT pick it up as the finished download.
-                val sectionFailedInFfmpeg = !success && !useOwnHls && isClipping &&
-                        MediaToolErrors.last(cacheDir)?.contains("ffmpeg", ignoreCase = true) == true
-                if (sectionFailedInFfmpeg) {
-                    com.michelle.raouf.fetch_jet.core.log.AppLog.e("clip: ffmpeg could not fetch the section (${MediaToolErrors.last(cacheDir)}), downloading the whole video to cut it")
-                }
-                if (!success && !sectionFailedInFfmpeg) {
+                if (!success) {
+                    if (isClipping && !useOwnHls) throw sectionFailure(initialTask)
                     if (useOwnHls) throw Exception("HLS: ${lastHlsError ?: "the stream could not be downloaded"}")
                     throw Exception(
                         MediaToolErrors.last(cacheDir)
@@ -355,48 +662,50 @@ class MediaStreamDownloader(
                 }
 
                 val hlsClipOffset = hlsClipOffsetsMs.value[taskId]
-                val foundCachePath = try {
-                    if (sectionFailedInFfmpeg) throw SectionDownloadUnusable(cacheTargetPath)
-                    (if (hlsOutputPath != cacheTargetPath && AppFileSystem.exists(hlsOutputPath)) hlsOutputPath
+                var timingDifferenceMs = 0L
+                val foundCachePath =
+                    (if (sectionVideo) {
+                        val pending = firstFrame?.let { initialTask.sectionIdentity("first:$it") + ":" + it }.orEmpty()
+                        updateTaskState(taskId) { it.copy(retainedSection = RetainedSectionState.UNVERIFIED,
+                            retainedSectionIdentity = pending) }
+                        val staged = initialTask.stagedSection(cacheDir.toPath())
+                        val identity = initialTask.sectionIdentity(localDigest(staged))
+                        updateTaskState(taskId) { it.copy(retainedSectionIdentity =
+                            if (firstFrame != null) "$identity:$firstFrame" else identity) }
+                        check(staged == cacheTargetPath && probeClipContainer(staged).matches(initialTask.clipFormat())) {
+                            LocalizationManager.Strings.clipContainerMismatch
+                        }
+                        if (firstFrame != null) {
+                            verifyFirstFrame(taskId, staged, firstFrame)
+                            updateTaskState(taskId) { it.copy(retainedSectionIdentity = identity) }
+                        }
+                        staged
+                    } else if (hlsOutputPath != cacheTargetPath && AppFileSystem.exists(hlsOutputPath)) hlsOutputPath
                     else findFinishedFileInCache(cacheDir, cacheTargetPath, fileName))
                         ?.let { convertAudioIfNeeded(taskId, it, fileName, cacheDir) }
                         ?.let {
-                            if (!isClipTask(initialTask)) it
-                            else if (hlsClipOffset != null) cutClipExactly(taskId, initialTask, it, hlsClipOffset, false)
-                            else if (isClipping) {
-                                val sectionStartMs = clipTimeMs(initialTask.clipStart) ?: 0L
-                                cutClipExactly(taskId, initialTask, it, sectionStartMs, sectionStartMs > 0L)
-                            } else cutClipExactly(taskId, initialTask, it, 0L, false)
+                            when {
+                                !isClipTask(initialTask) -> it
+                                hlsClipOffset != null -> cutClipExactly(taskId, initialTask, it, hlsClipOffset, false)
+                                useOwnHls && isClipping -> throw sectionFailure(initialTask)
+                                isClipping -> cutClipExactly(
+                                    taskId, initialTask, it, clipTimeMs(initialTask.clipStart) ?: 0L, true
+                                ) { difference -> timingDifferenceMs = difference }
+                                else -> cutClipExactly(taskId, initialTask, it, 0L, false)
+                            }
                         }
-                } catch (e: SectionDownloadUnusable) {
-                    com.michelle.raouf.fetch_jet.core.log.AppLog.e("clip: the section download gave no readable video, downloading the whole video to cut it")
-                    runCatching { AppFileSystem.delete(e.file) }
-                    val whole = initialTask.copy(clipByCutting = true)
-                    updateTaskState(taskId) {
-                        if (it.status == DownloadStatus.PAUSED) it
-                        else it.copy(currentStepText = "Preparing download...", progress = 0f, downloadedBytes = 0L)
-                    }
-                    val wholeDone = downloadWithYtDlp(
-                        taskId, whole, downloadSourceUrl, cacheDir, fileName,
-                        false, currentLimit, MultiStreamProgress()
-                    )
-                    if (tasksState.value[taskId]?.status == DownloadStatus.PAUSED) return
-                    if (!wholeDone) throw Exception(
-                        MediaToolErrors.last(cacheDir)
-                            ?.let { "yt-dlp: ${it.removePrefix("ERROR:").trim()}" }
-                            ?: "Media tool reported a failure. Check the URL, quality or your network."
-                    )
-                    findFinishedFileInCache(cacheDir, cacheTargetPath, fileName)
-                        ?.let { convertAudioIfNeeded(taskId, it, fileName, cacheDir) }
-                        ?.let { cutClipExactly(taskId, whole, it, 0L, false) }
-                }
+                coroutineContext.ensureActive()
+                if (tasksState.value[taskId]?.status == DownloadStatus.PAUSED) return
+                if (sectionVideo) verifySectionForPublication(initialTask, checkNotNull(foundCachePath))
+                coroutineContext.ensureActive()
                 downloadedRealFile =
                     moveFinishedFileIntoPlace(
                         taskId,
                         initialTask,
                         foundCachePath,
                         finalTargetPath,
-                        cacheDir
+                        cacheDir,
+                        timingDifferenceMs
                     )
             }
 
@@ -416,6 +725,7 @@ class MediaStreamDownloader(
             }
 
             if (!downloadedRealFile) {
+                if (isClipTask(initialTask)) throw sectionFailure(initialTask)
                 downloadedRealFile = downloadWithHttpFallback(
                     taskId, initialTask, effectiveUrl, cacheDir, cacheTargetPath, finalTargetPath
                 )
@@ -450,6 +760,7 @@ class MediaStreamDownloader(
                 if (it.status == DownloadStatus.PAUSED) it
                 else it.copy(
                     status = DownloadStatus.ERROR,
+                    postProcessLabel = null,
                     errorMessage = e.message
                         ?: LocalizationManager.Strings.sysDownloadFailedNetwork,
                     downloadSpeedBytesPerSec = 0L
@@ -592,14 +903,15 @@ class MediaStreamDownloader(
         requestHeaders: Map<String, String>
     ): Long {
         val playlist = quality.playlistToMeasure ?: return -1L
-        val headers = if (requestHeaders.keys.any { it.equals(HttpHeaders.Referrer, true) }) requestHeaders
+        val supplied = if (requestHeaders.keys.any { it.equals(HttpHeaders.Referrer, true) }) requestHeaders
         else requestHeaders + (HttpHeaders.Referrer to (quality.referer ?: pageUrl))
+        val headers = HlsDownloader.headersFor(pageUrl, playlist, supplied)
         val started = kotlin.time.TimeSource.Monotonic.markNow()
         val bytes = kotlinx.coroutines.withTimeoutOrNull(15_000L) {
             try {
                 val picture = HlsDownloader.sampledBytes(client, playlist, headers)
                 val sound = quality.audioUrl?.takeIf { it != playlist }
-                    ?.let { HlsDownloader.sampledBytes(client, it, headers) } ?: 0L
+                    ?.let { HlsDownloader.sampledBytes(client, it, HlsDownloader.headersFor(playlist, it, headers)) } ?: 0L
                 if (picture > 0L && sound >= 0L) picture + sound else -1L
             } catch (e: kotlin.coroutines.cancellation.CancellationException) {
                 throw e

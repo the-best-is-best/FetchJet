@@ -77,6 +77,12 @@ private struct TaskDetailsContent: View {
                     .padding(.top, 12)
             }
 
+            if let notice = task.clipTimingNotice {
+                Text(notice)
+                    .font(.fj(13))
+                    .foregroundStyle(FJTheme.color.onSurfaceVariant)
+                    .padding(.top, 10)
+            }
             if task.status == .error, let info = DownloadErrorClassifier.shared.classify(task: task) {
                 errorCard(info)
             }
@@ -136,7 +142,7 @@ private struct TaskDetailsContent: View {
                 Text(info.summary)
                     .font(.fj(14, .medium))
                     .fixedSize(horizontal: false, vertical: true)
-                if let actionLabel = info.actionLabel {
+                if let actionLabel = info.actionLabel, info.action != .retry {
                     Button {
                         runErrorAction(info)
                     } label: {
@@ -541,7 +547,14 @@ private struct TaskDetailsContent: View {
         let canCut = VideoCut.shared.canCut(task: task)
         let canCompress = !AudioCompressPlace.onRow && AudioCompress.shared.canCompress(task: task)
         let canSubtitles = task.canAddSubtitles()
+        let recovery = QueueManagerRepository.companion.getInstance().mediaEngine.sectionRecovery(task: task)
         VStack(alignment: .leading, spacing: 12) {
+            if let recovery, recovery.action != .check {
+                Text(recovery.message)
+                    .font(.fj(12, .medium))
+                    .foregroundStyle(FJTheme.color.onSurfaceVariant)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             HStack(spacing: 8) {
                 if isCompleted {
                     TaskDetailButton(text: s.detailsOpenFile, primary: true,
@@ -555,7 +568,15 @@ private struct TaskDetailsContent: View {
                     TaskDetailButton(text: s.pause, primary: false, icon: "pause") {
                         store.send(DashboardUiEventOnPauseClicked(taskId: task.id))
                     }
-                } else {
+                } else if let recovery {
+                    let label = recovery.action == .check ? s.clipCheckSaved
+                        : (recovery.action == .keep ? s.clipKeepOriginal : s.clipLocalTrim)
+                    let icon = recovery.action == .check ? "checkmark.shield"
+                        : (recovery.action == .keep ? "square.and.arrow.down" : "scissors")
+                    TaskDetailButton(text: label, primary: true, icon: icon) {
+                        store.send(DashboardUiEventOnRecoverSectionClicked(taskId: task.id, choice: recovery.action))
+                    }
+                } else if task.status != .error || DownloadErrorClassifier.shared.classify(task: task)?.action == .retry {
                     TaskDetailButton(text: task.status == .error ? s.retry : s.resume, primary: true,
                                      icon: task.status == .error ? "arrow.clockwise" : "arrow.down.to.line") {
                         store.send(DashboardUiEventOnResumeClicked(taskId: task.id))

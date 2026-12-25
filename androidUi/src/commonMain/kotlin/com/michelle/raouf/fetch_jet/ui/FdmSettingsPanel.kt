@@ -165,8 +165,8 @@ fun FdmSettingsPanel(
     val netLogins by NetworkSettings.logins.collectAsState()
     val groupByFolder by com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings
         .groupByFolder.collectAsState()
-    val videoPlaysEverywhere by com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings
-        .videoPlaysEverywhere.collectAsState()
+    val videoPreference by com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings
+        .videoPreference.collectAsState()
     val scheduleOn by com.michelle.raouf.fetch_jet.core.power.SpeedSchedule.enabled.collectAsState()
     val scheduleCap by com.michelle.raouf.fetch_jet.core.power.SpeedSchedule.activeCap.collectAsState()
     val showMediaTools = isJvm || (isIos && AppFeatures.mediaExtractor)
@@ -210,7 +210,7 @@ fun FdmSettingsPanel(
         SettingsSection.NETWORK -> networkSummary(netProxy, netLogins.size) to
                 (if (netProxy.isOn) StatusCompleted else null)
 
-        SettingsSection.MEDIA -> if (!showMediaTools) (if (videoPlaysEverywhere) "H.264 + AAC" else "AV1 / VP9 + Opus") to null
+        SettingsSection.MEDIA -> if (!showMediaTools) listOf(LocalizationManager.Strings.videoOriginal, "H.264 + AAC", "AV1 / VP9 + Opus")[videoPreference.ordinal] to null
         else if (toolsReady) LocalizationManager.Strings.settingsReady to StatusCompleted else LocalizationManager.Strings.summarySetupNeeded to StatusPaused
         SettingsSection.TORRENT -> (if (disableTorrentUpload) LocalizationManager.Strings.summaryUploadingOff else LocalizationManager.Strings.summaryUploadingOn) to null
         SettingsSection.BROWSER -> (when {

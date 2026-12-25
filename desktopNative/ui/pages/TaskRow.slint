@@ -389,7 +389,7 @@ export component TaskRow inherits Rectangle {
             T {
                 row: 0;
                 col: Dir.rtl ? 4 : 3;
-                width: 76px;
+                width: 150px;
                 height: 50px;
                 text: root.data.size;
                 font-size: 12px;
@@ -399,7 +399,7 @@ export component TaskRow inherits Rectangle {
             VerticalLayout {
                 row: 0;
                 col: Dir.rtl ? 3 : 4;
-                width: 140px;
+                width: 94px;
                 alignment: center;
                 spacing: 3px;
                 ThinBar {
@@ -505,7 +505,9 @@ export component TaskRow inherits Rectangle {
                         font-weight: 600;
                     }
                     ElideText {
-                        text: root.data.stateLine;
+                        text: root.is-group ? root.data.stateLine :
+                            root.data.stateIsError || root.data.completed ? root.data.stateLine + " · " + root.data.size :
+                            root.data.size + " · " + root.data.percent + (root.data.speed != "—" ? " · " + root.data.speed : " · " + root.data.stateLine);
                         text-rtl: Dir.rtl;
                         behind: root.surface-color;
                         ink: root.data.stateIsError ? Theme.error : Theme.on-surface-variant;

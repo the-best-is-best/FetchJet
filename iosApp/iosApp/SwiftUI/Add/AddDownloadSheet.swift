@@ -130,7 +130,7 @@ struct AddValidity {
         isEndExceeding = range.endExceeds
         isStartExceeding = range.startExceeds
         isClipRangeValid = range.valid
-        clipError = range.message
-        canStart = isUrlValid && isInspectionComplete && !s.isLoading && !isInspecting && !hasActiveError && isClipRangeValid
+        clipError = s.webmClipBlocked ? store.strings.webmClipBlocked : range.message
+        canStart = isUrlValid && isInspectionComplete && !s.isLoading && !isInspecting && !hasActiveError && isClipRangeValid && !s.webmClipBlocked
     }
 }

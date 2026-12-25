@@ -13,6 +13,31 @@ class TaskCacheTest {
         """[{"id":"task_1","url":"https://example.com/a \"b\".zip","fileName":"a.zip","destinationPath":"C:\\Users\\x\\Downloads","engineType":"HTTP_DIRECT","status":"ERROR","totalBytes":1048576,"downloadedBytes":512,"progress":0.5,"createdAtEpochMs":1793556675831,"formatId":"","originalUrl":"","clipStart":"","clipEnd":"","currentStepText":"","errorMessage":"HTTP 403: \"denied\"","disableUpload":false,"clipByCutting":false,"serverSupportsResume":"true","maxDownloadSpeedBytesPerSec":0,"maxUploadSpeedBytesPerSec":0,"hdrCookie":"a=1; b=2","hdrReferer":"https://example.com/","hdrUserAgent":"UA","torrentFiles":"","webSeeds":"","scheduledAtMs":0,"maxConnections":8},{"id":"task_2","url":"magnet:?xt=urn:btih:abc","fileName":"Sintel","destinationPath":"/sdcard/Download","engineType":"BITTORRENT","status":"DOWNLOADING","totalBytes":0,"downloadedBytes":0,"progress":0.0,"createdAtEpochMs":1,"formatId":"","originalUrl":"","clipStart":"","clipEnd":"","currentStepText":"","disableUpload":true,"clipByCutting":false,"serverSupportsResume":"","maxDownloadSpeedBytesPerSec":0,"maxUploadSpeedBytesPerSec":0,"hdrCookie":"","hdrReferer":"","hdrUserAgent":"","torrentFiles":"0:1:0;1:0:1","webSeeds":"https://a/ https://b/","scheduledAtMs":0,"maxConnections":0},{"id":"task_3","totalBytes":"not a number"},{"id":"task_4","url":"https://youtu.be/x","engineType":"MEDIA_STREAM","status":"QUEUED","formatId":"137+140","originalUrl":"https://www.youtube.com/watch?v=x","futureField":{"a":1}}]"""
 
     @Test
+    fun encryptionFailureKeepsPriorRecordAndDoesNotBlockOtherTasks() {
+        val task = TaskCache.decode(oldFormat).first().toTask("/default", DownloadStatus.PAUSED)
+        val old = PersistedTask(id = task.id, url = "fjenc1:prior", hdrCookie = "fjenc1:cookie")
+        val other = task.copy(id = "other", url = "other-url", requestHeaders = emptyMap(), progress = 0.7f)
+        val saved = TaskCache.encode(listOf(task, other), previous = { mapOf(task.id to old) }) {
+            if (it.startsWith("a=1")) throw com.michelle.raouf.fetch_jet.core.security.Secrets.ProtectionUnavailable()
+            "fjenc1:fixture"
+        }
+        assertEquals(false, saved.contains("a=1"))
+        val entries = TaskCache.decode(saved)
+        assertEquals(old, entries.first())
+        assertEquals(0.7f, entries.last().progress)
+    }
+
+    @Test
+    fun explicitPauseSurvivesCacheAndOldEntriesRemainEligible() {
+        val entry = TaskCache.decode(oldFormat).first()
+        assertEquals(false, entry.manualPause)
+        val task = entry.toTask("/default", DownloadStatus.PAUSED)
+        val saved = TaskCache.decode(TaskCache.encode(listOf(task), setOf(task.id))).single()
+        assertEquals(true, saved.manualPause)
+        assertEquals("https://example.com/", saved.toTask("/default").requestHeaders["Referer"])
+    }
+
+    @Test
     fun readsTheFormatWrittenBy110() {
         var broken = 0
         val tasks = TaskCache.decode(oldFormat) { broken++ }.map { it.toTask("/default") }

@@ -95,6 +95,7 @@ actual class PathResolver actual constructor() {
 
     actual fun getDesktopDirectory(): String = DesktopPaths.desktop()
 
+    actual fun getDownloadTempDirectory(taskId: String, destination: String?): String = DesktopDownloadTemp.forTask(taskId, destination)
     actual fun getTempDirectory(): String = DesktopPaths.temp()
 
     actual fun getSettingsDirectory(): String = DesktopPaths.settings()

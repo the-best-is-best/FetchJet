@@ -100,6 +100,109 @@ class QueueHiddenTest {
             playlistId = playlist
         ).getOrThrow()
 
+    @Test
+    fun webmSectionGateBeforeSchedule() = runBlocking {
+        com.tbib.kmp_localization.LocalizationManager.registerProviders(com.michelle.raouf.fetch_jet.core.i18n.data_provider.EnglishProvider)
+        suspend fun enqueue(format: String?, name: String, end: String?) = repo.enqueueTask(
+            url = "$base/$name", customDestinationPath = work.path, customFileName = name,
+            mediaQualities = if (format == null) emptyList() else listOf(
+                com.michelle.raouf.fetch_jet.domain.model.MediaQualityEntry(0, "1080p", "$base/source", format,
+                    formatId = if (format == "mp4") "137" else "313")),
+            forcedEngineType = EngineType.MEDIA_STREAM, clipEnd = end, scheduledAtMs = System.currentTimeMillis() + 3600000L
+        )
+        for (end in listOf("10", "120", "360")) {
+            val result = enqueue("WebM", "fake.mp4", end)
+            assertTrue(result.isFailure)
+            assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("WebM"))
+        }
+        assertTrue(enqueue(null, "direct.webm", "10").isFailure)
+        assertTrue(repo.getAllCurrentTasks().isEmpty())
+        val full = enqueue("webm", "whole.webm", null).getOrThrow()
+        assertEquals("webm", full.selectedClipFormat)
+        assertEquals("313", full.formatId)
+        assertEquals("webm", TaskCache.decode(TaskCache.encode(listOf(full), protect = { it })).single().toTask(work.path).selectedClipFormat)
+        assertEquals("137", enqueue("mp4", "part.mp4", "10").getOrThrow().formatId)
+    }
+
+    @Test
+    fun removingTaskKeepsUnownedNamesAndFlushesCache() = runBlocking {
+        val id = add("sample.bin").id
+        finished(id)
+        val neighbors = listOf("sample.bin.part", "sample.bin.part1", "sample.bin.ytdl", "sample.bin.temp")
+            .map { File(work, it).apply { writeText("mine") } }
+        repo.removeTask(id, true).getOrThrow()
+        for (file in neighbors) assertEquals("mine", file.readText())
+        val cache = File(repo.pathResolver.getSettingsDirectory(), "tasks_cache.json")
+        assertFalse(cache.exists() && cache.readText().contains(id))
+    }
+
+    @Test
+    fun resumeAllSkipsErrorsThatRequireAnotherAction() {
+        repo.setMaxConcurrentDownloads(1)
+        val unexpected = CountDownLatch(1)
+        server.createContext("/manual") {
+            unexpected.countDown()
+            it.sendResponseHeaders(410, -1)
+            it.close()
+        }
+        fun failed(id: String, reason: String, path: String = "/manual") = repo.httpEngine.enqueueTask(
+            DownloadTask(id = id, fileName = "$id.bin", destinationPath = work.absolutePath,
+                url = base + path, engineType = EngineType.HTTP_DIRECT, status = DownloadStatus.ERROR,
+                errorMessage = reason, serverSupportsResume = true)
+        )
+        val expired = failed("expired", "HTTP 410")
+        val invalid = failed("changed", "Saved download identity changed")
+        val partial = failed("partial", "HTTP 503").copy(downloadedBytes = 1024, serverSupportsResume = false)
+        repo.httpEngine.enqueueTask(partial)
+        val retry = failed("retry", "HTTP 503", "/f.bin")
+        waitFor("all errors visible") { task(retry.id)?.status == DownloadStatus.ERROR }
+        repo.resumeAll()
+        finished(retry.id)
+        assertFalse(unexpected.await(400, java.util.concurrent.TimeUnit.MILLISECONDS))
+        for (unchanged in listOf(expired, invalid, partial)) {
+            assertEquals(unchanged.errorMessage, task(unchanged.id)?.errorMessage)
+            assertEquals(DownloadStatus.ERROR, task(unchanged.id)?.status)
+        }
+    }
+
+    @Test
+    fun batchLimitsAndManualPause() = runBlocking {
+        gate = CountDownLatch(1)
+        repo.setMaxConcurrentDownloads(1)
+        val ids = (1..6).map { add("item$it.bin", "/slow$it").id }
+        fun active() = repo.getAllCurrentTasks().count {
+            it.id in ids && it.status in setOf(DownloadStatus.CONNECTING, DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING)
+        }
+        waitFor("first active") { active() == 1 }
+        val manual = ids.last()
+        repo.pauseTask(manual).getOrThrow()
+        repo.pauseAll()
+        waitFor("paused") { ids.all { task(it)?.status == DownloadStatus.PAUSED } }
+        for (limit in listOf(1, 2, 3, 0)) {
+            repo.setMaxConcurrentDownloads(limit)
+            val expected = if (limit == 0) ids.size - 1 else limit
+            repo.resumeGroup(ids)
+            repo.resumeAll()
+            repo.resumeAll()
+            waitFor("active batch") { active() >= expected }
+            repeat(8) {
+                delay(75)
+                assertEquals(expected, active())
+                assertEquals(DownloadStatus.PAUSED, task(manual)?.status)
+            }
+            repo.pauseAll()
+            waitFor("stopped") { ids.all { task(it)?.status == DownloadStatus.PAUSED } && active() == 0 }
+        }
+        repo.flushTaskCache()
+        repo.setMaxConcurrentDownloads(2)
+        repo.resumeAll()
+        gate.countDown()
+        ids.dropLast(1).forEach { finished(it) }
+        assertEquals(DownloadStatus.PAUSED, task(manual)?.status)
+        repo.resumeTask(manual).getOrThrow()
+        finished(manual)
+    }
+
     private fun finished(id: String) {
         waitFor("completed") { task(id)?.status == DownloadStatus.COMPLETED }
     }

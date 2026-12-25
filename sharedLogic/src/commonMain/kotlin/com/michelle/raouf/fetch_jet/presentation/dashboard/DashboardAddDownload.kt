@@ -1,5 +1,6 @@
 package com.michelle.raouf.fetch_jet.presentation.dashboard
 
+import com.michelle.raouf.fetch_jet.domain.model.DownloadErrorClassifier
 import com.michelle.raouf.fetch_jet.core.filesystem.AppFileSystem
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
 import com.michelle.raouf.fetch_jet.domain.model.EngineType
@@ -75,6 +76,10 @@ internal fun DashboardViewModel.addDownload(
     }
 
     val isActualSubClip = clipRange.isSubClip
+    if (currentState.webmClipBlocked) {
+        _uiState.update { it.copy(errorMessage = LocalizationManager.Strings.webmClipBlocked) }
+        return
+    }
     val isClipEndAtEnd = clipRange.endAtEnd
     val clipStartArg = if (isActualSubClip && clipRange.startMs > 0L) ClipTime.formatMs(clipRange.startMs) else null
     val clipEndArg = if (isActualSubClip && !isClipEndAtEnd) ClipTime.formatMs(clipRange.endMs) else null
@@ -191,8 +196,12 @@ internal fun DashboardViewModel.addDownload(
             subtitleFormat = currentState.subtitleFormat
         ).onSuccess { task ->
             if (currentState.addHidden && startedHidden(task)) noteHiddenDone()
+            if (!task.hidden && pendingExternalUrl == url) {
+                com.michelle.raouf.fetch_jet.core.network.SiteCookieJar.remember(url, pendingExternalHeaders)
+            }
             pendingExternalUrl = null
             pendingExternalHeaders = emptyMap()
+            pendingBatchHeaders = emptyMap()
             pendingExternalFileName = null
             pendingExternalPlaylist = null
             _uiState.update {
@@ -237,8 +246,9 @@ internal fun DashboardViewModel.addDownload(
             _uiState.update {
                 it.copy(
                     isLoading = false,
-                    errorMessage = error.message
-                        ?: LocalizationManager.Strings.sysFailedToQueueDownload
+                    errorMessage = DownloadErrorClassifier.inspectionMessage(
+                        error.message, LocalizationManager.Strings.sysFailedToQueueDownload
+                    )
                 )
             }
         }
@@ -301,6 +311,7 @@ internal fun DashboardViewModel.addSeveralQualities(
         if (hiddenStarted) noteHiddenDone()
         pendingExternalUrl = null
         pendingExternalHeaders = emptyMap()
+        pendingBatchHeaders = emptyMap()
         pendingExternalFileName = null
         pendingExternalPlaylist = null
         _uiState.update {
@@ -635,6 +646,7 @@ internal fun DashboardViewModel.addLinkList(state: DashboardUiState) {
         if (pageGrouped && added == 0 && pageGroup == null) com.michelle.raouf.fetch_jet.feature.playlist_group.PlaylistStore.remove(listOf(pageGroupId))
         pendingExternalUrl = null
         pendingExternalHeaders = emptyMap()
+        pendingBatchHeaders = emptyMap()
         _uiState.update {
             it.copy(
                 inputUrl = "",
@@ -749,8 +761,9 @@ internal fun DashboardViewModel.inspectListedTorrents() {
                     update(url) {
                         it.copy(
                             isInspecting = false,
-                            inspectError = err.message
-                                ?: LocalizationManager.Strings.sysCouldNotReadTorrent
+                            inspectError = DownloadErrorClassifier.inspectionMessage(
+                                err.message, LocalizationManager.Strings.sysCouldNotReadTorrent
+                            )
                         )
                     }
                 }

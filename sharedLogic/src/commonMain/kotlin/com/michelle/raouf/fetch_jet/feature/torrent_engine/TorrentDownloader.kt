@@ -233,7 +233,7 @@ class TorrentDownloader(
     override suspend fun resume(taskId: String): Result<Unit> {
         val currentTask =
             tasksState.value[taskId] ?: return Result.failure(Exception("Task not found"))
-        return start(currentTask)
+        return start(currentTask.copy(status = DownloadStatus.QUEUED))
     }
 
     suspend fun relocate(

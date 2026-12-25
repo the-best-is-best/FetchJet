@@ -12,14 +12,12 @@ import com.michelle.raouf.fetch_jet.core.i18n.data_provider.AppLocalization
 import com.michelle.raouf.fetch_jet.nativeapp.dto.RowMenuItemDto
 import com.michelle.raouf.fetch_jet.presentation.dashboard.DashboardUiEvent
 import com.tbib.kmp_localization.LocalizationManager
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
 private fun Presenter.rowMenuEntries(id: String): List<RowMenuEntry> {
     val task = task(id) ?: return emptyList()
     return RowMenu.entries(task, RowMenuOptions(canSend = DEVICE_SYNC_READY))
+        .filterNot { it == RowMenuEntry.OPEN_FOLDER && !canOpenTaskFolder(task) }
 }
 
 internal fun Presenter.openRowMenu(id: String) {
@@ -85,7 +83,7 @@ internal fun Presenter.pickRowMenu(key: Int) {
     val task = task(id) ?: return
     when (entry) {
         RowMenuEntry.OPEN -> openDownloadedFile(taskFilePath(task), id)
-        RowMenuEntry.OPEN_FOLDER -> if (!headless) scope.launch(Dispatchers.IO) { pathResolver.openFileLocation(taskFullPath(task)) }
+        RowMenuEntry.OPEN_FOLDER -> openTaskFolder(task)
         RowMenuEntry.PAUSE ->
             if (task.canResume() == false) local.update { it.copy(restartPauseTaskId = id) }
             else vm.onEvent(DashboardUiEvent.OnPauseClicked(id))

@@ -136,7 +136,12 @@ internal class SyncPairing(private val engine: DeviceSyncEngine) {
             engine.pairingFlow.value = null
             return
         }
-        store.addPairing(request.device, request.key)
+        try {
+            store.addPairing(request.device, request.key)
+        } catch (_: Exception) {
+            end(request, "declined")
+            return
+        }
         pending = null
         engine.pairingFlow.value = null
         engine.publishPaired()

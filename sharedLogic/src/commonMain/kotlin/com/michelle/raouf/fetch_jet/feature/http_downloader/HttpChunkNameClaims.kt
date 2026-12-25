@@ -24,10 +24,16 @@ internal suspend fun HttpChunkDownloader.claimFileName(taskId: String, wanted: S
         }
         fun heldByOther(name: String): Boolean = others.any {
             it.fileName.equals(name, ignoreCase = true) &&
-                    (it.id in nameClaims ||
-                            (it.status == DownloadStatus.COMPLETED && AppFileSystem.exists("$dir/${it.fileName}".toPath())))
+                    (it.id in nameClaims || it.status != DownloadStatus.COMPLETED ||
+                            AppFileSystem.exists("$dir/${it.fileName}".toPath()))
         }
 
+        val scratch = "${pathResolver.getDownloadTempDirectory(taskId, me.destinationPath)}/task_$taskId".toPath()
+        val ownsScratch = wanted == me.fileName && AppFileSystem.exists(scratch) &&
+            AppFileSystem.list(scratch).any { it.name.startsWith("$wanted.") }
+        check(!ownsScratch || !heldByOther(wanted)) {
+            "Another download is using this name. Your saved parts are unchanged."
+        }
         val taken = heldByOther(wanted) || (keepFiles && AppFileSystem.exists("$dir/$wanted".toPath()))
         val chosen = if (!taken) wanted else firstFreeFileName(wanted) { name ->
             heldByOther(name) || AppFileSystem.exists("$dir/$name".toPath())

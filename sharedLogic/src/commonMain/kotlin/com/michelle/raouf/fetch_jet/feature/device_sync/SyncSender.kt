@@ -1,12 +1,14 @@
 package com.michelle.raouf.fetch_jet.feature.device_sync
 
+import com.michelle.raouf.fetch_jet.feature.http_downloader.ExportRange
+import com.michelle.raouf.fetch_jet.feature.http_downloader.exportRanges
 import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private class OutgoingFile(val wireName: String, val path: String?, val inlineBytes: ByteArray?, private val files: SyncFiles) {
-    val size: Long get() = inlineBytes?.size?.toLong() ?: path?.let { files.size(it) } ?: 0L
+private class OutgoingFile(val wireName: String, val path: String?, val inlineBytes: ByteArray?, private val files: SyncFiles, val range: ExportRange? = null) {
+    val size: Long get() = range?.record?.count ?: inlineBytes?.size?.toLong() ?: path?.let { files.size(it) } ?: 0L
 }
 
 private sealed interface SendOutcome {
@@ -103,8 +105,14 @@ internal class SyncSender(private val engine: DeviceSyncEngine) {
         request.mode != SendMode.TRANSFER_AND_CONTINUE -> emptyList()
 
         request.partialFiles.isNotEmpty() ->
-            request.partialFiles.filter { files.size(it) != null }
-                .map { OutgoingFile(files.name(it), it, null, files) }
+            request.partialFiles.flatMap { path ->
+                val name = files.name(path)
+                if (name == "${request.payload.fileName}.ranges" && request.payload.engineType == "HTTP_DIRECT") {
+                    val (manifest, ranges) = exportRanges(path)
+                    listOf(OutgoingFile("${request.payload.fileName}.chunks", null, manifest, files)) +
+                        ranges.map { OutgoingFile(it.name, null, null, files, it) }
+                } else listOf(OutgoingFile(name, path, null, files))
+            }
 
         request.completedFilePath.isNotBlank() && files.size(request.completedFilePath) != null -> {
             val finished = request.completedFilePath
@@ -150,7 +158,13 @@ internal class SyncSender(private val engine: DeviceSyncEngine) {
             for (file in outgoing) {
                 val inline = file.inlineBytes
                 val path = file.path
-                if (inline != null) {
+                if (file.range != null) {
+                    file.range.send(SYNC_CHUNK) { part ->
+                        connection.writeFrame(T_FILE_CHUNK, crypto.seal(key, part))
+                        connection.flush()
+                        progress(part.size)
+                    }
+                } else if (inline != null) {
                     connection.writeFrame(T_FILE_CHUNK, crypto.seal(key, inline))
                     progress(inline.size)
                 } else if (path != null) {

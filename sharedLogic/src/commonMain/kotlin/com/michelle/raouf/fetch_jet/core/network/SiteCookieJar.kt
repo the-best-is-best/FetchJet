@@ -53,7 +53,7 @@ object SiteCookieJar {
         }
             .filterValues { it.isNotBlank() }
         if (keep.none { it.key.equals("Cookie", true) }) return
-        val site = siteOf(url).ifBlank { return }
+        val site = origin(url) ?: return
         bySite = bySite + (site to keep)
     }
 
@@ -80,7 +80,7 @@ object SiteCookieJar {
     fun headersFor(url: String, fallback: Map<String, String> = emptyMap()): Map<String, String> {
         if (cookieUnhelpful(url)) return effective(url, fallback)
         if (fallback.any { it.key.equals("Cookie", true) }) return fallback
-        val site = siteOf(url)
+        val site = origin(url) ?: return fallback
         val saved = bySite[site] ?: return fallback
         // Referer of the saved page may not fit this link: keep the site's root instead.
         val root = saved["Referer"]?.let { r ->
@@ -92,6 +92,11 @@ object SiteCookieJar {
             if (!containsKey("Referer")) root?.let { put("Referer", it) }
             saved["User-Agent"]?.let { if (!containsKey("User-Agent")) put("User-Agent", it) }
         }
+    }
+
+    private fun origin(url: String): String? {
+        val server = CapturedHeaders.serverOf(url) ?: return null
+        return url.substringBefore("://").lowercase() + "://" + server
     }
 
     fun clear() {

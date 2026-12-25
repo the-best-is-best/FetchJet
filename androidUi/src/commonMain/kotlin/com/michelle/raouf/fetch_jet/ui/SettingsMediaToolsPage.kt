@@ -50,14 +50,21 @@ internal fun MediaToolsPage(
 ) {
     val ready = isYtDlpInstalled && isFfmpegInstalled
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
-        val videoPlaysEverywhere by com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings.videoPlaysEverywhere.collectAsState()
+        val settings = com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings
+        val mode by settings.videoPreference.collectAsState()
+        val strings = LocalizationManager.Strings
+        val labels = listOf(strings.videoOriginal, strings.videoCompatible, strings.videoEfficient)
+        val hints = listOf(strings.videoOriginalHint, "H.264 + AAC", "AV1 / VP9 + Opus")
         SettingsGroup {
-            SettingSwitch(
-                title = LocalizationManager.Strings.videoPlaysEverywhere,
-                subtitle = if (videoPlaysEverywhere) LocalizationManager.Strings.videoPlaysEverywhereOn else LocalizationManager.Strings.videoPlaysEverywhereOff,
-                checked = videoPlaysEverywhere,
-                onChange = { com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings.setVideoPlaysEverywhere(it) }
-            )
+            SettingRow(strings.videoPreferenceTitle, hints[mode.ordinal])
+            Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
+                SegmentedPicker(
+                    options = com.michelle.raouf.fetch_jet.core.settings.VideoPreference.entries,
+                    selected = mode,
+                    label = { labels[it.ordinal] },
+                    onSelect = settings::setVideoPreference
+                )
+            }
             SettingDivider()
             val playerMode by com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings.inAppPlayer.collectAsState()
             val off = com.michelle.raouf.fetch_jet.feature.media_player.PlayerMode.OFF

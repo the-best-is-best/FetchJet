@@ -368,7 +368,6 @@ object BridgePairing {
         try {
             val plain = plainToken.value
             val tokenText = if (plain != null) Secrets.protect(plain) else storedToken
-            if (plain != null) storedToken = tokenText
             val automationValue = automationOverride ?: (readFile()?.automation ?: automation.value)
             automation.value = automationValue
             val text = json.encodeToString(
@@ -383,7 +382,10 @@ object BridgePairing {
                 )
             )
             file.parent?.let { AppFileSystem.createDirectories(it) }
-            AppFileSystem.write(file) { writeUtf8(text) }
+            val temp = "$file.tmp".toPath()
+            AppFileSystem.write(temp) { writeUtf8(text) }
+            AppFileSystem.atomicMove(temp, file)
+            if (plain != null) storedToken = tokenText
         } catch (_: Throwable) {
         }
     }

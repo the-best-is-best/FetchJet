@@ -364,8 +364,8 @@ object HiddenStore {
     fun setEncrypted(taskId: String, key: ByteArray, name: String, stored: String): Boolean = lock.withLock {
         ensureLoaded()
         val hex = hexOf(key)
-        val keyText = Secrets.protect(hex)
-        val nameText = Secrets.protect(name)
+        val keyText = runCatching { Secrets.protect(hex) }.getOrNull() ?: return@withLock false
+        val nameText = runCatching { Secrets.protect(name) }.getOrNull() ?: return@withLock false
         if (Secrets.reveal(keyText) != hex || Secrets.reveal(nameText) != name) return@withLock false
         val (withKey, rk) = withRecoveryKey(data)
         if (rk == null) recoveryGap = true
@@ -447,7 +447,7 @@ object HiddenStore {
     private fun withRecoveryKey(d: HiddenFile): Pair<HiddenFile, ByteArray?> {
         if (d.rk.isNotEmpty()) return d to Secrets.reveal(d.rk)?.let { hexBytes(it) }?.takeIf { it.size == RecoveryCode.KEY_BYTES }
         val rk = SecretBox.randomBytes(RecoveryCode.KEY_BYTES)
-        val text = Secrets.protect(hexOf(rk))
+        val text = runCatching { Secrets.protect(hexOf(rk)) }.getOrNull() ?: return d to null
         if (Secrets.reveal(text) != hexOf(rk)) return d to null
         return d.copy(rk = text) to rk
     }
@@ -489,11 +489,14 @@ object HiddenStore {
         var opened = 0
         for (id in candidates) {
             val (keyHex, name) = unwrapRec(rk, id, data.rec.getValue(id)) ?: continue
-            enc = enc + (id to data.enc.getValue(id).copy(key = Secrets.protect(keyHex), name = Secrets.protect(name)))
+            val protected = runCatching {
+                data.enc.getValue(id).copy(key = Secrets.protect(keyHex), name = Secrets.protect(name))
+            }.getOrNull() ?: return@withLock RecoveryRestore.SAVE_FAILED
+            enc = enc + (id to protected)
             opened++
         }
         if (opened == 0) return@withLock RecoveryRestore.WRONG_CODE
-        val rkText = Secrets.protect(hexOf(rk))
+        val rkText = runCatching { Secrets.protect(hexOf(rk)) }.getOrNull() ?: return@withLock RecoveryRestore.SAVE_FAILED
         if (Secrets.reveal(rkText) != hexOf(rk)) return@withLock RecoveryRestore.SAVE_FAILED
         val next = fillRec(data.copy(enc = enc, rk = rkText), rk)
         if (!commit(next)) return@withLock RecoveryRestore.SAVE_FAILED

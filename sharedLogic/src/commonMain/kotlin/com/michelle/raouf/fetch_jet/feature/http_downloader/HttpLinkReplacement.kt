@@ -57,7 +57,7 @@ internal suspend fun HttpChunkDownloader.probeLinkReplacement(task: DownloadTask
     val keepParts = if (candidate.strongETag != null && candidate.resource.isNotEmpty() && task.fileName.isNotBlank() &&
         !task.restartHttpFromZero) {
         val name = pathResolver.sanitizeFileName(task.fileName)
-        val sidecar = "${pathResolver.getTempDirectory()}/task_${task.id}/$name.identity".toPath()
+        val sidecar = "${pathResolver.getDownloadTempDirectory(task.id, task.destinationPath)}/task_${task.id}/$name.identity".toPath()
         val previous = runCatching {
             AppFileSystem.read(sidecar) { FileIdentity.decode(readUtf8()) }
         }.getOrNull()

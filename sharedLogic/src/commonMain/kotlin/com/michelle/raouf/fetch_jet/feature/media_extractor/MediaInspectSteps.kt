@@ -1,5 +1,7 @@
 package com.michelle.raouf.fetch_jet.feature.media_extractor
 
+import com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings
+import com.michelle.raouf.fetch_jet.core.settings.VideoPreference
 import kotlinx.coroutines.flow.update
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
 import com.michelle.raouf.fetch_jet.domain.model.MediaQualityEntry
@@ -24,7 +26,7 @@ internal suspend fun MediaStreamDownloader.inspectHlsVariants(
             // One rendition's playlist gives the duration (same for all); size follows
             // from the bandwidth. Enables the clip range and a realistic total.
             val duration =
-                HlsDownloader.durationSeconds(client, variants.first().url, requestHeaders)
+                variants.first().url.let { HlsDownloader.durationSeconds(client, it, HlsDownloader.headersFor(url.trim(), it, requestHeaders)) }
             return variants.mapIndexed { i, v ->
                 val codec = when {
                     v.codecs.contains("avc1") -> " · H.264"
@@ -257,29 +259,34 @@ object SiteBusy {
     }
 }
 
-/**
- * Two formats of one quality and container: which one the list keeps. H.264 plays everywhere
- * (old TVs, phones, Windows' own player); AV1 / VP9 are smaller. The setting picks
- * ([com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings.videoPlaysEverywhere]).
- */
 fun playsWiderThan(newCodec: String, keptCodec: String?): Boolean {
-    val newIsH264 = newCodec.startsWith("avc1", ignoreCase = true)
-    val keptIsH264 = (keptCodec ?: "").startsWith("avc1", ignoreCase = true)
-    return if (com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings.videoPlaysEverywhere.value) newIsH264 && !keptIsH264
-    else !newIsH264 && keptIsH264 && !newCodec.equals("none", ignoreCase = true)
+    fun preferred(codec: String): Boolean = when (BehaviorSettings.videoPreference.value) {
+        VideoPreference.ORIGINAL -> false
+        VideoPreference.COMPATIBLE -> codec.startsWith("avc1", true) || codec.startsWith("h264", true)
+        VideoPreference.EFFICIENT -> codec.startsWith("av01", true) || codec.startsWith("av1", true) ||
+            codec.startsWith("vp9", true) || codec.startsWith("vp09", true)
+    }
+    return preferred(newCodec) && !preferred(keptCodec.orEmpty())
 }
 
-/**
- * yt-dlp's -f for a chosen video format: its sound in the preferred kind first (AAC for
- * "plays everywhere", else the best, usually Opus), then the other kind, then the video's own
- * sound, then the best there is: a missing kind falls back to the next.
- */
-fun videoWithAudioSelector(formatId: String): String =
-    if (com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings.videoPlaysEverywhere.value)
-        "$formatId+bestaudio[ext=m4a]/$formatId+bestaudio/$formatId/${anyUpToChosen(formatId)}"
-    else "$formatId+bestaudio/$formatId+bestaudio[ext=m4a]/$formatId/${anyUpToChosen(formatId)}"
+fun videoWithAudioSelector(formatId: String, strict: Boolean = false, container: String = "mp4"): String {
+    if (strict && '+' in formatId) return formatId
+    if (strict && container == "webm") return "$formatId+bestaudio[ext=webm]/$formatId"
+    val mode = BehaviorSettings.videoPreference.value
+    if (strict) {
+        val any = "$formatId+bestaudio/$formatId"
+        return when (mode) {
+            VideoPreference.ORIGINAL -> if (container == "mp4") "$formatId+bestaudio[ext=m4a]/$any" else any
+            VideoPreference.COMPATIBLE -> "$formatId+bestaudio[acodec^=mp4a]/$formatId+bestaudio[ext=m4a]/$any"
+            VideoPreference.EFFICIENT -> "$formatId+bestaudio[acodec^=opus]/$any"
+        }
+    }
+    val fallback = "/" + anyUpToChosen(formatId)
+    return if (mode == VideoPreference.COMPATIBLE)
+        "$formatId+bestaudio[ext=m4a]/$formatId+bestaudio/$formatId$fallback"
+    else "$formatId+bestaudio/$formatId+bestaudio[ext=m4a]/$formatId$fallback"
+}
 
-/** What yt-dlp takes when the chosen format is refused: the same picture size or lower first, when the format id names it. */
 fun anyUpToChosen(formatId: String): String {
     val h = chosenHeight(emptyList(), formatId, "")
     return if (h > 0) "bestvideo[height<=$h]+bestaudio/best[height<=$h]/worst/best" else "best"
@@ -299,7 +306,7 @@ fun httpsFallbackSelector(height: Int, audioOnly: Boolean): String {
     if (audioOnly) return "bestaudio[protocol^=http]/best[protocol^=http]"
     val size = if (height > 0) "[height<=$height]" else ""
     val any = "bestvideo$size[protocol^=http]+bestaudio[protocol^=http]/best$size[protocol^=http]"
-    return if (com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings.videoPlaysEverywhere.value)
+    return if (BehaviorSettings.videoPreference.value == VideoPreference.COMPATIBLE)
         "bestvideo$size[protocol^=http][vcodec^=avc1]+bestaudio[protocol^=http][ext=m4a]/$any"
     else any
 }

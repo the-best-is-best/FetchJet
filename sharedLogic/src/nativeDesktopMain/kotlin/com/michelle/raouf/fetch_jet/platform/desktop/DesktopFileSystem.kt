@@ -77,7 +77,7 @@ object DesktopFileSystem : FileSystem() {
 
     override fun atomicMove(source: Path, target: Path) {
         if (!DesktopOs.exists(native(source))) throw FileNotFoundException("no such file: $source")
-        if (!DesktopOs.move(native(source), native(target), replace = true)) {
+        if (!DesktopOs.renameOnly(native(source), native(target))) {
             throw IOException("failed to move $source to $target")
         }
     }
@@ -123,7 +123,9 @@ private class DesktopFileHandle(private val file: OsFile, readWrite: Boolean) : 
         if (!file.write(fileOffset, array, arrayOffset, byteCount)) throw IOException("write failed")
     }
 
-    override fun protectedFlush() = Unit
+    override fun protectedFlush() {
+        if (!file.flush()) throw IOException("flush failed")
+    }
 
     override fun protectedResize(size: Long) {
         if (!file.resize(size)) throw IOException("resize failed")

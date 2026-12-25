@@ -69,7 +69,8 @@ actual suspend fun downloadMediaWithPlatformTool(
     speedLimitProvider: (() -> Long)?,
     onProgress: (Float, Long, Long, Long, String?) -> Unit,
     onPostProcess: ((String, Float) -> Unit)?,
-    requestHeaders: Map<String, String>
+    requestHeaders: Map<String, String>,
+    boundaryProbe: Boolean
 ): Boolean = withContext(Dispatchers.IO) {
     requireIosMediaEngine()
     val bridge = IosMediaBridgeRegistry.bridge
@@ -103,6 +104,8 @@ actual suspend fun downloadMediaWithPlatformTool(
     } else {
         "%(title)s"
     }
+    val isClipping = (!clipStart.isNullOrBlank() || !clipEnd.isNullOrBlank()) && !clipByCutting
+    val mergeFormat = clipMergeFormat(fileName, isClipping)
     val isAudio = fileName.endsWith(".m4a", ignoreCase = true) ||
             fileName.endsWith(".mp3", ignoreCase = true) ||
             fileName.endsWith(".opus", ignoreCase = true) ||
@@ -127,15 +130,16 @@ actual suspend fun downloadMediaWithPlatformTool(
     if (isAudio) {
         rawArgs.add("-f")
         if (!formatId.isNullOrBlank()) {
-            rawArgs.add("$formatId/bestaudio/best")
+            rawArgs.add(if (isClipping) formatId else "$formatId/bestaudio/best")
         } else {
             rawArgs.add("bestaudio/best")
         }
     } else {
+        if (!hasFfmpeg && boundaryProbe) return@withContext false
         if (!hasFfmpeg) {
             rawArgs.add("-f")
             if (!formatId.isNullOrBlank()) {
-                rawArgs.add("$formatId/${anyUpToChosen(formatId)}")
+                rawArgs.add(formatId)
             } else {
                 rawArgs.add("best")
             }
@@ -145,15 +149,15 @@ actual suspend fun downloadMediaWithPlatformTool(
                 if (formatId.contains("+") || formatId.contains("/") || formatId.contains("best")) {
                     rawArgs.add(formatId)
                 } else {
-                    rawArgs.add(videoWithAudioSelector(formatId))
+                    rawArgs.add(if (boundaryProbe) probeVideoSelector(formatId, mergeFormat) else videoWithAudioSelector(formatId, strict = true, container = mergeFormat))
                     rawArgs.add("--merge-output-format")
-                    rawArgs.add("mp4")
+                    rawArgs.add(mergeFormat)
                 }
             } else {
                 rawArgs.add("-f")
-                rawArgs.add("bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best[ext=mp4]/best")
+                rawArgs.add(defaultVideoSelector(mergeFormat))
                 rawArgs.add("--merge-output-format")
-                rawArgs.add("mp4")
+                rawArgs.add(mergeFormat)
             }
             if (ffmpeg != null) {
                 rawArgs.add("--ffmpeg-location")
@@ -164,9 +168,12 @@ actual suspend fun downloadMediaWithPlatformTool(
 
     clipSectionArgs(clipStart, clipEnd, clipByCutting).takeIf { it.isNotEmpty() }?.let { section ->
         rawArgs.addAll(section)
+        if (boundaryProbe) {
+            rawArgs.addAll(listOf("--downloader-args", "ffmpeg_i:$PROBE_INPUT", "--downloader-args", probeVideoOutput(mergeFormat)))
+        } else if (isClipping && mergeFormat == "webm") rawArgs.addAll(listOf("--downloader-args", WEBM_SECTION_OUTPUT))
         if (!isAudio && hasFfmpeg) {
             rawArgs.add("--merge-output-format")
-            rawArgs.add("mp4")
+            rawArgs.add(mergeFormat)
         }
     }
 
@@ -205,7 +212,6 @@ actual suspend fun downloadMediaWithPlatformTool(
 
     // Progress is read the clip way (ffmpeg "time=") only in section mode; a cut-afterwards
     // clip downloads like a normal video and the cut shows on the post-processing line.
-    val isClipping = (!clipStart.isNullOrBlank() || !clipEnd.isNullOrBlank()) && !clipByCutting
     val clipStartSec = parseTimeToSeconds(clipStart)
     val clipEndSec = if (!clipEnd.isNullOrBlank()) parseTimeToSeconds(clipEnd) else 0.0
     val clipDurationSec = if (clipEndSec > clipStartSec) clipEndSec - clipStartSec else 0.0
@@ -323,13 +329,13 @@ actual suspend fun downloadMediaWithPlatformTool(
                 )
             }
 
-            if (!isClipping && (currentLine.contains("[Merger] Merging formats into") || currentLine.contains(
+            if ((currentLine.contains("[Merger] Merging formats into") || currentLine.contains(
                     "[FixupM3u8] Fixup"
                 ) || currentLine.contains(
                     "[VideoConvertor] Converting video"
                 ))
             ) {
-                currentPhase = "Merging Audio and Video (Step 3 of 3)"
+                currentPhase = if (isClipping) "Merging Audio and Video" else "Merging Audio and Video (Step 3 of 3)"
                 val finalTotal = if (recordedTotalBytes > 0) recordedTotalBytes else downloadedBytes
                 onProgress(0.99f, finalTotal, finalTotal, 0L, currentPhase)
             }

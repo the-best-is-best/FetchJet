@@ -1,0 +1,334 @@
+package com.michelle.raouf.fetch_jet.feature.http_downloader
+
+import com.michelle.raouf.fetch_jet.core.filesystem.AllFilesAccess
+import com.michelle.raouf.fetch_jet.core.filesystem.DownloadBudget
+import com.michelle.raouf.fetch_jet.core.filesystem.StorageVolume
+import com.michelle.raouf.fetch_jet.domain.model.DownloadStatus
+import com.michelle.raouf.fetch_jet.domain.model.DownloadTask
+import com.michelle.raouf.fetch_jet.domain.model.EngineType
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
+import okio.Path.Companion.toOkioPath
+import java.io.File
+import com.sun.net.httpserver.HttpServer
+import java.net.InetSocketAddress
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeout
+import kotlin.io.path.createTempDirectory
+import kotlin.test.*
+
+class HttpPublicationTest {
+    private fun fixture(test: suspend (File) -> Unit) = runBlocking {
+        val root = createTempDirectory("fj-local-").toFile()
+        try { test(root) } finally { root.deleteRecursively() }
+    }
+
+    @Test fun storageBudgetCountsBothVolumesAndOtherJobs() {
+        val cache = StorageVolume("cache", 100)
+        val destination = StorageVolume("out", 99)
+        val budget = DownloadBudget()
+        assertFails { budget.reserve("a", cache, destination, 100, 50, false) }
+        assertFails { budget.reserve("a", cache, cache, 100, 50, true) }
+        budget.reserve("a", cache, cache, 100, 50, false)
+        assertFails { budget.reserve("b", cache, cache, 51, 0, false) }
+        budget.reserve("b", cache, cache, 50, 0, false)
+        budget.release("b")
+        budget.release("a")
+        budget.reserve("c", cache, destination, 99, 98, true)
+        budget.release("c")
+        assertFails { budget.reserve("d", null, StorageVolume("fat", Long.MAX_VALUE, 0xffffffffL), 1L shl 32, 0, false) }
+    }
+
+    @Test fun stagedResumeRejectsChangedRangesAndHoles() = fixture { root ->
+        val path = File(root, "blob").toOkioPath()
+        val file = HttpRangeFile(path)
+        val chunks = file.open(12, 3)
+        for (chunk in chunks.reversed()) {
+            val piece = ChunkLayout.Piece(chunk.chunkIndex, chunk.startByte, chunk.endByte, 4L)
+            val writer = PartWriter(path, positionAt = chunk.startByte)
+            repeat(4) { writer.array[it] = (chunk.startByte + it).toByte() }
+            writer.added(4)
+            writer.close()
+            file.checkpoint(piece)
+        }
+        file.requireComplete(12)
+        assertContentEquals(ByteArray(12) { it.toByte() }, File(root, "blob").readBytes())
+        val (manifest, ranges) = exportRanges("$path.ranges")
+        assertEquals("0 0 3\n1 4 7\n2 8 11", manifest.decodeToString())
+        val received = java.io.ByteArrayOutputStream()
+        for (range in ranges) range.send(3) { received.write(it) }
+        assertContentEquals(ByteArray(12) { it.toByte() }, received.toByteArray())
+        val changed = PartWriter(path, positionAt = 4)
+        changed.array[0] = 42
+        changed.added(1)
+        changed.close()
+        val restored = HttpRangeFile(path)
+        assertEquals(listOf(4L, 0L, 4L), restored.open(12, 1).map { it.downloadedBytes })
+        assertFails { restored.requireComplete(12) }
+    }
+
+    @Test fun mediaPieceReuseRequiresMatchingValidator() = fixture { root ->
+        val body = kotlin.random.Random(41).nextBytes(2 * IO_BLOCK)
+        var version = 1
+        val gets = AtomicInteger()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { ex ->
+            val range = ex.requestHeaders.getFirst("Range").removePrefix("bytes=")
+            val start = range.substringBefore('-').toInt()
+            val end = range.substringAfter('-').toInt()
+            val size = end - start + 1
+            if (size != 1) gets.incrementAndGet()
+            ex.responseHeaders.add("Content-Range", "bytes $start-$end/${body.size}")
+            ex.responseHeaders.add("ETag", "\"$version\"")
+            ex.sendResponseHeaders(206, size.toLong())
+            ex.responseBody.use { it.write(body, start, size) }
+        }
+        server.start()
+        val client = io.ktor.client.HttpClient()
+        try {
+            val output = File(root, "out")
+            val fetcher = com.michelle.raouf.fetch_jet.core.network.PieceDownloader(client)
+            suspend fun download() {
+                fetcher.download({ "http://127.0.0.1:${server.address.port}/" }, emptyMap(),
+                    File(root, "data").path, output.path, connections = 2) {}
+                assertContentEquals(body, output.readBytes())
+            }
+            download()
+            val first = gets.get()
+            assertTrue(first >= 2)
+            download()
+            assertEquals(first, gets.get())
+            version++
+            body[0] = 45
+            download()
+            assertTrue(gets.get() > first)
+            output.writeBytes(ByteArray(body.size))
+            download()
+        } finally {
+            client.close()
+            server.stop(0)
+        }
+    }
+
+    @Test fun pauseCheckpointsFlushedOffsetsAndResumesWithOneWriter() = fixture { root ->
+        val body = kotlin.random.Random(43).nextBytes(4 * IO_BLOCK)
+        val gate = java.util.concurrent.CountDownLatch(1)
+        val requests = java.util.concurrent.ConcurrentLinkedQueue<Int>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val pool = java.util.concurrent.Executors.newCachedThreadPool()
+        server.executor = pool
+        server.createContext("/") { ex ->
+            try {
+                val range = ex.requestHeaders.getFirst("Range")?.removePrefix("bytes=")
+                val start = range?.substringBefore('-')?.toInt() ?: 0
+                val end = range?.substringAfter('-')?.toIntOrNull() ?: body.lastIndex
+                ex.responseHeaders.add("ETag", "\"stable\"")
+                ex.responseHeaders.add("Accept-Ranges", "bytes")
+                if (range != null) ex.responseHeaders.add("Content-Range", "bytes $start-$end/${body.size}")
+                val size = end - start + 1
+                ex.sendResponseHeaders(if (range != null) 206 else 200, size.toLong())
+                if (range != null && size > 65536 && end < body.lastIndex) {
+                    requests.add(start)
+                    ex.responseBody.write(body, start, 65536)
+                    ex.responseBody.flush()
+                    gate.await(15, java.util.concurrent.TimeUnit.SECONDS)
+                    ex.responseBody.write(body, start + 65536, size - 65536)
+                } else ex.responseBody.write(body, start, size)
+            } finally { ex.close() }
+        }
+        server.start()
+        val engine = HttpChunkDownloader()
+        val id = "checkpoint-${System.nanoTime()}"
+        val task = DownloadTask(id, "http://127.0.0.1:${server.address.port}/data", "data.bin",
+            root.path, EngineType.HTTP_DIRECT, maxConnections = 2)
+        try {
+            engine.start(task).getOrThrow()
+            withTimeout(10000) {
+                engine.tasksState.first { it[id]?.chunks?.firstOrNull()?.downloadedBytes == 65536L }
+                engine.pause(id).getOrThrow()
+            }
+            val scratch = File(engine.pathResolver.getTempDirectory(), "task_$id")
+            val data = File(scratch, "data.bin")
+            val map = File(scratch, "data.bin.ranges")
+            val before = map.readText()
+            assertEquals(65536L, readRanges(data.toOkioPath(), body.size.toLong()).first().count)
+            val info = File(scratch, "data.bin.identity")
+            val saved = info.readText()
+            info.writeText("broken")
+            gate.countDown()
+            engine.resume(id).getOrThrow()
+            withTimeout(10000) { engine.tasksState.first { it[id]?.status == DownloadStatus.ERROR } }
+            assertEquals(before, map.readText())
+            info.writeText(saved)
+            engine.resume(id).getOrThrow()
+            engine.resume(id).getOrThrow()
+            withTimeout(10000) { engine.tasksState.first { it[id]?.status == DownloadStatus.COMPLETED } }
+            assertEquals(listOf(0, 65536), requests.toList())
+            assertContentEquals(body, File(root, "data.bin").readBytes())
+        } finally {
+            gate.countDown()
+            engine.cancel(id)
+            server.stop(0)
+            pool.shutdownNow()
+        }
+    }
+
+    @Test fun actualEngineRetriesPlacementWithoutNetwork() = fixture { root ->
+        val body = kotlin.random.Random(77).nextBytes(32 * IO_BLOCK + 5)
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val calls = AtomicInteger()
+        server.createContext("/") { ex ->
+            calls.incrementAndGet()
+            try {
+                val range = ex.requestHeaders.getFirst("Range")?.removePrefix("bytes=")
+                ex.responseHeaders.add("ETag", "\"stable\"")
+                if (ex.requestURI.path == "/range") ex.responseHeaders.add("Accept-Ranges", "bytes")
+                val start = range?.substringBefore('-')?.toInt() ?: 0
+                val end = range?.substringAfter('-')?.toIntOrNull() ?: body.lastIndex
+                if (range != null) ex.responseHeaders.add("Content-Range", "bytes $start-$end/${body.size}")
+                ex.sendResponseHeaders(if (range != null) 206 else 200, (end - start + 1).toLong())
+                ex.responseBody.use { it.write(body, start, end - start + 1) }
+            } finally { ex.close() }
+        }
+        server.start()
+        try {
+            for (mode in listOf("single", "range")) {
+                val blocked = File(root, "blocked-$mode").apply { writeText("old") }
+                val engine = HttpChunkDownloader()
+                val id = "fixture-$mode-${System.nanoTime()}"
+                val url = "http://127.0.0.1:${server.address.port}/$mode"
+                val task = DownloadTask(id, url, "$mode.bin", blocked.path, EngineType.HTTP_DIRECT, maxConnections = 3)
+                suspend fun finished() = withTimeout(20000) {
+                    engine.tasksState.first { it[id]?.status in listOf(DownloadStatus.ERROR, DownloadStatus.COMPLETED) }.getValue(id)
+                }
+                try {
+                    engine.start(task).getOrThrow()
+                    val failure = finished()
+                    assertEquals(DownloadStatus.ERROR, failure.status)
+                    val scratch = File(engine.pathResolver.getTempDirectory(), "task_$id")
+                    assertTrue(File(scratch, "$mode.bin.assembled").isFile, failure.errorMessage)
+                    assertEquals("old", blocked.readText())
+                    if (mode == "range") {
+                        assertTrue(File(scratch, "$mode.bin.ranges").isFile)
+                        assertFalse(File(scratch, "$mode.bin.part0").exists())
+                        assertTrue(scratch.listFiles()!!.sumOf { it.length() } <= body.size * 1.05)
+                    }
+                    val before = calls.get()
+                    engine.setDestination(id, root.path)
+                    engine.resume(id).getOrThrow()
+                    val done = finished()
+                    assertEquals(DownloadStatus.COMPLETED, done.status, done.errorMessage)
+                    assertEquals(before, calls.get())
+                    assertContentEquals(body, File(root, done.fileName).readBytes())
+                } finally { engine.cancel(id) }
+            }
+        } finally { server.stop(0) }
+    }
+
+    @Test fun copyFallbackVerifiesBytesAndPreservesOldTargetOnCancellation() = fixture { dir ->
+        val output = createTempDirectory(File(".").toPath(), "fj-publication-").toFile()
+        try {
+            val bytes = kotlin.random.Random(165).nextBytes(2 * IO_BLOCK + 11)
+            val from = File(dir, "data").apply { writeBytes(bytes) }
+            val target = File(output, "target").apply { writeText("original") }
+            if (java.nio.file.Files.getFileStore(from.toPath()) == java.nio.file.Files.getFileStore(target.toPath()))
+                return@fixture
+            println("Cross-volume fixture ${dir.toPath().root} -> ${output.absoluteFile.toPath().root}")
+            assertFailsWith<CancellationException> {
+                copyIntoPlace(from.toOkioPath(), target.toOkioPath()) { done, _ ->
+                    if (done > 0L) throw CancellationException("paused")
+                }
+            }
+            assertFails { copyIntoPlace(from.toOkioPath(), target.toOkioPath(), "incorrect") }
+            assertEquals("original", target.readText())
+            assertContentEquals(bytes, from.readBytes())
+            assertEquals(listOf("target"), output.list()!!.toList())
+            copyIntoPlace(from.toOkioPath(), target.toOkioPath())
+            assertContentEquals(bytes, target.readBytes())
+            assertContentEquals(bytes, from.readBytes())
+        } finally { output.deleteRecursively() }
+    }
+
+    @Test fun interruptedCopyChecksOwnershipAndRecoversPublishedTarget() = fixture { root ->
+        val source = File(root, "data").apply { writeText("verified") }.toOkioPath()
+        val digest = localDigest(source)
+        val dest = File(root, "destination").apply { mkdir() }
+        val target = File(dest, "target").apply { writeText("old") }
+        val other = File(dest, ".fetchjet-23.fjcopy").apply { writeText("ver") }
+        val staged = File(dest, ".fetchjet--47.fjcopy").apply { writeText("ver") }
+        val journal = DestinationCopy(source, target.toOkioPath(), digest)
+        journal.record(staged.toOkioPath())
+        assertFalse(DestinationCopy(source, other.toOkioPath(), digest).recover(8))
+        assertTrue(staged.exists())
+        staged.writeText("bad")
+        assertFails { copyIntoPlace(source, target.toOkioPath(), digest) }
+        assertEquals("bad", staged.readText())
+        assertEquals("old", target.readText())
+        staged.writeText("ver")
+        assertFalse(DestinationCopy(source, target.toOkioPath(), digest).recover(8))
+        assertFalse(staged.exists())
+        assertEquals("ver", other.readText())
+        target.writeText("verified")
+        assertEquals(target.toOkioPath(), copyIntoPlace(source, target.toOkioPath(), digest))
+        assertTrue(File(root, "data").exists())
+        assertEquals("verified", target.readText())
+    }
+
+    @Test fun replacementAndProbeLeaveOtherFilesAlone() = fixture { dir ->
+        val probe = File(dir, ".fetchjet-write-test").apply { writeText("mine") }
+        assertTrue(AllFilesAccess.canWriteInto(dir.path))
+        assertEquals("mine", probe.readText())
+        val old = File(dir, "target").apply { writeText("old") }
+        val other = File(dir, "target.fjcopy").apply { writeText("other") }
+        val part = File(dir, "incoming")
+        assertFails { copyIntoPlace(part.toOkioPath(), old.toOkioPath()) }
+        assertEquals("old", old.readText())
+        part.writeText("new")
+        copyIntoPlace(part.toOkioPath(), old.toOkioPath())
+        assertEquals("new", old.readText())
+        assertEquals("other", other.readText())
+    }
+
+    @Test fun retryOnlyPublishesVerifiedBytes() = fixture { dir ->
+        for (single in listOf(true, false)) {
+            val cache = File(dir, "scratch").apply { mkdir() }
+            val base = File(cache, "data")
+            val file = if (single) File(cache, "data.part") else base
+            file.writeText("hello")
+            val blocked = File(dir, "blocked").apply { writeText("old") }
+            val engine = HttpChunkDownloader()
+            val task = DownloadTask("t", "https://fixture.invalid/data", "data", blocked.path, EngineType.HTTP_DIRECT)
+            engine.enqueueTask(task)
+            assertFails {
+                engine.publishVerified("t", base.path, single, File(blocked, "data").toOkioPath(), 5, IntegrityResult(null, null))
+            }
+            assertEquals("hello", file.readText())
+            assertEquals("old", blocked.readText())
+            val retry = task.copy(destinationPath = dir.path)
+            engine.enqueueTask(retry)
+            file.writeText("wrong")
+            assertFails { engine.retryPublication(retry, base.path) }
+            file.writeText("hello")
+            assertTrue(engine.retryPublication(retry, base.path))
+            assertEquals("hello", File(dir, "data").readText())
+            assertEquals(DownloadStatus.COMPLETED, engine.tasksState.value.getValue("t").status)
+            assertFalse(cache.exists())
+        }
+    }
+
+    @Test fun rejectsTruncationAndRestoresInterruptedRepair() = fixture { dir ->
+        val part = File(dir, "a.part0").apply { writeText("short") }
+        val pieces = listOf(ChunkLayout.Piece(0, 0, 5, 6))
+        assertFails { assemblePieces(pieces, { part.toOkioPath() }, File(dir, "out").toOkioPath()) }
+        part.writeText("abcdef")
+        assertFailsWith<CancellationException> {
+            refetchDamagedRanges(listOf(2L..3L), pieces, { part.toOkioPath() }) { throw CancellationException("pause") }
+        }
+        assertEquals("abcdef", part.readText())
+        assertTrue(part.renameTo(File(dir, "a.part0.bak")))
+        part.writeText("ab")
+        restoreRepairBackups(File(dir, "a").path)
+        assertEquals("abcdef", part.readText())
+    }
+}

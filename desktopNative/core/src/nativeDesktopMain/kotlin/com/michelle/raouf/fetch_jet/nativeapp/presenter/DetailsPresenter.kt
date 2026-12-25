@@ -42,6 +42,7 @@ import com.michelle.raouf.fetch_jet.presentation.dashboard.DashboardTab
 import com.michelle.raouf.fetch_jet.presentation.dashboard.DashboardUiEvent
 import com.tbib.kmp_localization.LocalizationManager
 import kotlin.math.max
+import com.michelle.raouf.fetch_jet.platform.desktop.DesktopOs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.delay
@@ -50,6 +51,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.michelle.raouf.fetch_jet.feature.queue_manager.QueueManagerRepository
+import com.michelle.raouf.fetch_jet.feature.media_extractor.MediaStreamDownloader.SectionAction
 
 private data class DetailsInput(val task: DownloadTask?, val clips: List<CutClip>, val unit: String, val language: String, val tick: Long)
 
@@ -101,6 +104,18 @@ internal fun taskFullPath(task: DownloadTask): String {
         task.destinationPath
     }
     return decodeUnicodeText(raw).trim()
+}
+
+internal fun Presenter.canOpenTaskFolder(task: DownloadTask): Boolean =
+    task.status == DownloadStatus.COMPLETED && !task.waitingInQueue && task.postProcessLabel == null &&
+        !task.hidden && task.destinationPath.isNotBlank() && task.fileName.isNotBlank() &&
+        pathResolver.isOpenFolderSupported() && DesktopOs.fileInfo(taskFullPath(task))?.isDirectory == false
+
+internal fun Presenter.openTaskFolder(task: DownloadTask) {
+    if (headless) return
+    scope.launch(Dispatchers.IO) {
+        if (canOpenTaskFolder(task)) pathResolver.openFileLocation(taskFullPath(task))
+    }
 }
 
 internal fun Presenter.startDetails() {
@@ -167,7 +182,8 @@ private fun Presenter.publishDetails(task: DownloadTask, unit: String, clips: Li
     }
 
     val running = task.status == DownloadStatus.DOWNLOADING || task.status == DownloadStatus.CONNECTING
-    val stepLine = if (!task.currentStepText.isNullOrBlank() && running) localizeStep(task.currentStepText.orEmpty()) else ""
+    val stepLine = task.clipTimingNotice
+        ?: if (!task.currentStepText.isNullOrBlank() && running) localizeStep(task.currentStepText.orEmpty()) else ""
 
     val postLabel = task.postProcessLabel
     val postShown = postLabel != null && running
@@ -189,11 +205,9 @@ private fun Presenter.publishDetails(task: DownloadTask, unit: String, clips: Li
         postRight = (if (task.postProcessProgress >= 0f) "${(task.postProcessProgress * 100).toInt()}% · " else "") + elapsedText
     }
 
-    val totalIsEstimate = task.status == DownloadStatus.DOWNLOADING &&
-        task.approximateTotalBytes > 0L && task.approximateTotalBytes == task.totalBytes
-    val sectionClipRunning = task.status == DownloadStatus.DOWNLOADING && !task.clipByCutting &&
-        (!task.clipStart.isNullOrBlank() || !task.clipEnd.isNullOrBlank())
-    val bytesText = if (sectionClipRunning) formatBytes(task.downloadedBytes)
+    val totalIsEstimate = isEstimatedSize(task)
+    val bytesText = if (task.totalBytes > 0 && task.downloadedBytes == task.totalBytes && !totalIsEstimate)
+        formatBytes(task.downloadedBytes)
     else "${formatBytes(task.downloadedBytes)} / ${
         if (task.totalBytes > 0) (if (totalIsEstimate) "~" else "") + formatBytes(task.totalBytes) else strings.detailsUnknownSize
     }"
@@ -201,7 +215,7 @@ private fun Presenter.publishDetails(task: DownloadTask, unit: String, clips: Li
     var speedIcon = ""
     val speedText = if (task.status == DownloadStatus.DOWNLOADING) {
         if (task.postProcessLabel != null) {
-            "${task.postProcessLabel?.let { localizeStep(it) }}..."
+            "—"
         } else if (task.currentStepText?.contains("Merging", ignoreCase = true) == true) {
             strings.detailsMergingAudioVideo
         } else if (task.engineType == EngineType.BITTORRENT && task.disableUpload) {
@@ -246,7 +260,8 @@ private fun Presenter.publishDetails(task: DownloadTask, unit: String, clips: Li
 
     val checksumShown = !task.expectedChecksum.isNullOrBlank()
     val scan = ScanOutcome.of(task.scanResult)?.takeIf { it != ScanOutcome.NO_SCANNER }
-    val canFolder = pathResolver.isOpenFolderSupported()
+    val recovery = QueueManagerRepository.getInstance().mediaEngine.sectionRecovery(task)
+    val error = DownloadErrorClassifier.classify(task)
     var primary = DetailActionCode.NONE
     var primaryLabel = ""
     var secondary = DetailActionCode.NONE
@@ -255,7 +270,7 @@ private fun Presenter.publishDetails(task: DownloadTask, unit: String, clips: Li
         completed -> {
             primary = DetailActionCode.OPEN_FILE
             primaryLabel = strings.detailsOpenFile
-            if (canFolder) {
+            if (canOpenTaskFolder(task)) {
                 secondary = DetailActionCode.OPEN_FOLDER
                 secondaryLabel = strings.detailsOpenFolder
             }
@@ -264,10 +279,6 @@ private fun Presenter.publishDetails(task: DownloadTask, unit: String, clips: Li
         running -> {
             primary = DetailActionCode.PAUSE
             primaryLabel = strings.pause
-            if (canFolder) {
-                secondary = DetailActionCode.OPEN_FOLDER
-                secondaryLabel = strings.detailsOpenFolder
-            }
         }
 
         task.waitingInQueue -> {
@@ -278,11 +289,23 @@ private fun Presenter.publishDetails(task: DownloadTask, unit: String, clips: Li
         }
 
         else -> {
-            primary = DetailActionCode.RESUME
-            primaryLabel = if (task.status == DownloadStatus.ERROR) strings.retry else strings.resume
-            if (canFolder) {
-                secondary = DetailActionCode.OPEN_FOLDER
-                secondaryLabel = strings.detailsOpenFolder
+            when (recovery?.action) {
+                SectionAction.CHECK -> {
+                    primary = DetailActionCode.CHECK_SECTION
+                    primaryLabel = strings.clipCheckSaved
+                }
+                SectionAction.KEEP -> {
+                    primary = DetailActionCode.KEEP_SECTION
+                    primaryLabel = strings.clipKeepOriginal
+                }
+                SectionAction.TRIM -> {
+                    primary = DetailActionCode.TRIM_SECTION
+                    primaryLabel = strings.clipLocalTrim
+                }
+                null -> if (error == null || error.action == DownloadErrorAction.RETRY) {
+                    primary = DetailActionCode.RESUME
+                    primaryLabel = if (error == null) strings.resume else strings.retry
+                }
             }
         }
     }
@@ -384,7 +407,7 @@ private fun Presenter.publishDetails(task: DownloadTask, unit: String, clips: Li
     detailPieces.publish(pieces)
     detailConnections.publish(connections)
     detailFiles.publish(files)
-    val error = DownloadErrorClassifier.classify(task)
+    val offer = recovery != null
     details.publish(
         DetailsDto(
             open = true,
@@ -404,7 +427,7 @@ private fun Presenter.publishDetails(task: DownloadTask, unit: String, clips: Li
                 DownloadStatus.ERROR -> strings.detailsStatusFailed
                 else -> if (task.waitingInQueue) strings.detailsStatusWaiting else ""
             },
-            stepLine = stepLine,
+            stepLine = if (postShown) "" else stepLine,
             progress = task.progress.coerceIn(0f, 1f).let { if (it.isNaN()) 0f else it },
             postShown = postShown,
             postIcon = postIcon,
@@ -422,7 +445,8 @@ private fun Presenter.publishDetails(task: DownloadTask, unit: String, clips: Li
             piecesShown = piecesShown,
             piecePills = pills,
             piecesSummary = piecesSummary,
-            error = error?.summary.orEmpty(),
+            error = if (recovery != null && recovery.action != SectionAction.CHECK) recovery.message
+                else error?.summary ?: recovery?.message.orEmpty(),
             errorAction = when (error?.action) {
                 DownloadErrorAction.RETRY -> DetailActionCode.RESUME
                 DownloadErrorAction.REFRESH_LINK -> DetailActionCode.REFRESH_LINK
@@ -430,11 +454,11 @@ private fun Presenter.publishDetails(task: DownloadTask, unit: String, clips: Li
                 DownloadErrorAction.OPEN_IN_BROWSER -> DetailActionCode.OPEN_IN_BROWSER
                 DownloadErrorAction.NONE, null -> DetailActionCode.NONE
             }.ordinal,
-            errorActionLabel = error?.actionLabel.orEmpty(),
-            errorHelpTitle = error?.helpTitle.orEmpty(),
+            errorActionLabel = if (offer) "" else error?.actionLabel.orEmpty(),
+            errorHelpTitle = if (offer) strings.clipOnlyTitle else error?.helpTitle.orEmpty(),
             errorHelp = error?.let {
-                (it.helpSteps + it.technicalDetails).joinToString("\n\n")
-            }.orEmpty(),
+                (it.helpSteps + (strings.errorTechnicalDetails + ": " + it.technicalDetails)).joinToString("\n\n")
+            } ?: recovery?.message.orEmpty(),
             fullPath = fullPath,
             fullPathRtl = startsRightToLeft(fullPath),
             links = links,
@@ -512,15 +536,20 @@ internal fun Presenter.detailsAction(code: Int, primary: Boolean) {
     val task = task(id) ?: return
     when (DetailActionCode.entries.getOrNull(code)) {
         DetailActionCode.OPEN_FILE -> openDownloadedFile(taskFullPath(task), id)
-        DetailActionCode.OPEN_FOLDER -> {
-            if (headless) return
-            scope.launch(Dispatchers.IO) { pathResolver.openFileLocation(taskFullPath(task)) }
-        }
+        DetailActionCode.OPEN_FOLDER -> openTaskFolder(task)
 
         DetailActionCode.PAUSE ->
             if (primary && task.canResume() == false) local.update { it.copy(restartPauseTaskId = id) }
             else vm.onEvent(DashboardUiEvent.OnPauseClicked(id))
 
+        DetailActionCode.CHECK_SECTION, DetailActionCode.KEEP_SECTION, DetailActionCode.TRIM_SECTION -> {
+            val choice = when (DetailActionCode.entries[code]) {
+                DetailActionCode.CHECK_SECTION -> SectionAction.CHECK
+                DetailActionCode.KEEP_SECTION -> SectionAction.KEEP
+                else -> SectionAction.TRIM
+            }
+            vm.onEvent(DashboardUiEvent.OnRecoverSectionClicked(id, choice))
+        }
         DetailActionCode.START_NOW, DetailActionCode.RESUME -> vm.onEvent(DashboardUiEvent.OnResumeClicked(id))
         DetailActionCode.REFRESH_LINK -> vm.onEvent(DashboardUiEvent.OnRefreshTaskLink(id))
         DetailActionCode.OPEN_CREDENTIALS -> {

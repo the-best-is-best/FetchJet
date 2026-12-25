@@ -9,7 +9,7 @@ internal fun formatBytes(bytes: Long): String = ltr(formatBytesPlain(bytes))
 
 private fun formatBytesPlain(bytes: Long): String {
     if (bytes <= 0L) return "0 B"
-    val units = arrayOf("B", "KB", "MB", "GB", "TB")
+    val units = arrayOf("B", "KB", "MB", "GB", "TB", "PB", "EB")
     var value = bytes.toDouble()
     var unitIndex = 0
     while (value >= 1024.0 && unitIndex < units.size - 1) {
@@ -17,7 +17,7 @@ private fun formatBytesPlain(bytes: Long): String {
         unitIndex++
     }
     val formatted = (value * 10).toLong() / 10.0
-    return "$formatted ${units[unitIndex]}"
+    return formatted.toString().removeSuffix(".0") + " " + units[unitIndex]
 }
 
 internal fun formatSizeDisplay(sizeBytes: Long): String = ltr(formatSizeDisplayPlain(sizeBytes))

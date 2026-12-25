@@ -49,11 +49,12 @@ object PairedDeviceStore {
         DeviceFile()
     }
 
-    private fun save(updated: DeviceFile) {
-        cache = updated
-        try {
+    private fun save(updated: DeviceFile, persistFirst: Boolean = false): Boolean {
+        if (!persistFirst) cache = updated
+        return try {
             file.parent?.let { AppFileSystem.createDirectories(it) }
-            AppFileSystem.write(file) {
+            val tmp = "$file.tmp".toPath()
+            AppFileSystem.write(tmp) {
                 writeUtf8(
                     json.encodeToString(
                         DeviceFile.serializer(),
@@ -61,7 +62,11 @@ object PairedDeviceStore {
                     )
                 )
             }
+            AppFileSystem.atomicMove(tmp, file)
+            cache = updated
+            true
         } catch (_: Throwable) {
+            false
         }
     }
 
@@ -105,7 +110,7 @@ object PairedDeviceStore {
             key = Secrets.protect(Base64.encode(key))
         )
         val peers = cache.peers.filterNot { it.id == device.id } + stored
-        save(cache.copy(peers = peers))
+        check(save(cache.copy(peers = peers), persistFirst = true)) { "Pairing could not be saved" }
     }
 
     fun removePairing(deviceId: String) {

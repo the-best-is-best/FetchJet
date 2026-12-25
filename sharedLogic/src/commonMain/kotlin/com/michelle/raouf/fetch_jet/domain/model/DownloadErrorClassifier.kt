@@ -4,6 +4,9 @@ import com.michelle.raouf.fetch_jet.core.i18n.data_provider.AppLocalization
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.EnglishProvider
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
 import com.michelle.raouf.fetch_jet.feature.http_downloader.canReplaceHttpLink
+import com.michelle.raouf.fetch_jet.core.i18n.start.appLanguages
+import com.michelle.raouf.fetch_jet.feature.file_scan.ANTIVIRUS_BLOCKED_ERROR
+import com.michelle.raouf.fetch_jet.feature.torrent_engine.TORRENT_ESCAPES_FOLDER_ERROR
 import com.tbib.kmp_localization.LocalizationManager
 
 enum class DownloadErrorCategory {
@@ -13,6 +16,11 @@ enum class DownloadErrorCategory {
     NOT_AVAILABLE,
     TEMPORARY_FAILURE,
     UNKNOWN,
+    STORAGE,
+    SOURCE_CHANGED,
+    VERIFICATION,
+    TORRENT,
+    CLIP,
 }
 
 enum class DownloadErrorAction {
@@ -77,16 +85,43 @@ object DownloadErrorClassifier {
         ).any { it in lower } || containsHttpCode(lower, 401)
     }
 
+    private val urlInError = Regex("""(?i)\b(?:https?|ftps?)://\S+|magnet:\?\S+""")
+    private val httpStatus = Regex("""\b(?:http(?:/\d+(?:\.\d+)?)?(?:\s+error)?|status(?:\s+code)?)\s*[:=]?\s*([45]\d\d)\b""")
+    private val capacity = Regex("""(Download cache|Destination(?: copy)?|HLS merge|HLS join|Media merge|WebM) \([^\r\n]*\) needs (\d+) more bytes, (\d+) available""")
+
+    private fun size(bytes: Long): String {
+        val units = listOf("B", "KB", "MB", "GB", "TB", "PB", "EB")
+        var value = bytes.toDouble()
+        var index = 0
+        while (value >= 1024 && index < units.lastIndex) {
+            value /= 1024
+            index++
+        }
+        val amount = ((value * 10).toLong() / 10.0).toString().removeSuffix(".0")
+        return "\u2066$amount " + units[index] + "\u2069"
+    }
+
+    fun canResumeFromRow(task: DownloadTask): Boolean {
+        if (task.retainedSection != null || task.retainedSectionIdentity.isNotEmpty()) return false
+        return when (task.status) {
+            DownloadStatus.IDLE, DownloadStatus.PAUSED -> true
+            DownloadStatus.ERROR -> task.canResume() == true && classify(task)?.action == DownloadErrorAction.RETRY
+            else -> false
+        }
+    }
+
+    internal fun inspectionMessage(reason: String?, fallback: String): String {
+        val info = classify(reason, supportsCredentials = false)
+        return if (info.category == DownloadErrorCategory.UNKNOWN) fallback else info.summary
+    }
+
     fun classify(task: DownloadTask): DownloadErrorInfo? {
         if (task.status != DownloadStatus.ERROR) return null
-        val isHttp = task.url.startsWith("http://", ignoreCase = true) ||
-            task.url.startsWith("https://", ignoreCase = true)
-        return classify(
-            errorMessage = task.errorMessage,
-            url = task.url,
-            canRefreshLink = task.canReplaceHttpLink(),
-            supportsCredentials = isHttp && task.engineType == EngineType.HTTP_DIRECT,
-        )
+        val isHttp = task.url.startsWith("http://", true) || task.url.startsWith("https://", true)
+        val info = describe(task.errorMessage, isHttp, !task.hidden && task.canReplaceHttpLink(),
+            isHttp && task.engineType == EngineType.HTTP_DIRECT, task)
+        if (info.action != DownloadErrorAction.RETRY || task.downloadedBytes <= 0L || task.canResume() != false) return info
+        return info.copy(summary = info.summary + " " + errorStrings().errorStartOver)
     }
 
     fun classify(
@@ -94,27 +129,113 @@ object DownloadErrorClassifier {
         url: String? = null,
         canRefreshLink: Boolean = false,
         supportsCredentials: Boolean = true,
+    ): DownloadErrorInfo = describe(errorMessage,
+        url?.startsWith("http://", true) == true || url?.startsWith("https://", true) == true,
+        canRefreshLink, supportsCredentials, null)
+
+    private fun describe(
+        errorMessage: String?, isHttpUrl: Boolean, canRefreshLink: Boolean,
+        supportsCredentials: Boolean, task: DownloadTask?
     ): DownloadErrorInfo {
         val s = errorStrings()
-        val raw = errorMessage?.trim().orEmpty()
-        val lower = raw.lowercase()
-        val isHttpUrl = url?.let {
-            it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true)
-        } ?: false
+        val raw = errorMessage?.trim().orEmpty().take(8192)
+        val lower = urlInError.replace(raw, "").lowercase()
+        val status = httpStatus.find(lower)?.groupValues?.get(1)?.toIntOrNull()
+        val diagnostic = status?.let { "HTTP $it" }
+        fun containsAny(vararg words: String) = words.any { it in lower }
+        fun localized(message: (AppLocalization) -> String) = appLanguages.any { raw.contains(message(it)) }
+        fun local(category: DownloadErrorCategory, summary: String, step: String, retry: Boolean = false) =
+            DownloadErrorInfo(category, summary,
+                if (retry) DownloadErrorAction.RETRY else DownloadErrorAction.NONE,
+                if (retry) s.retry else null, s.errorUnknownTitle, listOf(step), diagnostic ?: category.name)
+
+        val missing = containsAny("no such file", "filenotfoundexception", "file not found", "cannot find the file", "enoent")
+        val isClip = task != null && task.engineType == EngineType.MEDIA_STREAM && !task.clipByCutting &&
+            (!task.clipStart.isNullOrBlank() || !task.clipEnd.isNullOrBlank())
+        val retained = isClip && (task?.retainedSection != null || !task?.retainedSectionIdentity.isNullOrEmpty())
+        if (ANTIVIRUS_BLOCKED_ERROR in raw || localized { it.scanAntivirusBlockedError }) {
+            return local(DownloadErrorCategory.VERIFICATION, s.scanAntivirusBlockedError, s.errorSourceStep)
+        }
+        if (localized { it.hlsSourceUnverified }) {
+            return local(DownloadErrorCategory.SOURCE_CHANGED, s.hlsSourceUnverified, s.errorSourceStep)
+        }
+        if (task?.checksumVerified == false || (task != null && containsAny("checksum mismatch", "hash mismatch", "sha-256 mismatch"))) {
+            return local(DownloadErrorCategory.VERIFICATION, s.checksumMismatch + ". " + s.errorSourceStep, s.errorVerify)
+        }
+        if (containsAny(
+                "verification failed", "failed verification", "signature mismatch", "invalid signature", "integrity check failed",
+                "saved download is missing or changed", "interrupted destination copy changed", "unexpected local file size",
+                "local file size changed", "incomplete local file", "invalid download map", "invalid content-range"
+            )) {
+            return local(DownloadErrorCategory.VERIFICATION, s.errorVerify + " " + s.errorSourceStep, s.errorSourceStep)
+        }
+        if (containsAny("identity changed", "unreadable resource identity", "file changed on the server", "remote file changed", "different file") ||
+            localized { it.refreshLinkMismatch }) {
+            return local(DownloadErrorCategory.SOURCE_CHANGED, s.refreshLinkMismatch + " " + s.errorSourceStep, s.errorSourceStep)
+        }
+        if (task?.engineType == EngineType.BITTORRENT) {
+            when {
+                TORRENT_ESCAPES_FOLDER_ERROR in raw ->
+                    return local(DownloadErrorCategory.TORRENT, s.errorTorrentUnsafe, s.errorSourceStep)
+                "no files selected" in lower ->
+                    return local(DownloadErrorCategory.TORRENT, s.errorTorrentSelect, s.errorTorrentSelect)
+                missing || containsAny("bencode", "invalid torrent", ".torrent file is too large") ->
+                    return local(DownloadErrorCategory.TORRENT, s.errorTorrentFile, s.errorSourceStep)
+            }
+        }
+        val capacityMatch = capacity.find(raw)
+        if (capacityMatch != null || containsAny("enospc", "no space left", "disk full", "not enough space", "disk is full")) {
+            val title = when {
+                capacityMatch == null -> s.errorLowSpace
+                capacityMatch.groupValues[1].startsWith("Destination") -> s.destinationFull
+                else -> s.cacheFull
+            }
+            val need = capacityMatch?.groupValues?.get(2)?.toLongOrNull()
+            val free = capacityMatch?.groupValues?.get(3)?.toLongOrNull()
+            val sizes = if (need == null || free == null) "" else ". " +
+                s.spaceRequired.replace("%1", size(need)).replace("%2", size(free))
+            val reason = if (sizes.isEmpty()) title else "$title$sizes."
+            return local(DownloadErrorCategory.STORAGE, "$reason " + s.spaceAdvice, s.spaceAdvice, !retained)
+        }
+        if (containsAny("cannot store a file of", "file too large", "efbig")) {
+            return local(DownloadErrorCategory.STORAGE, s.errorSizeLimit, s.errorSizeLimit)
+        }
+        if (isClip) {
+            if (localized { it.clipStartUnavailable }) {
+                return local(DownloadErrorCategory.CLIP, s.clipStartUnavailable, s.clipStartUnavailable)
+            }
+            if (task?.retainedSection == RetainedSectionState.MISSING_START || localized { it.clipMissingStart }) {
+                return local(DownloadErrorCategory.CLIP, s.clipMissingStart, s.clipMissingStart)
+            }
+            if (localized { it.clipContainerMismatch }) {
+                return local(DownloadErrorCategory.CLIP, s.clipContainerMismatch + " " + s.errorClipFormat, s.errorClipFormat)
+            }
+            if (missing || localized { it.clipSavedFileUnavailable }) {
+                return local(DownloadErrorCategory.CLIP, s.clipSavedFileUnavailable + " " + s.errorClipCheck, s.errorClipCheck)
+            }
+            if (localized { it.clipTimingBound }) return local(DownloadErrorCategory.CLIP, s.clipTimingBound, s.clipKeepOriginal)
+            if (localized { it.clipLocalTrimHint }) return local(DownloadErrorCategory.CLIP, s.clipLocalTrimHint, s.clipLocalTrim)
+            if (retained || localized { it.clipOriginalUnavailable }) {
+                return local(DownloadErrorCategory.CLIP, s.clipOriginalUnavailable, s.errorClipCheck)
+            }
+        }
+        if (missing && status == null) return local(DownloadErrorCategory.STORAGE, s.fileMissingTitle + ". " + s.errorStorageAccess, s.errorStorageAccess)
+        if (containsAny("permission denied", "accessdeniedexception", "read-only file system", "eacces", "cannot save in this folder") ||
+            ("access denied" in lower && status == null && ('\\' in lower || '/' in lower))) {
+            return local(DownloadErrorCategory.STORAGE, s.errorStorageAccess, s.errorStorageAccess, !retained)
+        }
 
         // 1. Expired link (410, ExpiredLinkException, or explicit expired/signature messages)
-        if (!containsHttpCode(lower, 401) && (
-            containsHttpCode(lower, 410) ||
+        if (status != 401 && (
+            status == 410 ||
             lower.contains("expiredlink") ||
-            lower.contains("link expired") ||
-            lower.contains("expired") ||
-            lower.contains("signature")
+            containsAny("link expired", "url expired", "link has expired", "url has expired", "signature expired", "request has expired", "expired token", "token expired")
         )) {
-            val action = if (canRefreshLink) DownloadErrorAction.REFRESH_LINK else DownloadErrorAction.RETRY
-            val actionLabel = if (canRefreshLink) s.refreshLink else s.retry
+            val action = if (canRefreshLink) DownloadErrorAction.REFRESH_LINK else DownloadErrorAction.NONE
+            val actionLabel = if (canRefreshLink) s.refreshLink else null
             return DownloadErrorInfo(
                 category = DownloadErrorCategory.EXPIRED_LINK,
-                summary = s.errorExpiredSummary,
+                summary = if (canRefreshLink) s.errorExpiredSummary else s.errorExpiredSummary + " " + s.errorExpiredStepCopy,
                 action = action,
                 actionLabel = actionLabel,
                 helpTitle = s.errorExpiredTitle,
@@ -123,19 +244,22 @@ object DownloadErrorClassifier {
                     else s.errorExpiredStepCopy,
                     s.errorExpiredStepTokens,
                 ),
-                technicalDetails = raw.ifEmpty { "Expired link" },
+                technicalDetails = diagnostic ?: DownloadErrorCategory.EXPIRED_LINK.name,
             )
         }
 
         // 2. Sign-in required (401 or explicit auth/login/cookie requirement)
         if (
-            containsHttpCode(lower, 401) ||
+            status == 401 ||
             lower.contains("unauthorized") ||
             lower.contains("authentication required") ||
             lower.contains("sign in") ||
             lower.contains("login required") ||
             lower.contains("cookies required")
         ) {
+            if (!isHttpUrl && !supportsCredentials) {
+                return local(DownloadErrorCategory.SIGN_IN_REQUIRED, s.errorSignInSummary, s.errorSourceStep)
+            }
             val action = if (supportsCredentials) DownloadErrorAction.OPEN_CREDENTIALS else DownloadErrorAction.OPEN_IN_BROWSER
             val actionLabel = if (supportsCredentials) s.errorCredentialSettings else s.errorOpenInBrowser
             return DownloadErrorInfo(
@@ -149,13 +273,13 @@ object DownloadErrorClassifier {
                     else s.errorSignInStepBrowser,
                     s.errorSignInStepAfter,
                 ),
-                technicalDetails = raw.ifEmpty { "HTTP 401 / Authentication required" },
+                technicalDetails = diagnostic ?: DownloadErrorCategory.SIGN_IN_REQUIRED.name,
             )
         }
 
         // 3. Generic HTTP 403 / Access denied (do NOT auto-prompt for credentials)
         if (
-            containsHttpCode(lower, 403) ||
+            status == 403 ||
             lower.contains("forbidden") ||
             lower.contains("access denied")
         ) {
@@ -171,15 +295,15 @@ object DownloadErrorClassifier {
                     s.errorDeniedStepOpen,
                     s.errorDeniedStepCapture,
                 ),
-                technicalDetails = raw.ifEmpty { "HTTP 403 Forbidden" },
+                technicalDetails = diagnostic ?: DownloadErrorCategory.ACCESS_DENIED.name,
             )
         }
 
         // 4. File no longer available (404, 451, not found, removed)
         if (
-            containsHttpCode(lower, 404) ||
-            containsHttpCode(lower, 451) ||
-            lower.contains("not found") ||
+            status == 404 ||
+            status == 451 ||
+            (lower.contains("not found") && !containsAny("host not found", "unknownhost", "dns")) ||
             lower.contains("no longer available") ||
             lower.contains("removed") ||
             lower.contains("deleted")
@@ -196,23 +320,23 @@ object DownloadErrorClassifier {
                     s.errorGoneStepCheck,
                     s.errorGoneStepReplace,
                 ),
-                technicalDetails = raw.ifEmpty { "HTTP 404 Not Found" },
+                technicalDetails = diagnostic ?: DownloadErrorCategory.NOT_AVAILABLE.name,
             )
         }
 
         // 5. Temporary connection or server failures (429, 5xx, timeout, network, socket, dns)
         if (
-            containsHttpCode(lower, 429) ||
-            containsHttpCode(lower, 500) ||
-            containsHttpCode(lower, 502) ||
-            containsHttpCode(lower, 503) ||
-            containsHttpCode(lower, 504) ||
+            status == 429 ||
+            status == 500 ||
+            status == 502 ||
+            status == 503 ||
+            status == 504 ||
             lower.contains("timeout") ||
             lower.contains("timed out") ||
             lower.contains("connection") ||
             lower.contains("network") ||
             lower.contains("socket") ||
-            lower.contains("dns") ||
+            containsAny("dns", "host not found", "unknownhost", "failed to resolve", "unable to resolve") ||
             lower.contains("unreachable") ||
             lower.contains("reset") ||
             lower.contains("eof") ||
@@ -229,14 +353,14 @@ object DownloadErrorClassifier {
                     s.errorTempStepCheck,
                     s.errorTempStepWait,
                 ),
-                technicalDetails = raw.ifEmpty { "Temporary network/server failure" },
+                technicalDetails = diagnostic ?: DownloadErrorCategory.TEMPORARY_FAILURE.name,
             )
         }
 
         // 6. Fallback
         return DownloadErrorInfo(
             category = DownloadErrorCategory.UNKNOWN,
-            summary = if (raw.isNotEmpty()) raw else s.errorUnknownSummary,
+            summary = s.errorUnknownSummary,
             action = DownloadErrorAction.RETRY,
             actionLabel = s.retry,
             helpTitle = s.errorUnknownTitle,
@@ -244,12 +368,10 @@ object DownloadErrorClassifier {
                 s.errorUnknownStepRetry,
                 s.errorUnknownStepDetails,
             ),
-            technicalDetails = raw.ifEmpty { "Unknown error" },
+            technicalDetails = diagnostic ?: DownloadErrorCategory.UNKNOWN.name,
         )
     }
 
-    private fun containsHttpCode(lower: String, code: Int): Boolean {
-        val pattern = Regex("""\b(?:http(?:/\d+(?:\.\d+)?)?(?:\s+error)?|status(?:\s+code)?)\s*[:=]?\s*$code\b""")
-        return pattern.containsMatchIn(lower)
-    }
+    private fun containsHttpCode(lower: String, code: Int): Boolean =
+        httpStatus.find(lower)?.groupValues?.get(1)?.toIntOrNull() == code
 }

@@ -4,10 +4,7 @@ import com.michelle.raouf.fetch_jet.domain.model.DownloadTask
 import com.michelle.raouf.fetch_jet.domain.model.canResume
 import com.michelle.raouf.fetch_jet.nativeapp.dto.RowActionCode
 import com.michelle.raouf.fetch_jet.presentation.dashboard.DashboardUiEvent
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
 internal fun Presenter.keyTarget(): DownloadTask? {
     val ui = local.value
@@ -86,8 +83,7 @@ internal fun Presenter.keyOpenFile() {
 
 internal fun Presenter.keyOpenFolder() {
     val task = keyTarget() ?: return
-    if (headless) return
-    scope.launch(Dispatchers.IO) { pathResolver.openFileLocation(taskFullPath(task)) }
+    openTaskFolder(task)
 }
 
 internal fun Presenter.keyResume() {

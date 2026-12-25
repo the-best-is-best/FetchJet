@@ -66,11 +66,23 @@ object CapturedHeaders {
     }
 }
 
+private val RequestOrigin = AttributeKey<Pair<Url, Set<String>>>("FetchJetRequestOrigin")
+
+internal fun io.ktor.client.request.HttpRequestBuilder.bindRequestHeaders(names: Set<String>) {
+    if (names.isNotEmpty()) attributes.put(RequestOrigin, url.build() to names)
+}
+
+internal fun Url.sameOriginAs(other: Url) =
+    protocol == other.protocol && host.equals(other.host, ignoreCase = true) && port == other.port
+
 private val HeaderScope = AttributeKey<String>("FetchJetHeaderScope")
 
 /** Runs on every hop of a redirect, which copies the attributes: the first scope stays known. */
 internal val CapturedHeaderGuard = createClientPlugin("FetchJetCapturedHeaders") {
     on(Send) { request ->
+        request.attributes.getOrNull(RequestOrigin)?.let { (origin, names) ->
+            if (!origin.sameOriginAs(request.url.build())) names.forEach { request.headers.remove(it) }
+        }
         request.headers[CapturedHeaders.SCOPE]?.let {
             request.attributes.put(HeaderScope, it)
             request.headers.remove(CapturedHeaders.SCOPE)

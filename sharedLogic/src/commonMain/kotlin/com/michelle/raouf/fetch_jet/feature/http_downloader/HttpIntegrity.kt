@@ -47,7 +47,7 @@ internal fun HttpChunkDownloader.reportIntegrityStep(taskId: String, label: Stri
     }
 }
 
-private suspend fun HttpChunkDownloader.stepProgress(taskId: String, label: String, total: Long): (Long) -> Unit {
+internal suspend fun HttpChunkDownloader.stepProgress(taskId: String, label: String, total: Long): (Long) -> Unit {
     val job = currentCoroutineContext()[Job]
     var lastPercent = -1
     reportIntegrityStep(taskId, label, if (total > 0) 0f else -1f)
@@ -108,6 +108,7 @@ internal suspend fun HttpChunkDownloader.checkAssembledFile(
             }
             if (report.isDamaged) note = NOTE_ARCHIVE_DAMAGED
         }
+        if (digest != null && matches == null) error("Unable to verify the requested checksum")
         if (digest != null && matches == false) throw ChecksumMismatchException(digest.algorithm)
         return IntegrityResult(matches, note)
     } finally {
@@ -131,7 +132,7 @@ internal suspend fun assemblePieces(pieces: List<ChunkLayout.Piece>, partPath: (
                 while (left > 0) {
                     currentCoroutineContext().ensureActive()
                     val read = source.read(from, block, 0, min(block.size.toLong(), left).toInt())
-                    if (read <= 0) break
+                    if (read <= 0) throw Exception("Piece ${piece.index} ended $left bytes early")
                     out.write(written, block, 0, read)
                     written += read
                     from += read
@@ -141,6 +142,8 @@ internal suspend fun assemblePieces(pieces: List<ChunkLayout.Piece>, partPath: (
                 source.close()
             }
         }
+        out.flush()
+        check(out.size() == pieces.sumOf { it.length }) { "Incorrect assembled length" }
     } finally {
         out.close()
     }
@@ -177,7 +180,7 @@ internal suspend fun refetchDamagedRanges(
             val keep = (firstBad - piece.start).coerceIn(0L, piece.length)
             val part = partPath(piece.index)
             val backup = backupOf(piece)
-            runCatching { AppFileSystem.delete(backup) }
+            check(!AppFileSystem.exists(backup)) { "Unfinished repair" }
             AppFileSystem.atomicMove(part, backup)
             moved.add(piece)
             if (keep > 0) copyHead(backup, part, keep)
@@ -191,15 +194,14 @@ internal suspend fun refetchDamagedRanges(
         }
         for (piece in moved) runCatching { AppFileSystem.delete(backupOf(piece)) }
         return true
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        for (piece in moved) {
-            val part = partPath(piece.index)
-            runCatching { AppFileSystem.delete(part) }
-            runCatching { AppFileSystem.atomicMove(backupOf(piece), part) }
-            piece.downloaded = piece.length
+    } catch (failure: Exception) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+            for (piece in moved) {
+                AppFileSystem.atomicMove(backupOf(piece), partPath(piece.index))
+                piece.downloaded = piece.length
+            }
         }
+        if (failure is CancellationException) throw failure
         return false
     }
 }

@@ -1,5 +1,6 @@
 package com.michelle.raouf.fetch_jet.presentation.dashboard
 
+import com.michelle.raouf.fetch_jet.domain.model.DownloadErrorClassifier
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.michelle.raouf.fetch_jet.getClipboardText
@@ -168,6 +169,7 @@ class DashboardViewModel(
     @kotlin.concurrent.Volatile
     internal var addFolderPickedFor = ""
 
+    internal var pendingBatchHeaders: Map<String, Map<String, String>> = emptyMap()
     internal var pendingExternalUrl: String? = null
     internal var pendingExternalHeaders: Map<String, String> = emptyMap()
     internal var pendingExternalFileName: String? = null
@@ -230,7 +232,7 @@ class DashboardViewModel(
     internal val deviceSync: com.michelle.raouf.fetch_jet.feature.device_sync.DeviceSync by lazy {
         com.michelle.raouf.fetch_jet.feature.device_sync.createDeviceSync(
             settingsDir = queueRepository.pathResolver.getSettingsDirectory(),
-            scratchDirFor = { id -> "${queueRepository.pathResolver.getTempDirectory()}/task_$id" },
+            scratchDirFor = { id -> "${queueRepository.pathResolver.getDownloadTempDirectory(id, queueRepository.allTasksFlow.value.firstOrNull { it.id == id }?.destinationPath)}/task_$id" },
             onReceive = { payload, partialFiles -> onDeviceReceive(payload, partialFiles) }
         )
     }
@@ -361,12 +363,6 @@ class DashboardViewModel(
     fun handleExternalRequest(request: com.michelle.raouf.fetch_jet.core.network.ExternalDownloadRequest) {
         if (BrowserRecapture.blocksUnboundRequest(request.url)) return
         com.michelle.raouf.fetch_jet.core.network.LinkSources.remember(request)
-        // Keep the site's login for links of the same site added by hand later. The cookie is
-        // the link host's (extension: cookieHeaderFor(url)), so it is filed under the link, not
-        // the page: a page on another site must never get it.
-        com.michelle.raouf.fetch_jet.core.network.SiteCookieJar.remember(
-            request.url, request.toRequestHeaders()
-        )
         if ((request.openClip || request.review) && request.mediaQualities.isNotEmpty()) {
             openClipDialog(request)
             return
@@ -622,7 +618,7 @@ class DashboardViewModel(
                 _uiEffect.emit(
                     DashboardUiEffect.ShowToast(
                         LocalizationManager.Strings.sysCouldNotStartDownload(
-                            error.message ?: LocalizationManager.Strings.sysUnknownError
+                            DownloadErrorClassifier.inspectionMessage(error.message, LocalizationManager.Strings.sysUnknownError)
                         )
                     )
                 )
@@ -757,10 +753,7 @@ class DashboardViewModel(
             }
             if (firstAdded.isNotEmpty()) revealTask(firstAdded)
             if (mediaPages.isNotEmpty()) {
-                val first = mediaPages.first()
-                com.michelle.raouf.fetch_jet.core.network.SiteCookieJar.remember(
-                    first.url, first.toRequestHeaders()
-                )
+                pendingBatchHeaders = mediaPages.associate { it.url to it.toRequestHeaders() }
                 onEvent(DashboardUiEvent.OnUrlChanged(mediaPages.joinToString("\n") { it.url }))
                 onEvent(DashboardUiEvent.OnToggleAddDialog(true))
                 if (mediaPages.size >= 2) group?.let { name ->
@@ -822,7 +815,7 @@ class DashboardViewModel(
             }
         }
         scope.launch {
-            BehaviorSettings.videoPlaysEverywhere.collect { on -> _uiState.update { it.copy(videoPlaysEverywhere = on) } }
+            BehaviorSettings.videoPreference.collect { mode -> _uiState.update { it.copy(videoPreference = mode.name) } }
         }
         scope.launch {
             BehaviorSettings.groupByFolder.collect { on ->
@@ -946,11 +939,11 @@ class DashboardViewModel(
                 event
             )
 
-            is DashboardUiEvent.OnPauseClicked, is DashboardUiEvent.OnResumeClicked, is DashboardUiEvent.OnCancelClicked, is DashboardUiEvent.OnRemoveClicked, is DashboardUiEvent.OnRemoveSelectedClicked, is DashboardUiEvent.OnExportLinksClicked, is DashboardUiEvent.OnConfirmRemoveClicked, DashboardUiEvent.OnConfirmBrowserFallback, DashboardUiEvent.OnDismissBrowserFallback, DashboardUiEvent.OnConfirmCancelClicked, DashboardUiEvent.OnResumeExistingDuplicateClicked, DashboardUiEvent.OnRestartDuplicateClicked, DashboardUiEvent.OnDismissDuplicateDialog, DashboardUiEvent.OnConfirmOverwriteClicked, is DashboardUiEvent.OnSaveAsCopyClicked, DashboardUiEvent.OnDismissFileConflictDialog, DashboardUiEvent.OnDismissCancelDialog, DashboardUiEvent.OnDismissRemoveDialog, is DashboardUiEvent.OnDownloadSpeedLimitChanged, is DashboardUiEvent.OnUploadSpeedLimitChanged, DashboardUiEvent.OnPauseAllClicked, DashboardUiEvent.OnResumeAllClicked, is DashboardUiEvent.OnTaskTorrentFileSelectionToggled, is DashboardUiEvent.OnTaskTorrentFilePriorityChanged, is DashboardUiEvent.OnTaskPriorityChanged -> handleTaskEvent(
+            is DashboardUiEvent.OnPauseClicked, is DashboardUiEvent.OnResumeClicked, is DashboardUiEvent.OnRecoverSectionClicked, is DashboardUiEvent.OnCancelClicked, is DashboardUiEvent.OnRemoveClicked, is DashboardUiEvent.OnRemoveSelectedClicked, is DashboardUiEvent.OnExportLinksClicked, is DashboardUiEvent.OnConfirmRemoveClicked, DashboardUiEvent.OnConfirmBrowserFallback, DashboardUiEvent.OnDismissBrowserFallback, DashboardUiEvent.OnConfirmCancelClicked, DashboardUiEvent.OnResumeExistingDuplicateClicked, DashboardUiEvent.OnRestartDuplicateClicked, DashboardUiEvent.OnDismissDuplicateDialog, DashboardUiEvent.OnConfirmOverwriteClicked, is DashboardUiEvent.OnSaveAsCopyClicked, DashboardUiEvent.OnDismissFileConflictDialog, DashboardUiEvent.OnDismissCancelDialog, DashboardUiEvent.OnDismissRemoveDialog, is DashboardUiEvent.OnDownloadSpeedLimitChanged, is DashboardUiEvent.OnUploadSpeedLimitChanged, DashboardUiEvent.OnPauseAllClicked, DashboardUiEvent.OnResumeAllClicked, is DashboardUiEvent.OnTaskTorrentFileSelectionToggled, is DashboardUiEvent.OnTaskTorrentFilePriorityChanged, is DashboardUiEvent.OnTaskPriorityChanged -> handleTaskEvent(
                 event
             )
 
-            is DashboardUiEvent.OnMonitorClipboardChanged, is DashboardUiEvent.OnClipboardVideoPagesChanged, is DashboardUiEvent.OnSortIntoFoldersChanged, is DashboardUiEvent.OnGroupByFolderChanged, is DashboardUiEvent.OnVideoPlaysEverywhereChanged, is DashboardUiEvent.OnExtractArchivesChanged, is DashboardUiEvent.OnGlobalDownloadSpeedLimitChanged, is DashboardUiEvent.OnGlobalUploadSpeedLimitChanged, is DashboardUiEvent.OnSpeedDisplayUnitChanged, is DashboardUiEvent.OnSpeedPresetChanged, DashboardUiEvent.OnApplySettingsClicked, DashboardUiEvent.OnThemeToggled, is DashboardUiEvent.OnThemeModeChanged, is DashboardUiEvent.OnLanguageChanged, is DashboardUiEvent.OnTabSelected, is DashboardUiEvent.OnSortChanged, is DashboardUiEvent.OnDefaultConnectionsChanged, DashboardUiEvent.OnDownloadYtDlpClicked -> handleSettingsEvent(
+            is DashboardUiEvent.OnMonitorClipboardChanged, is DashboardUiEvent.OnClipboardVideoPagesChanged, is DashboardUiEvent.OnSortIntoFoldersChanged, is DashboardUiEvent.OnGroupByFolderChanged, is DashboardUiEvent.OnVideoPreferenceChanged, is DashboardUiEvent.OnExtractArchivesChanged, is DashboardUiEvent.OnGlobalDownloadSpeedLimitChanged, is DashboardUiEvent.OnGlobalUploadSpeedLimitChanged, is DashboardUiEvent.OnSpeedDisplayUnitChanged, is DashboardUiEvent.OnSpeedPresetChanged, DashboardUiEvent.OnApplySettingsClicked, DashboardUiEvent.OnThemeToggled, is DashboardUiEvent.OnThemeModeChanged, is DashboardUiEvent.OnLanguageChanged, is DashboardUiEvent.OnTabSelected, is DashboardUiEvent.OnSortChanged, is DashboardUiEvent.OnDefaultConnectionsChanged, DashboardUiEvent.OnDownloadYtDlpClicked -> handleSettingsEvent(
                 event
             )
 
@@ -1122,7 +1115,7 @@ class DashboardViewModel(
                 .onFailure { err ->
                     val raw = err.message
                     val info = raw?.let {
-                        com.michelle.raouf.fetch_jet.domain.model.DownloadErrorClassifier.classify(
+                        DownloadErrorClassifier.classify(
                             errorMessage = it, url = url, supportsCredentials = true
                         )
                     }
@@ -1141,8 +1134,7 @@ class DashboardViewModel(
                             inspectSignInSite = if (signIn) signInSiteOf(url).ifBlank { null } else null,
 
                             // A page or a text that is not a .torrent file reads as bencode noise: say so plainly.
-                            inspectError = (if (known) info?.summary else raw?.takeUnless { it.contains("bencode", ignoreCase = true) })
-                                ?: LocalizationManager.Strings.sysFailedToParseTorrentMetadata
+                            inspectError = if (known) info?.summary else LocalizationManager.Strings.errorTorrentFile
 
                         )
 
@@ -1294,7 +1286,7 @@ class DashboardViewModel(
                     // Instagram shows a logged-out visitor an empty page, so "no formats" there
                     // means "sign in".
                     val signIn = !queueRepository.lastInspectDrm && (
-                        com.michelle.raouf.fetch_jet.domain.model.DownloadErrorClassifier.mediaNeedsSignIn(reason) ||
+                        DownloadErrorClassifier.mediaNeedsSignIn(reason) ||
                             (url.contains("instagram.com", ignoreCase = true) &&
                                 reason?.contains("no video formats", ignoreCase = true) == true)
                         )
@@ -1310,11 +1302,7 @@ class DashboardViewModel(
                             inspectMediaError = if (queueRepository.lastInspectDrm) LocalizationManager.Strings.sysDrmProtected
                             else if (queueRepository.lastInspectRefused) LocalizationManager.Strings.sysSiteRefused
                             else if (signIn) LocalizationManager.Strings.errorSignInSummary
-                            else reason
-                                ?.let(com.michelle.raouf.fetch_jet.domain.model.DownloadErrorClassifier::plainMediaReason)
-                                ?.takeIf { it.isNotBlank() }
-                                ?.let { LocalizationManager.Strings.sysUnableToFetchFormatsWithReason(it) }
-                                ?: LocalizationManager.Strings.sysUnableToFetchFormats
+                            else DownloadErrorClassifier.inspectionMessage(reason, LocalizationManager.Strings.sysUnableToFetchFormats)
                         )
                     }
                 } else {
@@ -1353,8 +1341,9 @@ class DashboardViewModel(
                         inspectedMediaQualities = emptyList(),
                         inspectedPlaylist = null,
                         inspectMediaSignInSite = null,
-                        inspectMediaError = e.message
-                            ?: LocalizationManager.Strings.sysFailedToInspectMediaQualities
+                        inspectMediaError = DownloadErrorClassifier.inspectionMessage(
+                            e.message, LocalizationManager.Strings.sysFailedToInspectMediaQualities
+                        )
                     )
                 }
             }
@@ -1385,7 +1374,7 @@ class DashboardViewModel(
      * from the browser), else nothing.
      */
     internal fun headersForLink(url: String): Map<String, String> {
-        val own = if (pendingExternalUrl == url) pendingExternalHeaders else emptyMap()
+        val own = if (pendingExternalUrl == url) pendingExternalHeaders else pendingBatchHeaders[url].orEmpty()
         return com.michelle.raouf.fetch_jet.core.network.SiteCookieJar.headersFor(url, own)
     }
 

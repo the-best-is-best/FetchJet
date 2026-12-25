@@ -1,6 +1,15 @@
 package com.michelle.raouf.fetch_jet.core.network
 
 import com.michelle.raouf.fetch_jet.core.filesystem.AppFileSystem
+import com.michelle.raouf.fetch_jet.feature.http_downloader.ChunkLayout
+import com.michelle.raouf.fetch_jet.feature.http_downloader.FileIdentity
+import com.michelle.raouf.fetch_jet.feature.http_downloader.httpResourceKey
+import com.michelle.raouf.fetch_jet.feature.http_downloader.localDigest
+import okio.ByteString.Companion.encodeUtf8
+import com.michelle.raouf.fetch_jet.feature.http_downloader.localWrite
+import com.michelle.raouf.fetch_jet.feature.http_downloader.LocalWriteFailure
+import com.michelle.raouf.fetch_jet.feature.http_downloader.matchesPieceRange
+import com.michelle.raouf.fetch_jet.feature.http_downloader.trimFile
 import com.michelle.raouf.fetch_jet.domain.model.DownloadChunk
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
@@ -12,6 +21,8 @@ import io.ktor.http.HttpHeaders
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -75,32 +86,25 @@ class PieceDownloader(private val client: HttpClient) {
                 probe = probe(url, hdrs)
             } catch (e: ExpiredLinkException) {
                 attempt++
-                com.michelle.raouf.fetch_jet.core.log.AppLog.d {
-                    "PieceDownloader: probe ${e.message} (attempt $attempt) host=${
-                        url.substringAfter(
-                            "://"
-                        ).substringBefore('/')
-                    } " +
-                            "client=${Regex("[?&]c=([^&]+)").find(url)?.groupValues?.get(1)}"
-                }
+                com.michelle.raouf.fetch_jet.core.log.AppLog.d { "PieceDownloader: probe failed (attempt $attempt)" }
                 when (attempt) {
                     1, 2 -> delay(2_000L * attempt)                       // same link, a moment later
                     3 -> {
-                        url = urlProvider(true); delay(1_000L)
+                        url = refreshedUrl(url, urlProvider(true)); delay(1_000L)
                     }       // fresh link
                     4 -> {
                         hdrs = hdrs.filterKeys { it.equals("User-Agent", true) }; delay(3_000L)
                     }
 
                     5 -> {
-                        url = urlProvider(true); delay(5_000L)
+                        url = refreshedUrl(url, urlProvider(true)); delay(5_000L)
                     }
 
                     else -> throw e
                 }
             }
         }
-        val total = if (totalLength > 0) totalLength else probe.length
+        val total = if (probe.length > 0) probe.length else totalLength
         if (total <= 0) throw Exception("The server did not say how big the stream is")
         com.michelle.raouf.fetch_jet.core.log.AppLog.d {
             "PieceDownloader: ${total / 1048576} MB, ranges=${probe.ranges}, connections=${if (probe.ranges) connections else 1}, host=${
@@ -109,10 +113,24 @@ class PieceDownloader(private val client: HttpClient) {
                 ).substringBefore('/')
             }"
         }
+        val currentUrl = kotlinx.coroutines.flow.MutableStateFlow(url)
         val startedAtMs = TimeSource.Monotonic.markNow()
 
-        val manifestPath = "$partBase.chunks".toPath()
-        fun partPath(i: Int) = "$partBase.part$i".toPath()
+        val tag = probe.identity.strongETag
+        val fingerprint = probe.identity.encode().encodeUtf8().sha256().hex()
+        val verified = tag != null && probe.identity.resource.isNotEmpty() && probe.ranges
+        val base = if (verified) "$partBase.$fingerprint" else "$partBase.fresh"
+        val manifestPath = "$base.chunks".toPath()
+        val ready = "$partBase.ready".toPath()
+        val output = outputFile.toPath()
+        if (verified && AppFileSystem.exists(ready) && AppFileSystem.metadataOrNull(output)?.size == total) {
+            val saved = AppFileSystem.read(ready) { readUtf8() }
+            if (saved.startsWith("$fingerprint ") && saved == "$fingerprint ${localDigest(output)}") {
+                onProgress(Progress(total, total, 0, emptyList(), 0))
+                return
+            }
+        }
+        fun partPath(i: Int) = "$base.part$i".toPath()
         fun partSize(i: Int) = AppFileSystem.metadataOrNull(partPath(i))?.size ?: 0L
         manifestPath.parent?.let {
             try {
@@ -125,13 +143,20 @@ class PieceDownloader(private val client: HttpClient) {
             .coerceAtMost((total / (512L * 1024)).toInt().coerceAtLeast(1))
         val n = if (probe.ranges) wanted else 1
 
-        val resumed = try {
-            if (AppFileSystem.exists(manifestPath))
-                Layout.fromManifest(AppFileSystem.read(manifestPath) { readUtf8() }, ::partSize)
-            else null
-        } catch (_: Exception) {
-            null
+        if (!verified || !AppFileSystem.exists(manifestPath)) {
+            localWrite {
+                val prefix = base.toPath().name + ".part"
+                for (part in AppFileSystem.list(checkNotNull(manifestPath.parent))) {
+                    if (part.name.startsWith(prefix) && part.name.removePrefix(prefix).toIntOrNull() != null)
+                        AppFileSystem.delete(part)
+                }
+            }
         }
+        val resumed = if (verified && AppFileSystem.exists(manifestPath)) {
+            checkNotNull(ChunkLayout.fromManifest(AppFileSystem.read(manifestPath) { readUtf8() }, total, ::partSize)) {
+                "Invalid saved media ranges"
+            }
+        } else null
         val initial = resumed ?: run {
             val size = total / n
             (0 until n).map { i ->
@@ -142,10 +167,12 @@ class PieceDownloader(private val client: HttpClient) {
             }
         }
         val layout = Layout(initial, splittable = probe.ranges)
-        try {
-            AppFileSystem.write(manifestPath) { writeUtf8(layout.manifest()) }
-        } catch (_: Exception) {
+        fun persist(text: String) = localWrite {
+            val tmp = "$manifestPath.tmp".toPath()
+            AppFileSystem.write(tmp) { writeUtf8(text) }
+            AppFileSystem.atomicMove(tmp, manifestPath)
         }
+        persist(layout.manifest())
 
         val startMark = TimeSource.Monotonic.markNow()
         var lastSampleMs = 0L
@@ -164,12 +191,7 @@ class PieceDownloader(private val client: HttpClient) {
                         lastSampleMs = now; lastSampleBytes = got
                     }
                     onProgress(Progress(got, total, speed, layout.snapshot(), n))
-                    layout.manifestIfChanged()?.let { m ->
-                        try {
-                            AppFileSystem.write(manifestPath) { writeUtf8(m) }
-                        } catch (_: Exception) {
-                        }
-                    }
+                    layout.manifestIfChanged()?.let(::persist)
                 }
             }
             val refreshLock = Mutex()
@@ -186,28 +208,40 @@ class PieceDownloader(private val client: HttpClient) {
                         }
                         try {
                             downloadPiece(
-                                url,
-                                headers,
+                                currentUrl.value,
+                                hdrs,
                                 piece,
                                 partPath(piece.index),
                                 rateLimiter,
+                                total,
+                                tag,
                                 layout
                             )
                             layout.release(piece)
                             backoff = 1_000L
                         } catch (e: CancellationException) {
                             layout.release(piece); throw e
+                        } catch (e: LocalWriteFailure) {
+                            layout.release(piece)
+                            throw e
                         } catch (e: ExpiredLinkException) {
+                            if (layout.nowMs() - layout.lastProgressMs >= STALL_FAIL_MS) throw e
                             // The signed link ran out: ask for a new one (once a minute at most).
-                            layout.fail(piece, "link expired", 500)
+                            layout.fail(piece, "link expired", backoff)
+                            backoff = (backoff * 2).coerceAtMost(20_000L)
                             refreshLock.withLock {
                                 if (layout.nowMs() - lastRefreshMs > 60_000) {
                                     lastRefreshMs = layout.nowMs()
-                                    url = try {
+                                    val refreshed = try {
                                         urlProvider(true)
+                                    } catch (cancel: CancellationException) {
+                                        throw cancel
                                     } catch (_: Exception) {
                                         url
                                     }
+                                    if (!verified || !probe.identity.canResume(probe(refreshedUrl(url, refreshed), hdrs).identity)) throw e
+                                    url = refreshed
+                                    currentUrl.value = refreshed
                                 }
                             }
                         } catch (e: Exception) {
@@ -229,7 +263,11 @@ class PieceDownloader(private val client: HttpClient) {
             try {
                 workers.awaitAll()
             } finally {
-                ticker.cancel()
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                    ticker.cancel()
+                    ticker.join()
+                    persist(layout.manifest())
+                }
             }
         }
 
@@ -249,8 +287,9 @@ class PieceDownloader(private val client: HttpClient) {
                     var left = piece.length
                     val buf = ByteArray(256 * 1024)
                     while (left > 0) {
+                        currentCoroutineContext().ensureActive()
                         val r = src.read(buf, 0, min(buf.size.toLong(), left).toInt())
-                        if (r <= 0) break
+                        check(r > 0) { "Incomplete media part" }
                         sink.write(buf, 0, r); left -= r
                     }
                 }
@@ -258,6 +297,12 @@ class PieceDownloader(private val client: HttpClient) {
         }
         val size = AppFileSystem.metadataOrNull(out)?.size ?: 0L
         if (size != total) throw Exception("Assembled $size bytes, expected $total")
+        if (verified) localWrite {
+            val tmp = "$ready.tmp".toPath()
+            val digest = localDigest(out)
+            AppFileSystem.write(tmp) { writeUtf8("$fingerprint $digest") }
+            AppFileSystem.atomicMove(tmp, ready)
+        }
         val secs = startedAtMs.elapsedNow().inWholeMilliseconds.coerceAtLeast(1) / 1000.0
         val mbps = ((total / 1048576.0 / secs) * 10).toLong() / 10.0
         com.michelle.raouf.fetch_jet.core.log.AppLog.d { "PieceDownloader: done ${total / 1048576} MB in ${secs.toLong()}s ($mbps MB/s)" }
@@ -280,7 +325,14 @@ class PieceDownloader(private val client: HttpClient) {
         )
     }
 
-    private class Probe(val length: Long, val ranges: Boolean)
+    private fun refreshedUrl(original: String, candidate: String): String {
+        if (original == candidate || original.substringBefore("://").lowercase() != candidate.substringBefore("://").lowercase() ||
+            CapturedHeaders.serverOf(original) != CapturedHeaders.serverOf(candidate))
+            throw ExpiredLinkException("Media link could not be renewed")
+        return candidate
+    }
+
+    private class Probe(val length: Long, val ranges: Boolean, val identity: FileIdentity)
 
     /** One tiny ranged request: tells the size and whether the server honours Range. */
     private suspend fun probe(url: String, headers: Map<String, String>): Probe {
@@ -295,21 +347,15 @@ class PieceDownloader(private val client: HttpClient) {
                 } catch (_: Exception) {
                     ""
                 }
-                com.michelle.raouf.fetch_jet.core.log.AppLog.d {
-                    "PieceDownloader: $code\n  asked : $url\n  sent  : ${r.request.url}\n  reqHdr: ${
-                        r.request.headers.entries()
-                            .joinToString { it.key + "=" + if (CapturedHeaders.isLogin(it.key)) "***" else it.value.joinToString() }
-                    }\n  respHdr: ${
-                        r.headers.entries().joinToString { it.key + "=" + it.value.joinToString() }
-                    }\n  diag  : ${rawProbeForDiagnostics(url, headers["User-Agent"] ?: UA)}"
-                }
                 throw ExpiredLinkException("HTTP $code", body)
             }
             if (code !in 200..299) throw Exception("HTTP $code")
             val range = r.headers["Content-Range"] // bytes 0-0/12345
             val len = range?.substringAfter('/')?.trim()?.toLongOrNull()
                 ?: r.headers[HttpHeaders.ContentLength]?.toLongOrNull() ?: -1L
-            Probe(len, code == 206)
+            if (code == 206) check(matchesPieceRange(range, 0L, 0L, len)) { "Invalid media probe range" }
+            Probe(len, code == 206, FileIdentity(r.headers[HttpHeaders.ETag]?.trim().orEmpty(), "", len,
+                httpResourceKey(r.request.url.toString())))
         }
     }
 
@@ -319,33 +365,47 @@ class PieceDownloader(private val client: HttpClient) {
         piece: Layout.Piece,
         partPath: Path,
         rateLimiter: RateLimiter?,
+        total: Long,
+        tag: String?,
         layout: Layout
     ) {
         val existing = AppFileSystem.metadataOrNull(partPath)?.size ?: 0L
         piece.downloaded = min(existing, piece.length)
-        if (piece.downloaded < existing) trim(partPath, piece.downloaded)
+        if (piece.downloaded < existing) trimFile(partPath, piece.downloaded)
         if (piece.isCompleted) return
         val from = piece.start + piece.downloaded
+        val end = piece.end
         client.prepareGet(url) {
             applyHeaders(headers)
-            if (layout.splittable || from > 0) header(HttpHeaders.Range, "bytes=$from-${piece.end}")
+            if (layout.splittable || from > 0) {
+                header(HttpHeaders.Range, "bytes=$from-$end")
+                if (tag != null) header(HttpHeaders.IfRange, tag)
+            }
         }.execute { r ->
             val code = r.status.value
             if (code == 403 || code == 410) throw ExpiredLinkException("HTTP $code")
             if (code == 200 && (layout.splittable || from > 0)) throw Exception("HTTP 200 to a Range request")
             if (code != 206 && code != 200) throw Exception("HTTP $code")
+            if (tag != null && r.headers[HttpHeaders.ETag]?.trim()?.let { it != tag } == true)
+                throw IllegalStateException("Media changed during transfer")
+            val range = r.headers[HttpHeaders.ContentRange]
+            if (code == 206 && !matchesPieceRange(range, from, end, total)) {
+                throw IllegalStateException("Invalid media Content-Range")
+            }
+            val last = if (code == 206) range!!.substringBefore('/').substringAfter('-').trim().toLong() else end
             val ch: ByteReadChannel = r.downloadChannel()
-            AppFileSystem.appendingSink(partPath).buffer().use { sink ->
+            val sink = localWrite { AppFileSystem.appendingSink(partPath).buffer() }
+            try {
                 val buf = ByteArray(64 * 1024)
                 var winStart = TimeSource.Monotonic.markNow();
                 var winBytes = 0L
                 while (!ch.isClosedForRead) {
                     val read = ch.readAvailable(buf, 0, buf.size)
                     if (read <= 0) break
-                    val allowed = piece.length - piece.downloaded
+                    val allowed = min(piece.end, last) - piece.start + 1 - piece.downloaded
                     if (allowed <= 0) break
                     val w = min(read.toLong(), allowed).toInt()
-                    sink.write(buf, 0, w)
+                    localWrite { sink.write(buf, 0, w) }
                     piece.downloaded += w
                     piece.lastError = null
                     layout.lastProgressMs = layout.nowMs()
@@ -358,7 +418,8 @@ class PieceDownloader(private val client: HttpClient) {
                     rateLimiter?.acquire(w)
                     if (piece.isCompleted) break
                 }
-                sink.flush()
+            } finally {
+                localWrite { sink.close() }
             }
         }
     }
@@ -371,25 +432,6 @@ class PieceDownloader(private val client: HttpClient) {
             if (k.isBlank() || v.isBlank() || v.any { it == '\r' || it == '\n' }) continue
             if (k.equals("Accept-Encoding", true)) continue // we must get raw bytes
             headers[k] = v
-        }
-    }
-
-    private fun trim(path: Path, keep: Long) {
-        try {
-            val tmp = "$path.trim".toPath()
-            AppFileSystem.source(path).buffer().use { src ->
-                AppFileSystem.sink(tmp).buffer().use { out ->
-                    var left = keep
-                    val buf = ByteArray(256 * 1024)
-                    while (left > 0) {
-                        val r = src.read(buf, 0, min(buf.size.toLong(), left).toInt())
-                        if (r <= 0) break
-                        out.write(buf, 0, r); left -= r
-                    }
-                }
-            }
-            AppFileSystem.atomicMove(tmp, path)
-        } catch (_: Exception) {
         }
     }
 
@@ -490,15 +532,7 @@ class PieceDownloader(private val client: HttpClient) {
 
         companion object {
             fun fromManifest(m: String, partSize: (Int) -> Long): List<DownloadChunk>? =
-                m.lines().mapNotNull { line ->
-                    val f = line.trim().split(' ')
-                    if (f.size != 3) return@mapNotNull null
-                    val i = f[0].toIntOrNull() ?: return@mapNotNull null
-                    val s = f[1].toLongOrNull() ?: return@mapNotNull null
-                    val e = f[2].toLongOrNull() ?: return@mapNotNull null
-                    val have = min(partSize(i), e - s + 1)
-                    DownloadChunk(i, s, e, have, have >= e - s + 1)
-                }.takeIf { it.isNotEmpty() }
+                ChunkLayout.fromManifest(m, 0L, partSize)
         }
     }
 

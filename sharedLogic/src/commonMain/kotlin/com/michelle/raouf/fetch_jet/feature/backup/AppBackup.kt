@@ -85,6 +85,7 @@ object AppBackup {
         originalUrl = stripUserInfo(Secrets.reveal(originalUrl).orEmpty()),
         pairedAudioUrl = stripUserInfo(Secrets.reveal(pairedAudioUrl).orEmpty()),
         hdrCookie = "",
+        hdrExtra = "",
         sourceUrl = stripUserInfo(Secrets.reveal(sourceUrl).orEmpty()),
         hdrSourceCookie = "",
         hdrReferer = "",
@@ -175,7 +176,7 @@ object AppBackup {
             val downloads = paths.downloads
             val tasks = ArrayList<DownloadTask>()
             for (entry in entries) try {
-                val task = entry.copy(hdrCookie = "").toTask(downloads)
+                val task = entry.copy(hdrCookie = "", hdrExtra = "", hdrSourceCookie = "", hdrReferer = "").toTask(downloads)
                 tasks += if (task.status == DownloadStatus.COMPLETED) task else task.copy(
                     status = DownloadStatus.PAUSED,
                     downloadedBytes = 0L,

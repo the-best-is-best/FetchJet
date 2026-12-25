@@ -4,6 +4,8 @@ import com.michelle.raouf.fetch_jet.core.util.currentEpochMs
 import io.ktor.http.fromHttpToGmtDate
 
 import com.michelle.raouf.fetch_jet.core.filesystem.AppFileSystem
+import com.michelle.raouf.fetch_jet.core.filesystem.directBudget
+import com.michelle.raouf.fetch_jet.core.filesystem.storageAt
 import com.michelle.raouf.fetch_jet.domain.model.DownloadChunk
 import com.michelle.raouf.fetch_jet.domain.model.DownloadStatus
 import com.michelle.raouf.fetch_jet.feature.http_downloader.ChunkLayout.Companion.STALL_FAIL_MS
@@ -74,24 +76,16 @@ internal suspend fun HttpChunkDownloader.downloadParallelChunks(
         null
     }
     if (manifestExists && resumed == null) {
-        // The map is damaged or belongs to another size: its parts cannot be trusted under a
-        // fresh equal split either, so drop them and download the pieces again.
-        try {
-            destOkioPath.parent?.let { dir ->
-                AppFileSystem.listOrNull(dir)?.forEach { child ->
-                    if (child.name.startsWith("${destOkioPath.name}.part")) {
-                        try {
-                            AppFileSystem.delete(child)
-                        } catch (_: Exception) {
-                        }
-                    }
-                }
-            }
-            AppFileSystem.delete(manifestPath)
-        } catch (_: Exception) {
-        }
+        throw Exception("Invalid download map. Start over to replace unverified parts.")
     }
-    val initialChunks = resumed ?: run {
+    val hasParts = AppFileSystem.list(checkNotNull(destOkioPath.parent)).any {
+        it.name.startsWith("${destOkioPath.name}.part")
+    }
+    val stage = if (fetchPiece == null && identity != null && !manifestExists && !hasParts &&
+        (!AppFileSystem.exists(destOkioPath) || AppFileSystem.exists("$destPath.ranges".toPath()))) {
+        HttpRangeFile(destOkioPath)
+    } else null
+    val initialChunks = stage?.open(totalLength, connections) ?: resumed ?: run {
         val n =
             if (AppFileSystem.exists(partPath(0))) legacyChunkCount(totalLength) else connections
         val chunkSize = totalLength / n
@@ -102,22 +96,22 @@ internal suspend fun HttpChunkDownloader.downloadParallelChunks(
             DownloadChunk(i, start, end, have, have >= end - start + 1)
         }
     }
+    directBudget.reserve(taskId, storageAt(destOkioPath.parent), storageAt(finalDestPath.toPath().parent),
+        totalLength, initialChunks.sumOf { it.downloadedBytes }, stage == null)
     val host = HostLimits.hostOf(url)
     val tuner = if (connectionsAreAuto(taskId) && connections > ConnectionTuner.START_CONNECTIONS)
         ConnectionTuner(connections, ConnectionTuner.learnedFor(host) ?: ConnectionTuner.START_CONNECTIONS)
     else null
-    val layout = ChunkLayout(initialChunks, host, tuner = tuner)
+    val layout = ChunkLayout(initialChunks, host, tuner = tuner, allowSplit = stage == null)
     // Written through a temp file and moved into place, so a kill mid-write leaves either the
     // old map or the new one, never half of each.
     fun writeManifest(text: String) {
+        if (stage != null) return
         val tmp = "$destPath.chunks.tmp".toPath()
         AppFileSystem.write(tmp) { writeUtf8(text) }
         AppFileSystem.atomicMove(tmp, manifestPath)
     }
-    try {
-        writeManifest(layout.manifest())
-    } catch (_: Exception) {
-    }
+    writeManifest(layout.manifest())
 
     val initialTotal = layout.total()
     updateTaskState(taskId) {
@@ -135,7 +129,7 @@ internal suspend fun HttpChunkDownloader.downloadParallelChunks(
     val startMark = timeSource.markNow()
     val speedometer = Speedometer(windowDurationMs = 1200L)
 
-    val tickerJob = scope.launch {
+    val tickerJob = kotlinx.coroutines.CoroutineScope(currentCoroutineContext()).launch {
         while (isActive) {
             delay(200)
             val nowMs = startMark.elapsedNow().inWholeMilliseconds
@@ -153,12 +147,7 @@ internal suspend fun HttpChunkDownloader.downloadParallelChunks(
                     chunks = currentChunks
                 )
             }
-            layout.manifestIfChanged()?.let { m ->
-                try {
-                    writeManifest(m)
-                } catch (_: Exception) {
-                }
-            }
+            layout.persistChanges { localWrite { writeManifest(it) } }
         }
     }
 
@@ -187,7 +176,7 @@ internal suspend fun HttpChunkDownloader.downloadParallelChunks(
                             val capacity = layout.activeConnections.takeIf { it > 0 } ?: connections
                             HostTransfers.shared.transfer(url, layout, capacity) {
                                 piece.connectedAtMs = layout.nowMs()
-                                downloadPiece(taskId, url, piece, partPath(piece.index), taskRateLimiter, layout, ifRange.value)
+                                downloadPiece(taskId, url, piece, partPath(piece.index), taskRateLimiter, layout, ifRange.value, totalLength, stage)
                             }
                         }
                         layout.release(piece)
@@ -210,6 +199,9 @@ internal suspend fun HttpChunkDownloader.downloadParallelChunks(
                     } catch (e: FileChangedException) {
                         layout.release(piece); throw e
                     } catch (e: HttpLinkUnavailableException) {
+                        layout.release(piece)
+                        throw e
+                    } catch (e: LocalWriteFailure) {
                         layout.release(piece)
                         throw e
                     } catch (e: SlowConnectionException) {
@@ -249,15 +241,19 @@ internal suspend fun HttpChunkDownloader.downloadParallelChunks(
         try {
             workers.awaitAll()
         } finally {
-            layout.rememberTuning()
-            tickerJob.cancel()
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                tickerJob.cancel()
+                tickerJob.join()
+                writeManifest(layout.manifest())
+                layout.rememberTuning()
+            }
         }
     }
 
     // Assemble the pieces in byte order (a part may hold a few bytes past its piece when
     // the piece was split while it was writing: copy exactly the piece length).
     val finalPieces = layout.ordered()
-    assemblePieces(finalPieces, ::partPath, destOkioPath)
+    if (stage == null) assemblePieces(finalPieces, ::partPath, destOkioPath) else stage.requireComplete(totalLength)
     fun deleteParts() {
         for (piece in finalPieces) try {
             AppFileSystem.delete(partPath(piece.index))
@@ -276,17 +272,27 @@ internal suspend fun HttpChunkDownloader.downloadParallelChunks(
     }
 
     val integrity = checkAssembledFile(taskId, destOkioPath, destOkioPath.name, serverChecksum) { damaged ->
+        if (stage != null) {
+            val affected = finalPieces.filter { piece -> damaged.any { it.first <= piece.end && it.last >= piece.start } }
+            for (piece in affected) {
+                piece.downloaded = 0
+                stage.checkpoint(piece)
+                while (!piece.isCompleted) {
+                    downloadPiece(taskId, url, piece, partPath(piece.index), taskRateLimiter, layout, ifRange.value, totalLength, stage)
+                }
+            }
+            stage.requireComplete(totalLength)
+            return@checkAssembledFile affected.isNotEmpty()
+        }
         val fetched = refetchDamagedRanges(damaged, finalPieces, ::partPath) { piece ->
             if (fetchPiece != null) fetchPiece(piece, partPath(piece.index), taskRateLimiter, layout)
-            else downloadPiece(taskId, url, piece, partPath(piece.index), taskRateLimiter, layout, ifRange.value)
+            else downloadPiece(taskId, url, piece, partPath(piece.index), taskRateLimiter, layout, ifRange.value, totalLength)
         }
         if (fetched) assemblePieces(finalPieces, ::partPath, destOkioPath)
         fetched
     }
+    val savedPath = publishVerified(taskId, cachePath, false, finalDestPath.toPath(), totalLength, integrity)
     deleteParts()
-
-    // Copy assembled file from cache to final destination
-    val savedPath = copyIntoPlace(destOkioPath, com.michelle.raouf.fetch_jet.feature.hidden.retargetFinal(tasksState.value[taskId]?.destinationPath, finalDestPath.toPath()))
     destOkioPath.parent?.let { deleteRecursively(it) }
 
     val doneChunks = layout.snapshot().map {
@@ -322,10 +328,12 @@ internal suspend fun HttpChunkDownloader.downloadPiece(
     partPath: okio.Path,
     rateLimiter: com.michelle.raouf.fetch_jet.core.network.RateLimiter,
     layout: ChunkLayout,
-    ifRange: String
+    ifRange: String,
+    expectedSize: Long,
+    stage: HttpRangeFile? = null
 ) {
     run {
-        val existing =
+        val existing = if (stage != null) piece.downloaded else
             if (AppFileSystem.exists(partPath)) AppFileSystem.metadataOrNull(partPath)?.size
                 ?: 0L else 0L
         // The part file is the truth for how much of the piece is on disk.
@@ -366,14 +374,34 @@ internal suspend fun HttpChunkDownloader.downloadPiece(
                 // 416 / 429 / 5xx: a transient problem, worth the retries.
                 throw Exception("Piece ${piece.index}: HTTP ${response.status.value}")
             }
-            if (!matchesPieceRange(response.headers[HttpHeaders.ContentRange], from, to)) {
+            if (!matchesPieceRange(response.headers[HttpHeaders.ContentRange], from, to, expectedSize)) {
                 throw Exception("Piece ${piece.index}: invalid Content-Range for bytes=$from-$to")
             }
             val responseTag = response.headers[HttpHeaders.ETag]
             if (ifRange.startsWith("\"") && responseTag != null && responseTag != ifRange) {
                 throw FileChangedException("The file changed on the server while it was downloading")
             }
-            pumpPiece(response.downloadChannel(), piece, partPath, rateLimiter, layout)
+            val last = response.headers[HttpHeaders.ContentRange]!!.substringBefore('/').substringAfter('-').trim().toLong()
+            val before = piece.downloaded
+            try {
+                pumpPiece(response.downloadChannel(), piece, stage?.path ?: partPath, rateLimiter, layout,
+                    if (stage == null) null else from, last - from + 1)
+                check(piece.downloaded > before) { "No range progress" }
+                if (stage != null) localWrite { stage.checkpoint(piece) }
+            } catch (e: CancellationException) {
+                if (stage != null && piece.downloaded > before && !piece.isCompleted) {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                        localWrite { stage.checkpoint(piece) }
+                    }
+                }
+                throw e
+            } catch (e: Exception) {
+                if (stage != null && e !is LocalWriteFailure &&
+                    piece.downloaded > before && !piece.isCompleted && e !is IllegalStateException) {
+                    localWrite { stage.checkpoint(piece) }
+                } else if (stage != null) piece.downloaded = before
+                throw e
+            }
         }
     }
 }
@@ -390,10 +418,11 @@ internal fun parseRetryAfterMs(header: String?, nowMs: Long): Long? {
 
 private val pieceContentRange = Regex("""bytes ([0-9]+)-([0-9]+)/(\*|[0-9]+)""", RegexOption.IGNORE_CASE)
 
-internal fun matchesPieceRange(header: String?, start: Long, end: Long): Boolean {
+internal fun matchesPieceRange(header: String?, start: Long, end: Long, expected: Long = 0L): Boolean {
     val match = header?.trim()?.let(pieceContentRange::matchEntire) ?: return false
     val (first, last, total) = match.destructured
     val sentEnd = last.toLongOrNull() ?: return false
+    if (expected > 0 && total.toLongOrNull() != expected) return false
     return first.toLongOrNull() == start && sentEnd in start..end &&
         (total == "*" || total.toLongOrNull()?.let { it > sentEnd } == true)
 }
@@ -404,9 +433,11 @@ internal suspend fun pumpPiece(
     piece: ChunkLayout.Piece,
     partPath: okio.Path,
     rateLimiter: com.michelle.raouf.fetch_jet.core.network.RateLimiter,
-    layout: ChunkLayout
+    layout: ChunkLayout,
+    positionAt: Long? = null,
+    responseLength: Long = Long.MAX_VALUE
 ) {
-    val writer = PartWriter(partPath)
+    val writer = PartWriter(partPath, positionAt = positionAt)
     var windowStart = TimeSource.Monotonic.markNow()
     var windowBytes = 0L
     val runStart = TimeSource.Monotonic.markNow()
@@ -416,8 +447,9 @@ internal suspend fun pumpPiece(
             val read = channel.readAvailable(writer.array, writer.position, writer.room)
             if (read <= 0) break
             // The end may have moved closer (another worker took the tail of this piece).
-            val allowed = piece.length - piece.downloaded
+            val allowed = min(piece.length - piece.downloaded, responseLength - (piece.downloaded - runFrom))
             if (allowed <= 0) break
+            if (positionAt != null) check(read <= allowed) { "Range body exceeds declared length" }
             val n = min(read.toLong(), allowed).toInt()
             writer.added(n)
             piece.downloaded += n
@@ -432,7 +464,11 @@ internal suspend fun pumpPiece(
                 if (layout.isStraggler(piece, allowEarlyRestart = true)) throw SlowConnectionException()
             }
             rateLimiter.acquire(n)
-            if (piece.isCompleted) break
+            if (piece.isCompleted || piece.downloaded - runFrom == responseLength) break
+        }
+        if (positionAt != null) {
+            check(piece.downloaded - runFrom == responseLength) { "Short range response" }
+            check(channel.readAvailable(writer.array, 0, 1) == -1) { "Range body exceeds declared length" }
         }
         writer.flush()
         val runMs = runStart.elapsedNow().inWholeMilliseconds
@@ -502,6 +538,8 @@ internal suspend fun HttpChunkDownloader.downloadSingleStream(
     if (AppFileSystem.exists(targetOkioPath)) {
         initialExisting = AppFileSystem.metadataOrNull(targetOkioPath)?.size ?: 0L
     }
+    directBudget.reserve(taskId, storageAt(targetOkioPath.parent), storageAt(finalDestPath.toPath().parent),
+        totalLength, initialExisting, false)
     val validator = identity?.strongETag
     val initialStartByte =
         if (validator != null && initialExisting in 1 until totalLength) initialExisting else 0L
@@ -510,11 +548,11 @@ internal suspend fun HttpChunkDownloader.downloadSingleStream(
         it.copy(
             status = DownloadStatus.DOWNLOADING,
             downloadedBytes = initialStartByte,
-            totalBytes = if (totalLength > 0) totalLength else it.totalBytes
+            totalBytes = totalLength.coerceAtLeast(0L)
         )
     }
 
-    fetchWithRetry {
+    val completedSize = fetchWithRetry {
         var existingBytes = 0L
         if (AppFileSystem.exists(targetOkioPath)) {
             existingBytes = AppFileSystem.metadataOrNull(targetOkioPath)?.size ?: 0L
@@ -545,11 +583,15 @@ internal suspend fun HttpChunkDownloader.downloadSingleStream(
                 // Resume asked for a Range but the server sent the whole file (200):
                 // start over from byte 0 instead of appending a second copy.
                 val resumed = startByte > 0 && response.status.value == 206
+                if (response.status.value == 206 && !resumed) {
+                    check(totalLength > 0 && matchesPieceRange(response.headers[HttpHeaders.ContentRange],
+                        0, totalLength - 1, totalLength)) { "Unexpected partial response" }
+                }
                 val responseTag = response.headers[HttpHeaders.ETag]
                 if (validator != null && responseTag != null && responseTag != validator) {
                     throw FileChangedException("The file changed on the server while it was downloading")
                 }
-                if (resumed && !matchesPieceRange(response.headers[HttpHeaders.ContentRange], startByte, totalLength - 1)) {
+                if (resumed && !matchesPieceRange(response.headers[HttpHeaders.ContentRange], startByte, totalLength - 1, totalLength)) {
                     throw Exception("Invalid Content-Range for bytes=$startByte-")
                 }
 
@@ -581,20 +623,11 @@ internal suspend fun HttpChunkDownloader.downloadSingleStream(
                             lastUpdateMs = nowMs
                             val speed = speedometer.recordSample(nowMs, downloaded)
 
-                            val effectiveTotal = if (totalLength > 0) totalLength else maxOf(
-                                downloaded * 2,
-                                50 * 1024 * 1024L
-                            )
-                            val prog =
-                                if (effectiveTotal > 0) (downloaded.toFloat() / effectiveTotal.toFloat()).coerceIn(
-                                    0f,
-                                    0.95f
-                                ) else 0f
-
+                            val prog = if (totalLength > 0) (downloaded.toFloat() / totalLength).coerceIn(0f, 0.99f) else 0f
                             updateTaskState(taskId) {
                                 it.copy(
                                     downloadedBytes = downloaded,
-                                    totalBytes = if (totalLength > 0) totalLength else downloaded,
+                                    totalBytes = totalLength.coerceAtLeast(0L),
                                     progress = prog,
                                     downloadSpeedBytesPerSec = speed
                                 )
@@ -614,23 +647,22 @@ internal suspend fun HttpChunkDownloader.downloadSingleStream(
             }
         }
 
-        val integrity = checkAssembledFile(taskId, targetOkioPath, finalDestPath.toPath().name, serverChecksum)
+        downloaded
+    }
 
-        // Copy completed file from cache to final destination
-        val savedPath = copyIntoPlace(targetOkioPath, com.michelle.raouf.fetch_jet.feature.hidden.retargetFinal(tasksState.value[taskId]?.destinationPath, finalDestPath.toPath()))
-        targetOkioPath.parent?.let { deleteRecursively(it) }
-
-        updateTaskState(taskId) {
-            it.copy(
-                fileName = savedPath.name,
-                status = DownloadStatus.COMPLETED,
-                downloadedBytes = if (totalLength > 0) totalLength else downloaded,
-                totalBytes = if (totalLength > 0) totalLength else downloaded,
-                progress = 1.0f,
-                downloadSpeedBytesPerSec = 0L,
-                checksumVerified = integrity.verified ?: it.checksumVerified,
-                currentStepText = integrity.note ?: it.currentStepText
-            )
-        }
+    val integrity = checkAssembledFile(taskId, targetOkioPath, finalDestPath.toPath().name, serverChecksum)
+    val savedPath = publishVerified(taskId, cachePath, true, finalDestPath.toPath(), completedSize, integrity)
+    targetOkioPath.parent?.let { deleteRecursively(it) }
+    updateTaskState(taskId) {
+        it.copy(
+            fileName = savedPath.name,
+            status = DownloadStatus.COMPLETED,
+            downloadedBytes = completedSize,
+            totalBytes = completedSize,
+            progress = 1f,
+            downloadSpeedBytesPerSec = 0L,
+            checksumVerified = integrity.verified ?: it.checksumVerified,
+            currentStepText = integrity.note ?: it.currentStepText
+        )
     }
 }

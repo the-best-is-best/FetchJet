@@ -1,5 +1,6 @@
 package com.michelle.raouf.fetch_jet.presentation.dashboard
 
+import com.michelle.raouf.fetch_jet.domain.model.DownloadErrorClassifier
 import com.michelle.raouf.fetch_jet.core.filesystem.AppFileSystem
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
 import com.michelle.raouf.fetch_jet.core.network.BrowserRecapture
@@ -21,12 +22,23 @@ internal fun DashboardViewModel.handleTaskEvent(event: DashboardUiEvent) {
 
             scope.launch {
                 val task = queueRepository.allTasksFlow.value.firstOrNull { it.id == event.taskId }
+                if (task != null && queueRepository.mediaEngine.sectionRecovery(task) != null) {
+                    return@launch
+                }
                 if (task != null && !task.hidden && task.needsLinkRefresh()) {
                     BrowserRecapture.cancel(task.id)
                     _uiState.update { it.copy(linkRefreshNeeded = task) }
                 } else {
                     queueRepository.resumeTask(event.taskId)
                 }
+            }
+
+        }
+
+        is DashboardUiEvent.OnRecoverSectionClicked -> {
+
+            scope.launch {
+                queueRepository.mediaEngine.recoverSection(event.taskId, event.choice)
             }
 
         }
@@ -276,7 +288,7 @@ internal fun DashboardViewModel.exportLinks(taskIds: List<String>) {
             _uiEffect.emit(
                 DashboardUiEffect.ShowToast(
                     LocalizationManager.Strings.sysCouldNotSaveLinks(
-                        e.message ?: LocalizationManager.Strings.sysErrorFallback
+                        DownloadErrorClassifier.inspectionMessage(e.message, LocalizationManager.Strings.sysErrorFallback)
                     )
                 )
             )

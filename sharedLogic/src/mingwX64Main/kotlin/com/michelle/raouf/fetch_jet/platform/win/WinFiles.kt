@@ -157,8 +157,9 @@ fun winDeleteRecursively(path: String): Boolean {
     return winRemoveDirectory(path) && ok
 }
 
-fun winMove(source: String, target: String, replace: Boolean = true): Boolean {
-    var flags = MOVEFILE_COPY_ALLOWED.toUInt() or MOVEFILE_WRITE_THROUGH.toUInt()
+fun winMove(source: String, target: String, replace: Boolean = true, allowCopy: Boolean = true): Boolean {
+    var flags = MOVEFILE_WRITE_THROUGH.toUInt()
+    if (allowCopy) flags = flags or MOVEFILE_COPY_ALLOWED.toUInt()
     if (replace) flags = flags or MOVEFILE_REPLACE_EXISTING.toUInt()
     return MoveFileExW(winLongPath(source), winLongPath(target), flags) != 0
 }

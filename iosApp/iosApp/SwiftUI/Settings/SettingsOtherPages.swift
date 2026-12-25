@@ -58,11 +58,19 @@ struct SettingsMediaPage: View {
                     .foregroundStyle(FJTheme.color.onSurfaceVariant)
             }
             SettingsGroupBox {
-                SettingsSwitchRow(
-                    title: s.videoPlaysEverywhere,
-                    subtitle: st.videoPlaysEverywhere ? s.videoPlaysEverywhereOn : s.videoPlaysEverywhereOff,
-                    isOn: st.videoPlaysEverywhere
-                ) { store.send(DashboardUiEventOnVideoPlaysEverywhereChanged(on: $0)) }
+                Text(s.videoPreferenceTitle).padding(.horizontal, 16)
+                SettingsSegments(
+                    options: ["ORIGINAL", "COMPATIBLE", "EFFICIENT"],
+                    selected: st.videoPreference,
+                    label: { $0 == "COMPATIBLE" ? s.videoCompatible : ($0 == "EFFICIENT" ? s.videoEfficient : s.videoOriginal) },
+                    onSelect: { store.send(DashboardUiEventOnVideoPreferenceChanged(mode: $0)) }
+                )
+                .padding(.horizontal, 16)
+                Text(st.videoPreference == "COMPATIBLE" ? "H.264 + AAC" :
+                     (st.videoPreference == "EFFICIENT" ? "AV1 / VP9 + Opus" : s.videoOriginalHint))
+                    .font(FJTheme.font.caption)
+                    .foregroundStyle(FJTheme.color.onSurfaceVariant)
+                    .padding(.horizontal, 16)
             }
         }
     }

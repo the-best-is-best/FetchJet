@@ -18,7 +18,8 @@ internal class ChunkLayout(
     private val host: String = "",
     private val limits: HostLimits = HostLimits.shared,
     private val clockMs: (() -> Long)? = null,
-    private val tuner: ConnectionTuner? = null
+    private val tuner: ConnectionTuner? = null,
+    private val allowSplit: Boolean = true
 ) {
     class Piece(val index: Int, val start: Long, initialEnd: Long, initialDownloaded: Long) {
         @Volatile
@@ -200,6 +201,7 @@ internal class ChunkLayout(
     private var probeAfterCooldown = false
 
     private fun split(): Piece? {
+        if (!allowSplit) return null
         val victim = pieces.filter { it.running && it.remaining >= MIN_SPLIT_BYTES * 2 }
             .maxByOrNull { it.remaining } ?: return null
         val pos = victim.start + victim.downloaded
@@ -215,10 +217,11 @@ internal class ChunkLayout(
         mutex.withLock { piece.running = false; piece.speedBytesPerSec = 0L }
 
     /** Layout as text (one `index start end` per line); null when nothing changed since the last call. */
-    suspend fun manifestIfChanged(): String? = mutex.withLock {
-        if (!changed) return@withLock null
-        changed = false
-        manifestLocked()
+    suspend fun persistChanges(write: (String) -> Unit) = mutex.withLock {
+        if (changed) {
+            write(manifestLocked())
+            changed = false
+        }
     }
 
     suspend fun manifest(): String = mutex.withLock { manifestLocked() }
@@ -255,7 +258,7 @@ internal class ChunkLayout(
                 val idx = f[0].toIntOrNull() ?: return null
                 val start = f[1].toLongOrNull() ?: return null
                 val end = f[2].toLongOrNull() ?: return null
-                if (idx < 0 || start < 0L || end < start) return null
+                if (idx < 0 || start < 0L || end < start || end == Long.MAX_VALUE) return null
                 if (totalLength > 0L && end >= totalLength) return null
                 val len = end - start + 1
                 val have = min(partSize(idx), len).coerceAtLeast(0L)

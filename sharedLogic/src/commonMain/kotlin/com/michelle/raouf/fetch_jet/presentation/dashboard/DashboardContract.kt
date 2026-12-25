@@ -290,7 +290,7 @@ data class DashboardUiState(
     val playlistLanguages: PlaylistLanguagesUi? = null,
     /** Settings > Downloads: the list shows each destination folder as one row. */
     val groupByFolder: Boolean = false,
-    val videoPlaysEverywhere: Boolean = false,
+    val videoPreference: String = "ORIGINAL",
     /** The folder page that is open (its downloads instead of the whole list); a folder key, null = none. */
     val openFolder: String? = null,
     val torrentDetails: TorrentDetailsUi? = null,
@@ -424,6 +424,12 @@ data class DashboardUiState(
 
     val shownFileName: String
         get() = shownSuggestedName(detectedEngine, suggestedFileName)
+
+    val webmClipBlocked: Boolean
+        get() = com.michelle.raouf.fetch_jet.feature.media_extractor.blocksWebmClip(inspectedMediaQualities,
+            !clipFastMode && com.michelle.raouf.fetch_jet.feature.media_extractor.checkClipRange(
+                isClipRangeEnabled, clipStartTime, clipEndTime, mediaDurationSeconds
+            ).isSubClip)
 
     val fileNameHasExtension: Boolean
         get() = fileNameShown && typedNameHasExtension(detectedEngine, fileNameOverride)
@@ -682,6 +688,11 @@ sealed interface DashboardUiEvent {
 
     data class OnResumeClicked(val taskId: String) : DashboardUiEvent
 
+    data class OnRecoverSectionClicked(
+        val taskId: String,
+        val choice: com.michelle.raouf.fetch_jet.feature.media_extractor.MediaStreamDownloader.SectionAction
+    ) : DashboardUiEvent
+
     data class OnCancelClicked(val taskId: String) : DashboardUiEvent
 
     data class OnRemoveClicked(val taskId: String) : DashboardUiEvent
@@ -799,7 +810,7 @@ sealed interface DashboardUiEvent {
     data class OnPlaylistAddLanguage(val playlistId: String, val langCode: String) : DashboardUiEvent
     data object OnPlaylistLanguagesDismiss : DashboardUiEvent
     data class OnGroupByFolderChanged(val on: Boolean) : DashboardUiEvent
-    data class OnVideoPlaysEverywhereChanged(val on: Boolean) : DashboardUiEvent
+    data class OnVideoPreferenceChanged(val mode: String) : DashboardUiEvent
     data class OnOpenFolderGroup(val folder: String) : DashboardUiEvent
     data object OnCloseFolderGroup : DashboardUiEvent
     data class OnFolderGroupPause(val folder: String) : DashboardUiEvent

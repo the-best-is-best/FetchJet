@@ -9,6 +9,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import okio.Path
 import kotlin.math.roundToLong
+import com.tbib.kmp_localization.LocalizationManager
+import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
 
 internal const val STEP_CUTTING_CLIP = "Cutting the clip"
 
@@ -16,7 +18,7 @@ private val COPY_FASTSTART = setOf("mp4", "m4v", "mov", "m4a")
 
 internal fun clipTimeMs(text: String?): Long? =
     text?.trim()?.takeIf { it.isNotEmpty() }?.let { parseTimeToSecondsOrNull(it) }
-        ?.let { (it * 1000.0).roundToLong().coerceAtLeast(0L) }
+        ?.takeIf { it.isFinite() && it >= 0.0 }?.let { (it * 1000.0).roundToLong() }
 
 internal fun clipSectionArgs(clipStart: String?, clipEnd: String?, clipByCutting: Boolean): List<String> {
     if (clipByCutting || (clipStart.isNullOrBlank() && clipEnd.isNullOrBlank())) return emptyList()
@@ -25,7 +27,17 @@ internal fun clipSectionArgs(clipStart: String?, clipEnd: String?, clipByCutting
     return listOf("--download-sections", "*$s-$e")
 }
 
-internal class SectionDownloadUnusable(val file: Path) : Exception("the section download gave no readable video")
+internal fun sectionFailure(task: DownloadTask): Exception {
+    val strings = LocalizationManager.Strings
+    val alternative = strings.fullThenCutTitle(VideoCut.isAudioName(task.fileName))
+    return Exception("${strings.clipOnlyTitle} — ${strings.videoCutFailed}. ${strings.clipUnavailableHint} $alternative")
+}
+
+internal fun validateClipRange(task: DownloadTask) {
+    val start = if (task.clipStart.isNullOrBlank()) 0L else clipTimeMs(task.clipStart) ?: throw sectionFailure(task)
+    val end = if (task.clipEnd.isNullOrBlank()) null else clipTimeMs(task.clipEnd) ?: throw sectionFailure(task)
+    if ((end == null && start == 0L) || (end != null && end <= start)) throw sectionFailure(task)
+}
 
 internal fun isClipTask(task: DownloadTask): Boolean =
     !task.clipStart.isNullOrBlank() || !task.clipEnd.isNullOrBlank()
@@ -35,31 +47,55 @@ internal suspend fun MediaStreamDownloader.cutClipExactly(
     task: DownloadTask,
     file: Path,
     offsetMs: Long,
-    sectionWithPreRoll: Boolean
+    sectionDownload: Boolean,
+    onNaturalTiming: ((Long) -> Unit)? = null
 ): Path {
     val startMs = clipTimeMs(task.clipStart) ?: 0L
     val endMs = clipTimeMs(task.clipEnd)
     if (startMs <= 0L && endMs == null) return file
     val name = file.name
     val audio = VideoCut.isAudioName(name)
-    if (sectionWithPreRoll && audio) return file
     val from = (startMs - offsetMs).coerceAtLeast(0L)
     val to = endMs?.let { (it - offsetMs).coerceAtLeast(0L) }
     val input = file.toString()
-    val durationMs = runCatching { VideoCut.durationMs(input) }.getOrDefault(0L)
-    if (sectionWithPreRoll && durationMs <= 0L) throw SectionDownloadUnusable(file)
-    if (from <= 0L && !sectionWithPreRoll && (to == null || (durationMs > 0L && to >= durationMs))) return file
+    if (sectionDownload && !audio) {
+        val strings = LocalizationManager.Strings
+        reportPostProcess(taskId, strings.stepCheckingFile, -1f)
+        if (offsetMs != startMs) throw sectionFailure(task)
+        var timing: VideoCut.SectionTiming? = null
+        val bounds = inspectSection(taskId, input, startMs, to) { timing = it }
+        val difference = timing?.naturalDifferenceMs ?: 0L
+        if (bounds == VideoCut.SectionBounds.BOUNDED && difference > 0L && onNaturalTiming != null) {
+            onNaturalTiming(difference)
+        } else if (bounds != VideoCut.SectionBounds.MATCH) {
+            val report = timing
+            if (report != null && offerOriginalSection(task, file, report)) {
+                val step = pauseForSectionChoice(taskId, report, verified = false)
+                throw Exception(step)
+            }
+            updateTaskState(taskId) { it.copy(retainedSection = com.michelle.raouf.fetch_jet.domain.model.RetainedSectionState.UNVERIFIED) }
+            throw Exception(strings.clipOriginalUnavailable)
+        }
+        reportPostProcess(taskId, "", POST_PROCESS_CLEAR)
+        return file
+    }
+    val durationMs = VideoCut.durationMs(input)
+    if (!task.clipByCutting && (durationMs <= 0L || (to != null && durationMs + 100L < to))) {
+        throw sectionFailure(task)
+    }
+    if (sectionDownload && audio && (to == null || durationMs <= to + 100L)) return file
+    if (from <= 0L && !sectionDownload && (to == null || (durationMs > 0L && to >= durationMs))) return file
     val end = when {
         to == null -> durationMs
         durationMs > 0L -> minOf(to, durationMs)
         else -> to
     }
     if (end - from < VideoCut.MIN_LENGTH_MS) {
-        if (sectionWithPreRoll) return file
+        if (sectionDownload) throw sectionFailure(task)
         throw Exception("The clip range is outside the video")
     }
     val base = name.substringBeforeLast('.')
-    val parent = file.parent ?: return file
+    val parent = file.parent ?: throw sectionFailure(task)
     val ext = runCatching { VideoCut.outputExtension(input, name) }.getOrDefault(name.substringAfterLast('.', "mp4"))
     val out = parent / "$base.fjclip.$ext"
     reportPostProcess(taskId, STEP_CUTTING_CLIP, 0f)
@@ -80,18 +116,19 @@ internal suspend fun MediaStreamDownloader.cutClipExactly(
         false
     }
     if (ok && AppFileSystem.exists(out)) {
+        if (!task.clipByCutting && to != null && kotlin.math.abs(VideoCut.durationMs(out.toString()) - (to - from)) > 100L) {
+            runCatching { AppFileSystem.delete(out) }
+            throw sectionFailure(task)
+        }
         val target = parent / "$base.$ext"
-        runCatching { AppFileSystem.delete(file) }
         AppFileSystem.atomicMove(out, target)
+        if (file != target) runCatching { AppFileSystem.delete(file) }
         reportPostProcess(taskId, "", POST_PROCESS_CLEAR)
         return target
     }
     runCatching { AppFileSystem.delete(out) }
+    if (!task.clipByCutting) throw sectionFailure(task)
     AppLog.e("clip cut: the exact cut failed, using a stream copy")
-    if (sectionWithPreRoll) {
-        reportPostProcess(taskId, "", POST_PROCESS_CLEAR)
-        return file
-    }
     return copyCut(taskId, file, from, to) ?: throw Exception("ffmpeg could not cut the clip")
 }
 

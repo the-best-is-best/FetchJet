@@ -249,24 +249,26 @@ object NetworkSettings {
     private fun save() {
         _revision.value++
         val p = _proxy.value
-        val onDisk = NetworkFile(
-            p.copy(password = lockedProxyPassword?.takeIf { p.password.isEmpty() }
-                ?: Secrets.protect(p.password)),
-            _logins.value.map { l ->
-                l.copy(password = lockedLogins[l.site]?.takeIf { l.password.isEmpty() }
-                    ?: Secrets.protect(l.password))
-            },
-            _cookies.value.map { c ->
-                c.copy(cookie = lockedCookies[c.site]?.takeIf { c.cookie.isEmpty() } ?: Secrets.protect(c.cookie))
-            },
-            _dns.value,
-            _adapter.value,
-        )
         try {
+            val onDisk = NetworkFile(
+                p.copy(password = lockedProxyPassword?.takeIf { p.password.isEmpty() }
+                    ?: Secrets.protect(p.password)),
+                _logins.value.map { l ->
+                    l.copy(password = lockedLogins[l.site]?.takeIf { l.password.isEmpty() }
+                        ?: Secrets.protect(l.password))
+                },
+                _cookies.value.map { c ->
+                    c.copy(cookie = lockedCookies[c.site]?.takeIf { c.cookie.isEmpty() } ?: Secrets.protect(c.cookie))
+                },
+                _dns.value,
+                _adapter.value,
+            )
             file.parent?.let { AppFileSystem.createDirectories(it) }
-            AppFileSystem.write(file) {
+            val temp = "$file.tmp".toPath()
+            AppFileSystem.write(temp) {
                 writeUtf8(json.encodeToString(NetworkFile.serializer(), onDisk))
             }
+            AppFileSystem.atomicMove(temp, file)
         } catch (_: Throwable) {
         }
     }
@@ -325,13 +327,19 @@ internal expect fun applyProxyLogin(config: HttpClientEngineConfig, proxy: Proxy
 
 /** An HTTP client that is built again after the network settings change. */
 class NetworkClient(private val build: () -> HttpClient) {
+    private val clientLock = com.michelle.raouf.fetch_jet.feature.hidden.newStoreLock()
     private var builtAt = -1
     private var client: HttpClient? = null
 
     val current: HttpClient
-        get() {
+        get() = clientLock.withLock {
             val rev = NetworkSettings.revision.value
-            client?.let { if (builtAt == rev) return it }
-            return build().also { client = it; builtAt = rev }
+            val previous = client
+            if (previous != null && builtAt == rev) return@withLock previous
+            val next = build()
+            client = next
+            builtAt = rev
+            if (previous !== next) previous?.close()
+            next
         }
 }

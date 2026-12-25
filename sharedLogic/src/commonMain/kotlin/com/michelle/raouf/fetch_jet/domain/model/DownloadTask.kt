@@ -1,5 +1,16 @@
 package com.michelle.raouf.fetch_jet.domain.model
 
+import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
+import com.tbib.kmp_localization.LocalizationManager
+
+enum class RetainedSectionState {
+    UNVERIFIED,
+    VERIFIED,
+    BOUNDED,
+    TRIM_READY,
+    MISSING_START
+}
+
 enum class DownloadStatus {
     IDLE,
     QUEUED,
@@ -117,8 +128,17 @@ data class DownloadTask(
     val cutStartMs: Long = 0L,
     val cutEndMs: Long = 0L,
     val restartHttpFromZero: Boolean = false,
-    val httpLinkUnavailable: Boolean = false
-)
+    val httpLinkUnavailable: Boolean = false,
+    val retainedSection: RetainedSectionState? = null,
+    val retainedSectionIdentity: String = "",
+    val selectedClipFormat: String = "",
+    val clipTimingDifferenceMs: Long = 0L
+) {
+    val clipTimingNotice: String?
+        get() = if (status == DownloadStatus.COMPLETED && engineType == EngineType.MEDIA_STREAM &&
+            !clipByCutting && (!clipStart.isNullOrBlank() || !clipEnd.isNullOrBlank()) && clipTimingDifferenceMs in 1L..24L
+        ) LocalizationManager.Strings.clipSavedTiming.replace("%1", clipTimingDifferenceMs.toString()) else null
+}
 
 const val STEP_PREPARING_FILE = "Preparing file"
 
@@ -136,7 +156,7 @@ fun DownloadTask.withoutStalePreparingStep(): DownloadTask =
 fun DownloadTask.canResume(): Boolean? = when (engineType) {
     EngineType.BITTORRENT -> true
     // yt-dlp continues its .part files; a clip fetched as a section (ffmpeg) restarts.
-    EngineType.MEDIA_STREAM -> clipByCutting || (clipStart.isNullOrBlank() && clipEnd.isNullOrBlank())
+    EngineType.MEDIA_STREAM -> clipByCutting || (clipStart.isNullOrBlank() && clipEnd.isNullOrBlank()) || serverSupportsResume == true
     // Needs "Accept-Ranges: bytes" and a known length, else the file is streamed again from 0.
     EngineType.HTTP_DIRECT -> serverSupportsResume
 }
@@ -144,7 +164,9 @@ fun DownloadTask.canResume(): Boolean? = when (engineType) {
 /** "Send to device": never a torrent; otherwise a finished download or one that keeps its bytes. */
 fun DownloadTask.canSendToDevice(): Boolean =
     !hidden && engineType != EngineType.BITTORRENT &&
-            (status == DownloadStatus.COMPLETED || (canResume() != false && !url.startsWith("fjenc1:")))
+            (status == DownloadStatus.COMPLETED ||
+                (canResume() != false && !url.startsWith("fjenc1:") &&
+                    (engineType != EngineType.MEDIA_STREAM || clipByCutting || (clipStart.isNullOrBlank() && clipEnd.isNullOrBlank()))))
 
 /** The finished file, or the bytes fetched so far, can travel and the other device continues. */
 fun DownloadTask.canTransferToDevice(): Boolean =

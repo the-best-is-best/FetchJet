@@ -187,6 +187,7 @@ actual object DesktopOs {
             } catch (_: Throwable) {
                 false
             }
+            override fun flush(): Boolean = runCatching { handle.flush() }.isSuccess
             override fun resize(size: Long): Boolean = try {
                 handle.resize(size)
                 true
@@ -226,6 +227,10 @@ actual object DesktopOs {
             fs.delete(from)
         }
     }
+
+    actual fun renameOnly(source: String, target: String): Boolean = runCatching {
+        fs.atomicMove(source.toPath(), target.toPath())
+    }.isSuccess
 
     actual fun restrictToOwner(path: String): Boolean = chmod(path, 0x180u) == 0
 

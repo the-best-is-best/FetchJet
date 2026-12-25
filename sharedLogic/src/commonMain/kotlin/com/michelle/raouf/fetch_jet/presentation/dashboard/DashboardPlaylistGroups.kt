@@ -30,16 +30,11 @@ internal fun DashboardViewModel.handlePlaylistGroupEvent(event: DashboardUiEvent
             else it.copy(openPlaylistId = null, playlistLanguages = null)
         }
 
-        is DashboardUiEvent.OnPlaylistGroupPause -> scope.launch {
-            groupTasks(event.playlistId).filter {
-                it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.CONNECTING || it.status == DownloadStatus.QUEUED
-            }.forEach { queueRepository.pauseTask(it.id) }
-        }
+        is DashboardUiEvent.OnPlaylistGroupPause ->
+            queueRepository.pauseGroup(groupTasks(event.playlistId).map { it.id })
 
-        is DashboardUiEvent.OnPlaylistGroupResume -> scope.launch {
-            groupTasks(event.playlistId).filter { it.status == DownloadStatus.PAUSED || it.status == DownloadStatus.ERROR }
-                .forEach { queueRepository.resumeTask(it.id) }
-        }
+        is DashboardUiEvent.OnPlaylistGroupResume ->
+            queueRepository.resumeGroup(groupTasks(event.playlistId).map { it.id })
 
         is DashboardUiEvent.OnPlaylistGroupRemove -> {
             val ids = groupTasks(event.playlistId).map { it.id }
@@ -60,16 +55,11 @@ internal fun DashboardViewModel.handlePlaylistGroupEvent(event: DashboardUiEvent
 
         DashboardUiEvent.OnCloseFolderGroup -> _uiState.update { it.copy(openFolder = null) }
 
-        is DashboardUiEvent.OnFolderGroupPause -> scope.launch {
-            folderGroupTasks(event.folder).filter {
-                it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.CONNECTING || it.status == DownloadStatus.QUEUED
-            }.forEach { queueRepository.pauseTask(it.id) }
-        }
+        is DashboardUiEvent.OnFolderGroupPause ->
+            queueRepository.pauseGroup(folderGroupTasks(event.folder).map { it.id })
 
-        is DashboardUiEvent.OnFolderGroupResume -> scope.launch {
-            folderGroupTasks(event.folder).filter { it.status == DownloadStatus.PAUSED || it.status == DownloadStatus.ERROR }
-                .forEach { queueRepository.resumeTask(it.id) }
-        }
+        is DashboardUiEvent.OnFolderGroupResume ->
+            queueRepository.resumeGroup(folderGroupTasks(event.folder).map { it.id })
 
         is DashboardUiEvent.OnFolderGroupRemove -> {
             val ids = folderGroupTasks(event.folder).map { it.id }

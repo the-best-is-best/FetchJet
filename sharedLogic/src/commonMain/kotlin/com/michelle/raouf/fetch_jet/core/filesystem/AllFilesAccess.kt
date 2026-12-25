@@ -21,9 +21,18 @@ object AllFilesAccess {
     fun canWriteInto(folder: String): Boolean = try {
         val dir = folder.trim().toPath()
         AppFileSystem.createDirectories(dir)
-        val probe = dir / ".fetchjet-write-test"
-        AppFileSystem.write(probe) { writeUtf8("x") }
-        AppFileSystem.delete(probe)
+        val probe = dir / ".fetchjet-write-test-${kotlin.random.Random.nextLong()}"
+        val handle = AppFileSystem.openReadWrite(probe, mustCreate = true)
+        try {
+            try {
+                handle.write(0L, byteArrayOf(1), 0, 1)
+                handle.flush()
+            } finally {
+                handle.close()
+            }
+        } finally {
+            AppFileSystem.delete(probe)
+        }
         true
     } catch (_: Throwable) {
         false

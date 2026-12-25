@@ -1,0 +1,11 @@
+allprojects { project ->
+    project.afterEvaluate {
+        if (project.name == 'androidUi') {
+            project.kotlin.targets.getByName('android').compilations.getByName('hostTest').setReturnDefaultValues(true)
+            project.kotlin.sourceSets.getByName('androidHostTest').kotlin.srcDir(project.rootProject.file('tests/clip-recovery/host'))
+            project.tasks.withType(Test).configureEach {
+                testLogging { events 'passed','skipped','failed'; exceptionFormat 'full' }
+            }
+        }
+    }
+}

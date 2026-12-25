@@ -166,6 +166,7 @@ interface AppLocalization : LocalizationProvider {
     val homeConnecting: String
     val homeStarting: String
     fun homeTimeLeft(eta: String): String
+    fun homePausedLabel(restartsOnResume: Boolean): String
     fun homePausedState(percent: Int, restartsOnResume: Boolean): String
     fun homeFailedState(message: String?): String
     fun homeCompletedState(size: String?): String
@@ -422,6 +423,19 @@ interface AppLocalization : LocalizationProvider {
     val clipFirst30Min: String
     val clipFirst1Hour: String
     val clipModeTitle: String
+    val clipSavedTiming: String
+    val clipStartUnavailable: String
+    val clipMissingStart: String
+    val clipTimingBound: String
+    val hlsSourceUnverified: String
+    val clipCheckSaved: String
+    val clipLocalTrim: String
+    val clipLocalTrimHint: String
+    val clipKeepOriginal: String
+    val clipContainerMismatch: String
+    val clipSavedFileUnavailable: String
+    val clipOriginalUnavailable: String
+    val clipUnavailableHint: String
     val clipOnlyTitle: String
     val clipOnlyLine1: String
     val clipOnlyLine2: String
@@ -677,6 +691,10 @@ interface AppLocalization : LocalizationProvider {
     val saveLocationGroup: String
     val saveLocationFooter: String
     val settingsFolderPath: String
+    val cacheFull: String
+    val destinationFull: String
+    val spaceRequired: String
+    val spaceAdvice: String
     val settingsChooseFolder: String
     val settingsUseDownloads: String
     val settingsConnectionsGroup: String
@@ -894,9 +912,12 @@ interface AppLocalization : LocalizationProvider {
     val popUpAskLater: String
     val driveNoDownloadError: String
     val siteBusyRetryLater: String
-    val videoPlaysEverywhere: String
-    val videoPlaysEverywhereOn: String
-    val videoPlaysEverywhereOff: String
+    val videoPreferenceTitle: String
+    val videoOriginal: String
+    val videoCompatible: String
+    val videoEfficient: String
+    val videoOriginalHint: String
+    val webmClipBlocked: String
     val sysReadingChannelName: String
     val sysReadingVideosCount: String
     val playlistGroupDone: String
@@ -1353,6 +1374,17 @@ interface AppLocalization : LocalizationProvider {
     val errorTempTitle: String
     val errorTempStepCheck: String
     val errorTempStepWait: String
+    val errorClipCheck: String
+    val errorClipFormat: String
+    val errorLowSpace: String
+    val errorStorageAccess: String
+    val errorSizeLimit: String
+    val errorVerify: String
+    val errorSourceStep: String
+    val errorTorrentFile: String
+    val errorTorrentUnsafe: String
+    val errorTorrentSelect: String
+    val errorStartOver: String
     val errorUnknownSummary: String
     val errorUnknownTitle: String
     val errorUnknownStepRetry: String

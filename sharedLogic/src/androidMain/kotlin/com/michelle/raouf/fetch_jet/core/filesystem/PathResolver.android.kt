@@ -56,6 +56,7 @@ actual class PathResolver actual constructor() {
         return dir.absolutePath
     }
 
+    actual fun getDownloadTempDirectory(taskId: String, destination: String?): String = getTempDirectory()
     actual fun getTempDirectory(): String {
         val ctx = appContext
         val cache = ctx?.cacheDir ?: ctx?.externalCacheDir
@@ -73,9 +74,9 @@ actual class PathResolver actual constructor() {
 
     actual fun sanitizeFileName(fileName: String): String {
         val decoded = decodeUnicodeEscapes(fileName)
-        var cleaned = decoded.replace(Regex("[\\\\/:*?\"<>|\u0000-\u001f]"), "_").trim()
+        val cleaned = decoded.replace(Regex("[\\\\/:*?\"<>|\u0000-\u001f]"), "_").trim()
         // "." and ".." would point at the folder or its parent (Content-Disposition is untrusted)
-        if (cleaned.trim('.').isEmpty()) cleaned = ""
+        if (cleaned.trim('.').isEmpty()) return "download_file"
         val ext = cleaned.substringAfterLast(".", "")
         val nameWithoutExt = if (ext.isNotEmpty()) cleaned.substringBeforeLast(".") else cleaned
         val truncatedName =

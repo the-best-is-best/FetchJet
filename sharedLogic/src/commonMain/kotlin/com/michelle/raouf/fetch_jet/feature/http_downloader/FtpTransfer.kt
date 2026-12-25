@@ -1,6 +1,8 @@
 package com.michelle.raouf.fetch_jet.feature.http_downloader
 
 import com.michelle.raouf.fetch_jet.core.filesystem.AppFileSystem
+import com.michelle.raouf.fetch_jet.core.filesystem.directBudget
+import com.michelle.raouf.fetch_jet.core.filesystem.storageAt
 import com.michelle.raouf.fetch_jet.core.network.NetworkSettings
 import com.michelle.raouf.fetch_jet.core.network.RateLimiter
 import com.michelle.raouf.fetch_jet.domain.model.DownloadStatus
@@ -67,7 +69,7 @@ internal suspend fun HttpChunkDownloader.downloadFtp(taskId: String) {
 
         val rawName = task.fileName.ifBlank { target.fileName }
         val targetFileName = claimFileName(taskId, pathResolver.sanitizeFileName(rawName))
-        val taskCacheDir = "${pathResolver.getTempDirectory()}/task_$taskId"
+        val taskCacheDir = "${pathResolver.getDownloadTempDirectory(taskId, task.destinationPath)}/task_$taskId"
         val cachePath = "$taskCacheDir/$targetFileName"
         val finalDestPath = "${task.destinationPath}/$targetFileName"
         try {
@@ -187,6 +189,8 @@ private suspend fun HttpChunkDownloader.ftpSingleStream(
         } catch (_: Exception) {
         }
         val existing = if (AppFileSystem.exists(partFile)) AppFileSystem.metadataOrNull(partFile)?.size ?: 0L else 0L
+        directBudget.reserve(taskId, storageAt(partFile.parent), storageAt(finalDestPath.toPath().parent),
+            totalLength, existing, false)
         val startByte = if (canResume && existing > 0 && totalLength > 0 && existing < totalLength) existing else 0L
 
         updateTaskState(taskId) {
@@ -225,7 +229,7 @@ private suspend fun HttpChunkDownloader.ftpSingleStream(
                     updateTaskState(taskId) {
                         it.copy(
                             downloadedBytes = downloaded,
-                            totalBytes = if (totalLength > 0) totalLength else downloaded,
+                            totalBytes = totalLength.coerceAtLeast(0L),
                             progress = (downloaded.toFloat() / effectiveTotal.toFloat()).coerceIn(0f, 0.95f),
                             downloadSpeedBytesPerSec = speed
                         )
@@ -248,12 +252,18 @@ private suspend fun HttpChunkDownloader.ftpSingleStream(
 }
 
 private suspend fun HttpChunkDownloader.finishSingleFile(taskId: String, partFile: Path, finalDestPath: String, totalLength: Long) {
-    val savedPath = copyIntoPlace(partFile, com.michelle.raouf.fetch_jet.feature.hidden.retargetFinal(tasksState.value[taskId]?.destinationPath, finalDestPath.toPath()))
+    val size = checkNotNull(AppFileSystem.metadata(partFile).size)
+    check(totalLength <= 0 || size == totalLength)
+    val integrity = checkAssembledFile(taskId, partFile, finalDestPath.toPath().name, null)
+    val savedPath = publishVerified(taskId, partFile.toString().removeSuffix(".part"), true,
+        finalDestPath.toPath(), size, integrity)
     partFile.parent?.let { deleteRecursively(it) }
     val total = AppFileSystem.metadataOrNull(savedPath)?.size ?: if (totalLength > 0) totalLength else 0L
     updateTaskState(taskId) {
         it.copy(
             fileName = savedPath.name,
+            checksumVerified = integrity.verified ?: it.checksumVerified,
+            currentStepText = integrity.note ?: it.currentStepText,
             status = DownloadStatus.COMPLETED,
             downloadedBytes = total,
             totalBytes = total,
@@ -486,7 +496,7 @@ private suspend fun HttpChunkDownloader.ftpsWithTool(taskId: String, task: Downl
     val identity = FileIdentity("", modified, size)
 
     val targetFileName = claimFileName(taskId, pathResolver.sanitizeFileName(task.fileName.ifBlank { target.fileName }))
-    val taskCacheDir = "${pathResolver.getTempDirectory()}/task_$taskId"
+    val taskCacheDir = "${pathResolver.getDownloadTempDirectory(taskId, task.destinationPath)}/task_$taskId"
     val cachePath = "$taskCacheDir/$targetFileName"
     val finalDestPath = "${task.destinationPath}/$targetFileName"
     try {
@@ -519,6 +529,8 @@ private suspend fun HttpChunkDownloader.ftpsWithTool(taskId: String, task: Downl
 
     val partFile = "$cachePath.part".toPath()
     val existing = if (AppFileSystem.exists(partFile)) AppFileSystem.metadataOrNull(partFile)?.size ?: 0L else 0L
+    directBudget.reserve(taskId, storageAt(partFile.parent), storageAt(finalDestPath.toPath().parent),
+        size, existing, false)
     val resume = canResume && existing > 0 && existing < size
     if (!resume && existing > 0) runCatching { AppFileSystem.delete(partFile) }
     updateTaskState(taskId) {
@@ -541,7 +553,7 @@ private suspend fun HttpChunkDownloader.ftpsWithTool(taskId: String, task: Downl
                 updateTaskState(taskId) {
                     it.copy(
                         downloadedBytes = have,
-                        totalBytes = if (size > 0) size else have,
+                        totalBytes = size.coerceAtLeast(0L),
                         progress = (have.toFloat() / effectiveTotal.toFloat()).coerceIn(0f, 0.95f),
                         downloadSpeedBytesPerSec = speed
                     )

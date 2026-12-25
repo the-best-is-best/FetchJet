@@ -87,13 +87,15 @@ enum TaskUi {
             if let e = task.etaSeconds() { out += " · " + s.homeTimeLeft(eta: eta(e.int64Value)) }
             return out
         case .paused:
+            if let retained = task.retainedSection {
+                return retained == .bounded ? s.clipTimingBound : s.clipCheckSaved
+            }
             return s.homePausedState(percent: percent(task), restartsOnResume: task.canResume()?.boolValue == false)
         case .error:
             let classified = DownloadErrorClassifier.shared.classify(task: task)?.listSummary
-            let fallback = task.errorMessage.map { host.localizeStep(text: $0) }
-            return s.homeFailedState(message: classified ?? fallback)
+            return s.homeFailedState(message: classified)
         case .completed:
-            return s.homeCompletedState(size: task.totalBytes > 0 ? host.formatBytes(bytes: task.totalBytes) : nil)
+            return task.clipTimingNotice ?? s.homeCompletedState(size: task.totalBytes > 0 ? host.formatBytes(bytes: task.totalBytes) : nil)
         default:
             return task.status.name.lowercased().capitalized
         }
@@ -103,7 +105,7 @@ enum TaskUi {
         if task.waitingInQueue { return .startNow }
         switch task.status {
         case .downloading, .connecting, .queued: return .pause
-        case .paused, .error: return .resume
+        case .paused, .error: return DownloadErrorClassifier.shared.canResumeFromRow(task: task) ? .resume : .none
         case .completed: return .open
         default: return .none
         }

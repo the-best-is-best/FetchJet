@@ -1,5 +1,6 @@
 package com.michelle.raouf.fetch_jet.presentation.dashboard
 
+import com.michelle.raouf.fetch_jet.domain.model.DownloadErrorClassifier
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
 import com.tbib.kmp_localization.LocalizationManager
 import kotlinx.coroutines.flow.update
@@ -168,7 +169,10 @@ internal fun DashboardViewModel.startPageGrab() {
             throw e
         } catch (e: Exception) {
             _uiState.update {
-                it.copy(siteGrab = it.siteGrab.copy(running = false, note = e.message ?: strings.grabNothing))
+                it.copy(siteGrab = it.siteGrab.copy(
+                    running = false,
+                    note = DownloadErrorClassifier.inspectionMessage(e.message, strings.grabNothing)
+                ))
             }
         }
     }
