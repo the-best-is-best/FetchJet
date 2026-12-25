@@ -258,8 +258,11 @@ class ClipSeekTest {
                 val result = engine.tasksState.value.getValue(task.id)
                 println("SEEK $ext $mode $start compatible=$compatible ${result.status} ${result.retainedSection} ${result.errorMessage} video=$sent/${video.length()} audio=$sound/${audio.length()} $log")
                 val clip = File(out, "clip.$ext")
-                assertTrue(sent.get() in 1 until video.length())
-                if (start > 0) assertTrue(log.any { it.startsWith(video.name) && !it.endsWith("@0") })
+                // A discontinuity can be detected from the first partial range. Do not require
+                // a second seek when the downloader already knows the requested frame is absent.
+                val sourceLength = if (mode == "gap") gap.length() else video.length()
+                assertTrue(sent.get() in 1 until sourceLength, "partial source read: $sent/$sourceLength")
+                if (start > 0 && mode != "gap") assertTrue(log.any { it.startsWith(video.name) && !it.endsWith("@0") })
                 if (mode == "gap" || (webm && start == 14000)) {
                     assertEquals(LocalizationManager.Strings.clipStartUnavailable, result.errorMessage)
                     assertEquals(null, result.retainedSection)

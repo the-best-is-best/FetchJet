@@ -582,7 +582,8 @@ object VideoCut {
                 // and exact shifted end all agree; a missing frame still fails below.
                 val normalizedIsoEnd = iso && normalLast && first > 0L &&
                     kotlin.math.abs(phase - first) <= 1.0 &&
-                    kotlin.math.abs(end.toDouble() + first - target) <= rounding
+                    end.toDouble() + first >= target - rounding &&
+                    end.toDouble() + first - target < cadence + rounding
                 if (frame(startMs + lengthMs) - startFrame != count || last + first >= target ||
                     last + first + cadence < target - 1.0 || (end < target - rounding && !normalizedIsoEnd) ||
                     end - target >= cadence + rounding) return SectionBounds.INVALID

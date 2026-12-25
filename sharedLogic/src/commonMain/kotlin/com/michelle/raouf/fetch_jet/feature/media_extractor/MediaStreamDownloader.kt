@@ -164,17 +164,44 @@ class MediaStreamDownloader(
         return "${pathResolver.getDownloadTempDirectory(task.id, task.destinationPath)}/task_${task.id}".toPath()
     }
 
-    internal suspend fun verifySectionForPublication(expected: DownloadTask, file: okio.Path) {
-        val digest = localDigest(file)
+    internal suspend fun attemptTailRepair(task: DownloadTask, file: okio.Path, start: Long, length: Long): ClipTailRepair? {
+        val dir = sectionDir(task)
+        if (start <= 0L || length !in 1L..600_000L || file.parent != dir ||
+            file.name != task.fileName || !file.name.endsWith(".mp4", true)) return null
+        val sub = dir / "tail-copy-${kotlin.random.Random.nextLong()}"
+        AppFileSystem.createDirectory(sub, mustCreate = true)
+        var proof: ClipTailRepair? = null
+        try {
+            proof = repairClipTail(file, sub / file.name, start, length)
+            return proof
+        } finally {
+            if (proof == null) runCatching { deleteRecursively(sub) }
+        }
+    }
+
+    private suspend fun verifyTailRepair(task: DownloadTask, repair: ClipTailRepair, source: okio.Path) {
+        val output = repair.output
+        val meta = AppFileSystem.metadataOrNull(output)
+        check(repair.source == source && output.name == source.name && output.parent?.parent == sectionDir(task) &&
+            output.parent?.name?.matches(Regex("tail-copy--?[0-9]{1,19}")) == true &&
+            meta?.isRegularFile == true && meta.symlinkTarget == null &&
+            localDigest(source) == repair.sourceDigest && localDigest(output) == repair.outputDigest
+        ) { LocalizationManager.Strings.clipSavedFileUnavailable }
+    }
+
+    internal suspend fun verifySectionForPublication(expected: DownloadTask, file: okio.Path, repair: ClipTailRepair? = null) {
         val current = checkNotNull(tasksState.value[expected.id])
+        val source = current.stagedSection(sectionDir(current))
+        val digest = localDigest(source)
         val identity = expected.sectionIdentity(digest)
         check(expected.retainedSection == null && expected.retainedSectionIdentity.isEmpty() &&
             current.retainedSection == RetainedSectionState.UNVERIFIED && !current.clipByCutting &&
             current.status in setOf(DownloadStatus.CONNECTING, DownloadStatus.DOWNLOADING) &&
             current.engineType == EngineType.MEDIA_STREAM && current.destinationPath == expected.destinationPath &&
             current.retainedSectionIdentity == identity && current.sectionIdentity(digest) == identity &&
-            current.stagedSection(sectionDir(current)) == file
+            (if (repair == null) source == file else repair.output == file)
         ) { LocalizationManager.Strings.clipSavedFileUnavailable }
+        if (repair != null) verifyTailRepair(current, repair, source)
     }
 
     internal suspend fun offerOriginalSection(
@@ -326,6 +353,23 @@ class MediaStreamDownloader(
                 val length = clipTimeMs(task.clipEnd)?.minus(start)
                 var measured: VideoCut.SectionTiming? = null
                 val bounds = inspectSection(id, ready.toString(), start, length) { measured = it }
+                if (bounds == VideoCut.SectionBounds.INVALID && measured == null && ready == file && length != null) {
+                    val repair = attemptTailRepair(task, file, start, length)
+                    if (repair != null) {
+                        temporary = repair.output.parent
+                        coroutineContext.ensureActive()
+                        val current = checkNotNull(tasksState.value[id])
+                        check(current.status == DownloadStatus.DOWNLOADING && current.sectionIdentity(digest) == identity &&
+                            current.retainedSectionIdentity == checkpoint && !current.clipByCutting &&
+                            current.destinationPath == task.destinationPath && current.engineType == EngineType.MEDIA_STREAM)
+                        verifyTailRepair(task, repair, file)
+                        val target = "${task.destinationPath}/${repair.output.name}".toPath()
+                        check(moveFinishedFileIntoPlace(id, task, repair.output, target, dir.toString(),
+                            repair.timing.naturalDifferenceMs))
+                        sectionOffers.update { it - id }
+                        return true
+                    }
+                }
                 val report = checkNotNull(measured) { strings.clipOriginalUnavailable }
                 val verified = bounds == VideoCut.SectionBounds.MATCH
                 check(offerOriginalSection(task, file, report, digest, verified = verified))
@@ -540,6 +584,7 @@ class MediaStreamDownloader(
         }
 
         var downloadedRealFile = false
+        var tailRepair: ClipTailRepair? = null
 
         try {
             val isClipping = isClipTask(initialTask) && !initialTask.clipByCutting
@@ -689,14 +734,22 @@ class MediaStreamDownloader(
                                 hlsClipOffset != null -> cutClipExactly(taskId, initialTask, it, hlsClipOffset, false)
                                 useOwnHls && isClipping -> throw sectionFailure(initialTask)
                                 isClipping -> cutClipExactly(
-                                    taskId, initialTask, it, clipTimeMs(initialTask.clipStart) ?: 0L, true
+                                    taskId, initialTask, it, clipTimeMs(initialTask.clipStart) ?: 0L, true,
+                                    onTailRepair = { proof -> tailRepair = proof }
                                 ) { difference -> timingDifferenceMs = difference }
                                 else -> cutClipExactly(taskId, initialTask, it, 0L, false)
                             }
                         }
                 coroutineContext.ensureActive()
                 if (tasksState.value[taskId]?.status == DownloadStatus.PAUSED) return
-                if (sectionVideo) verifySectionForPublication(initialTask, checkNotNull(foundCachePath))
+                if (sectionVideo) {
+                    if (tailRepair != null && firstFrame != null) {
+                        check(matchesClipStart(checkNotNull(foundCachePath), firstFrame)) {
+                            LocalizationManager.Strings.clipOriginalUnavailable
+                        }
+                    }
+                    verifySectionForPublication(initialTask, checkNotNull(foundCachePath), tailRepair)
+                }
                 coroutineContext.ensureActive()
                 downloadedRealFile =
                     moveFinishedFileIntoPlace(
@@ -767,6 +820,8 @@ class MediaStreamDownloader(
                 )
             }
             return
+        } finally {
+            if (!downloadedRealFile) tailRepair?.output?.parent?.let { runCatching { deleteRecursively(it) } }
         }
 
         if (downloadedRealFile) {

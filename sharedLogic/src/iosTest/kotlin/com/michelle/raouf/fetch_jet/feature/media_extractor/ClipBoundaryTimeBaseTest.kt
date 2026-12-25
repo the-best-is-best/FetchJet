@@ -8,7 +8,7 @@ class ClipBoundaryTimeBaseTest {
     fun firstFrameProbeUsesSupportedDemuxerTimeBase() {
         for (format in listOf("mp4", "webm")) {
             val args = probeVideoOutput(format)
-            assertTrue("-enc_time_base:v -1 " in args, args)
+            assertTrue("-enc_time_base:v demux " in args, args)
             assertTrue("-f framehash" in args, args)
         }
     }

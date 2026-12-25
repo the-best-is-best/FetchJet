@@ -2,7 +2,6 @@ import Foundation
 import SharedLogic
 import AVFoundation
 import PythonKit
-import FFmpegSupport
 
 /// In-app media engine for iOS (FULL edition).
 ///
@@ -10,7 +9,7 @@ import FFmpegSupport
 ///  * CPython 3.13 from BeeWare's Python-Apple-support (`Frameworks/Python.xcframework`,
 ///    stdlib copied into the app by the "Install Python Runtime" build phase),
 ///  * bridged with PythonKit,
-///  * ffmpeg/ffprobe run in-process too (`FFmpegSupport`), and `subprocess.Popen` is
+///  * ffmpeg/ffprobe run in-process too (embedded FFmpeg 9.1), and `subprocess.Popen` is
 ///    replaced so yt-dlp's own ffmpeg calls land there,
 ///  * YouTube's JS challenges are solved by the `yt-dlp-apple-webkit-jsi` plugin (WebKit via
 ///    ctypes) - the same stack Palladium uses.
@@ -41,7 +40,6 @@ public final class NativeMediaExtractorBridge: NSObject, IosMediaExecutionBridge
     /// so the interpreter must only ever be touched from a single thread.
     private let pythonQueue = DispatchQueue(label: "fetchjet.python", qos: .userInitiated)
     /// fftools are not re-entrant.
-    private let ffmpegLock = NSLock()
 
     public override init() {
         super.init()
@@ -133,7 +131,7 @@ public final class NativeMediaExtractorBridge: NSObject, IosMediaExecutionBridge
                 let modulePath = try Self.ensureYtDlpModule()
                 try EmbeddedPython.withGIL {
                     do {
-                        try EmbeddedPython.installPopenBridge(ffmpegLock: ffmpegLock)
+                        try EmbeddedPython.installPopenBridge()
                         let sys = Python.import("sys")
                         let paths: [String] = Array(sys.path) ?? []
                         if !paths.contains(modulePath) {
@@ -331,11 +329,10 @@ public final class NativeMediaExtractorBridge: NSObject, IosMediaExecutionBridge
         args: [String],
         lineCallback: (any IosMediaLineCallback)?
     ) -> Int32 {
-        // FFmpegSupport's entry point takes a full argv (program name first).
-        let argv = (args.first == "ffmpeg") ? args : ["ffmpeg"] + args
-        ffmpegLock.lock()
-        let code = Int32(clamping: ffmpeg(argv))
-        ffmpegLock.unlock()
+        let argv = args.first == "ffmpeg" ? Array(args.dropFirst()) : args
+        let (code, _, _) = EmbeddedFFmpeg.run(tool: "ffmpeg", arguments: argv, live: { line in
+            lineCallback?.onLine(line: line)
+        })
         lineCallback?.onLine(line: code == 0 ? "ffmpeg finished" : "ffmpeg exited with \(code)")
         return code
     }
@@ -844,9 +841,9 @@ enum EmbeddedPython {
     }
 
     /// Replaces `subprocess.Popen` so yt-dlp's ffmpeg / ffprobe invocations run in-process via
-    /// FFmpegSupport. Anything else raises FileNotFoundError, which yt-dlp handles as
+    /// EmbeddedFFmpeg. Anything else raises FileNotFoundError, which yt-dlp handles as
     /// "tool not available". Adapted from YoutubeDL-iOS.
-    static func installPopenBridge(ffmpegLock: NSLock) throws {
+    static func installPopenBridge() throws {
         if popenInstalled {
             return
         }
@@ -905,7 +902,7 @@ enum EmbeddedPython {
 
         let handler = PythonFunction { (argsObj: PythonObject) -> PythonObject in
             let args: [String] = Array(argsObj) ?? []
-            let (code, out, err) = runFFTool(args, lock: ffmpegLock)
+            let (code, out, err) = runFFTool(args)
             subprocess._FetchJetPopen.last_code = PythonObject(code)
             // yt-dlp opens Popen with text=True/encoding set for ffprobe JSON; return str.
             return Python.tuple([PythonObject(out), PythonObject(err)])
@@ -915,85 +912,11 @@ enum EmbeddedPython {
         popenInstalled = true
     }
 
-    /// Runs ffmpeg/ffprobe in-process, capturing what they write to fd 1 / fd 2 so yt-dlp can
-    /// parse version strings and ffprobe JSON exactly like with a real process.
-    private static func runFFTool(_ args: [String], lock: NSLock) -> (Int, String, String) {
-        guard let tool = args.first.map({ ($0 as NSString).lastPathComponent }) else {
-            return (1, "", "")
-        }
-        lock.lock(); defer {
-            lock.unlock()
-        }
-
-        let savedOut = dup(STDOUT_FILENO)
-        let savedErr = dup(STDERR_FILENO)
-        let outPipe = Pipe()
-        let errPipe = Pipe()
-        var outData = Data()
-        var errData = Data()
-        let group = DispatchGroup()
-        let live = liveToolOutput
-        for (pipe, sink) in [(outPipe, 0), (errPipe, 1)] {
-            group.enter()
-            DispatchQueue.global(qos: .utility).async {
-                // Read incrementally so progress lines (ffmpeg separates them with \r) reach
-                // the UI while the tool is still running.
-                var all = Data()
-                var pending = Data()
-                let handle = pipe.fileHandleForReading
-                while true {
-                    let chunk = handle.availableData
-                    if chunk.isEmpty {
-                        break
-                    }
-                    all.append(chunk)
-                    guard let live else {
-                        continue
-                    }
-                    pending.append(chunk)
-                    while let idx = pending.firstIndex(where: { $0 == 0x0A || $0 == 0x0D }) {
-                        let lineData = pending.subdata(in: pending.startIndex..<idx)
-                        pending.removeSubrange(pending.startIndex...idx)
-                        if let line = String(data: lineData, encoding: .utf8)?
-                            .trimmingCharacters(in: .whitespaces), !line.isEmpty {
-                            live(line)
-                        }
-                    }
-                }
-                if let live, !pending.isEmpty,
-                   let line = String(data: pending, encoding: .utf8)?.trimmingCharacters(in: .whitespaces),
-                   !line.isEmpty {
-                    live(line)
-                }
-                if sink == 0 {
-                    outData = all
-                } else {
-                    errData = all
-                }
-                group.leave()
-            }
-        }
-        fflush(stdout); fflush(stderr)
-        dup2(outPipe.fileHandleForWriting.fileDescriptor, STDOUT_FILENO)
-        dup2(errPipe.fileHandleForWriting.fileDescriptor, STDERR_FILENO)
-
-        let code: Int
-        switch tool {
-        case "ffprobe": code = ffprobe(args)
-        default: code = ffmpeg(args)
-        }
-
-        fflush(stdout); fflush(stderr)
-        dup2(savedOut, STDOUT_FILENO)
-        dup2(savedErr, STDERR_FILENO)
-        close(savedOut); close(savedErr)
-        try? outPipe.fileHandleForWriting.close()
-        try? errPipe.fileHandleForWriting.close()
-        group.wait()
-
-        return (code,
-            String(data: outData, encoding: .utf8) ?? "",
-            String(data: errData, encoding: .utf8) ?? "")
+    /// The C bridge captures stdout and logs separately and resets logging for every run.
+    private static func runFFTool(_ args: [String]) -> (Int, String, String) {
+        guard let tool = args.first.map({ ($0 as NSString).lastPathComponent }) else { return (1, "", "Missing tool") }
+        let (code, out, err) = EmbeddedFFmpeg.run(tool: tool, arguments: Array(args.dropFirst()), live: liveToolOutput)
+        return (Int(code), out, err)
     }
 }
 

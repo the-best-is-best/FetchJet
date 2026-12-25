@@ -202,6 +202,22 @@ class ClipCutTest {
     }
 
     @Test
+    fun exactIsoClipWithNormalizedNonzeroEndAndCompleteFrameCount() {
+        // 30000/1001 fps at 05:00–06:00; packet phase is 992 ticks.
+        // Decoding the edit list starts at zero and the last requested frame
+        // extends just beyond the requested end in the original phase.
+        fun track(count: Int) = VideoCut.ClipTimeline(1, 30000).apply {
+            repeat(count) { assertTrue(advance(it * 1001L, 1001L)) }
+        }
+        assertEquals(SectionBounds.MATCH, track(1798).videoBounds(300000, 60000, 992))
+        assertEquals(SectionBounds.INVALID, track(1797).videoBounds(300000, 60000, 992))
+        assertEquals(SectionBounds.INVALID, track(1799).videoBounds(300000, 60000, 992))
+        assertEquals(SectionBounds.INVALID, track(1798).videoBounds(300000, 60000, 900))
+        assertEquals(SectionBounds.INVALID, track(1798).videoBounds(300000, 60000, 992, iso = false))
+        assertFalse(track(1798).advance(1801800, 1001))
+    }
+
+    @Test
     fun silentShortVideoMatrix() = runBlocking {
         Assume.assumeTrue("ffmpeg binary required", ffmpeg != null)
         val dir = workDir()

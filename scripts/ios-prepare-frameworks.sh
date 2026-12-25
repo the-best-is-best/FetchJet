@@ -8,6 +8,9 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 FW="$ROOT/iosApp/Frameworks"
 mkdir -p "$FW" "$ROOT/build"
 
+# Verified, statically linked FFmpeg and ffprobe for the iOS native bridge.
+bash "$ROOT/scripts/ios-prepare-ffmpeg.sh" || exit 1
+
 PY_VERSION="${FETCHJET_PYTHON_VERSION:-3.14}"
 PY_BUILD="${FETCHJET_PYTHON_BUILD:-b14}"
 

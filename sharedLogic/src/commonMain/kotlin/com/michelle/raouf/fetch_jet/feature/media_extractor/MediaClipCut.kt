@@ -48,6 +48,7 @@ internal suspend fun MediaStreamDownloader.cutClipExactly(
     file: Path,
     offsetMs: Long,
     sectionDownload: Boolean,
+    onTailRepair: ((ClipTailRepair) -> Unit)? = null,
     onNaturalTiming: ((Long) -> Unit)? = null
 ): Path {
     val startMs = clipTimeMs(task.clipStart) ?: 0L
@@ -68,6 +69,14 @@ internal suspend fun MediaStreamDownloader.cutClipExactly(
         if (bounds == VideoCut.SectionBounds.BOUNDED && difference > 0L && onNaturalTiming != null) {
             onNaturalTiming(difference)
         } else if (bounds != VideoCut.SectionBounds.MATCH) {
+            if (bounds == VideoCut.SectionBounds.INVALID && timing == null && to != null && onTailRepair != null) {
+                attemptTailRepair(task, file, startMs, to)?.let { repair ->
+                    onTailRepair(repair)
+                    onNaturalTiming?.invoke(repair.timing.naturalDifferenceMs)
+                    reportPostProcess(taskId, "", POST_PROCESS_CLEAR)
+                    return repair.output
+                }
+            }
             val report = timing
             if (report != null && offerOriginalSection(task, file, report)) {
                 val step = pauseForSectionChoice(taskId, report, verified = false)

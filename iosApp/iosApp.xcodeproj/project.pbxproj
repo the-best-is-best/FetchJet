@@ -9,12 +9,11 @@
 /* Begin PBXBuildFile section */
 		C5000000000000000000000A /* FetchJetSafariExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C50000000000000000000001 /* FetchJetSafariExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		41F731523092206B00EE47F8 /* PythonKit in Frameworks */ = {isa = PBXBuildFile; productRef = 41F731513092206B00EE47F8 /* PythonKit */; };
-		41F731553092209D00EE47F8 /* FFmpeg-iOS-Lame in Frameworks */ = {isa = PBXBuildFile; productRef = 41F731543092209D00EE47F8 /* FFmpeg-iOS-Lame */; };
 		A1000000000000000000000A /* DownloadWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000001 /* DownloadWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		B20000000000000000000002 /* Python.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = B20000000000000000000001 /* Python.xcframework */; };
 		B20000000000000000000003 /* Python.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = B20000000000000000000001 /* Python.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		B30000000000000000000002 /* FJTorrent.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = B30000000000000000000001 /* FJTorrent.xcframework */; };
-		B2000000000000000000000A /* FFmpeg-iOS-Support in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000009 /* FFmpeg-iOS-Support */; };
+		B60000000000000000000002 /* MunimFFmpeg.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = B60000000000000000000001 /* MunimFFmpeg.xcframework */; };
 		B3000000000000000000000A /* OpenSSL in Frameworks */ = {isa = PBXBuildFile; productRef = B30000000000000000000009 /* OpenSSL */; };
 /* End PBXBuildFile section */
 
@@ -67,6 +66,7 @@
 		C50000000000000000000001 /* FetchJetSafariExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FetchJetSafariExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		B20000000000000000000001 /* Python.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = Python.xcframework; path = Frameworks/Python.xcframework; sourceTree = "<group>"; };
 		B30000000000000000000001 /* FJTorrent.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = FJTorrent.xcframework; path = Frameworks/FJTorrent.xcframework; sourceTree = "<group>"; };
+		B60000000000000000000001 /* MunimFFmpeg.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = MunimFFmpeg.xcframework; path = Frameworks/MunimFFmpeg.xcframework; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -130,12 +130,11 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				41F731553092209D00EE47F8 /* FFmpeg-iOS-Lame in Frameworks */,
-				B2000000000000000000000A /* FFmpeg-iOS-Support in Frameworks */,
 				B3000000000000000000000A /* OpenSSL in Frameworks */,
 				41F731523092206B00EE47F8 /* PythonKit in Frameworks */,
 				B20000000000000000000002 /* Python.xcframework in Frameworks */,
 				B30000000000000000000002 /* FJTorrent.xcframework in Frameworks */,
+				B60000000000000000000002 /* MunimFFmpeg.xcframework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -183,6 +182,7 @@
 			children = (
 				B20000000000000000000001 /* Python.xcframework */,
 				B30000000000000000000001 /* FJTorrent.xcframework */,
+				B60000000000000000000001 /* MunimFFmpeg.xcframework */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -215,8 +215,6 @@
 			name = iosApp;
 			packageProductDependencies = (
 				41F731513092206B00EE47F8 /* PythonKit */,
-				41F731543092209D00EE47F8 /* FFmpeg-iOS-Lame */,
-				B20000000000000000000009 /* FFmpeg-iOS-Support */,
 				B30000000000000000000009 /* OpenSSL */,
 			);
 			productName = iosApp;
@@ -295,8 +293,6 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				41F731503092206B00EE47F8 /* XCLocalSwiftPackageReference "PythonKit" */,
-				41F731533092209D00EE47F8 /* XCRemoteSwiftPackageReference "FFmpeg-iOS-Lame" */,
-				B20000000000000000000008 /* XCRemoteSwiftPackageReference "FFmpeg-iOS-Support" */,
 				B30000000000000000000008 /* XCRemoteSwiftPackageReference "OpenSSL" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -615,6 +611,34 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				SWIFT_OBJC_BRIDGING_HEADER = iosApp/MunimBridge.h;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					AudioToolbox,
+					"-framework",
+					VideoToolbox,
+					"-framework",
+					CoreMedia,
+					"-framework",
+					AVFoundation,
+					"-framework",
+					CoreVideo,
+					"-framework",
+					Security,
+					"-framework",
+					CoreText,
+					"-framework",
+					CoreGraphics,
+					"-framework",
+					Foundation,
+					"-framework",
+					Metal,
+					"-lz",
+					"-lbz2",
+					"-liconv",
+					"-lc++",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "$(FETCHJET_BUNDLE_ID)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
@@ -655,6 +679,34 @@
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
+				);
+				SWIFT_OBJC_BRIDGING_HEADER = iosApp/MunimBridge.h;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					AudioToolbox,
+					"-framework",
+					VideoToolbox,
+					"-framework",
+					CoreMedia,
+					"-framework",
+					AVFoundation,
+					"-framework",
+					CoreVideo,
+					"-framework",
+					Security,
+					"-framework",
+					CoreText,
+					"-framework",
+					CoreGraphics,
+					"-framework",
+					Foundation,
+					"-framework",
+					Metal,
+					"-lz",
+					"-lbz2",
+					"-liconv",
+					"-lc++",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = "$(FETCHJET_BUNDLE_ID)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -834,22 +886,6 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
-		41F731533092209D00EE47F8 /* XCRemoteSwiftPackageReference "FFmpeg-iOS-Lame" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/kewlbear/FFmpeg-iOS-Lame";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = "0.0.6-b20230416-184420";
-			};
-		};
-		B20000000000000000000008 /* XCRemoteSwiftPackageReference "FFmpeg-iOS-Support" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/kewlbear/FFmpeg-iOS-Support";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 0.0.2;
-			};
-		};
 		B30000000000000000000008 /* XCRemoteSwiftPackageReference "OpenSSL" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/krzyzanowskim/OpenSSL.git";
@@ -865,16 +901,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 41F731503092206B00EE47F8 /* XCLocalSwiftPackageReference "PythonKit" */;
 			productName = PythonKit;
-		};
-		41F731543092209D00EE47F8 /* FFmpeg-iOS-Lame */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 41F731533092209D00EE47F8 /* XCRemoteSwiftPackageReference "FFmpeg-iOS-Lame" */;
-			productName = "FFmpeg-iOS-Lame";
-		};
-		B20000000000000000000009 /* FFmpeg-iOS-Support */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = B20000000000000000000008 /* XCRemoteSwiftPackageReference "FFmpeg-iOS-Support" */;
-			productName = "FFmpeg-iOS-Support";
 		};
 		B30000000000000000000009 /* OpenSSL */ = {
 			isa = XCSwiftPackageProductDependency;
