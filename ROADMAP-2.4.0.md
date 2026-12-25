@@ -159,20 +159,14 @@ Owner-reported Windows observations (2026-12-22): items 3.15-3.17 were observed 
 
 <a id="240-queue-scope"></a>
 
-## Phase 4 — Named queues and schedules
+## Phase 4 — Existing queue reliability
 
-This is a 2.4.0 feature. Preserve existing scheduled starts through migration.
+Owner decision (2026-12-25): Named Queues and new scheduling UI are deferred to the undated backlog B6; they are not a 2.4.0 release requirement. Preserve existing scheduled starts, queue limits, manual pause, and existing reliability fixes.
 
-- [ ] **4.1** Extract QueueScheduler with an injected clock. Test existing per-task starts and global concurrency first. Leave engine dispatch and persistence in QueueManagerRepository.
-- [ ] **4.2** Add named queues and explicit assignment. Verify existing tasks remain accessible.
-- [ ] **4.3** Persist membership and order. Test reordering, deletion, failed jobs, migration and restart with existing partial downloads.
-- [ ] **4.4** Apply each queue limit within the global cap. Verify two competing queues and slot release after pause, failure or cancellation.
-- [ ] **4.5** Implement one-time start and stop windows. Respect manual pauses and existing task start times. Keep weekday recurrence and recurring content synchronization in B4.
 - [ ] **4.6** **P1 · Android Wi-Fi only.** Apply the network preference to new, active and scheduled downloads. Resume only eligible tasks paused by this policy. See [network and update tests](.dev/docs/audit-2.4.0.md#7-android-reliability).
-- [ ] **4.7** Test overlapping windows, restart inside and outside each window, offline recovery, Wi-Fi transitions and manual stops. Verify no duplicate dispatch or lost tasks.
 - [ ] **4.8** Owner-reported Stop All / Resume All regression (2026-12-23). Resume eligible tasks through the scheduler instead of starting every stopped task at once. Respect global and per-queue concurrency limits; preserve manual pauses and verified partial data. Reproduce on Windows, test limits of 1 and greater than 1, and verify Android/iOS separately before claiming parity.
 
-Use [Android network tests](.dev/docs/audit-2.4.0.md#7-android-reliability) and the [scheduler contract](.dev/docs/audit-2.4.0.md#structural-review).
+Use [Android network tests](.dev/docs/audit-2.4.0.md#7-android-reliability) and the existing queue contract.
 
 <a id="extensions"></a>
 
@@ -182,6 +176,8 @@ Use [Android network tests](.dev/docs/audit-2.4.0.md#7-android-reliability) and 
 - [ ] **5.2** **EXT-1 / EXT-2 · P1-high · Video and quality targeting.** Open the clicked video and selected quality, including captured video/audio pairs. Keep explicit page actions separate. If the target is ambiguous, explain the failure and send nothing. Test adjacent videos, frames and unresolved sources.
 - [ ] **5.3** **EXT-4 · P1 · Detected media selection.** Use the same eligible file selection for popup and context-menu bulk actions. Exclude streams, renditions and fragments. Preserve Canva and separate audio handling.
 - [ ] **5.4** **EXT-6 / EXT-7 · P1 · Extension failure recovery.** Preserve manual input until success, restore controls after rejected messages, and confirm settings persistence before updating cached state or showing Saved. Cover popup, Options and site preferences.
+
+- [ ] **5.5** Owner-requested download overlay sizing (2026-12-25). Keep the on-page media download icon compact by default; on pointer hover or keyboard focus expand smoothly without obscuring the video/image, and collapse on pointer leave/blur. Touch targets remain reachable without hover on Android and iOS. Test mouse enter/leave, adjacent media, scrolling/resizing, the correct target, repeated interaction, keyboard focus, RTL and touch; confirm no automatic download and no breakage of existing video/image actions on supported browsers.
 
 Run the [EXT regression cases](.dev/docs/audit-2.4.0.md#5-browser-extension-review), [automatic handoff checks](#p0-browser-handoff) and [link replacement checks](#p1-replace-an-expired-direct-link). Keep explicit page actions distinct from video selection.
 
@@ -229,6 +225,14 @@ Use the [cross-platform image implementation plan](.dev/docs/image-engine-2.4.0-
 - **B3 · Later.** P1-19 Android MediaStore, P2-5 isolated removal of unused androidUi iOS target and 11 source files, P2-3b layout consolidation, P2-6b listener unification and C-2 same-volume scratch with legacy migration.
 - **B4 · Later.** Weekday scheduling, recurring sync, remote ZIP preview, saved Grabber projects and advanced live HLS. Keep core resume and static playlist regressions in scope.
 - **B5 · Maintenance.** Review shared platform rules, generated language providers and the pending PLAN.md.partial deletion against [structural evidence](.dev/docs/audit-2.4.0.md#structural-review).
+
+- **B6 · Undated · Named Queues and scheduling.** Deferred by owner on 2026-12-25. Preserve the requirements below; no release version or date assigned. Phase 4.6 and 4.8 remain existing queue reliability requirements in 2.4.0. Revisit when explicitly prioritized.
+  - [ ] **4.1** Extract QueueScheduler with an injected clock. Test existing per-task starts and global concurrency first. Leave engine dispatch and persistence in QueueManagerRepository.
+  - [ ] **4.2** Add named queues and explicit assignment. Verify existing tasks remain accessible.
+  - [ ] **4.3** Persist membership and order. Test reordering, deletion, failed jobs, migration and restart with existing partial downloads.
+  - [ ] **4.4** Apply each queue limit within the global cap. Verify two competing queues and slot release after pause, failure or cancellation.
+  - [ ] **4.5** Implement one-time start and stop windows. Respect manual pauses and existing task start times. Keep weekday recurrence and recurring content synchronization in B4.
+  - [ ] **4.7** Test overlapping windows, restart inside and outside each window, offline recovery, Wi-Fi transitions and manual stops. Verify no duplicate dispatch or lost tasks.
 
 <a id="first-implementation-batches"></a>
 
