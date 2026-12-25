@@ -925,11 +925,21 @@ class QueueManagerRepository(
         return result
     }
 
+    /** Mutate the waiting task only while the pump cannot hand it to an engine. */
+    private fun editQueuedTask(taskId: String, transform: (DownloadTask) -> DownloadTask): Boolean {
+        val pending = pendingTasks.value[taskId] ?: return false
+        pendingTasks.update { it + (taskId to transform(pending)) }
+        return true
+    }
+
     /** Subtitle languages a media task picks up when it downloads (playlist "Add language"). */
     fun setSubtitleLanguages(taskId: String, languages: String) {
-        val pending = pendingTasks.value[taskId]
-        if (pending != null) pendingTasks.update { it + (taskId to pending.copy(subtitleLanguages = languages)) }
-        else mediaEngine.updateTaskState(taskId) { it.copy(subtitleLanguages = languages) }
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            pumpLock.withLock {
+                if (!editQueuedTask(taskId) { it.copy(subtitleLanguages = languages) })
+                    mediaEngine.updateTaskState(taskId) { it.copy(subtitleLanguages = languages) }
+            }
+        }
     }
 
     /** The videos of a playlist / channel link (null = not a playlist). */
@@ -1482,22 +1492,28 @@ class QueueManagerRepository(
     }
 
     fun updateTorrentFileSelection(taskId: String, fileIndex: Int, isSelected: Boolean) {
-        if (pendingTasks.value.containsKey(taskId)) {
-            pendingTasks.update { m ->
-                val t = m[taskId] ?: return@update m
-                m + (taskId to t.copy(torrentFiles = t.torrentFiles.map { f ->
-                    if (f.index == fileIndex) f.copy(
-                        isSelected = isSelected
-                    ) else f
-                }))
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            pumpLock.withLock {
+                if (!editQueuedTask(taskId) { task ->
+                    val files = task.torrentFiles.map { file ->
+                        if (file.index == fileIndex) file.copy(isSelected = isSelected) else file
+                    }
+                    task.copy(torrentFiles = files, totalBytes = files.filter { it.isSelected }.sumOf { it.size })
+                }) torrentEngine.updateFileSelection(taskId, fileIndex, isSelected)
             }
-            return
         }
-        torrentEngine.updateFileSelection(taskId, fileIndex, isSelected)
     }
 
     fun updateTorrentFilePriority(taskId: String, fileIndex: Int, priority: Int) {
-        torrentEngine.updateFilePriority(taskId, fileIndex, priority)
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            pumpLock.withLock {
+                if (!editQueuedTask(taskId) { task ->
+                    task.copy(torrentFiles = task.torrentFiles.map { file ->
+                        if (file.index == fileIndex) file.copy(priority = priority) else file
+                    })
+                }) torrentEngine.updateFilePriority(taskId, fileIndex, priority)
+            }
+        }
     }
 
     fun addFinishedFile(task: DownloadTask): DownloadTask {
@@ -1507,34 +1523,35 @@ class QueueManagerRepository(
 
     /** Makes a saved download one of a playlist's videos. */
     fun setPlaylist(taskId: String, playlistId: String, playlistTitle: String) {
-        val pending = pendingTasks.value[taskId]
-        if (pending != null) {
-            pendingTasks.update { it + (taskId to pending.copy(playlistId = playlistId, playlistTitle = playlistTitle)) }
-            return
-        }
-        val task = getAllCurrentTasks().firstOrNull { it.id == taskId } ?: return
-        val changed = task.copy(playlistId = playlistId, playlistTitle = playlistTitle)
-        when (task.engineType) {
-            EngineType.HTTP_DIRECT -> httpEngine.enqueueTask(changed)
-            EngineType.BITTORRENT -> return
-            EngineType.MEDIA_STREAM -> mediaEngine.enqueueTask(changed)
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            pumpLock.withLock {
+                if (editQueuedTask(taskId) { it.copy(playlistId = playlistId, playlistTitle = playlistTitle) })
+                    return@withLock
+                val task = getAllCurrentTasks().firstOrNull { it.id == taskId } ?: return@withLock
+                when (task.engineType) {
+                    EngineType.HTTP_DIRECT -> httpEngine.enqueueTask(task.copy(playlistId = playlistId, playlistTitle = playlistTitle))
+                    EngineType.BITTORRENT -> Unit
+                    EngineType.MEDIA_STREAM -> mediaEngine.updateTaskState(taskId) { it.copy(playlistId = playlistId, playlistTitle = playlistTitle) }
+                }
+            }
         }
     }
 
     /** Task-level queue priority (1 High / 0 Normal / -1 Low): decides which waiting task starts next. */
     fun setTaskPriority(taskId: String, priority: Int) {
-        val pending = pendingTasks.value[taskId]
-        if (pending != null) {
-            pendingTasks.update { it + (taskId to pending.copy(priority = priority)) }
-        } else {
-            val task = getAllCurrentTasks().firstOrNull { it.id == taskId } ?: return
-            when (task.engineType) {
-                EngineType.HTTP_DIRECT -> httpEngine.enqueueTask(task.copy(priority = priority))
-                EngineType.BITTORRENT -> torrentEngine.enqueueTask(task.copy(priority = priority))
-                EngineType.MEDIA_STREAM -> mediaEngine.enqueueTask(task.copy(priority = priority))
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            pumpLock.withLock {
+                if (!editQueuedTask(taskId) { it.copy(priority = priority) }) {
+                    val task = getAllCurrentTasks().firstOrNull { it.id == taskId } ?: return@withLock
+                    when (task.engineType) {
+                        EngineType.HTTP_DIRECT -> httpEngine.enqueueTask(task.copy(priority = priority))
+                        EngineType.BITTORRENT -> torrentEngine.enqueueTask(task.copy(priority = priority))
+                        EngineType.MEDIA_STREAM -> mediaEngine.updateTaskState(taskId) { it.copy(priority = priority) }
+                    }
+                }
             }
+            pumpQueue()
         }
-        pumpQueue()
     }
 
     private fun loadAndRestoreTasks() {

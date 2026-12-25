@@ -728,6 +728,91 @@ class QueueHiddenTest {
         assertFalse(HiddenStore.state.value.ids.contains(gone))
         assertNull(HiddenStore.originOf(gone))
     }
+
+    /** Hold the actual queue lock to make the pending-to-engine handoff deterministic. */
+    @Test fun waitingTaskEditsRespectPumpLockAndPreserveEachOther() = runBlocking<Unit> {
+        val task = repo.enqueueTask(
+            url = "$base/queue-edit.bin", customDestinationPath = work.path,
+            customFileName = "queue-edit.bin", forcedEngineType = EngineType.HTTP_DIRECT,
+            scheduledAtMs = System.currentTimeMillis() + 3_600_000L
+        ).getOrThrow()
+        val lock = QueueManagerRepository::class.java.getDeclaredField("pumpLock").let {
+            it.isAccessible = true
+            it.get(repo) as kotlinx.coroutines.sync.Mutex
+        }
+        @Suppress("UNCHECKED_CAST")
+        val pending = QueueManagerRepository::class.java.getDeclaredField("pendingTasks").let {
+            it.isAccessible = true
+            it.get(repo) as kotlinx.coroutines.flow.MutableStateFlow<Map<String, DownloadTask>>
+        }
+        lock.lock()
+        try {
+            repo.setTaskPriority(task.id, 1)
+            repo.setPlaylist(task.id, "group", "Group")
+            repo.setSubtitleLanguages(task.id, "en")
+            assertEquals(0, pending.value.getValue(task.id).priority, "pending mutation must wait for the pump")
+        } finally {
+            lock.unlock()
+        }
+        withTimeout(5_000) {
+            while (pending.value[task.id]?.let { it.priority == 1 && it.playlistId == "group" && it.subtitleLanguages == "en" } != true) delay(10)
+        }
+    }
+
+    @Test fun pendingEditCannotResurrectRemovedTask() = runBlocking<Unit> {
+        val task = repo.enqueueTask(
+            url = "$base/queue-remove.bin", customDestinationPath = work.path,
+            customFileName = "queue-remove.bin", forcedEngineType = EngineType.HTTP_DIRECT,
+            scheduledAtMs = System.currentTimeMillis() + 3_600_000L
+        ).getOrThrow()
+        val lock = QueueManagerRepository::class.java.getDeclaredField("pumpLock").let {
+            it.isAccessible = true
+            it.get(repo) as kotlinx.coroutines.sync.Mutex
+        }
+        @Suppress("UNCHECKED_CAST")
+        val pending = QueueManagerRepository::class.java.getDeclaredField("pendingTasks").let {
+            it.isAccessible = true
+            it.get(repo) as kotlinx.coroutines.flow.MutableStateFlow<Map<String, DownloadTask>>
+        }
+        lock.lock()
+        try {
+            repo.setTaskPriority(task.id, 1)
+            assertEquals(0, pending.value.getValue(task.id).priority)
+            pending.value = pending.value - task.id
+        } finally {
+            lock.unlock()
+        }
+        delay(200)
+        assertFalse(pending.value.containsKey(task.id))
+        assertFalse(repo.getAllCurrentTasks().any { it.id == task.id })
+    }
+
+    @Test fun queuedTorrentSelectionAndPriorityPersistTogether() = runBlocking<Unit> {
+        val files = listOf(
+            com.michelle.raouf.fetch_jet.domain.model.TorrentFileEntry(0, "a.bin", 100),
+            com.michelle.raouf.fetch_jet.domain.model.TorrentFileEntry(1, "b.bin", 200)
+        )
+        val queued = repo.enqueueTask(
+            url = "magnet:?xt=urn:btih:0123456789012345678901234567890123456789",
+            customDestinationPath = work.path, customFileName = "queued-torrent",
+            torrentName = "queued-torrent", torrentFiles = files,
+            forcedEngineType = EngineType.BITTORRENT,
+            scheduledAtMs = System.currentTimeMillis() + 3_600_000L
+        ).getOrThrow()
+        repo.updateTorrentFileSelection(queued.id, 0, false)
+        repo.updateTorrentFilePriority(queued.id, 1, 1)
+        withTimeout(5_000) {
+            while (task(queued.id)?.let { it.totalBytes == 200L && !it.torrentFiles[0].isSelected && it.torrentFiles[1].priority == 1 } != true) delay(10)
+        }
+        assertTrue(repo.pauseTask(queued.id).isSuccess)
+        withTimeout(5_000) {
+            while (task(queued.id)?.status != DownloadStatus.PAUSED) delay(10)
+        }
+        val paused = task(queued.id)!!
+        assertEquals(200L, paused.totalBytes)
+        assertEquals(1, paused.torrentFiles[1].priority)
+        assertFalse(paused.torrentFiles[0].isSelected)
+    }
 }
 
 private val HiddenMoveReport.issues: Int get() = copiesLeft + failed
