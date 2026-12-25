@@ -297,7 +297,8 @@ data class DashboardUiState(
     val audioCopyCounts: Map<String, Int> = emptyMap(),
     val missingFiles: Set<String> = emptySet(),
     val videoClips: Map<String, List<com.michelle.raouf.fetch_jet.feature.video_cut.CutClip>> = emptyMap(),
-    val audioExtracting: Set<String> = emptySet()
+    val audioExtracting: Set<String> = emptySet(),
+    val secureStorageWarning: Boolean = false
 ) {
     /** The link box holds one web page address (not a file, video or magnet): the link is worth probing for "Find files on this page". */
     val grabShape: Boolean

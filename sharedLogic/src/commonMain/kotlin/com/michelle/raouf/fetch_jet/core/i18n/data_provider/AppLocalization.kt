@@ -617,6 +617,8 @@ interface AppLocalization : LocalizationProvider {
     val desktopTrayCloseApp: String
     val sectionGeneral: String
     val sectionGeneralBlurb: String
+    val secureStorageWarningTitle: String get() = "Secure storage unavailable"
+    val secureStorageWarningBody: String get() = "Some download links or sign-in details could not be protected. Existing encrypted data is kept. Unlock your device or restore secure storage, then refresh affected links if needed."
     val sectionDownloads: String
     val sectionDownloadsBlurb: String
     val sectionFiles: String

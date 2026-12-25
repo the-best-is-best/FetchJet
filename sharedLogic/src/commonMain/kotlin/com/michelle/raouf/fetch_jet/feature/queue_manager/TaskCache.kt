@@ -87,6 +87,7 @@ internal object TaskCache {
         tasks: List<DownloadTask>, manual: Set<String> = emptySet(),
         previous: () -> Map<String, PersistedTask> = { emptyMap() },
         locked: Map<String, PersistedTask> = emptyMap(),
+        onProtectionFailure: () -> Unit = {},
         protect: (String) -> String = ::sealed
     ): String {
         val old by lazy(previous)
@@ -106,6 +107,7 @@ internal object TaskCache {
                 }
             }
             val fresh = task.toPersisted { value -> protectOrEmpty(value) { failed = true } }
+            if (failed) onProtectionFailure()
             val keep = if (failed) old[task.id] else prior
             val record = when {
                 failed && keep != null -> {

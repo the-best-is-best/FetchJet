@@ -255,6 +255,9 @@ private fun Presenter.timeField(id: String, label: String, minutes: Int, page: S
 
 internal fun Presenter.buildSettingsRows(section: SettingsSection, v: SettingsSlice, page: SettingsPage): List<SettingRowDto> {
     val rows = Rows()
+    if (v.secureStorageWarning) {
+        rows.bare(noteRow(LocalizationManager.Strings.secureStorageWarningBody, ToneCode.ERROR, bottom = 12))
+    }
     when (section) {
         SettingsSection.GENERAL -> generalRows(rows, v, page)
         SettingsSection.DOWNLOADS -> downloadsRows(rows, v)

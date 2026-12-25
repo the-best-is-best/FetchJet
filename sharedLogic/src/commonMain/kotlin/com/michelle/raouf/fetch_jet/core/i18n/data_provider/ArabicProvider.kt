@@ -708,6 +708,8 @@ object ArabicProvider : AppLocalization {
     override val desktopTrayCloseApp = "إغلاق التطبيق"
     override val sectionGeneral = "عام"
     override val sectionGeneralBlurb = "مظهر التطبيق وطريقة تشغيله"
+    override val secureStorageWarningTitle = "التخزين الآمن غير متاح"
+    override val secureStorageWarningBody = "تعذّر حماية بعض روابط التنزيل أو بيانات تسجيل الدخول. تم الاحتفاظ بالبيانات المشفّرة الموجودة. افتح قفل الجهاز أو استعد التخزين الآمن، ثم حدّث الروابط المتأثرة عند الحاجة."
     override val sectionDownloads = "التنزيلات"
     override val sectionDownloadsBlurb = "مكان حفظ الملفات وعدد التنزيلات المتزامنة"
     override val sectionFiles = "الملفات والمجلدات"

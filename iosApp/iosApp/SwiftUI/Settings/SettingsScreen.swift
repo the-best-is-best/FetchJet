@@ -92,6 +92,13 @@ struct SettingsScreen: View {
     private func list(_ s: AppLocalization) -> some View {
         ScrollView {
             VStack(spacing: 6) {
+                if store.state.secureStorageWarning {
+                    Text(s.secureStorageWarningBody)
+                        .font(FJTheme.font.small)
+                        .foregroundStyle(FJTheme.color.error)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                }
                 ForEach(sections, id: \.self) { section in
                     Button {
                         withAnimation(.easeInOut(duration: 0.22)) { open = section }

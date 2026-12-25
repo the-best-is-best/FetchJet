@@ -25,6 +25,7 @@ internal fun SettingsContentView(
     pathResolver: PathResolver
 ) {
     FdmSettingsPanel(
+        secureStorageWarning = state.secureStorageWarning,
         destinationPath = state.destinationPath,
         disableTorrentUpload = state.disableTorrentUpload,
         isDarkMode = state.isDarkMode,

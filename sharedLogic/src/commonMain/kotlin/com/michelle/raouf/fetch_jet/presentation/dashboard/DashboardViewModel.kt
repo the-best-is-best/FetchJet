@@ -268,6 +268,11 @@ class DashboardViewModel(
         com.michelle.raouf.fetch_jet.core.power.SpeedSchedule.start { limit ->
             queueRepository.setGlobalDownloadSpeedLimit(limit)
         }
+        scope.launch {
+            queueRepository.secureStorageWarning.collect { warning ->
+                _uiState.update { it.copy(secureStorageWarning = warning) }
+            }
+        }
         // Mirror any applied limit (manual or scheduled) into the UI so the header reflects it.
         scope.launch {
             queueRepository.globalDownloadSpeedLimit.collect { limit ->

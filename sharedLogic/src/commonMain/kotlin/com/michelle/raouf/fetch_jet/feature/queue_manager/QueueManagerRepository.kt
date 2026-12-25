@@ -81,6 +81,10 @@ class QueueManagerRepository(
         newPath
     }
     private val persistenceLock = Mutex()
+    private val protectionWarning by lazy {
+        TaskProtectionWarning("${pathResolver.getSettingsDirectory()}/task_protection_warning".toPath())
+    }
+    val secureStorageWarning get() = protectionWarning.active
     private var hasSeenTasks = false
 
     private val _globalDownloadSpeedLimit = MutableStateFlow(0L)
@@ -1626,13 +1630,18 @@ class QueueManagerRepository(
                     AppFileSystem.delete(persistencePath)
                     AppFileSystem.delete(backupPath, mustExist = false)
                 }
+                if (hasSeenTasks) protectionWarning.record(false)
             } else {
                 hasSeenTasks = true
+                var protectionFailed = false
                 val jsonArray = TaskCache.encode(tasks, manualPauses.value, previous = {
                     if (AppFileSystem.exists(persistencePath))
                         TaskCache.decode(AppFileSystem.read(persistencePath) { readUtf8() }).associateBy { it.id }
                     else emptyMap()
-                }, locked = lockedTaskHeaders.value)
+                }, locked = lockedTaskHeaders.value, onProtectionFailure = {
+                    protectionFailed = true
+                    protectionWarning.record(true)
+                })
                 // Atomic: a crash mid-write used to leave a half file and lose every task.
                 val tmp = "$persistencePath.tmp".toPath()
                 AppFileSystem.write(tmp) {
@@ -1648,6 +1657,11 @@ class QueueManagerRepository(
                     }
                 }
                 AppFileSystem.atomicMove(tmp, persistencePath)
+                val inaccessible = tasks.any {
+                    com.michelle.raouf.fetch_jet.core.security.Secrets.isProtected(it.url) ||
+                        it.errorMessage == "Secure storage unavailable"
+                }
+                protectionWarning.record(protectionFailed || inaccessible || lockedTaskHeaders.value.isNotEmpty())
             }
         } catch (e: Exception) {
             e.printStackTrace()

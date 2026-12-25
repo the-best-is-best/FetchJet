@@ -128,6 +128,7 @@ fun FdmSettingsPanel(
     toolDownloadName: String? = null,
     toolDownloadFraction: Float? = null,
     monitorClipboard: Boolean = false,
+    secureStorageWarning: Boolean = false,
     clipboardVideoPages: Boolean = false,
     sortIntoFolders: Boolean = false,
     extractArchives: Boolean = false,
@@ -188,7 +189,9 @@ fun FdmSettingsPanel(
 
     // The live one-line summary under each page name.
     fun summary(s: SettingsSection): Pair<String, Color?> = when (s) {
-        SettingsSection.GENERAL -> themeModeLabel(themeMode) + " · " + unitKey to null
+        SettingsSection.GENERAL -> if (secureStorageWarning)
+            LocalizationManager.Strings.secureStorageWarningTitle to com.michelle.raouf.fetch_jet.theme.StatusError
+        else themeModeLabel(themeMode) + " · " + unitKey to null
         SettingsSection.DOWNLOADS -> folderName(destinationPath) + " · " +
                 (if (maxAtOnce <= 0) LocalizationManager.Strings.summaryNoQueueLimit else LocalizationManager.Strings.summaryAtATime(
                     maxAtOnce
@@ -242,6 +245,10 @@ fun FdmSettingsPanel(
 
     @Composable
     fun page(s: SettingsSection) {
+        if (secureStorageWarning) {
+            Text(LocalizationManager.Strings.secureStorageWarningBody,
+                color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(12.dp))
+        }
         when (s) {
             SettingsSection.GENERAL -> GeneralPage(
                 themeMode,

@@ -182,6 +182,7 @@ internal class EchoFields {
 
 internal data class SettingsSlice(
     val open: Boolean,
+    val secureStorageWarning: Boolean,
     val themeMode: String,
     val speedDisplayUnit: String,
     val monitorClipboard: Boolean,
@@ -226,6 +227,7 @@ internal data class SettingsSlice(
 
 internal fun DashboardUiState.settingsSlice() = SettingsSlice(
     open = selectedTab == DashboardTab.SETTINGS,
+    secureStorageWarning = secureStorageWarning,
     themeMode = themeMode,
     speedDisplayUnit = speedDisplayUnit,
     monitorClipboard = monitorClipboard,
@@ -316,7 +318,8 @@ private fun filesSummary(v: SettingsSlice): String {
 private fun Presenter.sectionHint(section: SettingsSection, v: SettingsSlice): Pair<String, ToneCode> {
     val s = LocalizationManager.Strings
     return when (section) {
-        SettingsSection.GENERAL -> themeModeLabel(v.themeMode) + " · " + v.unitKey to ToneCode.MUTED
+        SettingsSection.GENERAL -> if (v.secureStorageWarning) s.secureStorageWarningTitle to ToneCode.ERROR
+        else themeModeLabel(v.themeMode) + " · " + v.unitKey to ToneCode.MUTED
         SettingsSection.DOWNLOADS -> {
             val max = QueueManagerRepository.getInstance().maxConcurrentDownloads.value
             folderName(v.destinationPath) + " · " + (if (max <= 0) s.summaryNoQueueLimit else s.summaryAtATime(max)) to ToneCode.MUTED
