@@ -33,6 +33,9 @@ fun getExistingYtDlpBinary(): File? {
     // The unpacked ("onedir") build first: it starts in about a second, while the one-file
     // build unpacks itself into a temp folder on every run (17-36 s on a Mac).
     ytDlpFolderBinary()?.let { return it }
+    val backup = File(getToolsDir(), "yt-dlp-dir.old")
+    listOf("yt-dlp.exe", "yt-dlp_macos", "yt-dlp_linux", "yt-dlp_linux_aarch64", "yt-dlp_linux_armv7l")
+        .map { File(backup, it) }.firstOrNull { it.isFile && it.canExecute() }?.let { return it }
 
     val isWin = System.getProperty("os.name").lowercase().contains("win")
 

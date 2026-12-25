@@ -20,7 +20,6 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
-import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentLength
 import io.ktor.utils.io.readAvailable
@@ -58,17 +57,29 @@ private const val MAX_TOOL_BYTES = 400L * 1024 * 1024
 private val YT_DLP_ASSET: String get() = desktopToolAssets.ytDlpZip
 private val DENO_ASSET: String get() = desktopToolAssets.denoZip
 
-private suspend fun readText(url: String): String {
-    val response = AppHttp.client.get(url) {
+private suspend fun readText(url: String): String =
+    AppHttp.client.prepareGet(url) {
         timeout {
             connectTimeoutMillis = CONNECT_TIMEOUT_MS
             socketTimeoutMillis = READ_TIMEOUT_MS
         }
         header(HttpHeaders.UserAgent, "FetchJet")
+    }.execute { response ->
+        check(response.status.value in 200..299) { "HTTP ${response.status.value} for $url" }
+        val limit = 1024 * 1024L
+        check((response.contentLength() ?: 0L) <= limit) { "Media tool metadata too large" }
+        val channel = response.bodyAsChannel()
+        val bytes = ByteArray(8192)
+        val out = Buffer()
+        while (true) {
+            val count = channel.readAvailable(bytes, 0, bytes.size)
+            if (count < 0) break
+            if (count == 0) continue
+            check(out.size + count <= limit) { "Media tool metadata too large" }
+            out.write(bytes, 0, count)
+        }
+        out.readUtf8()
     }
-    if (response.status.value !in 200..299) throw IllegalStateException("HTTP ${response.status.value} for $url")
-    return response.bodyAsText()
-}
 
 internal suspend fun downloadTo(url: String, dest: String, onProgress: (Float?) -> Unit = {}): String {
     val tmp = "$dest.tmp"
@@ -132,21 +143,15 @@ internal suspend fun downloadTo(url: String, dest: String, onProgress: (Float?) 
 private val YT_DLP_REPO: String get() = desktopToolAssets.ytDlpRepo
 private val ytDlpPinsTag: Boolean get() = YT_DLP_REPO != UPSTREAM_YT_DLP_REPO
 
-private fun ytDlpReleaseBase(tag: String?): String =
-    if (tag == null) "https://github.com/$YT_DLP_REPO/releases/latest/download"
-    else "https://github.com/$YT_DLP_REPO/releases/download/$tag"
+private fun ytDlpReleaseBase(tag: String): String = "https://github.com/$YT_DLP_REPO/releases/download/$tag"
 
 private fun ytDlpTagFile(toolsDir: String): String = DesktopOs.join(toolsDir, "yt-dlp.release")
 
 private fun installedYtDlpTag(toolsDir: String): String =
     runCatching { AppFileSystem.read(ytDlpTagFile(toolsDir).toPath()) { readUtf8() }.trim() }.getOrDefault("")
 
-private suspend fun fetchPublishedYtDlpSha256(assetName: String, tag: String?): String? = try {
-    readText("${ytDlpReleaseBase(tag)}/SHA2-256SUMS")
-        .lineSequence()
-        .map { it.trim() }
-        .firstOrNull { it.endsWith("  $assetName") || it.endsWith(" $assetName") }
-        ?.substringBefore(' ')?.lowercase()
+private suspend fun fetchPublishedYtDlpSha256(assetName: String, tag: String): String? = try {
+    publishedToolDigest(readText("${ytDlpReleaseBase(tag)}/SHA2-256SUMS"), assetName)
 } catch (e: CancellationException) {
     throw e
 } catch (_: Exception) {
@@ -169,7 +174,7 @@ private suspend fun installedVersion(binary: String, timeoutSec: Long = 30): Str
     val result = DesktopOs.runProcess(
         listOf(binary, "--version"), environment = ytDlpEnvironment, mergeStderr = true, timeoutMs = timeoutSec * 1000
     )
-    if (result.timedOut) null else Regex("\\d+(\\.\\d+)+").find(result.stdout)?.value
+    if (result.timedOut || result.exitCode != 0) null else Regex("\\d+(\\.\\d+)+").find(result.stdout)?.value
 } catch (e: CancellationException) {
     throw e
 } catch (_: Exception) {
@@ -180,13 +185,16 @@ private fun sameVersion(installed: String?, latestTag: String?): Boolean =
     latestTag == null || installed == null || installed == latestTag.removePrefix("v")
 
 private suspend fun installYtDlp(toolsDir: String, onProgress: (ToolDownloadProgress) -> Unit, latestTag: String? = null) {
-    val tag = if (ytDlpPinsTag) latestTag ?: latestGitHubReleaseTag(YT_DLP_REPO) else null
+    val tag = exactMediaReleaseTag(latestTag ?: latestGitHubReleaseTag(YT_DLP_REPO))
+        ?: throw IllegalStateException("yt-dlp immutable release tag unavailable")
     val expected = fetchPublishedYtDlpSha256(YT_DLP_ASSET, tag)
         ?: throw IllegalStateException("yt-dlp checksum list not available, try again later")
     val zip = DesktopOs.join(toolsDir, "$YT_DLP_ASSET.download")
     val live = ytDlpFolder()
     val fresh = DesktopOs.join(toolsDir, "yt-dlp-dir.new")
     val old = DesktopOs.join(toolsDir, "yt-dlp-dir.old")
+    val swap = MediaToolDirectorySwap({ DesktopOs.exists(it) }, { from, to -> DesktopOs.move(from, to, replace = false) }, { DesktopOs.deleteRecursively(it) })
+    check(swap.recover(live, old)) { "could not restore the previous yt-dlp" }
     try {
         val actual = downloadTo("${ytDlpReleaseBase(tag)}/$YT_DLP_ASSET", zip) {
             onProgress(ToolDownloadProgress("yt-dlp", it))
@@ -199,18 +207,12 @@ private suspend fun installYtDlp(toolsDir: String, onProgress: (ToolDownloadProg
         val binary = DesktopOs.join(fresh, ytDlpProgramName())
         check(DesktopOs.fileInfo(binary)?.isDirectory == false) { "yt-dlp program missing in $YT_DLP_ASSET" }
         DesktopOs.makeExecutable(binary)
-        check(installedVersion(binary, timeoutSec = 180) != null) { "the new yt-dlp does not start" }
-        DesktopOs.deleteRecursively(old)
-        if (DesktopOs.exists(live) && !DesktopOs.move(live, old, replace = false)) {
-            throw IllegalStateException("yt-dlp is in use, it will be updated at the next start")
-        }
-        if (!DesktopOs.move(fresh, live, replace = false)) {
-            if (DesktopOs.exists(old)) DesktopOs.move(old, live, replace = false)
-            throw IllegalStateException("could not put the new yt-dlp in place")
-        }
-        DesktopOs.deleteRecursively(old)
+        val version = installedVersion(binary, timeoutSec = 180)
+        check(version != null && (ytDlpPinsTag || version == tag.removePrefix("v"))) { "the new yt-dlp did not report the selected version" }
+        val usableLive = !DesktopOs.exists(old) || installedVersion(DesktopOs.join(live, ytDlpProgramName())) != null
+        check(swap.activate(live, fresh, old) { usableLive }) { "could not activate yt-dlp; previous copy retained" }
         DesktopOs.deleteFile(DesktopOs.join(toolsDir, programName("yt-dlp")))
-        if (tag != null) AppFileSystem.write(ytDlpTagFile(toolsDir).toPath()) { writeUtf8(tag) }
+        AppFileSystem.write(ytDlpTagFile(toolsDir).toPath()) { writeUtf8(tag) }
     } finally {
         DesktopOs.deleteFile(zip)
         DesktopOs.deleteRecursively(fresh)

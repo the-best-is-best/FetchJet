@@ -162,6 +162,16 @@ public final class NativeMediaExtractorBridge: NSObject, IosMediaExecutionBridge
             }
         }
 
+        Self.toolUpdateLock.lock()
+        if failure == nil {
+            do {
+                guard let version else { throw VerifiedMediaTool.error("Media tool did not report its version") }
+                try Self.toolStore.confirmBoot(version: version)
+            } catch { failure = Self.describe(error) }
+        }
+        if failure != nil { try? Self.toolStore.rollbackBoot() }
+        Self.toolUpdateLock.unlock()
+
         stateLock.lock()
         preparing = false
         if let failure {
@@ -174,7 +184,6 @@ public final class NativeMediaExtractorBridge: NSObject, IosMediaExecutionBridge
         engineVersion = version
         lastError = nil
         stateLock.unlock()
-        if let version { try? version.write(to: Self.ytDlpVersionFile, atomically: true, encoding: .utf8) }
         NSLog("[yt-dlp] engine ready: yt-dlp %@ on Python %@, curl_cffi %@", version ?? "?", EmbeddedPython.versionString,
               Self.impersonationVersion ?? "unavailable")
         // YouTube needs a JS runtime for its n/sig challenges; on iOS that is the
@@ -480,7 +489,9 @@ public final class NativeMediaExtractorBridge: NSObject, IosMediaExecutionBridge
     // MARK: - yt_dlp module (zipimport binary)
 
     /// Latest official release: a zip with a `#!` prefix, importable straight from sys.path.
-    private static let ytDlpDownloadURL = URL(string: "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp")!
+    private static let toolUpdateLock = NSRecursiveLock()
+    private static let ytDlpRepo = "yt-dlp/yt-dlp"
+    private static var toolStore: VerifiedMediaTool { VerifiedMediaTool(root: engineDirectory) }
 
     private static var engineDirectory: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
@@ -496,17 +507,18 @@ public final class NativeMediaExtractorBridge: NSObject, IosMediaExecutionBridge
     /// Returns the path of the yt_dlp zip to put on sys.path. Uses the copy already in
     /// Application Support, else downloads the latest release (auto-update refreshes it).
     private static func ensureYtDlpModule() throws -> String {
-        let fm = FileManager.default
-        let dest = ytDlpModuleFile
-        if fm.fileExists(atPath: dest.path) {
-            return dest.path
+        toolUpdateLock.lock(); defer { toolUpdateLock.unlock() }
+        _ = try toolStore.activateForBoot()
+        if !FileManager.default.fileExists(atPath: ytDlpModuleFile.path) {
+            try stageYtDlp()
+            _ = try toolStore.activateForBoot()
         }
-        try downloadFile(from: ytDlpDownloadURL, to: dest)
-        return dest.path
+        guard FileManager.default.fileExists(atPath: ytDlpModuleFile.path) else {
+            throw VerifiedMediaTool.error("Verified yt-dlp module unavailable")
+        }
+        return ytDlpModuleFile.path
     }
 
-    /// "Download Tools" also refreshes yt-dlp to the latest release (takes effect on next launch,
-    /// since a loaded module cannot be swapped inside a running interpreter).
     private static var ytDlpVersionFile: URL {
         engineDirectory.appendingPathComponent("yt-dlp.version")
     }
@@ -518,50 +530,94 @@ public final class NativeMediaExtractorBridge: NSObject, IosMediaExecutionBridge
     }
 
     public func updateYtDlpModule(progressCallback: (any IosToolDownloadProgressCallback)?) -> String? {
+        Self.toolUpdateLock.lock(); defer { Self.toolUpdateLock.unlock() }
         do {
-            try Self.downloadFile(from: Self.ytDlpDownloadURL, to: Self.ytDlpModuleFile) { fraction in
-                progressCallback?.onProgress(fraction: fraction)
-            }
-            try? FileManager.default.removeItem(at: Self.ytDlpVersionFile)
+            try Self.stageYtDlp { fraction in progressCallback?.onProgress(fraction: fraction) }
             return nil
         } catch {
             return Self.describe(error)
         }
     }
 
-    private static func downloadFile(from url: URL, to dest: URL, progress: ((Float) -> Void)? = nil) throws {
+    private static func stageYtDlp(progress: ((Float) -> Void)? = nil) throws {
+        if try toolStore.stagedVersion() != nil { return }
+        let (url, proof) = try verifiedRelease(repo: ytDlpRepo, asset: "yt-dlp", requiresManifest: true)
+        let file = engineDirectory.appendingPathComponent("yt-dlp-candidate-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try downloadFile(from: url, to: file, expected: proof.sha256, limit: 64 * 1024 * 1024, progress: progress)
+        try toolStore.stage(candidate: file, proof: proof)
+    }
+
+    private static func verifiedRelease(repo: String, asset: String, requiresManifest: Bool) throws -> (URL, VerifiedMediaTool.Proof) {
+        let metadataURL = URL(string: "https://api.github.com/repos/\(repo)/releases/latest")!
+        let data = try readToolMetadata(metadataURL)
+        guard let release = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let tag = release["tag_name"] as? String, VerifiedMediaTool.validTag(tag),
+              let assets = release["assets"] as? [[String: Any]] else {
+            throw VerifiedMediaTool.error("Invalid media tool release metadata")
+        }
+        let matches = assets.filter { $0["name"] as? String == asset }
+        let base = "https://github.com/\(repo)/releases/download/\(tag)"
+        guard matches.count == 1, let url = URL(string: "\(base)/\(asset)"),
+              matches[0]["browser_download_url"] as? String == url.absoluteString else {
+            throw VerifiedMediaTool.error("Media tool release asset missing or unexpected")
+        }
+        let apiDigest = (matches[0]["digest"] as? String).flatMap { raw -> String? in
+            guard raw.hasPrefix("sha256:") else { return nil }
+            let value = String(raw.dropFirst(7)).lowercased()
+            return VerifiedMediaTool.validDigest(value) ? value : nil
+        }
+        let expected: String
+        if requiresManifest {
+            let manifest = try readToolMetadata(URL(string: "\(base)/SHA2-256SUMS")!)
+            guard let text = String(data: manifest, encoding: .utf8),
+                  let digest = VerifiedMediaTool.publishedDigest(text, asset: asset),
+                  apiDigest == nil || apiDigest == digest else {
+                throw VerifiedMediaTool.error("Media tool checksum unavailable or mismatched")
+            }
+            expected = digest
+        } else {
+            guard let digest = apiDigest else { throw VerifiedMediaTool.error("Media tool release digest unavailable") }
+            expected = digest
+        }
+        return (url, .init(tag: tag, sha256: expected))
+    }
+
+    private static func readToolMetadata(_ url: URL) throws -> Data {
+        let file = engineDirectory.appendingPathComponent("tool-metadata-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try downloadFile(from: url, to: file, expected: nil, limit: 1_048_576)
+        return try Data(contentsOf: file)
+    }
+
+    private static func downloadFile(from url: URL, to dest: URL, expected: String?, limit: Int, progress: ((Float) -> Void)? = nil) throws {
         let sem = DispatchSemaphore(value: 0)
-        var outcome: Result<Void, Error> = .failure(NSError(domain: "FetchJet", code: -1))
-        let task = URLSession.shared.downloadTask(with: url) { tmp, response, error in
-            defer {
-                sem.signal()
-            }
-            if let error {
-                outcome = .failure(error); return
-            }
-            guard let tmp, let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-                outcome = .failure(NSError(domain: "FetchJet", code: 2, userInfo: [
-                    NSLocalizedDescriptionKey: "HTTP \((response as? HTTPURLResponse)?.statusCode ?? -1) while downloading \(url.lastPathComponent)"
-                ]))
+        var outcome: Result<Void, Error> = .failure(VerifiedMediaTool.error("Media tool transfer failed"))
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 20
+        config.timeoutIntervalForResource = 180
+        let session = URLSession(configuration: config)
+        defer { session.finishTasksAndInvalidate() }
+        let task = session.downloadTask(with: url) { tmp, response, error in
+            defer { sem.signal() }
+            if let error { outcome = .failure(error); return }
+            guard let tmp, let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+                outcome = .failure(VerifiedMediaTool.error("Media tool HTTP transfer failed"))
                 return
             }
             do {
-                try? FileManager.default.removeItem(at: dest)
+                let hash = try VerifiedMediaTool.hash(tmp, maxBytes: limit)
+                guard expected == nil || hash == expected else { throw VerifiedMediaTool.error("Media tool SHA-256 mismatch") }
                 try FileManager.default.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try FileManager.default.moveItem(at: tmp, to: dest)
                 outcome = .success(())
-            } catch {
-                outcome = .failure(error)
-            }
+            } catch { outcome = .failure(error) }
         }
         var lastPercent = -1
         let observation = progress.map { report in
             task.progress.observe(\.fractionCompleted) { p, _ in
                 let percent = Int(p.fractionCompleted * 100)
-                if percent != lastPercent {
-                    lastPercent = percent
-                    report(Float(p.fractionCompleted))
-                }
+                if percent != lastPercent { lastPercent = percent; report(Float(p.fractionCompleted)) }
             }
         }
         task.resume()
@@ -575,8 +631,7 @@ public final class NativeMediaExtractorBridge: NSObject, IosMediaExecutionBridge
     /// Latest release zip of https://github.com/grqz/yt-dlp-apple-webkit-jsi (pure Python,
     /// drives WebKit through ctypes). yt-dlp loads plugin zips straight from a `--plugin-dirs`
     /// folder, so no extraction is needed.
-    private static let jsSolverPluginURL = URL(string:
-                                               "https://github.com/grqz/yt-dlp-apple-webkit-jsi/releases/latest/download/yt-dlp-apple-webkit-jsi.zip")!
+    private static let jsSolverRepo = "grqz/yt-dlp-apple-webkit-jsi"
 
     private static var pluginsDirectory: URL {
         engineDirectory.appendingPathComponent("yt-dlp-plugins")
@@ -602,11 +657,11 @@ public final class NativeMediaExtractorBridge: NSObject, IosMediaExecutionBridge
 
     /// Downloads the plugin zip if it is not there yet. Blocking (call off the main thread).
     private func ensureJsSolverPlugin() {
-        if Self.jsSolverInstalled {
-            return
-        }
+        Self.toolUpdateLock.lock(); defer { Self.toolUpdateLock.unlock() }
+        if Self.jsSolverInstalled { return }
         do {
-            try Self.downloadFile(from: Self.jsSolverPluginURL, to: Self.jsSolverPluginFile)
+            let (url, proof) = try Self.verifiedRelease(repo: Self.jsSolverRepo, asset: "yt-dlp-apple-webkit-jsi.zip", requiresManifest: false)
+            try Self.downloadFile(from: url, to: Self.jsSolverPluginFile, expected: proof.sha256, limit: 32 * 1024 * 1024)
             stateLock.lock(); jsSolverError = nil; stateLock.unlock()
             NSLog("[yt-dlp] installed YouTube JS solver plugin at %@", Self.jsSolverPluginFile.path)
         } catch {

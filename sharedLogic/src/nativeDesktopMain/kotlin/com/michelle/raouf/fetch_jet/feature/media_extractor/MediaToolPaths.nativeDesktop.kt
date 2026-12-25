@@ -34,7 +34,8 @@ internal fun ytDlpFolder(): String = DesktopOs.join(getToolsDir(), "yt-dlp-dir")
 internal fun ytDlpFolderBinary(): String? = DesktopOs.join(ytDlpFolder(), ytDlpProgramName()).takeIf { isFile(it) }
 
 fun getExistingYtDlpBinary(): String? =
-    ytDlpFolderBinary() ?: DesktopOs.join(getToolsDir(), programName("yt-dlp")).takeIf { isFile(it) }
+    ytDlpFolderBinary() ?: DesktopOs.join(DesktopOs.join(getToolsDir(), "yt-dlp-dir.old"), ytDlpProgramName()).takeIf { isFile(it) }
+        ?: DesktopOs.join(getToolsDir(), programName("yt-dlp")).takeIf { isFile(it) }
 
 fun getExistingFfmpegBinary(): String? = DesktopOs.join(getToolsDir(), programName("ffmpeg")).takeIf { isFile(it) }
 

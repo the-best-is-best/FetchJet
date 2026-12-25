@@ -1,0 +1,55 @@
+import Foundation
+
+let fm = FileManager.default
+let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+try fm.createDirectory(at: root, withIntermediateDirectories: true)
+func expect(_ condition: Bool, _ label: String) {
+    if !condition { fatalError(label) }
+    print("PASS: \(label)")
+}
+let digest = String(repeating: "a", count: 64)
+expect(VerifiedMediaTool.validTag("2026.12.24") && !VerifiedMediaTool.validTag("latest") && !VerifiedMediaTool.validTag("../bad"), "immutable release tag")
+expect(VerifiedMediaTool.publishedDigest("\(digest)  yt-dlp\n", asset: "yt-dlp") == digest, "exact manifest entry")
+expect(VerifiedMediaTool.publishedDigest("\(digest)  yt-dlp.zip\n", asset: "yt-dlp") == nil, "wrong checksum asset rejected")
+expect(VerifiedMediaTool.publishedDigest("\(digest)  yt-dlp\n\(digest)  yt-dlp\n", asset: "yt-dlp") == nil, "duplicate checksum rejected")
+let tool = VerifiedMediaTool(root: root)
+try Data("previous tool".utf8).write(to: tool.live)
+try "2026.12.23".write(to: tool.versionFile, atomically: true, encoding: .utf8)
+let original = try VerifiedMediaTool.hash(tool.live)
+let candidate = root.appendingPathComponent("candidate")
+try Data("verified next tool".utf8).write(to: candidate)
+let expected = try VerifiedMediaTool.hash(candidate)
+let proof = VerifiedMediaTool.Proof(tag: "2026.12.24", sha256: expected)
+do {
+    try tool.stage(candidate: candidate, proof: .init(tag: proof.tag, sha256: digest))
+    fatalError("accepted tampered payload")
+} catch {
+    expect((try? VerifiedMediaTool.hash(tool.live)) == original, "bad digest preserves installed bytes")
+}
+try tool.stage(candidate: candidate, proof: proof)
+expect((try? VerifiedMediaTool.hash(tool.live)) == original, "update stages without changing running module")
+let first = try tool.activateForBoot()
+expect(first == proof.tag && (try? VerifiedMediaTool.hash(tool.live)) == expected, "verified stage selected only at boot")
+try tool.rollbackBoot()
+expect((try? VerifiedMediaTool.hash(tool.live)) == original, "failed import restores prior working bytes")
+try Data("verified next tool".utf8).write(to: candidate)
+try tool.stage(candidate: candidate, proof: proof)
+_ = try tool.activateForBoot()
+try tool.confirmBoot(version: proof.tag)
+expect((try? VerifiedMediaTool.hash(tool.live)) == expected && (try? VerifiedMediaTool.hash(tool.previous)) == original, "successful import retains rollback version")
+
+let interruptedRoot = root.appendingPathComponent("interrupted", isDirectory: true)
+try fm.createDirectory(at: interruptedRoot, withIntermediateDirectories: true)
+let interrupted = VerifiedMediaTool(root: interruptedRoot)
+try Data("previous tool".utf8).write(to: interrupted.live)
+try "2026.12.23".write(to: interrupted.versionFile, atomically: true, encoding: .utf8)
+try interrupted.stage(candidate: candidate, proof: proof)
+_ = try interrupted.activateForBoot()
+let restart = VerifiedMediaTool(root: interruptedRoot)
+let restartedVersion = try restart.activateForBoot()
+expect(restartedVersion == nil && (try? VerifiedMediaTool.hash(restart.live)) == original, "interrupted activation restores previous bytes at restart")
+try restart.stage(candidate: candidate, proof: proof)
+let pendingPayload = interruptedRoot.appendingPathComponent("yt-dlp.pending/tool")
+try Data("corrupted staged tool".utf8).write(to: pendingPayload)
+let corruptResult = try restart.activateForBoot()
+expect(corruptResult == nil && (try? VerifiedMediaTool.hash(restart.live)) == original, "corrupt pending tool cannot block known-working module")

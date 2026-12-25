@@ -69,8 +69,27 @@ private fun openConnection(url: String): HttpURLConnection {
     return conn
 }
 
-private fun readText(url: String): String =
-    openConnection(url).inputStream.bufferedReader().use { it.readText() }
+private fun readText(url: String): String {
+    val conn = openConnection(url)
+    try {
+        val limit = 1024 * 1024
+        check((conn.getHeaderField("Content-Length")?.toLongOrNull() ?: 0L) <= limit) { "Media tool metadata too large" }
+        return conn.inputStream.use { input ->
+            val out = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                if (n == 0) continue
+                check(out.size() + n <= limit) { "Media tool metadata too large" }
+                out.write(buffer, 0, n)
+            }
+            out.toByteArray().toString(Charsets.UTF_8)
+        }
+    } finally {
+        conn.disconnect()
+    }
+}
 
 /** Streams [url] into [dest] via a temp file, returning the SHA-256 of the bytes written. */
 private fun downloadTo(url: String, dest: File, onProgress: (Float?) -> Unit = {}): String {
@@ -112,13 +131,9 @@ private fun downloadTo(url: String, dest: File, onProgress: (Float?) -> Unit = {
 }
 
 /** Reads yt-dlp's published SHA2-256SUMS and returns the hash for [assetName], or null. */
-private fun fetchPublishedYtDlpSha256(assetName: String): String? {
+private fun fetchPublishedYtDlpSha256(assetName: String, tag: String): String? {
     return try {
-        readText("https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS")
-            .lineSequence()
-            .map { it.trim() }
-            .firstOrNull { it.endsWith("  $assetName") || it.endsWith(" $assetName") }
-            ?.substringBefore(' ')?.lowercase()
+        publishedToolDigest(readText("https://github.com/yt-dlp/yt-dlp/releases/download/$tag/SHA2-256SUMS"), assetName)
     } catch (_: Exception) {
         null
     }
@@ -155,6 +170,8 @@ private fun installedVersion(binary: File, timeoutSec: Long = 30): String? = try
     if (!process.waitFor(timeoutSec, TimeUnit.SECONDS)) {
         process.destroyForcibly()
         null
+    } else if (process.exitValue() != 0) {
+        null
     } else {
         process.inputStream.bufferedReader().use { it.readText() }
             .let { Regex("\\d+(\\.\\d+)+").find(it)?.value }
@@ -171,7 +188,9 @@ private fun installedVersion(binary: File, timeoutSec: Long = 30): String? = try
 private fun sameVersion(installed: String?, latestTag: String?): Boolean =
     latestTag == null || installed == null || installed == latestTag.removePrefix("v")
 
-private fun installYtDlp(toolsDir: File, onProgress: (ToolDownloadProgress) -> Unit) {
+private suspend fun installYtDlp(toolsDir: File, onProgress: (ToolDownloadProgress) -> Unit, latestTag: String? = null) {
+    val tag = exactMediaReleaseTag(latestTag ?: latestGitHubReleaseTag("yt-dlp/yt-dlp"))
+        ?: throw IllegalStateException("yt-dlp immutable release tag unavailable")
     // The unpacked build (program + _internal/) for every desktop that has one: the one-file
     // build unpacks itself into a temp folder on every run, which took 17-36 s per yt-dlp call
     // on a Mac (measured 2026-11-03) and is slow on Windows too (Defender scans each file).
@@ -185,21 +204,26 @@ private fun installYtDlp(toolsDir: File, onProgress: (ToolDownloadProgress) -> U
         isX86_32 -> null // no build: the zipapp below, which runs on the system python3
         else -> "yt-dlp_linux.zip"
     }
-    if (folderAsset != null) return installYtDlpFolder(toolsDir, folderAsset, onProgress)
+    if (folderAsset != null) return installYtDlpFolder(toolsDir, folderAsset, tag, onProgress)
 
     val assetName = "yt-dlp"
     val ytDlpFile = File(toolsDir, "yt-dlp")
     // No published checksum = not installed (the old copy stays); a failed check is retried later.
-    val expected = fetchPublishedYtDlpSha256(assetName)
+    val expected = fetchPublishedYtDlpSha256(assetName, tag)
         ?: throw IllegalStateException("yt-dlp checksum list not available, try again later")
     val staging = File(toolsDir, ytDlpFile.name + ".download")
     val actual = downloadTo(
-        "https://github.com/yt-dlp/yt-dlp/releases/latest/download/$assetName",
+        "https://github.com/yt-dlp/yt-dlp/releases/download/$tag/$assetName",
         staging
     ) { onProgress(ToolDownloadProgress("yt-dlp", it)) }
     if (expected != actual) {
         staging.delete()
         throw IllegalStateException("yt-dlp checksum mismatch (expected $expected, got $actual)")
+    }
+    staging.setExecutable(true)
+    if (installedVersion(staging, timeoutSec = 180) != tag.removePrefix("v")) {
+        staging.delete()
+        throw IllegalStateException("the new yt-dlp did not report the selected version")
     }
     Files.move(
         staging.toPath(),
@@ -218,17 +242,22 @@ private fun installYtDlp(toolsDir: File, onProgress: (ToolDownloadProgress) -> U
 private fun installYtDlpFolder(
     toolsDir: File,
     asset: String,
+    tag: String,
     onProgress: (ToolDownloadProgress) -> Unit
 ) {
-    val expected = fetchPublishedYtDlpSha256(asset)
+    val expected = fetchPublishedYtDlpSha256(asset, tag)
         ?: throw IllegalStateException("yt-dlp checksum list not available, try again later")
     val zip = File(toolsDir, "$asset.download")
     val live = ytDlpFolder()
     val fresh = File(toolsDir, "yt-dlp-dir.new")
     val old = File(toolsDir, "yt-dlp-dir.old")
+    val swap = MediaToolDirectorySwap({ File(it).exists() }, { from, to ->
+        runCatching { Files.move(File(from).toPath(), File(to).toPath()); true }.getOrDefault(false)
+    }, { File(it).deleteRecursively() })
+    check(swap.recover(live.path, old.path)) { "could not restore the previous yt-dlp" }
     try {
         val actual =
-            downloadTo("https://github.com/yt-dlp/yt-dlp/releases/latest/download/$asset", zip) {
+            downloadTo("https://github.com/yt-dlp/yt-dlp/releases/download/$tag/$asset", zip) {
                 onProgress(ToolDownloadProgress("yt-dlp", it))
             }
         if (expected != actual) {
@@ -245,12 +274,10 @@ private fun installYtDlpFolder(
             installedVersion(
                 binary,
                 timeoutSec = 180
-            ) != null
-        ) { "the new yt-dlp does not start" }
-        old.deleteRecursively()
-        if (live.exists()) Files.move(live.toPath(), old.toPath())
-        Files.move(fresh.toPath(), live.toPath())
-        old.deleteRecursively()
+            ) == tag.removePrefix("v")
+        ) { "the new yt-dlp did not report the selected version" }
+        val usableLive = !old.exists() || ytDlpFolderBinary()?.let { installedVersion(it) != null } == true
+        check(swap.activate(live.path, fresh.path, old.path) { usableLive }) { "could not activate yt-dlp; previous copy retained" }
         // The one-file copy is not used any more (kept when in use, e.g. on Windows).
         File(toolsDir, if (isWin) "yt-dlp.exe" else "yt-dlp").delete()
     } finally {
@@ -475,7 +502,7 @@ actual suspend fun autoUpdateMediaTools(onProgress: (ToolDownloadProgress) -> Un
     withContext(Dispatchers.IO) {
         val toolsDir = getToolsDir()
         var changed = false
-        fun step(name: String, needed: () -> Boolean, install: () -> Unit) {
+        suspend fun step(name: String, needed: () -> Boolean, install: suspend () -> Unit) {
             try {
                 if (needed()) {
                     install()
@@ -493,7 +520,7 @@ actual suspend fun autoUpdateMediaTools(onProgress: (ToolDownloadProgress) -> Un
             // A one-file yt-dlp from before is replaced by the unpacked build once.
             bin == null || (!(isX86_32 && !isWin) && ytDlpFolderBinary() == null) ||
                     !sameVersion(installedVersion(bin), ytDlpTag)
-        }) { installYtDlp(toolsDir, onProgress) }
+        }) { installYtDlp(toolsDir, onProgress, ytDlpTag) }
         step("ffmpeg", {
             val bin = getExistingFfmpegBinary()
             (bin == null && !isSystemFfmpegInstalled()) ||

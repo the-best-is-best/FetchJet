@@ -40,6 +40,7 @@ import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.Volatile
+import kotlin.concurrent.read
 import kotlin.coroutines.cancellation.CancellationException
 
 object RuntimeManager {
@@ -60,6 +61,7 @@ object RuntimeManager {
 
     private var updateLatch = CountDownLatch(1)
     private val updateLock = Any()
+    private val mediaToolProcessLock = java.util.concurrent.locks.ReentrantReadWriteLock(true)
 
     const val BASENAME = "ytdlnis"
     const val ytdlpDirName = "yt-dlp"
@@ -327,6 +329,7 @@ object RuntimeManager {
     fun initYTDLP(appContext: Context, ytdlpDir: File) {
         if (!ytdlpDir.exists()) ytdlpDir.mkdirs()
         val ytdlpBinary = File(ytdlpDir, ytdlpBin)
+        if (!YTDLUpdater.recoverPrevious(ytdlpDir)) throw ExecuteException("Unable to recover previous yt-dlp")
         if (!ytdlpBinary.exists()) {
             try {
                 val resId =
@@ -342,7 +345,7 @@ object RuntimeManager {
                 }
                 ytdlpBinary.setExecutable(true, false)
             } catch (e: Exception) {
-                ytdlpDir.deleteTree()
+                ytdlpBinary.delete()
                 throw ExecuteException("failed to initialize", e)
             }
         }
@@ -510,7 +513,7 @@ object RuntimeManager {
         executeDirectory: File? = null,
         extraEnv: Map<String, String> = emptyMap(),
         callback: ((Float, Long, String) -> Unit)? = null
-    ): ExecuteResponse {
+    ): ExecuteResponse = mediaToolProcessLock.read {
 
         if (processId != null && idProcessMap.containsKey(processId)) {
             throw ExecuteException("Process ID already exists")
@@ -527,7 +530,7 @@ object RuntimeManager {
         }
         registerProcess(processId, process)
 
-        return try {
+        try {
             val stdOutProcessor = StreamProcessExtractor(outBuffer, process.inputStream, callback)
             val stdErrProcessor = StreamGobbler(errBuffer, process.errorStream)
 
@@ -593,11 +596,11 @@ object RuntimeManager {
         processId: String? = null,
         executeDirectory: File? = null,
         outputHandler: (InputStream) -> T
-    ): T {
+    ): T = mediaToolProcessLock.read {
         val process = startProcess(fullCommand, processId, executeDirectory = executeDirectory)
         val errBuffer = StringBuffer()
 
-        return try {
+        try {
             val stdErrProcessor = StreamGobbler(errBuffer, process.errorStream)
 
             // Consume + fully drain stdout via the caller's handler BEFORE waitFor(),
@@ -652,6 +655,8 @@ object RuntimeManager {
         updateChannel: UpdateChannel = UpdateChannel.STABLE
     ): UpdateStatus? {
         assertInit()
+        val lease = mediaToolProcessLock.writeLock()
+        if (!lease.tryLock()) return null
 
         synchronized(updateLock) {
             if (updateLatch.count >= 0) {
@@ -667,6 +672,7 @@ object RuntimeManager {
             synchronized(updateLock) {
                 updateLatch.countDown()
             }
+            lease.unlock()
         }
     }
 
