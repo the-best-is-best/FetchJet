@@ -301,6 +301,40 @@ class HttpPublicationTest {
         }
     }
 
+    @Test fun restoredPausedNameAndScratchCannotBeStolenOrRenamed() = fixture { root ->
+        val engine = HttpChunkDownloader()
+        val base = "restored-name-${System.nanoTime()}"
+        val wanted = "same.bin"
+        val url = "http://127.0.0.1/fixture"
+        val paused = DownloadTask("$base-paused", url, wanted, root.path, EngineType.HTTP_DIRECT)
+            .copy(status = DownloadStatus.PAUSED)
+        val other = paused.copy(id = "$base-other", status = DownloadStatus.QUEUED)
+        val conflict = paused.copy(id = "$base-conflict")
+        fun savedPart(task: DownloadTask, value: Byte): File {
+            val folder = File(engine.pathResolver.getDownloadTempDirectory(task.id, task.destinationPath), "task_${task.id}")
+            assertTrue(folder.mkdirs() || folder.isDirectory)
+            return File(folder, "$wanted.part0").apply { writeBytes(ByteArray(8192) { value }) }
+        }
+        val old = savedPart(paused, 17)
+        try {
+            engine.enqueueTask(paused)
+            engine.enqueueTask(other)
+            assertEquals("same (1).bin", engine.claimFileName(other.id, wanted))
+            assertEquals(wanted, engine.claimFileName(paused.id, wanted))
+            assertEquals(wanted, engine.tasksState.value.getValue(paused.id).fileName)
+            assertContentEquals(ByteArray(8192) { 17 }, old.readBytes())
+            val competing = savedPart(conflict, 42)
+            engine.enqueueTask(conflict)
+            assertFailsWith<IllegalStateException> { engine.claimFileName(conflict.id, wanted) }
+            assertContentEquals(ByteArray(8192) { 17 }, old.readBytes())
+            assertContentEquals(ByteArray(8192) { 42 }, competing.readBytes())
+            assertEquals(wanted, engine.tasksState.value.getValue(conflict.id).fileName)
+            assertFalse(File(root, wanted).exists())
+        } finally {
+            for (id in listOf(conflict.id, other.id, paused.id)) engine.cancel(id)
+        }
+    }
+
     @Test fun actualEngineRetriesPlacementWithoutNetwork() = fixture { root ->
         val body = kotlin.random.Random(77).nextBytes(32 * IO_BLOCK + 5)
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
