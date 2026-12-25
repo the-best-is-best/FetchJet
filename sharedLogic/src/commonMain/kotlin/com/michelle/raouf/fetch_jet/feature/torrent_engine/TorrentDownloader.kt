@@ -327,13 +327,20 @@ class TorrentDownloader(
             if (selected.isEmpty()) throw Exception("No files selected for download in this torrent.")
             val priorities = files.associate { it.index to it.priority }
             val totalSelected = files.filter { it.isSelected }.sumOf { it.size }
-            val name = pathResolver.sanitizeFileName(
-                if (current.fileName.isNotBlank()) current.fileName else meta.name
-            )
+            val name = pathResolver.sanitizeFileName(meta.name)
+            val requestedName = pathResolver.sanitizeFileName(current.fileName.ifBlank { meta.name })
+            val savePath = if (requestedName != name) {
+                val parent = current.destinationPath.toPath()
+                AppFileSystem.createDirectories(parent)
+                val copy = parent / requestedName
+                AppFileSystem.createDirectory(copy, mustCreate = true)
+                copy.toString()
+            } else current.destinationPath
 
             updateTaskState(taskId) {
                 it.copy(
                     fileName = name,
+                    destinationPath = savePath,
                     torrentFiles = files,
                     totalBytes = totalSelected,
                     status = DownloadStatus.CONNECTING,
@@ -352,13 +359,12 @@ class TorrentDownloader(
             }
             if (webSeeds.isNotEmpty() && unsafeNames.isEmpty()) {
                 val done =
-                    downloadViaWebSeeds(taskId, meta, files, webSeeds, current.destinationPath)
-                if (done) return
+                    downloadViaWebSeeds(taskId, meta, files, webSeeds, savePath)
                 val again = tasksState.value[taskId] ?: return
                 updateTaskState(taskId) {
                     it.copy(
                         status = DownloadStatus.CONNECTING,
-                        currentStepText = "Connecting to peers"
+                        currentStepText = if (done) "Verifying torrent pieces" else "Connecting to peers"
                     )
                 }
                 // libtorrent will re-check whatever the HTTP pass already wrote.
@@ -368,7 +374,7 @@ class TorrentDownloader(
             backend.add(
                 taskId = taskId,
                 torrentBytes = meta.torrentBytes,
-                savePath = current.destinationPath,
+                savePath = savePath,
                 selected = selected,
                 priorities = priorities,
                 disableUpload = current.disableUpload,
@@ -623,14 +629,14 @@ class TorrentDownloader(
         val total = selected.sumOf { it.size }
         updateTaskState(taskId) {
             it.copy(
-                status = DownloadStatus.COMPLETED,
+                status = DownloadStatus.CONNECTING,
                 downloadedBytes = total,
                 totalBytes = total,
                 progress = 1f,
                 downloadSpeedBytesPerSec = 0L,
                 uploadSpeedBytesPerSec = 0L,
-                torrentFiles = fileState,
-                currentStepText = "Completed"
+                torrentFiles = fileState.map { if (it.isSelected) it.copy(isCompleted = false) else it },
+                currentStepText = "Verifying torrent pieces"
             )
         }
         return true
