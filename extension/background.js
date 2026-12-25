@@ -169,10 +169,21 @@ function isAppBridgeUrl(url) {
   } catch (_) { return false; }
 }
 
+// SwissTransfer's numbered /sw/ routes are fulfilled inside its verified browser session.
+// Outside that session the HTTP server returns 404, not a downloadable file.
+function isBrowserOnlyStreamUrl(url) {
+  try {
+    const u = new URL(url);
+    const host = u.hostname.toLowerCase().replace(/\.$/, "");
+    return (host === "www.swisstransfer.com" || host === "swisstransfer.com") &&
+      /^https?:$/.test(u.protocol) && /^\/sw\/\d+\/?$/.test(u.pathname);
+  } catch (_) { return false; }
+}
+
 function isValidDownloadUrl(url) {
   if (!url || typeof url !== "string") return false;
   if (url.includes("fetchjet_fallback=1")) return false;
-  if (isAppBridgeUrl(url)) return false;
+  if (isAppBridgeUrl(url) || isBrowserOnlyStreamUrl(url)) return false;
   const lower = url.toLowerCase();
   if (!(lower.startsWith("http://") || lower.startsWith("https://") || lower.startsWith("magnet:") || /^ftps?:\/\//.test(lower))) return false;
   if (isArchiveOrgDirectoryOrDetails(url)) return false;
@@ -751,6 +762,7 @@ async function notify(message, extra = {}) {
  * `source` is a short tag for logging ("download", "link", "menu", "popup", "media").
  */
 async function sendToFetchJet({ url, referer = "", fileName = "", formatId = "", variant = "", direct = false, openClip = false, review = false, audioUrl = "", playlist = null, sourceUrl = "", from = null, quiet = false }, source = "") {
+  if (isBrowserOnlyStreamUrl(url)) return { ok: false, reason: "unsupported url" };
   if (source === "download") {
     const ticket = (await sessionGet(HANDOFF_KEY))[handoffKey(from)];
     if (ticket) return resolveHandoff(ticket);
@@ -943,6 +955,12 @@ async function captureDownload(item) {
   const targetUrl = item.finalUrl || item.url;
   const before = await downloadNow(item.id);
   if (!before || before.state !== "in_progress") return false; // finished, failed or removed meanwhile
+  if (isBrowserOnlyStreamUrl(targetUrl)) {
+    // A restored handoff might have paused an old browser-only stream. Never reissue
+    // or erase its synthetic URL: only ask the browser to resume its original item.
+    if (before.paused) try { await api.downloads.resume(item.id); } catch (_) {}
+    return false;
+  }
   if (!before.paused) {
     try { await api.downloads.pause(item.id); } catch (_) { return false; }
   }
@@ -1014,7 +1032,7 @@ function knownAtStart(item) {
   const settings = settingsCache;
   if (!settings || !settings.enabled || !settings.captureDownloads || settings.minSizeKB > 0) return false;
   const targetUrl = item.finalUrl || item.url;
-  if (!targetUrl || !/^https?:/i.test(targetUrl)) return false;
+  if (!targetUrl || !/^https?:/i.test(targetUrl) || isBrowserOnlyStreamUrl(targetUrl)) return false;
   return hasWantedExtension(targetUrl, baseName(item.filename), settings);
 }
 

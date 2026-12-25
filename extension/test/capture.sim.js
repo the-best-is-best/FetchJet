@@ -62,6 +62,10 @@ async function check(name, got, want) {
   await check("an unlisted type is taken when the list is not enforced", await open(item("model.stl")), true);
   await check("a file with no extension is taken", await open(item("download")), true);
   await check("a blob: link stays in the browser", await open(item("a.zip", "blob:https://example.com/abc")), false);
+  await check("SwissTransfer browser-only stream /sw/2 is not taken", await open(item("transfer.zip", "https://www.swisstransfer.com/sw/2")), false);
+  await check("SwissTransfer browser-only stream /sw/4 is not taken", await open(item("file.zip", "https://www.swisstransfer.com/sw/4")), false);
+  await check("a real direct SwissTransfer file route remains eligible", await open(item("file.zip", "https://dl.swisstransfer.com/api/download/synthetic")), true);
+  await check("unrelated domains with /sw/ remain eligible", await open(item("file.zip", "https://example.com/sw/2")), true);
 
   const strict = load({ autoLaunch: true, limitToListed: true });
   await check("strict: zip is taken", await strict(item("data.zip")), true);
@@ -84,6 +88,7 @@ async function check(name, got, want) {
   await check("force: taken with capture off", await forced(noCapture, item("data.zip")), true);
   await check("force: nothing with the master switch off", await forced(off, item("data.zip")), false);
   await check("force: a blob: link stays in the browser", await forced(open, item("a.zip", "blob:https://example.com/abc")), false);
+  await check("force does not take SwissTransfer browser-only streams", await forced(open, item("transfer.zip", "https://www.swisstransfer.com/sw/2")), false);
   await small.press("force"); await small.press("hold");
   await check("the skip key pressed after the force key wins", await small(item("data.zip")), false);
   await open.press("hold"); await open.press("force");
@@ -93,6 +98,20 @@ async function check(name, got, want) {
   await check("no redirect: nothing extra is sent", "sourceUrl" in (await open.build({ url: to, sourceUrl: to })), false);
   await check("a link click sends nothing extra", "sourceUrl" in (await open.build({ url: to })), false);
   await check("a blob: source is not sent", "sourceUrl" in (await open.build({ url: to, sourceUrl: "blob:https://site.example/1" })), false);
+  for (const paused of [false, true]) {
+    const download = { ...item("transfer.zip", "https://www.swisstransfer.com/sw/2"), state: "in_progress", paused };
+    const events = [];
+    const extension = load({}, { chrome: { downloads: {
+      onCreated: { addListener() {} },
+      search: async () => [download],
+      pause: async () => events.push("pause"),
+      resume: async () => events.push("resume"),
+      cancel: async () => events.push("cancel"),
+      erase: async () => events.push("erase"),
+    } } });
+    await check("browser-only handoff stays in browser", await extension.handoff(download, async () => { events.push("send"); return { ok: true }; }), false);
+    await check("browser-only handoff never pauses, cancels or sends", events.join(","), paused ? "resume" : "");
+  }
   for (const state of ["accepted", "declined", "unknown"]) {
     const download = { ...item("handoff.zip"), state: "in_progress", paused: false };
     const events = [];
