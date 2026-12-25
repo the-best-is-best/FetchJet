@@ -1,4 +1,4 @@
-﻿package com.michelle.raouf.fetch_jet.feature.torrent_engine
+package com.michelle.raouf.fetch_jet.feature.torrent_engine
 
 import com.michelle.raouf.fetch_jet.core.filesystem.AppFileSystem
 import com.michelle.raouf.fetch_jet.core.network.useNetworkSettings
@@ -25,6 +25,9 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -72,7 +75,36 @@ class TorrentDownloader(
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 
     /** In-memory metadata cache: task url -> parsed torrent (bytes included). */
-    private val metadataCache = mutableMapOf<String, TorrentMetadata>()
+    private val metadataLock = Mutex()
+    private val metadataCache = linkedMapOf<String, TorrentMetadata>()
+    private var metadataCacheBytes = 0L
+
+    private fun metadataCost(url: String, meta: TorrentMetadata): Long =
+        meta.torrentBytes.size.toLong() + url.length.toLong() * 2 + meta.name.length.toLong() * 2 +
+            meta.files.sumOf { 128L + it.path.length.toLong() * 2 }
+
+    private suspend fun cachedMetadata(url: String): TorrentMetadata? = metadataLock.withLock {
+        metadataCache.remove(url)?.also { metadataCache[url] = it }
+    }
+
+    private suspend fun rememberMetadata(url: String, meta: TorrentMetadata): TorrentMetadata {
+        refuseEscapingTorrent(meta)
+        metadataLock.withLock {
+            val cost = metadataCost(url, meta)
+            metadataCache.remove(url)?.let { metadataCacheBytes -= metadataCost(url, it) }
+            if (cost <= MAX_METADATA_CACHE_BYTES) {
+                while (metadataCache.size >= MAX_METADATA_CACHE_ENTRIES ||
+                    metadataCacheBytes + cost > MAX_METADATA_CACHE_BYTES) {
+                    val oldest = metadataCache.entries.firstOrNull() ?: break
+                    metadataCacheBytes -= metadataCost(oldest.key, oldest.value)
+                    metadataCache.remove(oldest.key)
+                }
+                metadataCache[url] = meta
+                metadataCacheBytes += cost
+            }
+        }
+        return meta
+    }
 
     override fun observeTask(taskId: String): Flow<DownloadTask> =
         tasksState.map { it[taskId] }.filterNotNull()
@@ -125,7 +157,7 @@ class TorrentDownloader(
     }
 
     private suspend fun resolveMetadata(url: String, taskId: String? = null): TorrentMetadata {
-        metadataCache[url]?.let { return it }
+        cachedMetadata(url)?.let { return it }
 
         // A copy saved by an earlier run of this task (survives app restarts).
         if (taskId != null) {
@@ -133,7 +165,9 @@ class TorrentDownloader(
                 if (AppFileSystem.exists(p)) {
                     try {
                         val bytes = AppFileSystem.read(p) { readByteArray() }
-                        return backend.fetchMetadata(null, bytes).also { metadataCache[url] = it }
+                        return rememberMetadata(url, backend.fetchMetadata(null, bytes))
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (_: Exception) {
                     }
                 }
@@ -157,8 +191,7 @@ class TorrentDownloader(
                 backend.fetchMetadata(null, AppFileSystem.read(p) { readByteArray() })
             }
         }
-        metadataCache[url] = meta
-        return meta
+        return rememberMetadata(url, meta)
     }
 
     private suspend fun downloadTorrentFile(url: String): ByteArray {
@@ -205,21 +238,39 @@ class TorrentDownloader(
         if (!backend.isSupported) {
             return Result.failure(Exception("BitTorrent downloads are not available on this platform"))
         }
-        enqueueTask(task)
-        launchRunner(task.id)
-        return Result.success(Unit)
-    }
-
-    private suspend fun launchRunner(taskId: String) {
-        jobsLock.withLock {
-            activeJobs.remove(taskId)?.cancel()
-            activeJobs[taskId] = scope.launch { runTorrent(taskId) }
+        return jobsLock.withLock {
+            if (!stopRunnerLocked(task.id)) return@withLock runnerStillStopping()
+            enqueueTask(task)
+            activeJobs[task.id] = scope.launch { runTorrent(task.id) }
+            Result.success(Unit)
         }
     }
 
-    override suspend fun pause(taskId: String): Result<Unit> {
-        jobsLock.withLock { activeJobs.remove(taskId)?.cancel() }
+    /** Do not release the old task's writer until it has really closed its stream. */
+    private suspend fun stopRunnerLocked(taskId: String): Boolean {
+        val previous = activeJobs[taskId] ?: return true
+        previous.cancel()
+        val stopped = withTimeoutOrNull(RUNNER_STOP_TIMEOUT_MS) {
+            previous.join()
+            true
+        } ?: false
+        if (stopped) activeJobs.remove(taskId)
+        return stopped
+    }
+
+    private fun runnerStillStopping(): Result<Unit> =
+        Result.failure(IllegalStateException("Previous transfer is still stopping; retry shortly."))
+
+    private suspend fun launchRunner(taskId: String): Boolean = jobsLock.withLock {
+        if (!stopRunnerLocked(taskId)) return@withLock false
+        activeJobs[taskId] = scope.launch { runTorrent(taskId) }
+        true
+    }
+
+    override suspend fun pause(taskId: String): Result<Unit> = jobsLock.withLock {
+        val stopped = stopRunnerLocked(taskId)
         backend.pause(taskId)
+        if (!stopped) return@withLock runnerStillStopping()
         updateTaskState(taskId) {
             it.copy(
                 status = DownloadStatus.PAUSED,
@@ -227,7 +278,7 @@ class TorrentDownloader(
                 uploadSpeedBytesPerSec = 0L
             )
         }
-        return Result.success(Unit)
+        Result.success(Unit)
     }
 
     override suspend fun resume(taskId: String): Result<Unit> {
@@ -249,7 +300,7 @@ class TorrentDownloader(
         if (names.any { AppFileSystem.exists("$newDir/$it".toPath()) }) return HiddenMove.FAILED
         val wasActive = task.status == DownloadStatus.DOWNLOADING || task.status == DownloadStatus.CONNECTING ||
                 task.status == DownloadStatus.QUEUED
-        jobsLock.withLock { activeJobs.remove(taskId)?.cancel() }
+        if (!jobsLock.withLock { stopRunnerLocked(taskId) }) return HiddenMove.FAILED
         try {
             backend.remove(taskId, deleteFiles = false)
         } catch (_: Throwable) {
@@ -285,8 +336,8 @@ class TorrentDownloader(
 
     override suspend fun cancel(taskId: String): Result<Unit> = cancel(taskId, deleteFiles = false)
 
-    suspend fun cancel(taskId: String, deleteFiles: Boolean): Result<Unit> {
-        jobsLock.withLock { activeJobs.remove(taskId)?.cancel() }
+    suspend fun cancel(taskId: String, deleteFiles: Boolean): Result<Unit> = jobsLock.withLock {
+        if (!stopRunnerLocked(taskId)) return@withLock runnerStillStopping()
         backend.remove(taskId, deleteFiles = deleteFiles)
         tasksState.update { current -> current - taskId }
         try {
@@ -294,7 +345,7 @@ class TorrentDownloader(
             if (AppFileSystem.exists(p)) AppFileSystem.delete(p)
         } catch (_: Exception) {
         }
-        return Result.success(Unit)
+        Result.success(Unit)
     }
 
     private suspend fun runTorrent(taskId: String) {
@@ -309,6 +360,7 @@ class TorrentDownloader(
 
         try {
             val meta = resolveMetadata(initialTask.url, taskId)
+            currentCoroutineContext().ensureActive()
             refuseEscapingTorrent(meta)
             saveTorrentCopy(taskId, meta.torrentBytes)
 
@@ -371,6 +423,7 @@ class TorrentDownloader(
                 if (again.status == DownloadStatus.PAUSED) return
             }
 
+            currentCoroutineContext().ensureActive()
             backend.add(
                 taskId = taskId,
                 torrentBytes = meta.torrentBytes,
@@ -595,7 +648,7 @@ class TorrentDownloader(
                     startByte = start
                 ) { got, speed ->
                     lastSpeed = speed
-                    publish(f.index, start + got, speed, host)
+                    publish(f.index, got, speed, host)
                 }
                 if (r.isSuccess) {
                     val finalSize = try {
@@ -691,9 +744,12 @@ class TorrentDownloader(
     }
 
     private companion object {
+        const val RUNNER_STOP_TIMEOUT_MS = 2_000L
         const val POLL_MS = 700L
         const val SEED_POLL_MS = 2000L
         const val MAX_TORRENT_FILE_BYTES = 20 * 1024 * 1024
+        const val MAX_METADATA_CACHE_ENTRIES = 32
+        const val MAX_METADATA_CACHE_BYTES = 32L * 1024 * 1024
     }
 }
 

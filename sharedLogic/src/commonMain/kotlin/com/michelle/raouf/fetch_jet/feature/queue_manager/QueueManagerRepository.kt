@@ -1369,7 +1369,10 @@ class QueueManagerRepository(
             ?: return Result.failure(Exception("Task not found"))
         when (task.engineType) {
             EngineType.HTTP_DIRECT -> httpEngine.cancel(taskId)
-            EngineType.BITTORRENT -> torrentEngine.cancel(taskId, deleteFiles = deleteFile)
+            EngineType.BITTORRENT -> {
+                val cancelled = torrentEngine.cancel(taskId, deleteFiles = deleteFile)
+                if (cancelled.isFailure) return cancelled
+            }
             EngineType.MEDIA_STREAM -> mediaEngine.cancel(taskId)
         }
 

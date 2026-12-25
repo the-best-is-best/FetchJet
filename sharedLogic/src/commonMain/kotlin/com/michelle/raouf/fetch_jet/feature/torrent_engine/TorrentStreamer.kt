@@ -34,6 +34,19 @@ internal fun HttpClientConfig<*>.webSeedDefaults() {
     useNetworkSettings()
 }
 
+/** Absolute offset of the response body; a 200 deliberately restarts the file. */
+internal fun webSeedWriteOffset(code: Int, contentRange: String?, requested: Long): Long? {
+    if (code == 200) return 0L
+    if (code != 206) return null
+    val match = Regex("^bytes ([0-9]+)-([0-9]+)/([0-9]+|\\*)$", RegexOption.IGNORE_CASE)
+        .matchEntire(contentRange?.trim().orEmpty()) ?: return null
+    val (firstText, lastText, totalText) = match.destructured
+    val first = firstText.toLongOrNull() ?: return null
+    val last = lastText.toLongOrNull() ?: return null
+    val total = if (totalText == "*") null else totalText.toLongOrNull() ?: return null
+    return first.takeIf { first == requested && last >= first && (total == null || last < total) }
+}
+
 internal suspend fun streamUrlWithClient(
     client: HttpClient,
     urlStr: String,
@@ -59,8 +72,10 @@ internal suspend fun streamUrlWithClient(
             if (responseCode !in 200..299) {
                 return@execute Result.failure<Unit>(Exception("HTTP $responseCode: Failed to download from $urlStr"))
             }
+            val writeOffset = webSeedWriteOffset(responseCode, response.headers[io.ktor.http.HttpHeaders.ContentRange], startByte)
+                ?: return@execute Result.failure<Unit>(Exception("Invalid WebSeed Content-Range"))
             val channel = response.bodyAsChannel()
-            val useAppending = (responseCode == 206 && startByte > 0)
+            val useAppending = writeOffset > 0
             val sink = if (useAppending) {
                 AppFileSystem.appendingSink(targetPath).buffer()
             } else {
@@ -78,7 +93,9 @@ internal suspend fun streamUrlWithClient(
                 while (!channel.isClosedForRead) {
                     currentCoroutineContext().ensureActive()
                     val read = channel.readAvailable(buffer, 0, buffer.size)
-                    if (read <= 0) break
+                    if (read < 0) break
+                    if (read == 0) continue
+                    currentCoroutineContext().ensureActive()
                     sink.write(buffer, 0, read)
                     downloaded += read
                     rateLimiter.acquire(read)
@@ -92,12 +109,13 @@ internal suspend fun streamUrlWithClient(
                         } else {
                             instantaneous
                         }
-                        onProgress(downloaded, activeSpeed)
+                        onProgress(writeOffset + downloaded, activeSpeed)
                         lastBytes = downloaded
                         lastTime = now
                     }
                 }
                 sink.flush()
+                onProgress(writeOffset + downloaded, activeSpeed)
             } finally {
                 sink.close()
             }

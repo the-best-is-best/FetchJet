@@ -1,4 +1,4 @@
-﻿package com.michelle.raouf.fetch_jet.feature.torrent_engine
+package com.michelle.raouf.fetch_jet.feature.torrent_engine
 
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -41,6 +41,8 @@ actual suspend fun streamUrlToFile(
         if (startByte > 0) {
             connection.setRequestProperty("Range", "bytes=$startByte-")
         }
+        connection.connectTimeout = 20_000
+        connection.readTimeout = 60_000
         connection.instanceFollowRedirects = true
         connection.connect()
 
@@ -49,8 +51,10 @@ actual suspend fun streamUrlToFile(
             return Result.failure(Exception("HTTP $responseCode: Failed to download from $urlStr"))
         }
 
+        val writeOffset = webSeedWriteOffset(responseCode, connection.getHeaderField("Content-Range"), startByte)
+            ?: return Result.failure(Exception("Invalid WebSeed Content-Range"))
         val inputStream = connection.inputStream
-        val useAppending = (responseCode == 206 && startByte > 0)
+        val useAppending = writeOffset > 0
         val sink = if (useAppending) {
             FileSystem.SYSTEM.appendingSink(targetPath).buffer()
         } else {
@@ -70,6 +74,7 @@ actual suspend fun streamUrlToFile(
                 currentCoroutineContext().ensureActive()
                 val read = inputStream.read(buffer)
                 if (read == -1) break
+                currentCoroutineContext().ensureActive()
                 sink.write(buffer, 0, read)
                 downloaded += read
                 rateLimiter.acquire(read)
@@ -84,23 +89,25 @@ actual suspend fun streamUrlToFile(
                     } else {
                         instantaneous
                     }
-                    onProgress(downloaded, activeSpeed)
+                    onProgress(writeOffset + downloaded, activeSpeed)
                     lastBytes = downloaded
                     lastTime = now
                 }
             }
             sink.flush()
+            onProgress(writeOffset + downloaded, activeSpeed)
         } finally {
             sink.close()
             try {
                 inputStream.close()
             } catch (_: Exception) {
             }
-            connection.disconnect()
         }
         Result.success(Unit)
     } catch (e: Exception) {
         if (e is kotlinx.coroutines.CancellationException) throw e
         Result.failure(e)
+    } finally {
+        connection.disconnect()
     }
 }
