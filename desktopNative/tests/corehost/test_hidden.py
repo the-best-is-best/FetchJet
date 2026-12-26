@@ -564,9 +564,10 @@ def run():
         core.pump(0.3)
         core.action("SettingClick", id="more.hidden")
         core.pump(0.3)
-        type_pin(core, "1357")
-        type_pin(core, "1357")
+        type_pin(core, "135790")
+        type_pin(core, "135790")
         core.pump(0.4)
+        assert pin_alert(core) is None and chrome_of(core)["hiddenOpen"], "new six-digit PIN did not open Hidden"
         core.action("HiddenLock")
         core.pump(0.4)
 
@@ -596,7 +597,7 @@ def run():
         core.action("HideChecked")
         core.pump(1.0)
         core.check("hidden: the normal list shows neither the row nor its videos", pkey not in row_ids("GROUP") and not (plist_ids & set(row_ids("TASK"))), (row_ids("GROUP"), row_ids("TASK")))
-        open_hidden(core, "1357")
+        open_hidden(core, "135790")
         core.check("the hidden screen has one playlist row and none of its videos", row_ids("GROUP") == [pkey] and not (plist_ids & set(row_ids("TASK"))), (row_ids("GROUP"), row_ids("TASK")))
         group = [r for r in core.rows("tasks") if r.get("id") == pkey][0]
         core.check("the row is named after the playlist and counts its videos", group.get("name") == TITLE and "3" in group.get("stateLine", ""), group)
@@ -633,7 +634,7 @@ def run():
         core.action("RowCheck", id=pkey, checked=True)
         core.action("HideChecked")
         core.pump(1.0)
-        open_hidden(core, "1357")
+        open_hidden(core, "135790")
         core.action("RowCheck", id=pkey, checked=True)
         core.pump(0.3)
         core.action("UnhideChecked")
@@ -665,13 +666,13 @@ def run():
             core.check("the group is gone from the list", not core.rows("tasks"), [(r.get("kind"), r.get("id")) for r in core.rows("tasks")])
             core.check("the toast says where it went", wait_toast(core, strings["hiddenHiddenToast"], 10), toast_of(core))
             core.check("no name leaks", leaks(core, ["alpha", "bravo", "charlie", "delta"]) == [], leaks(core, ["alpha", "bravo", "charlie", "delta"]))
-            open_hidden(core, "1357")
+            open_hidden(core, "135790")
             core.check("its downloads show in the hidden screen as one group row", any(r.get("id", "").startswith("dir:") for r in core.rows("tasks")), [r.get("id") for r in core.rows("tasks")])
             core.action("HiddenLock")
             core.pump(0.3)
         else:
             print("  note  the folder hide result is not checked (FJ_HIDDEN_FINAL=1 once OnHideFolder is implemented)")
-        open_hidden(core, "1357")
+        open_hidden(core, "135790")
         dirs = [r for r in core.rows("tasks") if r.get("id", "").startswith("dir:")]
         core.check("the hidden folder is one group row on the hidden screen only", len(dirs) == 1 and dirs[0].get("kind") == KIND["GROUP"], [(r.get("kind"), r.get("id")) for r in core.rows("tasks")])
         if dirs:
