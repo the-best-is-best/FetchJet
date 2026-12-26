@@ -612,13 +612,12 @@ component AddError inherits VerticalLayout {
                 }
             }
             Text {
-                overflow: elide;
                 row: 0;
                 col: Dir.rtl ? 0 : 1;
                 text: Core.add.error;
                 color: Theme.error;
                 font-family: Theme.font;
-                font-size: 11px;
+                font-size: 12px;
                 font-weight: 500;
                 letter-spacing: Dir.rtl ? 0px : 0.5px;
                 horizontal-alignment: Dir.start;
@@ -894,7 +893,6 @@ component AddBody inherits VerticalLayout {
     Gap {
         size: 12px;
     }
-    AddError { }
 }
 
 export component AddDialog inherits Rectangle {
@@ -914,7 +912,12 @@ export component AddDialog inherits Rectangle {
     }
     Rectangle {
         width: clamp(0.94 * min(660px, root.width), min(340px, root.width), root.width);
-        height: min(body.preferred-height + 60px, min(696px, root.height - 24px));
+        // A separate bounded error viewport keeps the notice beside the actions,
+        // without scrolling the form or consuming the fixed action row.
+        private property <string> displayed-error: Core.add.error;
+        private property <length> error-height: displayed-error == "" ? 0px : clamp(error-content.preferred-height, 44px, 96px);
+        changed displayed-error => { error-scroll.content-y = 0px; }
+        height: min(body.preferred-height + 60px + error-height, min(696px, root.height - 24px));
         border-radius: 8px;
         border-width: 1px;
         border-color: Theme.outline-variant.with-alpha(0.6);
@@ -927,8 +930,18 @@ export component AddDialog inherits Rectangle {
             x: 1px;
             y: 1px;
             width: parent.width - 2px;
-            height: max(0px, parent.height - 60px);
+            height: max(0px, parent.height - 60px - parent.error-height);
             body := AddBody { }
+        }
+        error-scroll := ScrollArea {
+            x: 17px;
+            y: parent.height - 59px - self.height;
+            width: parent.width - 34px;
+            height: parent.error-height;
+            visible: self.height > 0px;
+            clip: true;
+            bar-space: 12px;
+            error-content := AddError { }
         }
         Rectangle {
             x: 1px;
