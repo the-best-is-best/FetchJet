@@ -6,6 +6,8 @@ import com.michelle.raouf.fetch_jet.core.log.AppLog
 import com.michelle.raouf.fetch_jet.core.network.NetworkSettings
 import com.michelle.raouf.fetch_jet.core.network.ProxyKind
 import com.michelle.raouf.fetch_jet.core.network.ProxySettings
+import com.michelle.raouf.fetch_jet.core.network.torrent.TorrentConnectivity
+import com.michelle.raouf.fetch_jet.core.settings.TorrentConnectivitySettings
 import com.michelle.raouf.fetch_jet.domain.model.TorrentFileEntry
 import com.michelle.raouf.fetch_jet.platform.desktop.DesktopOs
 import com.michelle.raouf.fetch_jet.platform.desktop.join
@@ -19,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.withContext
 
 internal expect fun nativeTorrentLibrary(): FjtLibrary
@@ -45,7 +48,7 @@ private class NativeTorrentBackend(private val library: FjtLibrary) : TorrentBac
         library.load().map { }
     }
 
-    private fun proxyLines(p: ProxySettings): String = FjtEngine.proxySettings(
+    private fun proxyLines(p: ProxySettings, preferred: TorrentConnectivity): String = FjtEngine.proxySettings(
         kind = when (p.kind) {
             ProxyKind.NONE -> "none"
             ProxyKind.HTTP -> "http"
@@ -55,13 +58,15 @@ private class NativeTorrentBackend(private val library: FjtLibrary) : TorrentBac
         port = p.port,
         user = p.user,
         password = p.password,
+        preferred = preferred,
     )
 
     private fun watchProxy() {
         if (!proxyWatch.compareAndSet(0, 1)) return
-        engine.proxyText = proxyLines(NetworkSettings.proxy.value)
+        engine.proxyText = proxyLines(NetworkSettings.proxy.value, TorrentConnectivitySettings.preferences.value)
         scope.launch {
-            NetworkSettings.proxy.collect { engine.proxyText = proxyLines(it) }
+            combine(NetworkSettings.proxy, TorrentConnectivitySettings.preferences, ::proxyLines)
+                .collect { engine.proxyText = it }
         }
     }
 

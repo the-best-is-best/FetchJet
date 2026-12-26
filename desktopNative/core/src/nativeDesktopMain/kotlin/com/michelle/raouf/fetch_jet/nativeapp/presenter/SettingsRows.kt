@@ -1234,6 +1234,12 @@ private fun Presenter.torrentRows(rows: Rows, v: SettingsSlice, page: SettingsPa
     rows.group(title = s.torrentSharingGroup) {
         rows.add(switchRow("leech", s.downloadOnlyNoUpload, s.downloadOnlyNoUploadHint, v.disableTorrentUpload))
     }
+    val connectivity = com.michelle.raouf.fetch_jet.core.settings.TorrentConnectivitySettings.preferences.value
+    rows.group(title = s.torrentConnectivityGroup) {
+        rows.add(switchRow("torrentPortMapping", s.torrentPortMapping, s.torrentPortMappingHint, connectivity.portMapping))
+        rows.add(switchRow("torrentDht", s.torrentDht, s.torrentDhtHint, connectivity.dht))
+        rows.add(switchRow("torrentLocalDiscovery", s.torrentLocalDiscovery, s.torrentLocalDiscoveryHint, connectivity.localDiscovery))
+    }
     rows.group(title = s.torrentEngineGroup) {
         rows.add(
             infoRow(

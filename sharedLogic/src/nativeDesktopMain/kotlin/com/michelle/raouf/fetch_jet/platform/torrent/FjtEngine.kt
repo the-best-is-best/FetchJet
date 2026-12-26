@@ -2,6 +2,7 @@
 
 package com.michelle.raouf.fetch_jet.platform.torrent
 
+import com.michelle.raouf.fetch_jet.core.network.torrent.TorrentConnectivity
 import kotlin.concurrent.Volatile
 import kotlin.random.Random
 import kotlinx.cinterop.COpaquePointer
@@ -41,9 +42,10 @@ class FjtEngine(val library: FjtLibrary, private val idleCloseMs: Long = default
 
     var proxyText: String
         get() = gate.withLock { proxy }
-        set(value) {
+        set(value) = lifecycle.withLock {
             gate.withLock { proxy = value }
             if (value.isNotEmpty()) call { api, s -> api.applySettings(s, value) }
+            Unit
         }
 
     fun load(): Result<FjtApi> = library.load()
@@ -79,9 +81,10 @@ class FjtEngine(val library: FjtLibrary, private val idleCloseMs: Long = default
     private fun ensureSession(api: FjtApi): COpaquePointer = lifecycle.withLock {
         val existing = gate.withLock { session }
         if (existing != null) return@withLock existing
-        val created = api.sessionCreate(sessionSettings(20000 + Random.nextInt(40000)))
         val proxyLines = gate.withLock { proxy }
-        if (proxyLines.isNotEmpty()) api.applySettings(created, proxyLines)
+        val initial = sessionSettings(20000 + Random.nextInt(40000))
+        // Include the proxy/effective options in the constructor, before any peer traffic.
+        val created = api.sessionCreate(if (proxyLines.isEmpty()) initial else "$initial\n$proxyLines")
         gate.withLock {
             session = created
             epoch++
@@ -319,9 +322,9 @@ class FjtEngine(val library: FjtLibrary, private val idleCloseMs: Long = default
 
         fun sessionSettings(port: Int): String = listOf(
             "enable_dht=true",
-            "enable_lsd=true",
-            "enable_upnp=true",
-            "enable_natpmp=true",
+            "enable_lsd=false",
+            "enable_upnp=false",
+            "enable_natpmp=false",
             "dht_bootstrap_nodes=dht.libtorrent.org:25401,router.bittorrent.com:6881,router.utorrent.com:6881,dht.transmissionbt.com:6881,dht.aelitis.com:6881",
             "listen_interfaces=0.0.0.0:$port,[::]:$port",
             "download_rate_limit=0",
@@ -352,7 +355,8 @@ class FjtEngine(val library: FjtLibrary, private val idleCloseMs: Long = default
             "max_metadata_size=2097152",
         ).joinToString("\n")
 
-        fun proxySettings(kind: String, host: String, port: Int, user: String, password: String): String {
+        fun proxySettings(kind: String, host: String, port: Int, user: String, password: String,
+                          preferred: TorrentConnectivity = TorrentConnectivity()): String {
             val on = kind != "none" && host.isNotBlank() && port in 1..65535
             val login = user.isNotEmpty()
             val type = when {
@@ -363,6 +367,7 @@ class FjtEngine(val library: FjtLibrary, private val idleCloseMs: Long = default
                 else -> 4
             }
             val udp = !(on && kind == "http")
+            val effective = preferred.effective(on, kind == "http")
             fun clean(text: String) = text.replace("\r", "").replace("\n", "")
             return listOf(
                 "proxy_type=$type",
@@ -373,8 +378,10 @@ class FjtEngine(val library: FjtLibrary, private val idleCloseMs: Long = default
                 "proxy_hostnames=true",
                 "proxy_peer_connections=true",
                 "proxy_tracker_connections=true",
-                "enable_dht=$udp",
-                "enable_lsd=$udp",
+                "enable_dht=${effective.dht}",
+                "enable_lsd=${effective.localDiscovery}",
+                "enable_upnp=${effective.portMapping}",
+                "enable_natpmp=${effective.portMapping}",
                 "enable_outgoing_utp=$udp",
                 "enable_incoming_utp=$udp",
             ).joinToString("\n")

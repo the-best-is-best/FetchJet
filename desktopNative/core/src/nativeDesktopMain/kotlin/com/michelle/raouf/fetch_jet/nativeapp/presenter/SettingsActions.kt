@@ -98,6 +98,9 @@ internal fun Presenter.settingToggle(id: String, on: Boolean) {
             settingsPoke()
         }
         "leech" -> vm.onEvent(DashboardUiEvent.OnDisableTorrentUploadToggled(on))
+        "torrentPortMapping" -> { com.michelle.raouf.fetch_jet.core.settings.TorrentConnectivitySettings.setPortMapping(on); settingsPoke() }
+        "torrentDht" -> { com.michelle.raouf.fetch_jet.core.settings.TorrentConnectivitySettings.setDht(on); settingsPoke() }
+        "torrentLocalDiscovery" -> { com.michelle.raouf.fetch_jet.core.settings.TorrentConnectivitySettings.setLocalDiscovery(on); settingsPoke() }
         "autoCheck" -> UpdateManager.setAutoCheck(on)
         "autoInstall" -> UpdateManager.setAutoInstall(on)
     }

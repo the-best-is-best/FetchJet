@@ -22,7 +22,17 @@ public final class NativeTorrentBridge: NSObject, IosTorrentBridge {
     private var session: TorrentSession?
     private var sessionError: String?
     private var lastErrorText: String?
-    private var proxy: (kind: Int, host: String, port: Int, user: String, password: String) = (0, "", 0, "", "")
+    private struct NetworkConfig {
+        let kind: Int
+        let host: String
+        let port: Int
+        let user: String
+        let password: String
+        let portMapping: Bool
+        let dht: Bool
+        let localDiscovery: Bool
+    }
+    private var network: NetworkConfig?
 
     private let engineDirectory: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
@@ -39,10 +49,8 @@ public final class NativeTorrentBridge: NSObject, IosTorrentBridge {
         lock.lock(); defer {
             lock.unlock()
         }
-        if session != nil {
-            return true
-        }
-        return startSession() != nil
+        // Capability check: no session starts before saved configuration is supplied.
+        return true
     }
 
     public func statusText() -> String {
@@ -201,16 +209,26 @@ public final class NativeTorrentBridge: NSObject, IosTorrentBridge {
         reapplyFirstLast(taskId: taskId)
     }
 
-    public func setProxy(kind: Int32, host: String, port: Int32, user: String, password: String) {
+    public func setNetworkConfiguration(kind: Int32, host: String, port: Int32, user: String, password: String,
+                                        portMapping: Bool, dht: Bool, localDiscovery: Bool) -> Bool {
         lock.lock(); defer {
             lock.unlock()
         }
-        proxy = (Int(kind), host, Int(port), user, password)
-        applyProxy()
-    }
-
-    private func applyProxy() {
-        session?.setProxy(kind: proxy.kind, host: proxy.host, port: proxy.port, user: proxy.user, password: proxy.password)
+        let config = NetworkConfig(kind: Int(kind), host: host, port: Int(port), user: user, password: password,
+                                   portMapping: portMapping, dht: dht, localDiscovery: localDiscovery)
+        if let session, !session.setNetworkConfiguration(kind: config.kind, host: config.host, port: config.port,
+            user: config.user, password: config.password, portMapping: config.portMapping,
+            dht: config.dht, localDiscovery: config.localDiscovery) {
+            sessionError = "Could not apply torrent network configuration"
+            lastErrorText = sessionError
+            session.shutdown()
+            self.session = nil
+            entries.removeAll()
+            network = nil
+            return false
+        }
+        network = config
+        return true
     }
 
     public func setLimits(taskId: String, downloadLimitBytesPerSec: Int64, uploadLimitBytesPerSec: Int64) {
@@ -365,16 +383,22 @@ public final class NativeTorrentBridge: NSObject, IosTorrentBridge {
     }
 
     private func startSession() -> TorrentSession? {
+        guard let config = network else {
+            sessionError = "Torrent network configuration unavailable"
+            return nil
+        }
         let port = Int.random(in: 20000...59999)
         do {
             let s = try TorrentSession(
                 listenPort: port,
                 userAgent: "FetchJet/1.0 libtorrent/\(TorrentSession.libtorrentVersion)",
-                peerFingerprint: "-FJ1000-"
+                peerFingerprint: "-FJ1000-",
+                proxyKind: config.kind, host: config.host, proxyPort: config.port,
+                user: config.user, password: config.password,
+                portMapping: config.portMapping, dht: config.dht, localDiscovery: config.localDiscovery
             )
             session = s
             sessionError = nil
-            applyProxy()
             NSLog("[torrent] libtorrent %@ session started", TorrentSession.libtorrentVersion)
             return s
         } catch {

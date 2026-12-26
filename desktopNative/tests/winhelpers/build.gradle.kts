@@ -17,6 +17,7 @@ kotlin {
     sourceSets {
         commonMain {
             kotlin.srcDir("../../../sharedLogic/src/commonMain/kotlin/com/michelle/raouf/fetch_jet/feature/device_sync")
+            kotlin.srcDir("../../../sharedLogic/src/commonMain/kotlin/com/michelle/raouf/fetch_jet/core/network/torrent")
             kotlin.srcDir("../../../sharedLogic/src/nativeDesktopMain/kotlin/com/michelle/raouf/fetch_jet/platform/desktop")
             kotlin.srcDir("../../../sharedLogic/src/nativeDesktopMain/kotlin/com/michelle/raouf/fetch_jet/platform/proxy")
             kotlin.exclude("**/PairedDeviceStore.kt")

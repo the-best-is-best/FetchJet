@@ -83,6 +83,14 @@ NS_SWIFT_NAME(TorrentSession)
 - (nullable instancetype)initWithListenPort:(NSInteger)port
                                   userAgent:(NSString *)userAgent
                             peerFingerprint:(NSString *)fingerprint
+                                  proxyKind:(NSInteger)kind
+                                       host:(NSString *)host
+                                  proxyPort:(NSInteger)proxyPort
+                                       user:(NSString *)user
+                                   password:(NSString *)password
+                                portMapping:(BOOL)portMapping
+                                        dht:(BOOL)dht
+                             localDiscovery:(BOOL)localDiscovery
                                       error:(NSError **)error NS_DESIGNATED_INITIALIZER;
 
 + (nullable FJTorrentInfo *)infoFromTorrentData:(NSData *)data error:(NSError **)error NS_SWIFT_NAME(info(torrentData:));
@@ -128,7 +136,11 @@ NS_SWIFT_NAME(TorrentSession)
 
 - (int64_t)uploadedBytesFor:(NSString *)key NS_SWIFT_NAME(uploadedBytes(_:));
 
-- (void)setProxyKind:(NSInteger)kind host:(NSString *)host port:(NSInteger)port user:(NSString *)user password:(NSString *)password NS_SWIFT_NAME(setProxy(kind:host:port:user:password:));
+- (BOOL)setNetworkConfigurationKind:(NSInteger)kind
+                                  host:(NSString *)host port:(NSInteger)port
+                                  user:(NSString *)user password:(NSString *)password
+                           portMapping:(BOOL)portMapping dht:(BOOL)dht localDiscovery:(BOOL)localDiscovery
+    NS_SWIFT_NAME(setNetworkConfiguration(kind:host:port:user:password:portMapping:dht:localDiscovery:));
 
 - (void)shutdown;
 

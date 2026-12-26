@@ -84,6 +84,14 @@ struct SettingsMediaPage: View {
 
 struct SettingsTorrentPage: View {
     @EnvironmentObject var store: FJStore
+    @State private var connectivity = TorrentConnectivitySettings.shared.preferences.value as? TorrentConnectivity
+        ?? TorrentConnectivity(portMapping: false, dht: true, localDiscovery: false)
+
+    private func refreshConnectivity() {
+        if let saved = TorrentConnectivitySettings.shared.preferences.value as? TorrentConnectivity {
+            connectivity = saved
+        }
+    }
 
     var body: some View {
         let s = store.strings
@@ -102,7 +110,24 @@ struct SettingsTorrentPage: View {
                     isOn: st.disableTorrentUpload
                 ) { store.send(DashboardUiEventOnDisableTorrentUploadToggled(disable: $0)) }
             }
+            SettingsGroupBox(title: s.torrentConnectivityGroup) {
+                SettingsSwitchRow(title: s.torrentPortMapping, subtitle: s.torrentPortMappingHint,
+                                  isOn: connectivity.portMapping) {
+                    _ = TorrentConnectivitySettings.shared.setPortMapping(on: $0)
+                    refreshConnectivity()
+                }
+                SettingsSwitchRow(title: s.torrentDht, subtitle: s.torrentDhtHint, isOn: connectivity.dht) {
+                    _ = TorrentConnectivitySettings.shared.setDht(on: $0)
+                    refreshConnectivity()
+                }
+                SettingsSwitchRow(title: s.torrentLocalDiscovery, subtitle: s.torrentLocalDiscoveryHint,
+                                  isOn: connectivity.localDiscovery) {
+                    _ = TorrentConnectivitySettings.shared.setLocalDiscovery(on: $0)
+                    refreshConnectivity()
+                }
+            }
         }
+        .onAppear { refreshConnectivity() }
     }
 }
 

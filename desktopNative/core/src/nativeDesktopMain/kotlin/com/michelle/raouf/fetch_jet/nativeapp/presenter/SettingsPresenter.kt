@@ -406,6 +406,7 @@ internal fun Presenter.startSettings() {
         QueueManagerRepository.getInstance().maxConcurrentDownloads.map { },
         BehaviorSettings.visibleToDevices.map { },
         NetworkSettings.proxy.map { },
+        com.michelle.raouf.fetch_jet.core.settings.TorrentConnectivitySettings.preferences.map { },
         NetworkSettings.logins.map { },
         BehaviorSettings.siteFolders.map { },
         BehaviorSettings.deleteToTrash.map { },

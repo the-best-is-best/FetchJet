@@ -200,6 +200,31 @@ static bool FJTrackerUrlAllowed(std::string const &url) {
 @implementation FJTorrentPieces
 @end
 
+static void FJNetworkPack(lt::settings_pack& pack, NSInteger kind, NSString *host, NSInteger port,
+                          NSString *user, NSString *password, BOOL portMapping, BOOL dht, BOOL localDiscovery) {
+    bool const on = kind != 0 && host.length > 0 && port > 0 && port <= 65535;
+    bool const login = user.length > 0;
+    bool const socks = kind == 2;
+    int type = lt::settings_pack::none;
+    if (on) type = socks ? (login ? lt::settings_pack::socks5_pw : lt::settings_pack::socks5)
+                         : (login ? lt::settings_pack::http_pw : lt::settings_pack::http);
+    pack.set_int(lt::settings_pack::proxy_type, type);
+    pack.set_str(lt::settings_pack::proxy_hostname, on ? host.UTF8String : "");
+    pack.set_int(lt::settings_pack::proxy_port, on ? (int) port : 0);
+    pack.set_str(lt::settings_pack::proxy_username, on ? user.UTF8String : "");
+    pack.set_str(lt::settings_pack::proxy_password, on ? password.UTF8String : "");
+    pack.set_bool(lt::settings_pack::proxy_hostnames, true);
+    pack.set_bool(lt::settings_pack::proxy_peer_connections, true);
+    pack.set_bool(lt::settings_pack::proxy_tracker_connections, true);
+    bool const udp = !(on && !socks);
+    pack.set_bool(lt::settings_pack::enable_dht, dht && udp);
+    pack.set_bool(lt::settings_pack::enable_lsd, localDiscovery && !on);
+    pack.set_bool(lt::settings_pack::enable_upnp, portMapping && !on);
+    pack.set_bool(lt::settings_pack::enable_natpmp, portMapping && !on);
+    pack.set_bool(lt::settings_pack::enable_outgoing_utp, udp);
+    pack.set_bool(lt::settings_pack::enable_incoming_utp, udp);
+}
+
 @implementation FJTorrentSession {
     std::unique_ptr <lt::session> _session;
     std::map <std::string, lt::torrent_handle> _handles;
@@ -213,6 +238,14 @@ static bool FJTrackerUrlAllowed(std::string const &url) {
 - (instancetype)initWithListenPort:(NSInteger)port
                          userAgent:(NSString *)userAgent
                    peerFingerprint:(NSString *)fingerprint
+                         proxyKind:(NSInteger)kind
+                              host:(NSString *)host
+                         proxyPort:(NSInteger)proxyPort
+                              user:(NSString *)user
+                          password:(NSString *)password
+                       portMapping:(BOOL)portMapping
+                               dht:(BOOL)dht
+                    localDiscovery:(BOOL)localDiscovery
                              error:(NSError **)error {
     self = [super init];
     if (!self) return nil;
@@ -223,12 +256,7 @@ static bool FJTrackerUrlAllowed(std::string const &url) {
         pack.set_int(lt::settings_pack::max_retry_port_bind, 10);
         pack.set_str(lt::settings_pack::user_agent, userAgent.UTF8String);
         pack.set_str(lt::settings_pack::peer_fingerprint, fingerprint.UTF8String);
-        pack.set_bool(lt::settings_pack::enable_dht, true);
-        pack.set_bool(lt::settings_pack::enable_lsd, true);
-        pack.set_bool(lt::settings_pack::enable_upnp, true);
-        pack.set_bool(lt::settings_pack::enable_natpmp, true);
-        pack.set_bool(lt::settings_pack::enable_outgoing_utp, true);
-        pack.set_bool(lt::settings_pack::enable_incoming_utp, true);
+        FJNetworkPack(pack, kind, host, proxyPort, user, password, portMapping, dht, localDiscovery);
         pack.set_int(lt::settings_pack::out_enc_policy, lt::settings_pack::pe_enabled);
         pack.set_int(lt::settings_pack::in_enc_policy, lt::settings_pack::pe_enabled);
         pack.set_bool(lt::settings_pack::validate_https_trackers, false);
@@ -489,31 +517,18 @@ priorities
     } catch (...) {}
 }
 
-- (void)setProxyKind:(NSInteger)kind host:(NSString *)host port:(NSInteger)port user:(NSString *)user password:(NSString *)password {
-    if (!_session) return;
+- (BOOL)setNetworkConfigurationKind:(NSInteger)kind host:(NSString *)host port:(NSInteger)port
+                              user:(NSString *)user password:(NSString *)password
+                       portMapping:(BOOL)portMapping dht:(BOOL)dht localDiscovery:(BOOL)localDiscovery {
+    std::lock_guard<std::recursive_mutex> lock(_mutex);
+    if (!_session) return NO;
     try {
-        bool const on = kind != 0 && host.length > 0 && port > 0;
-        bool const login = user.length > 0;
-        bool const socks = kind == 2;
         lt::settings_pack pack;
-        int type = lt::settings_pack::none;
-        if (on) type = socks ? (login ? lt::settings_pack::socks5_pw : lt::settings_pack::socks5)
-                             : (login ? lt::settings_pack::http_pw : lt::settings_pack::http);
-        pack.set_int(lt::settings_pack::proxy_type, type);
-        pack.set_str(lt::settings_pack::proxy_hostname, on ? host.UTF8String : "");
-        pack.set_int(lt::settings_pack::proxy_port, on ? (int) port : 0);
-        pack.set_str(lt::settings_pack::proxy_username, on ? user.UTF8String : "");
-        pack.set_str(lt::settings_pack::proxy_password, on ? password.UTF8String : "");
-        pack.set_bool(lt::settings_pack::proxy_hostnames, true);
-        pack.set_bool(lt::settings_pack::proxy_peer_connections, true);
-        pack.set_bool(lt::settings_pack::proxy_tracker_connections, true);
-        bool const udp = !(on && !socks);
-        pack.set_bool(lt::settings_pack::enable_dht, udp);
-        pack.set_bool(lt::settings_pack::enable_lsd, udp);
-        pack.set_bool(lt::settings_pack::enable_outgoing_utp, udp);
-        pack.set_bool(lt::settings_pack::enable_incoming_utp, udp);
+        FJNetworkPack(pack, kind, host, port, user, password, portMapping, dht, localDiscovery);
         _session->apply_settings(std::move(pack));
-    } catch (...) {}
+        _session->get_settings();
+        return YES;
+    } catch (...) { return NO; }
 }
 
 - (NSArray<FJTorrentTracker *> *)trackersFor:(NSString *)key {

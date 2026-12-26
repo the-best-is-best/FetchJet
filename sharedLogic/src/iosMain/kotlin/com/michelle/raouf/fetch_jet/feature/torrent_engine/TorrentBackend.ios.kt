@@ -6,14 +6,21 @@ import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
 import com.michelle.raouf.fetch_jet.core.network.NetworkSettings
 import com.michelle.raouf.fetch_jet.core.network.ProxyKind
 import com.michelle.raouf.fetch_jet.core.network.ProxySettings
+import com.michelle.raouf.fetch_jet.core.network.torrent.TorrentConnectivity
+import com.michelle.raouf.fetch_jet.core.settings.TorrentConnectivitySettings
 import com.tbib.kmp_localization.LocalizationManager
 import com.michelle.raouf.fetch_jet.domain.model.TorrentFileEntry
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
+import platform.Foundation.NSRecursiveLock
 import platform.Foundation.NSData
 import platform.Foundation.create
 import platform.posix.memcpy
@@ -39,23 +46,48 @@ private class IosTorrentBackend : TorrentBackend {
         if (isSupported) Result.success(Unit)
         else Result.failure(UnsupportedOperationException(engineStatus()))
 
-    private var appliedProxy: ProxySettings? = null
-
-    private fun syncProxy(b: IosTorrentBridge) {
-        val p = NetworkSettings.proxy.value
-        if (p == appliedProxy) return
-        val kind = when {
-            !p.isOn -> 0
-            p.kind == ProxyKind.SOCKS5 -> 2
-            else -> 1
+    private val networkLock = NSRecursiveLock()
+    private var appliedBridge: IosTorrentBridge? = null
+    private var appliedConfig: Pair<ProxySettings, TorrentConnectivity>? = null
+    private val networkWatch by lazy {
+        CoroutineScope(Dispatchers.Default + SupervisorJob()).launch {
+            combine(NetworkSettings.proxy, TorrentConnectivitySettings.preferences) { _, _ -> Unit }
+                .collect { bridge?.let { syncNetwork(it) } }
         }
-        b.setProxy(kind, p.host, p.port, p.user, p.password)
-        appliedProxy = p
     }
 
-    private fun requireBridge(): IosTorrentBridge =
-        (bridge?.takeIf { it.isAvailable() }
-            ?: throw UnsupportedOperationException(engineStatus())).also { syncProxy(it) }
+    private fun syncNetwork(b: IosTorrentBridge): Boolean {
+        networkLock.lock()
+        try {
+            val p = NetworkSettings.proxy.value
+            val preferred = TorrentConnectivitySettings.preferences.value
+            val config = p to preferred
+            if (b === appliedBridge && config == appliedConfig) return true
+            val kind = when {
+                !p.isOn -> 0
+                p.kind == ProxyKind.SOCKS5 -> 2
+                else -> 1
+            }
+            val ok = b.setNetworkConfiguration(kind, p.host, p.port, p.user, p.password,
+                preferred.portMapping, preferred.dht, preferred.localDiscovery)
+            if (ok) {
+                appliedBridge = b
+                appliedConfig = config
+            } else {
+                appliedConfig = null
+            }
+            return ok
+        } finally {
+            networkLock.unlock()
+        }
+    }
+
+    private fun requireBridge(): IosTorrentBridge {
+        val b = bridge?.takeIf { it.isAvailable() } ?: throw UnsupportedOperationException(engineStatus())
+        if (!syncNetwork(b)) failure(b, "Could not configure torrent network")
+        networkWatch
+        return b
+    }
 
     private fun failure(b: IosTorrentBridge, fallback: String): Nothing =
         throw IllegalStateException(b.lastError()?.takeIf { it.isNotBlank() } ?: fallback)
@@ -127,7 +159,7 @@ private class IosTorrentBackend : TorrentBackend {
     }
 
     override fun resume(taskId: String) {
-        bridge?.resume(taskId)
+        bridge?.let { if (syncNetwork(it)) it.resume(taskId) }
     }
 
     override fun remove(taskId: String, deleteFiles: Boolean) {
@@ -148,7 +180,7 @@ private class IosTorrentBackend : TorrentBackend {
     }
 
     override fun progress(taskId: String): TorrentProgress? {
-        bridge?.let { syncProxy(it) }
+        bridge?.let { if (!syncNetwork(it)) return null }
         val p = bridge?.progress(taskId) ?: return null
         return TorrentProgress(
             downloadedBytes = p.downloadedBytes,

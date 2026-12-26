@@ -696,6 +696,21 @@ internal fun TorrentPage(
                 onChange = onDisableTorrentUploadToggled
             )
         }
+        val torrentNetwork = com.michelle.raouf.fetch_jet.core.settings.TorrentConnectivitySettings
+        val connectivity by torrentNetwork.preferences.collectAsState()
+        SettingsGroup(title = LocalizationManager.Strings.torrentConnectivityGroup) {
+            SettingSwitch(title = LocalizationManager.Strings.torrentPortMapping,
+                subtitle = LocalizationManager.Strings.torrentPortMappingHint,
+                checked = connectivity.portMapping, onChange = { torrentNetwork.setPortMapping(it) })
+            SettingDivider()
+            SettingSwitch(title = LocalizationManager.Strings.torrentDht,
+                subtitle = LocalizationManager.Strings.torrentDhtHint,
+                checked = connectivity.dht, onChange = { torrentNetwork.setDht(it) })
+            SettingDivider()
+            SettingSwitch(title = LocalizationManager.Strings.torrentLocalDiscovery,
+                subtitle = LocalizationManager.Strings.torrentLocalDiscoveryHint,
+                checked = connectivity.localDiscovery, onChange = { torrentNetwork.setLocalDiscovery(it) })
+        }
         if (showEngine) {
             SettingsGroup(title = LocalizationManager.Strings.torrentEngineGroup) {
                 SettingRow(

@@ -449,6 +449,13 @@ interface AppLocalization : LocalizationProvider {
     val inspectingTorrentHint: String
     val torrentInspectionFailed: String
     val inspectTorrentFiles: String
+    val torrentConnectivityGroup: String get() = "Torrent connectivity"
+    val torrentPortMapping: String get() = "Automatic port mapping (UPnP / NAT-PMP)"
+    val torrentPortMappingHint: String get() = "Allows the router to open an incoming port. Off with any proxy."
+    val torrentDht: String get() = "Distributed Hash Table (DHT)"
+    val torrentDhtHint: String get() = "Find peers without a tracker. Unavailable with an HTTP proxy."
+    val torrentLocalDiscovery: String get() = "Local peer discovery"
+    val torrentLocalDiscoveryHint: String get() = "Announces torrents on the local network. Off with any proxy."
     val disableTorrentUpload: String
     val torrentFiles: String
     val addDeselectAll: String
