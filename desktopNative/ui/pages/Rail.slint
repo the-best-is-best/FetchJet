@@ -17,17 +17,17 @@ component RailItem inherits Rectangle {
     accessible-action-default => { root.clicked(); }
     private property <bool> counted: root.glyph == "";
     width: 68px;
-    height: 73px;
-    border-radius: 12px;
-    background: root.selected ? Theme.on-surface.with-alpha(0.08) : transparent;
+    height: 58px;
+    border-radius: 5px;
+    background: root.selected ? Theme.primary.with-alpha(0.10) : transparent;
     ta := TouchArea {
         clicked => { root.clicked(); }
     }
     Rectangle {
-        y: 8px;
+        y: 4px;
         width: max(26px, badge.preferred-width + 12px);
-        height: 28px;
-        border-radius: 11px;
+        height: 24px;
+        border-radius: 5px;
         background: root.selected && root.counted ? Theme.primary : Theme.on-surface.with-alpha(0.07);
         badge := Text {
             text: root.counted ? root.count : root.glyph;
@@ -41,9 +41,9 @@ component RailItem inherits Rectangle {
         }
     }
     Text {
-        y: 41px;
+        y: 31px;
         width: parent.width;
-        height: 24px;
+        height: 22px;
         text: root.label;
         color: root.selected ? Theme.on-surface : Theme.on-surface-variant;
         font-family: Theme.font;
@@ -55,7 +55,7 @@ component RailItem inherits Rectangle {
         overflow: elide;
     }
     Hover {
-        border-radius: 12px;
+        border-radius: 5px;
         ink: Theme.on-background;
         hovered: ta.has-hover;
         pressed: ta.pressed;
@@ -73,8 +73,8 @@ export component Rail inherits Rectangle {
         HorizontalLayout {
             alignment: center;
             Image {
-                width: 38px;
-                height: 38px;
+                width: 34px;
+                height: 34px;
                 source: @image-url("../logo.png");
             }
         }
@@ -92,8 +92,8 @@ export component Rail inherits Rectangle {
         }
     }
     HorizontalLayout {
-        y: parent.height - 14px - 73px;
-        height: 73px;
+        y: parent.height - 14px - 58px;
+        height: 58px;
         alignment: center;
         RailItem {
             label: Tr.moreTitle;

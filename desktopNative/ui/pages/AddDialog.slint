@@ -13,19 +13,18 @@ import { Core, ChoiceDto, EngineChoiceDto, QuickFolderDto, MediaStateCode, AddMo
 import { Act } from "../generated/actions.slint";
 import { Tr } from "../generated/tr.slint";
 
-component ChipRow inherits Rectangle {
+component ChipRow inherits FlexboxLayout {
     in property <[ChoiceDto]> choices;
     callback picked(value: int);
-    height: 36px;
-    clip: true;
-    HBox {
-        spacing: 6px;
-        alignment: start;
-        for choice in root.choices: ChoiceChip {
-            label: choice.label;
-            selected: choice.selected;
-            clicked => { root.picked(choice.value); }
-        }
+    min-height: 36px;
+    flex-direction: Dir.rtl ? row-reverse : row;
+    flex-wrap: wrap;
+    spacing: 6px;
+    alignment: start;
+    for choice in root.choices: ChoiceChip {
+        label: choice.label;
+        selected: choice.selected;
+        clicked => { root.picked(choice.value); }
     }
 }
 
@@ -33,8 +32,8 @@ component EngineChip inherits Rectangle {
     in property <EngineChoiceDto> data;
     height: 36px;
     horizontal-stretch: 1;
-    border-radius: 10px;
-    border-width: 1.2px;
+    border-radius: 5px;
+    border-width: 1px;
     border-color: root.data.selected ? Theme.primary : Theme.outline-variant.with-alpha(0.6);
     background: root.data.selected ? Theme.primary : Theme.surface-variant.with-alpha(0.5);
     accessible-role: button;
@@ -62,12 +61,12 @@ component EngineChip inherits Rectangle {
             font-family: Theme.font;
             font-size: 12px;
             font-weight: root.data.selected ? 700 : 500;
-            letter-spacing: Dir.rtl ? 0px : 0.4px;
+            letter-spacing: Dir.rtl ? 0px : 0.2px;
             vertical-alignment: center;
         }
     }
     Hover {
-        border-radius: 10px;
+        border-radius: 5px;
         ink: root.data.selected ? Theme.on-primary : Theme.on-surface;
         hovered: ta.has-hover;
         pressed: ta.pressed;
@@ -76,9 +75,9 @@ component EngineChip inherits Rectangle {
 
 component QuickFolderButton inherits Rectangle {
     in property <QuickFolderDto> data;
-    height: 40px;
+    height: 36px;
     horizontal-stretch: 1;
-    border-radius: 8px;
+    border-radius: 5px;
     border-width: 1px;
     border-color: Theme.outline-variant.with-alpha(0.6);
     background: Theme.surface-variant.with-alpha(0.5);
@@ -110,25 +109,25 @@ component QuickFolderButton inherits Rectangle {
         }
     }
     Hover {
-        border-radius: 8px;
+        border-radius: 5px;
         hovered: ta.has-hover;
         pressed: ta.pressed;
     }
 }
 
 component AddHeader inherits Rectangle {
-    height: 48px;
+    height: 44px;
     HBox {
         spacing: 10px;
         cross-axis-alignment: center;
         Rectangle {
-            width: 36px;
-            height: 36px;
-            border-radius: 10px;
+            width: 32px;
+            height: 32px;
+            border-radius: 5px;
             background: Theme.primary-container.with-alpha(0.4);
             EmojiIcon {
                 glyph: "⚡";
-                size: 20px;
+                size: 18px;
                 ink: Theme.primary;
             }
         }
@@ -138,12 +137,14 @@ component AddHeader inherits Rectangle {
             spacing: 0px;
             T {
                 text: Tr.addDialogTitle;
-                font-size: 18px;
+                line: 20px;
+                font-size: 16px;
                 font-weight: 700;
                 overflow: elide;
             }
             T {
                 text: Tr.addDialogSubtitle;
+                line: 18px;
                 font-size: 11px;
                 color: Theme.on-surface-variant;
                 overflow: elide;
@@ -152,7 +153,7 @@ component AddHeader inherits Rectangle {
         Rectangle {
             width: 32px;
             height: 32px;
-            border-radius: 16px;
+            border-radius: 5px;
             background: Theme.surface-variant;
             accessible-role: button;
             accessible-label: Tr.close;
@@ -170,7 +171,7 @@ component AddHeader inherits Rectangle {
                 vertical-alignment: center;
             }
             Hover {
-                border-radius: 16px;
+                border-radius: 5px;
                 hovered: close.has-hover;
                 pressed: close.pressed;
             }
@@ -184,7 +185,8 @@ component SignInSection inherits VerticalLayout {
         alignment: start;
         OutlinedButton {
             text: "🔑 " + Tr.errorCredentialSettings;
-            border-radius: 10px;
+            border-radius: 5px;
+            height: 36px;
             font-size: 12px;
             ink: Theme.on-surface;
             clicked => { Act.toggleSignIn(); }
@@ -210,19 +212,19 @@ component SignInPopup inherits Rectangle {
     Rectangle {
         width: clamp(0.94 * min(460px, root.width), min(300px, root.width), root.width);
         height: card.preferred-height + 2px;
-        border-radius: 20px;
+        border-radius: 8px;
         border-width: 1px;
         border-color: Theme.outline-variant.with-alpha(0.6);
         background: Theme.surface;
         TouchArea { }
         card := VerticalLayout {
-            padding: 21px;
-            spacing: 12px;
+            padding: 16px;
+            spacing: 10px;
             Text {
                 text: Tr.errorCredentialSettings;
                 color: Theme.on-surface;
                 font-family: Theme.font;
-                font-size: 18px;
+                font-size: 16px;
                 font-weight: 600;
                 horizontal-alignment: Dir.start;
                 wrap: word-wrap;
@@ -236,12 +238,18 @@ component SignInPopup inherits Rectangle {
                 wrap: word-wrap;
             }
             user := TextField {
+                height: 36px;
+                border-radius: 5px;
+                font-size: 13px;
                 placeholder: Tr.netUser;
                 value: "";
                 rev: Core.add.signInRev;
                 edited(text) => { Act.setSignInUser(text); }
             }
             TextField {
+                height: 36px;
+                border-radius: 5px;
+                font-size: 13px;
                 placeholder: Tr.netProxyPassword;
                 value: "";
                 rev: Core.add.signInRev;
@@ -254,14 +262,16 @@ component SignInPopup inherits Rectangle {
                 spacing: 10px;
                 OutlinedButton {
                     text: Tr.cancel;
-                    border-radius: 10px;
+                    height: 36px;
+                    border-radius: 5px;
                     font-size: 13px;
                     ink: Theme.on-surface;
                     clicked => { Act.toggleSignIn(); }
                 }
                 FilledButton {
                     text: Tr.netLoginAdd;
-                    border-radius: 10px;
+                    height: 36px;
+                    border-radius: 5px;
                     font-size: 13px;
                     enabled: Core.add.signInCanSave;
                     clicked => { Act.saveSignIn(); }
@@ -274,7 +284,7 @@ component SignInPopup inherits Rectangle {
 component UrlSection inherits VerticalLayout {
     spacing: 0px;
     HBox {
-        height: Core.add.canImportTxt || Core.add.canOpenTorrent ? 48px : 24px;
+        height: Core.add.canImportTxt || Core.add.canOpenTorrent ? 36px : 24px;
         spacing: 0px;
         cross-axis-alignment: center;
         SectionLabel {
@@ -284,14 +294,18 @@ component UrlSection inherits VerticalLayout {
         }
         if Core.add.canImportTxt: TextButton {
             text: "📄 " + Tr.addImportTxt;
+            height: 32px;
             pad: 8px;
+            border-radius: 5px;
             font-size: 12px;
             font-weight: 600;
             clicked => { Act.importLinksFile(); }
         }
         if Core.add.canOpenTorrent: TextButton {
             text: "📂 " + Tr.openTorrentFile;
+            height: 32px;
             pad: 8px;
+            border-radius: 5px;
             font-size: 12px;
             font-weight: 600;
             clicked => { Act.openTorrentFile(); }
@@ -301,6 +315,8 @@ component UrlSection inherits VerticalLayout {
         size: 6px;
     }
     field := TextArea {
+        border-radius: 5px;
+        font-size: 13px;
         ltr: true;
         placeholder: Tr.urlPlaceholder;
         leading-emoji: "🔗";
@@ -335,16 +351,16 @@ component UrlSection inherits VerticalLayout {
             row: 0;
             col: Dir.rtl ? 2 : 0;
             width: test.min-width;
-            min-height: 36px;
+            min-height: 32px;
             test := OutlinedButton {
                 y: (parent.height - self.height) / 2;
                 width: self.min-width;
-                height: 36px;
+                height: 32px;
                 text: Tr.testLinkButton;
                 pad: 14px;
                 font-size: 12px;
                 font-weight: 600;
-                border-radius: 10px;
+                border-radius: 5px;
                 ink: Theme.on-surface;
                 enabled: !Core.add.testLinkBusy;
                 clicked => { Act.testLink(); }
@@ -372,7 +388,7 @@ component UrlSection inherits VerticalLayout {
             horizontal-alignment: Dir.start;
             vertical-alignment: center;
             horizontal-stretch: 1;
-            min-height: 36px;
+            min-height: 32px;
             wrap: word-wrap;
         }
     }
@@ -390,30 +406,29 @@ component ScheduleSection inherits VerticalLayout {
     Gap {
         size: 6px;
     }
-    Rectangle {
-        height: 36px;
-        clip: true;
-        HBox {
-            spacing: 6px;
-            alignment: start;
-            ChoiceChip {
-                label: Tr.scheduleNow;
-                selected: Core.add.scheduleNow;
-                clicked => { Act.scheduleQuick(0); }
-            }
-            ChoiceChip {
-                label: Tr.scheduleIn30Min;
-                clicked => { Act.scheduleQuick(30); }
-            }
-            ChoiceChip {
-                label: Tr.scheduleIn1Hour;
-                clicked => { Act.scheduleQuick(60); }
-            }
-            ChoiceChip {
-                label: Tr.scheduleAtTime;
-                selected: Core.add.scheduleAtTime;
-                clicked => { Act.scheduleAtTime(); }
-            }
+    FlexboxLayout {
+        min-height: 36px;
+        flex-direction: Dir.rtl ? row-reverse : row;
+        flex-wrap: wrap;
+        spacing: 6px;
+        alignment: start;
+        ChoiceChip {
+            label: Tr.scheduleNow;
+            selected: Core.add.scheduleNow;
+            clicked => { Act.scheduleQuick(0); }
+        }
+        ChoiceChip {
+            label: Tr.scheduleIn30Min;
+            clicked => { Act.scheduleQuick(30); }
+        }
+        ChoiceChip {
+            label: Tr.scheduleIn1Hour;
+            clicked => { Act.scheduleQuick(60); }
+        }
+        ChoiceChip {
+            label: Tr.scheduleAtTime;
+            selected: Core.add.scheduleAtTime;
+            clicked => { Act.scheduleAtTime(); }
         }
     }
     if Core.add.scheduleAtTime: VerticalLayout {
@@ -437,7 +452,7 @@ component ScheduleSection inherits VerticalLayout {
             size: 8px;
         }
         HBox {
-            height: 21px + 48px;
+            height: 23px + 36px;
             spacing: 0px;
             alignment: start;
             cross-axis-alignment: end;
@@ -455,7 +470,9 @@ component ScheduleSection inherits VerticalLayout {
                 }
                 hour := TextField {
                     centered: true;
-                    font-size: 16px;
+                    height: 36px;
+                    border-radius: 5px;
+                    font-size: 14px;
                     font-weight: 500;
                     input-type: InputType.number;
                     value: Core.add.scheduleHour;
@@ -465,7 +482,7 @@ component ScheduleSection inherits VerticalLayout {
             }
             Rectangle {
                 width: colon.preferred-width;
-                height: 48px;
+                height: 36px;
                 colon := Text {
                     text: " : ";
                     color: Theme.on-surface;
@@ -489,7 +506,9 @@ component ScheduleSection inherits VerticalLayout {
                 }
                 minute := TextField {
                     centered: true;
-                    font-size: 16px;
+                    height: 36px;
+                    border-radius: 5px;
+                    font-size: 14px;
                     font-weight: 500;
                     input-type: InputType.number;
                     value: Core.add.scheduleMinute;
@@ -502,7 +521,7 @@ component ScheduleSection inherits VerticalLayout {
             }
             Rectangle {
                 width: am.width;
-                height: 48px;
+                height: 36px;
                 am := ChoiceChip {
                     label: Tr.scheduleAm;
                     selected: !Core.add.schedulePm;
@@ -514,7 +533,7 @@ component ScheduleSection inherits VerticalLayout {
             }
             Rectangle {
                 width: pm.width;
-                height: 48px;
+                height: 36px;
                 pm := ChoiceChip {
                     label: Tr.schedulePm;
                     selected: Core.add.schedulePm;
@@ -526,10 +545,11 @@ component ScheduleSection inherits VerticalLayout {
             }
             Rectangle {
                 width: set.min-width;
-                height: 48px;
+                height: 36px;
                 set := FilledButton {
                     text: Tr.scheduleSet;
-                    border-radius: 10px;
+                    height: 36px;
+                    border-radius: 5px;
                     font-size: 12px;
                     clicked => { Act.applyScheduleTime(); }
                 }
@@ -547,7 +567,7 @@ component ScheduleSection inherits VerticalLayout {
     }
     if Core.add.scheduleStartsAt != "": Rectangle {
         height: 36px;
-        border-radius: 8px;
+        border-radius: 5px;
         background: Theme.primary-container.with-alpha(0.45);
         HBox {
             padding-start: 10px;
@@ -570,10 +590,10 @@ component ScheduleSection inherits VerticalLayout {
     }
 }
 
-component AddActions inherits VerticalLayout {
+component AddError inherits VerticalLayout {
     spacing: 0px;
     if Core.add.error != "": Rectangle {
-        border-radius: 8px;
+        border-radius: 5px;
         background: Theme.error-container.with-alpha(0.35);
         GridLayout {
             padding-left: 10px;
@@ -610,16 +630,21 @@ component AddActions inherits VerticalLayout {
         }
     }
     if Core.add.error != "": Gap {
-        size: 12px;
+        size: 8px;
     }
+}
+
+component AddActions inherits VerticalLayout {
+    spacing: 0px;
     HBox {
-        height: 48px;
+        height: 42px;
         spacing: 0px;
         alignment: end;
         cross-axis-alignment: center;
         OutlinedButton {
             text: Tr.cancel;
-            border-radius: 10px;
+            height: 36px;
+            border-radius: 5px;
             font-size: 13px;
             ink: Theme.on-surface;
             clicked => { Act.showAddDialog(false); }
@@ -629,7 +654,8 @@ component AddActions inherits VerticalLayout {
         }
         if Core.add.showRetry: FilledButton {
             text: "🔄 " + Tr.addRetryInspect;
-            border-radius: 10px;
+            height: 36px;
+            border-radius: 5px;
             font-size: 13px;
             font-weight: 700;
             container: Theme.error;
@@ -638,13 +664,15 @@ component AddActions inherits VerticalLayout {
         }
         Rectangle {
             width: start.min-width + (Core.add.loading ? 24px : 0px);
-            height: 40px;
-            border-radius: 10px;
+            height: 36px;
+            border-radius: 5px;
             background: Core.add.primaryEnabled ? Theme.primary : Theme.surface-variant;
             start := FilledButton {
-                x: Core.add.loading ? 24px : 0;
+                x: Core.add.loading && !Dir.rtl ? 24px : 0px;
+                width: self.min-width;
                 text: Core.add.primaryLabel;
-                border-radius: 10px;
+                height: 36px;
+                border-radius: 5px;
                 font-size: 13px;
                 font-weight: 700;
                 container: transparent;
@@ -653,7 +681,7 @@ component AddActions inherits VerticalLayout {
                 clicked => { Act.startDownload(); }
             }
             if Core.add.loading: Spinner {
-                x: Dir.rtl ? parent.width - 40px : 24px;
+                x: Dir.rtl ? parent.width - 20px : 4px;
                 ink: Theme.on-surface;
             }
         }
@@ -662,12 +690,12 @@ component AddActions inherits VerticalLayout {
 
 component AddBody inherits VerticalLayout {
     private property <bool> links: Core.add.mode == AddModeCode.link-list;
-    padding: 20px;
+    padding: 16px;
     spacing: 0px;
     alignment: start;
     AddHeader { }
     Gap {
-        size: 16px;
+        size: 12px;
     }
     UrlSection { }
     if Core.add.grabShown: Gap {
@@ -692,7 +720,7 @@ component AddBody inherits VerticalLayout {
         size: 6px;
     }
     if !root.links && !Core.add.engineHidden: HBox {
-        height: 48px;
+        height: 40px;
         spacing: 8px;
         cross-axis-alignment: center;
         for choice in Core.add.engines: EngineChip {
@@ -703,13 +731,13 @@ component AddBody inherits VerticalLayout {
         size: 10px;
     }
     if Core.add.grabShown: GrabCard { }
-    Gap { }
+    Gap { size: 10px; }
     if root.links: LinkListSection { }
     if !root.links && Core.addTorrent.state != TorrentStateCode.hidden: TorrentSection { }
     if !root.links && Core.addMedia.state != MediaStateCode.hidden: MediaSection { }
-    if root.links || !Core.add.engineHidden || Core.addTorrent.state != TorrentStateCode.hidden || Core.addMedia.state != MediaStateCode.hidden: Gap { }
+    if root.links || !Core.add.engineHidden || Core.addTorrent.state != TorrentStateCode.hidden || Core.addMedia.state != MediaStateCode.hidden: Gap { size: 10px; }
     ScheduleSection { }
-    Gap { }
+    Gap { size: 10px; }
     if Core.add.connectionsShown: SectionLabel {
         text: Tr.addConnectionsTitle;
     }
@@ -720,7 +748,7 @@ component AddBody inherits VerticalLayout {
         choices: Core.add.connections;
         picked(value) => { Act.setConnections(value); }
     }
-    if Core.add.connectionsShown: Gap { }
+    if Core.add.connectionsShown: Gap { size: 10px; }
     if Core.addMedia.audioShown: AudioConvertSection { }
     if Core.add.fileNameShown: SectionLabel {
         text: Tr.addFileNameLabel;
@@ -729,6 +757,9 @@ component AddBody inherits VerticalLayout {
         size: 6px;
     }
     if Core.add.fileNameShown: TextField {
+        height: 36px;
+        border-radius: 5px;
+        font-size: 13px;
         leading-emoji: Core.add.fileNameBusy ? "⏳" : "📝";
         enabled: !Core.add.fileNameBusy;
         has-error: Core.add.fileNameNeeded || Core.add.fileNameHasExtension;
@@ -756,7 +787,7 @@ component AddBody inherits VerticalLayout {
         font-size: 12px;
         wrap: word-wrap;
     }
-    if Core.add.fileNameShown: Gap { }
+    if Core.add.fileNameShown: Gap { size: 10px; }
     if Core.add.checksumShown: SectionLabel {
         text: Tr.checksumLabel;
     }
@@ -764,6 +795,9 @@ component AddBody inherits VerticalLayout {
         size: 6px;
     }
     if Core.add.checksumShown: checksum := TextField {
+        height: 36px;
+        border-radius: 5px;
+        font-size: 13px;
         placeholder: Tr.checksumHint;
         leading: "#";
         has-trailing: self.text != "";
@@ -783,7 +817,7 @@ component AddBody inherits VerticalLayout {
             }
         }
     }
-    if Core.add.checksumShown: Gap { }
+    if Core.add.checksumShown: Gap { size: 10px; }
     SectionLabel {
         text: Tr.saveDestination;
     }
@@ -791,6 +825,9 @@ component AddBody inherits VerticalLayout {
         size: 6px;
     }
     TextField {
+        height: 36px;
+        border-radius: 5px;
+        font-size: 13px;
         ltr: true;
         leading-emoji: "📁";
         has-trailing: true;
@@ -819,7 +856,7 @@ component AddBody inherits VerticalLayout {
         size: 8px;
     }
     HBox {
-        height: 40px;
+        height: 36px;
         spacing: 8px;
         for folder in Core.add.quickFolders: QuickFolderButton {
             data: folder;
@@ -840,8 +877,8 @@ component AddBody inherits VerticalLayout {
             CheckBox {
                 checked: Core.add.leech;
                 label: Tr.disableTorrentUpload;
-                tint: #0284C7;
-                idle: #64748B;
+                tint: Theme.primary;
+                idle: Theme.outline;
                 toggled(on) => { Act.setLeech(on); }
             }
         }
@@ -855,9 +892,9 @@ component AddBody inherits VerticalLayout {
         }
     }
     Gap {
-        size: 20px;
+        size: 12px;
     }
-    AddActions { }
+    AddError { }
 }
 
 export component AddDialog inherits Rectangle {
@@ -877,8 +914,8 @@ export component AddDialog inherits Rectangle {
     }
     Rectangle {
         width: clamp(0.94 * min(660px, root.width), min(340px, root.width), root.width);
-        height: min(body.preferred-height + 2px, min(696px, root.height - 24px));
-        border-radius: 20px;
+        height: min(body.preferred-height + 60px, min(696px, root.height - 24px));
+        border-radius: 8px;
         border-width: 1px;
         border-color: Theme.outline-variant.with-alpha(0.6);
         background: Theme.surface;
@@ -890,8 +927,25 @@ export component AddDialog inherits Rectangle {
             x: 1px;
             y: 1px;
             width: parent.width - 2px;
-            height: parent.height - 2px;
+            height: max(0px, parent.height - 60px);
             body := AddBody { }
+        }
+        Rectangle {
+            x: 1px;
+            y: parent.height - 59px;
+            width: parent.width - 2px;
+            height: 58px;
+            background: Theme.surface;
+            Rectangle {
+                height: 1px;
+                background: Theme.outline-variant.with-alpha(0.5);
+            }
+            AddActions {
+                x: 16px;
+                y: 8px;
+                width: parent.width - 32px;
+                height: 42px;
+            }
         }
     }
     if Core.add.signInOpen: SignInPopup { }

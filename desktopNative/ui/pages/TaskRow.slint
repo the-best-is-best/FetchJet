@@ -13,10 +13,10 @@ import { RowMenuPopup, Screen } from "../widgets/Menu.slint";
 component KindSquare inherits Rectangle {
     in property <string> tag;
     in property <int> tag-color;
-    in property <length> size: 34px;
+    in property <length> size: 30px;
     width: root.size;
     height: root.size;
-    border-radius: root.size == 40px ? 10px : 8px;
+    border-radius: root.size == 40px ? 10px : 4px;
     background: Theme.on-surface.with-alpha(0.06);
     Text {
         overflow: elide;
@@ -43,8 +43,8 @@ component PriorityChip inherits Rectangle {
     height: 48px;
     chip := Rectangle {
         width: text.preferred-width + 14px;
-        height: 30px;
-        border-radius: 6px;
+        height: 24px;
+        border-radius: 5px;
         background: root.tone.with-alpha(0.15);
         border-width: 1px;
         border-color: root.tone.with-alpha(0.4);
@@ -60,7 +60,7 @@ component PriorityChip inherits Rectangle {
             vertical-alignment: center;
         }
         Hover {
-            border-radius: 6px;
+            border-radius: 5px;
             ink: root.tone;
             hovered: ta.has-hover;
             pressed: ta.pressed;
@@ -82,7 +82,7 @@ component RowIconButton inherits Rectangle {
     border-radius: root.size / 2;
     border-width: 1px;
     border-color: Theme.primary.with-alpha(0.55);
-    background: Theme.primary.with-alpha(0.10);
+    background: transparent;
     accessible-role: button;
     accessible-label: root.label;
     accessible-action-default => { root.clicked(); }
@@ -235,15 +235,16 @@ export component TaskRow inherits Rectangle {
     private property <bool> wide: root.width >= 720px;
     private property <bool> is-header: root.data.kind == RowKind.header;
     private property <bool> is-group: root.data.kind == RowKind.group;
+    private property <length> row-gap: root.wide && !root.is-header ? 2px : 6px;
     private property <color> surface-color: root.data.selected || root.focused ? Theme.primary.mix(Theme.background, 0.09) : Theme.surface;
     changed reveal-ask => {
         if root.focused {
-            root.reveal(root.y, root.height - 6px);
+            root.reveal(root.y, root.height - root.row-gap);
         }
     }
     changed y => {
         if root.focused {
-            root.reveal(root.y, root.height - 6px);
+            root.reveal(root.y, root.height - root.row-gap);
         }
     }
     private property <color> bar-ink: root.data.barColor == BarColorCode.error ? Theme.error
@@ -257,7 +258,7 @@ export component TaskRow inherits Rectangle {
     private property <bool> held;
     private property <length> hold-x;
     private property <length> hold-y;
-    height: (root.is-header ? 32px : root.wide ? 68px : root.data.completed ? 75px : 90px) + 6px;
+    height: (root.is-header ? 32px : root.wide ? 56px : root.data.completed ? 75px : 90px) + root.row-gap;
 
     row-menu := RowMenuPopup {
         x: Dir.rtl ? max(0px, root.menu-x - self.width) : min(root.menu-x, root.width - self.width);
@@ -275,11 +276,11 @@ export component TaskRow inherits Rectangle {
 
     if !root.is-header: Rectangle {
         y: 0;
-        height: parent.height - 6px;
-        border-radius: 12px;
+        height: parent.height - root.row-gap;
+        border-radius: root.wide ? 4px : 12px;
         background: root.surface-color;
         border-width: 1px;
-        border-color: root.focused ? Theme.primary.with-alpha(0.9) : root.data.selected ? Theme.primary.with-alpha(0.45) : Theme.outline-variant.with-alpha(0.35);
+        border-color: root.focused ? Theme.primary.with-alpha(0.9) : root.data.selected ? Theme.primary.with-alpha(0.45) : Theme.outline-variant.with-alpha(root.wide ? 0.45 : 0.35);
         accessible-role: button;
         accessible-label: root.data.name + " " + root.data.percent;
         accessible-checkable: true;
@@ -332,15 +333,15 @@ export component TaskRow inherits Rectangle {
             }
         }
         Hover {
-            border-radius: 12px;
+            border-radius: root.wide ? 4px : 12px;
             hovered: ta.has-hover;
             pressed: ta.pressed;
         }
         if root.wide: GridLayout {
             padding-left: 12px;
             padding-right: 12px;
-            padding-top: 9px;
-            padding-bottom: 9px;
+            padding-top: 4px;
+            padding-bottom: 4px;
             spacing: 12px;
             VerticalLayout {
                 row: 0;
@@ -375,6 +376,8 @@ export component TaskRow inherits Rectangle {
                     text-rtl: root.data.nameRtl;
                     text-han: root.data.nameHan;
                     behind: root.surface-color;
+                    line: 19px;
+                    tracking: 0px;
                     font-size: 13px;
                     font-weight: 600;
                 }
@@ -383,6 +386,8 @@ export component TaskRow inherits Rectangle {
                     text-rtl: Dir.rtl;
                     behind: root.surface-color;
                     ink: root.data.stateIsError ? Theme.error : Theme.on-surface-variant;
+                    line: 17px;
+                    tracking: 0px;
                     font-size: 11px;
                 }
             }
@@ -390,7 +395,7 @@ export component TaskRow inherits Rectangle {
                 row: 0;
                 col: Dir.rtl ? 4 : 3;
                 width: 150px;
-                height: 50px;
+                height: 48px;
                 text: root.data.size;
                 font-size: 12px;
                 color: Theme.on-surface-variant;
@@ -409,6 +414,7 @@ export component TaskRow inherits Rectangle {
                 }
                 T {
                     text: root.data.percent;
+                    line: 17px;
                     font-size: 11px;
                     color: Theme.on-surface-variant;
                 }
@@ -417,7 +423,7 @@ export component TaskRow inherits Rectangle {
                 row: 0;
                 col: Dir.rtl ? 2 : 5;
                 width: 84px;
-                height: 50px;
+                height: 48px;
                 text: root.data.speed;
                 font-size: 12px;
                 font-weight: 600;
@@ -427,7 +433,7 @@ export component TaskRow inherits Rectangle {
                 row: 0;
                 col: Dir.rtl ? 1 : 6;
                 width: 64px;
-                height: 50px;
+                height: 48px;
                 text: root.data.left;
                 font-size: 12px;
                 color: Theme.on-surface-variant;
@@ -437,7 +443,7 @@ export component TaskRow inherits Rectangle {
                 row: 0;
                 col: Dir.rtl ? 0 : 7;
                 width: 120px;
-                height: 50px;
+                height: 48px;
                 chip := PriorityChip {
                     x: Dir.rtl ? 34px + 12px : parent.width - 34px - 12px - self.width;
                     visible: !root.data.completed && !root.is-group;

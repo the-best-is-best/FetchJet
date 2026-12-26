@@ -32,8 +32,8 @@ component FileRow inherits Rectangle {
         CheckBox {
             checked: root.data.selected;
             label: root.data.path;
-            tint: #0284C7;
-            idle: #64748B;
+            tint: Theme.primary;
+            idle: Theme.outline;
             toggled(on) => { root.toggled(on); }
         }
     }
@@ -95,12 +95,12 @@ export component TorrentFilesCard inherits Rectangle {
     callback toggled(index: int, selected: bool);
     callback cycled(index: int);
     callback select-all(selected: bool);
-    border-radius: 12px;
+    border-radius: 6px;
     border-width: 1px;
     border-color: Theme.outline-variant.with-alpha(0.6);
     background: Theme.surface-variant.with-alpha(0.35);
     VerticalLayout {
-        padding: 12px;
+        padding: 10px;
         spacing: 0px;
         HBox {
             height: 48px;
@@ -125,7 +125,7 @@ export component TorrentFilesCard inherits Rectangle {
         }
         Rectangle {
             height: min(140px, list.preferred-height + 8px);
-            border-radius: 8px;
+            border-radius: 6px;
             background: Theme.surface;
             clip: true;
             ScrollArea {
@@ -152,15 +152,15 @@ export component TorrentSection inherits VerticalLayout {
         height: 12px;
     }
     if Core.addTorrent.state == TorrentStateCode.inspecting: Rectangle {
-        height: 74px;
-        border-radius: 10px;
+        height: 64px;
+        border-radius: 6px;
         border-width: 1px;
         border-color: Theme.primary.with-alpha(0.4);
         background: Theme.primary-container.with-alpha(0.3);
         HBox {
             padding-start: 14px;
             padding-end: 14px;
-            spacing: 12px;
+            spacing: 10px;
             cross-axis-alignment: center;
             Spinner {
                 size: 20px;
@@ -187,12 +187,12 @@ export component TorrentSection inherits VerticalLayout {
         }
     }
     if Core.addTorrent.state == TorrentStateCode.error: Rectangle {
-        border-radius: 10px;
+        border-radius: 6px;
         border-width: 1px;
         border-color: Theme.error.with-alpha(0.6);
         background: Theme.error-container.with-alpha(0.25);
         VerticalLayout {
-            padding: 12px;
+            padding: 10px;
             spacing: 0px;
             HBox {
                 height: 24px;
@@ -234,7 +234,7 @@ export component TorrentSection inherits VerticalLayout {
                 cross-axis-alignment: center;
                 FilledButton {
                     text: "🔄 " + Tr.addRetryInspection;
-                    border-radius: 8px;
+                    border-radius: 6px;
                     font-size: 12px;
                     font-weight: 600;
                     container: Theme.error;
@@ -247,11 +247,11 @@ export component TorrentSection inherits VerticalLayout {
     if Core.addTorrent.state == TorrentStateCode.not-inspected: OutlinedButton {
         text: "🧲 " + Tr.inspectTorrentFiles;
         enabled: Core.addTorrent.inspectEnabled;
-        border-radius: 10px;
+        border-radius: 6px;
         font-size: 13px;
         font-weight: 700;
-        ink: #38BDF8;
-        line: #0284C7;
+        ink: Theme.primary;
+        line: Theme.primary;
         clicked => { Act.inspectTorrent(); }
     }
     if Core.addTorrent.state == TorrentStateCode.files: TorrentFilesCard {

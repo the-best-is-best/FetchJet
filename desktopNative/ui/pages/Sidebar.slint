@@ -15,12 +15,12 @@ component NavItem inherits Rectangle {
     accessible-checkable: true;
     accessible-checked: root.selected;
     accessible-action-default => { root.clicked(); }
-    height: (root.has-count ? 44px : 38px) + 2px;
+    height: (root.has-count ? 36px : 34px) + 2px;
     Rectangle {
         y: 1px;
         height: parent.height - 2px;
-        border-radius: 9px;
-        background: root.selected ? Theme.on-surface.with-alpha(0.08) : transparent;
+        border-radius: 5px;
+        background: root.selected ? Theme.primary.with-alpha(0.10) : transparent;
         ta := TouchArea {
             clicked => { root.clicked(); }
         }
@@ -32,17 +32,17 @@ component NavItem inherits Rectangle {
             T {
                 text: root.label;
                 line: 20px;
-                tracking: 0.2px;
-                font-size: 14px;
-                font-weight: root.selected ? 600 : 500;
+                tracking: 0px;
+                font-size: 13px;
+                font-weight: root.selected ? 600 : 400;
                 color: root.selected ? Theme.on-surface : Theme.on-surface-variant;
                 horizontal-stretch: 1;
                 overflow: elide;
             }
             if root.has-count: Rectangle {
-                width: badge.preferred-width + 14px;
-                height: 26px;
-                border-radius: 10px;
+                width: max(22px, badge.preferred-width + 10px);
+                height: 22px;
+                border-radius: 5px;
                 background: root.selected ? Theme.primary : Theme.on-surface.with-alpha(0.07);
                 badge := Text {
                     overflow: elide;
@@ -51,14 +51,14 @@ component NavItem inherits Rectangle {
                     font-family: Theme.font;
                     font-size: 11px;
                     font-weight: 700;
-                    letter-spacing: 0.5px;
+                    letter-spacing: 0px;
                     horizontal-alignment: center;
                     vertical-alignment: center;
                 }
             }
         }
         Hover {
-            border-radius: 9px;
+            border-radius: 5px;
             ink: Theme.on-background;
             hovered: ta.has-hover;
             pressed: ta.pressed;
@@ -67,7 +67,7 @@ component NavItem inherits Rectangle {
 }
 
 export component Sidebar inherits Rectangle {
-    width: 232px;
+    width: 224px;
     background: Theme.sidebar;
     VerticalLayout {
         padding-left: 12px;
@@ -76,21 +76,21 @@ export component Sidebar inherits Rectangle {
         padding-bottom: 14px;
         spacing: 0px;
         HBox {
-            height: 32px + 18px;
+            height: 44px;
             padding-start: 6px;
             spacing: 10px;
             Rectangle {
-                width: 32px;
-                height: 50px;
+                width: 30px;
+                height: 44px;
                 Image {
                     y: 0;
-                    width: 32px;
-                    height: 32px;
+                    width: 30px;
+                    height: 30px;
                     source: @image-url("../logo.png");
                 }
             }
             Rectangle {
-                height: 50px;
+                height: 44px;
                 horizontal-stretch: 1;
                 T {
                     x: 0;
@@ -98,7 +98,7 @@ export component Sidebar inherits Rectangle {
                     width: parent.width;
                     text: "FetchJet";
                     line: 24px;
-                    tracking: 0.2px;
+                    tracking: 0px;
                     font-size: 16px;
                     font-weight: 700;
                 }
@@ -111,7 +111,7 @@ export component Sidebar inherits Rectangle {
             clicked => { Act.setFilter(entry.filter); }
         }
         Rectangle {
-            height: 21px;
+            height: 16px;
             Rectangle {
                 x: 8px;
                 width: parent.width - 16px;
