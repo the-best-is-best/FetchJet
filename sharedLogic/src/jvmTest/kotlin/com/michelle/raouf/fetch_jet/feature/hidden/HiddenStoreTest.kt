@@ -38,44 +38,73 @@ class HiddenStoreTest {
     private fun folderHidden(folder: String) = HiddenStore.folderKeyOf(folder) in HiddenStore.state.value.folders
 
     @Test
+    fun newPinsRequireSixDigits() {
+        assertTrue(HiddenStore.isValidExistingSecret(HiddenLockType.PIN, "1234"))
+        assertTrue(HiddenStore.isValidExistingSecret(HiddenLockType.PIN, "12345"))
+        assertFalse(HiddenStore.isValidSecret(HiddenLockType.PIN, "1234"))
+        assertFalse(HiddenStore.setPin("1234"))
+        assertFalse(HiddenStore.setPin("12345"))
+        assertTrue(HiddenStore.setPin("123456"))
+        assertEquals(HiddenCheck.Ok, HiddenStore.verify("123456"))
+    }
+
+    @Test
+    fun legacyFourDigitVerifierMigratesOnlyAfterSuccessfulUnlock() {
+        // Independently computed legacy SHA-256 repeated verifier for the synthetic PIN 4321.
+        file.writeText("""{"lockType":"pin","salt":"00112233445566778899aabbccddeeff","hash":"eb27703e32fbd7b0fe9a5965503cd1cc72eecf1da1265c50196110b0ea737f87","ids":["legacy-file"]}""")
+        HiddenStore.ensureLoaded()
+        assertEquals(HiddenCheck.Wrong(4), HiddenStore.verify("0000"))
+        assertTrue(file.readText().contains("eb27703e32fbd7b0"))
+        assertEquals(HiddenCheck.Ok, HiddenStore.verify("4321"))
+        assertTrue(file.readText().contains("\"hashVersion\":1"))
+        assertFalse(file.readText().contains("eb27703e32fbd7b0"))
+        assertTrue(HiddenStore.state.value.ids.contains("legacy-file"))
+        HiddenStore.resetForTest(file.absolutePath) { clock }
+        assertEquals(HiddenCheck.Ok, HiddenStore.verify("4321"))
+        assertEquals(HiddenCheck.Invalid, HiddenStore.changePin("4321", "5678"))
+        assertEquals(HiddenCheck.Ok, HiddenStore.changePin("4321", "987654"))
+        assertEquals(HiddenCheck.Ok, HiddenStore.verify("987654"))
+    }
+
+    @Test
     fun nothingIsHiddenWithoutAPin() {
         HiddenStore.hide(listOf("a"))
         assertFalse(HiddenStore.state.value.hides(task("a")))
     }
 
     @Test
-    fun pinNeedsFourToSixDigits() {
+    fun pinNeedsExactlySixDigits() {
         assertFalse(HiddenStore.setPin("123"))
         assertFalse(HiddenStore.setPin("1234567"))
         assertFalse(HiddenStore.setPin("12a4"))
-        assertTrue(HiddenStore.setPin("1234"))
-        assertFalse(HiddenStore.setPin("5678"))
+        assertTrue(HiddenStore.setPin("123456"))
+        assertFalse(HiddenStore.setPin("567890"))
     }
 
     @Test
     fun rightAndWrongPin() {
-        assertTrue(HiddenStore.setPin("4321"))
-        assertEquals(HiddenCheck.Ok, HiddenStore.verify("4321"))
+        assertTrue(HiddenStore.setPin("432109"))
+        assertEquals(HiddenCheck.Ok, HiddenStore.verify("432109"))
         assertEquals(HiddenCheck.Wrong(4), HiddenStore.verify("0000"))
-        assertEquals(HiddenCheck.Ok, HiddenStore.verify("4321"))
+        assertEquals(HiddenCheck.Ok, HiddenStore.verify("432109"))
         assertEquals(HiddenCheck.Wrong(4), HiddenStore.verify("1111"))
     }
 
     @Test
     fun fiveWrongTriesLockForAWhileThenItOpens() {
-        HiddenStore.setPin("4321")
+        HiddenStore.setPin("432109")
         repeat(4) { HiddenStore.verify("0000") }
         val locked = HiddenStore.verify("0000")
         assertTrue(locked is HiddenCheck.Locked)
-        assertTrue(HiddenStore.verify("4321") is HiddenCheck.Locked)
+        assertTrue(HiddenStore.verify("432109") is HiddenCheck.Locked)
         clock += 31_000
-        assertEquals(HiddenCheck.Ok, HiddenStore.verify("4321"))
+        assertEquals(HiddenCheck.Ok, HiddenStore.verify("432109"))
         assertEquals(HiddenCheck.Wrong(4), HiddenStore.verify("0000"))
     }
 
     @Test
     fun hidingTasksAndPlaylists() {
-        HiddenStore.setPin("4321")
+        HiddenStore.setPin("432109")
         HiddenStore.hide(listOf("a"))
         HiddenStore.hidePlaylist("p1")
         val s = HiddenStore.state.value
@@ -92,23 +121,23 @@ class HiddenStoreTest {
 
     @Test
     fun survivesARestartAndKeepsTheLockCounter() {
-        HiddenStore.setPin("4321")
+        HiddenStore.setPin("432109")
         HiddenStore.hide(listOf("a"))
         HiddenStore.verify("0000")
         HiddenStore.resetForTest(file.absolutePath) { clock }
         HiddenStore.ensureLoaded()
         assertTrue(HiddenStore.state.value.hides(task("a")))
-        assertEquals(HiddenCheck.Ok, HiddenStore.verify("4321"))
+        assertEquals(HiddenCheck.Ok, HiddenStore.verify("432109"))
     }
 
     @Test
     fun changeAndRemoveThePin() {
-        HiddenStore.setPin("4321")
+        HiddenStore.setPin("432109")
         HiddenStore.hide(listOf("a"))
-        assertEquals(HiddenCheck.Invalid, HiddenStore.changePin("4321", "12"))
+        assertEquals(HiddenCheck.Invalid, HiddenStore.changePin("432109", "12"))
         assertEquals(HiddenCheck.Wrong(4), HiddenStore.changePin("0000", "999999"))
-        assertEquals(HiddenCheck.Ok, HiddenStore.changePin("4321", "999999"))
-        assertEquals(HiddenCheck.Wrong(4), HiddenStore.verify("4321"))
+        assertEquals(HiddenCheck.Ok, HiddenStore.changePin("432109", "999999"))
+        assertEquals(HiddenCheck.Wrong(4), HiddenStore.verify("432109"))
         assertEquals(HiddenCheck.Ok, HiddenStore.verify("999999"))
         assertEquals(HiddenCheck.Ok, HiddenStore.removeLock("999999"))
         assertFalse(HiddenStore.hasLock())
@@ -117,7 +146,7 @@ class HiddenStoreTest {
 
     @Test
     fun originsAndFoldersSurviveARestart() {
-        HiddenStore.setPin("4321")
+        HiddenStore.setPin("432109")
         HiddenStore.setOrigin("a", "C:\\Users\\me\\Downloads\\Work")
         HiddenStore.hide(listOf("a"))
         HiddenStore.hideFolder("C:/Users/me/Downloads/Work/")
@@ -130,7 +159,7 @@ class HiddenStoreTest {
 
     @Test
     fun anOldFileWithoutOriginsStillLoads() {
-        HiddenStore.setPin("4321")
+        HiddenStore.setPin("432109")
         HiddenStore.hide(listOf("a"))
         file.writeText(file.readText().replace(Regex(""",?\s*"(origins|folders)"\s*:\s*(\{[^}]*\}|\[[^\]]*\])"""), ""))
         HiddenStore.resetForTest(file.absolutePath) { clock }
@@ -143,7 +172,7 @@ class HiddenStoreTest {
 
     @Test
     fun theFolderRuleEndsWithItsLastHiddenTask() {
-        HiddenStore.setPin("4321")
+        HiddenStore.setPin("432109")
         HiddenStore.setOrigin("a", "/d/Work")
         HiddenStore.setOrigin("b", "/d/Work")
         HiddenStore.setOrigin("c", "/d/Other")
@@ -159,7 +188,7 @@ class HiddenStoreTest {
 
     @Test
     fun droppingATaskForgetsItsOrigin() {
-        HiddenStore.setPin("4321")
+        HiddenStore.setPin("432109")
         HiddenStore.setOrigin("a", "/d/Work")
         HiddenStore.hide(listOf("a"))
         HiddenStore.hideFolder("/d/Work")
@@ -171,15 +200,15 @@ class HiddenStoreTest {
 
     @Test
     fun thePinIsNotStoredInPlainText() {
-        HiddenStore.setPin("4321")
+        HiddenStore.setPin("432109")
         val text = file.readText()
-        assertFalse(text.contains("4321"))
+        assertFalse(text.contains("432109"))
         assertTrue(text.contains("salt"))
     }
 
     @Test
     fun aFailedSaveRollsHideAndOriginBack() {
-        assertTrue(HiddenStore.setPin("4321"))
+        assertTrue(HiddenStore.setPin("432109"))
         assertTrue(HiddenStore.hide(listOf("a")))
         val blocker = File.createTempFile("blocker", ".txt")
         try {
@@ -206,20 +235,20 @@ class HiddenStoreTest {
         val blocker = File.createTempFile("blocker", ".txt")
         try {
             HiddenStore.fileOverride = File(blocker, "sub/hidden.json").absolutePath
-            assertFalse(HiddenStore.setPin("4321"))
+            assertFalse(HiddenStore.setPin("432109"))
             assertFalse(HiddenStore.hasLock())
             HiddenStore.fileOverride = file.absolutePath
-            assertTrue(HiddenStore.setPin("4321"))
+            assertTrue(HiddenStore.setPin("432109"))
             assertTrue(HiddenStore.hide(listOf("a")))
             HiddenStore.fileOverride = File(blocker, "sub/hidden.json").absolutePath
-            assertEquals(HiddenCheck.SaveFailed, HiddenStore.changePin("4321", "999999"))
-            assertEquals(HiddenCheck.SaveFailed, HiddenStore.removeLock("4321"))
+            assertEquals(HiddenCheck.SaveFailed, HiddenStore.changePin("432109", "999999"))
+            assertEquals(HiddenCheck.SaveFailed, HiddenStore.removeLock("432109"))
             assertTrue(HiddenStore.hasLock())
             assertTrue(HiddenStore.state.value.hides(task("a")))
-            assertEquals(HiddenCheck.Ok, HiddenStore.verify("4321"))
+            assertEquals(HiddenCheck.Ok, HiddenStore.verify("432109"))
             assertEquals(HiddenCheck.Wrong(4), HiddenStore.verify("999999"))
             HiddenStore.fileOverride = file.absolutePath
-            assertEquals(HiddenCheck.Ok, HiddenStore.changePin("4321", "999999"))
+            assertEquals(HiddenCheck.Ok, HiddenStore.changePin("432109", "999999"))
             HiddenStore.resetForTest(file.absolutePath) { clock }
             assertEquals(HiddenCheck.Ok, HiddenStore.verify("999999"))
             assertTrue(HiddenStore.state.value.hides(task("a")))
@@ -231,13 +260,13 @@ class HiddenStoreTest {
     @Test
     fun hideNeedsALockAndAnEmptyListIsFine() {
         assertFalse(HiddenStore.hide(listOf("a")))
-        assertTrue(HiddenStore.setPin("4321"))
+        assertTrue(HiddenStore.setPin("432109"))
         assertTrue(HiddenStore.hide(emptyList()))
     }
 
     @Test
     fun aDamagedFileFallsBackToTheBackupAndKeepsTheFirstBadCopy() {
-        assertTrue(HiddenStore.setPin("4321"))
+        assertTrue(HiddenStore.setPin("432109"))
         assertTrue(HiddenStore.hide(listOf("a")))
         assertTrue(File(file.path + ".bak").exists())
         file.writeText("{ not json")
@@ -265,7 +294,7 @@ class HiddenStoreTest {
 
     @Test
     fun severalThreadsCanHideAtOnce() {
-        assertTrue(HiddenStore.setPin("4321"))
+        assertTrue(HiddenStore.setPin("432109"))
         val threads = (0 until 8).map { t ->
             Thread { for (i in 0 until 25) HiddenStore.hide(listOf("t$t-$i")) }
         }

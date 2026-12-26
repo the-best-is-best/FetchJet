@@ -60,6 +60,36 @@ object LinuxCrypto {
         dlsym(library ?: throw LinuxCryptoException("libcrypto is not available"), name)
             ?: throw LinuxCryptoException("libcrypto has no $name")
 
+    private val sha256 by lazy { symbol("EVP_sha256").reinterpret<Fn0>() }
+    private val pbkdf2 by lazy {
+        symbol("PKCS5_PBKDF2_HMAC").reinterpret<CFunction<
+            (COpaquePointer?, Int, COpaquePointer?, Int, Int, COpaquePointer?, Int, COpaquePointer?) -> Int
+        >>()
+    }
+
+    fun pbkdf2Sha256(secret: String, salt: ByteArray, rounds: Int): ByteArray {
+        require(rounds > 0 && secret.isNotEmpty() && salt.isNotEmpty())
+        val password = secret.encodeToByteArray()
+        val key = ByteArray(32)
+        try {
+            val result = password.usePinned { pass ->
+                salt.usePinned { bytes ->
+                    key.usePinned { output ->
+                        pbkdf2(pass.addressOf(0), password.size, bytes.addressOf(0), salt.size,
+                            rounds, sha256(), key.size, output.addressOf(0))
+                    }
+                }
+            }
+            if (result != 1) throw LinuxCryptoException("PBKDF2 failed")
+            return key
+        } catch (e: Exception) {
+            key.fill(0)
+            throw e
+        } finally {
+            password.fill(0)
+        }
+    }
+
     private val cipherCtxNew by lazy { symbol("EVP_CIPHER_CTX_new").reinterpret<Fn0>() }
     private val cipherCtxFree by lazy { symbol("EVP_CIPHER_CTX_free").reinterpret<FnFree>() }
     private val aes128Gcm by lazy { symbol("EVP_aes_128_gcm").reinterpret<Fn0>() }

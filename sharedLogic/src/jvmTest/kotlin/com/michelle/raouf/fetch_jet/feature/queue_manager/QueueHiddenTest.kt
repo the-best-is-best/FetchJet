@@ -48,7 +48,7 @@ class QueueHiddenTest {
         work = File(home, "Work").also { it.mkdirs() }
         storeFile = File(home, "hidden-test.json")
         HiddenStore.resetForTest(storeFile.absolutePath)
-        assertTrue(HiddenStore.setPin("1234"))
+        assertTrue(HiddenStore.setPin("123456"))
         HiddenStore.acceptNotice()
         server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.executor = Executors.newCachedThreadPool()
@@ -524,7 +524,7 @@ class QueueHiddenTest {
     @Test
     fun withoutTheNoticeAVideoIsOnlyMovedAndIsEncryptedOnceItIsAccepted() = runBlocking {
         HiddenStore.resetForTest(File(home, "fresh-hidden.json").absolutePath)
-        assertTrue(HiddenStore.setPin("1234"))
+        assertTrue(HiddenStore.setPin("123456"))
         assertFalse(HiddenStore.noticeAccepted())
         val id = add("late.mp4").id
         finished(id)

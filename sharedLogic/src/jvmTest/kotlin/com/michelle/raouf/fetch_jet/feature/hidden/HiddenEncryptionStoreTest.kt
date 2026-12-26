@@ -49,7 +49,7 @@ class HiddenEncryptionStoreTest {
 
     @Test
     fun aKeyAndANameArePersistedProtectedAndComeBackAfterAReload() {
-        assertTrue(HiddenStore.setPin("1234"))
+        assertTrue(HiddenStore.setPin("123456"))
         val key = ByteArray(32) { (it * 3).toByte() }
         assertTrue(HiddenStore.setEncrypted("t1", key, "My Secret Movie.mp4", "abc.fjh"))
         HiddenStore.acceptNotice()
@@ -69,10 +69,10 @@ class HiddenEncryptionStoreTest {
 
     @Test
     fun removingThePinKeepsTheKeysAndTheNotice() {
-        assertTrue(HiddenStore.setPin("1234"))
+        assertTrue(HiddenStore.setPin("123456"))
         assertTrue(HiddenStore.setEncrypted("t1", ByteArray(32) { 7 }, "a.mp4", "x.fjh"))
         HiddenStore.acceptNotice()
-        assertEquals(HiddenCheck.Ok, HiddenStore.removeLock("1234"))
+        assertEquals(HiddenCheck.Ok, HiddenStore.removeLock("123456"))
         assertFalse(HiddenStore.state.value.hasLock)
         assertTrue(HiddenStore.hasEncrypted("t1"))
         assertNotNull(HiddenStore.encryptedInfo("t1"))
@@ -81,7 +81,7 @@ class HiddenEncryptionStoreTest {
 
     @Test
     fun unhideDropAndForgetClearTheKeys() {
-        assertTrue(HiddenStore.setPin("1234"))
+        assertTrue(HiddenStore.setPin("123456"))
         for (id in listOf("a", "b", "c")) {
             HiddenStore.hide(listOf(id))
             assertTrue(HiddenStore.setEncrypted(id, ByteArray(32) { 1 }, "$id.mp4", "$id.fjh"))

@@ -121,13 +121,13 @@ class DashboardRecoveryBackupTest {
 
     @Test
     fun forgotPinOpensTheResetOnlyAfterTheDeviceConfirms() {
-        assertTrue(HiddenStore.setPin("1234"))
+        assertTrue(HiddenStore.setPin("123456"))
         val model = viewModel()
         waitFor("lock type") { model.uiState.value.hidden.hasLock }
         assertFalse(model.uiState.value.hidden.canResetPin)
         DeviceAuth.handler = { true }
         assertTrue(model.uiState.value.hidden.canResetPin)
-        model.onEvent(DashboardUiEvent.OnHiddenResetPin("5678"))
+        model.onEvent(DashboardUiEvent.OnHiddenResetPin("567890"))
         assertEquals(HiddenNotice.RESET_EXPIRED, model.uiState.value.hidden.notice)
         assertFalse(model.uiState.value.hidden.unlocked)
         model.onEvent(DashboardUiEvent.OnHiddenNoticeShown)
@@ -137,22 +137,22 @@ class DashboardRecoveryBackupTest {
         model.onEvent(DashboardUiEvent.OnHiddenResetPin("12"))
         assertEquals(HiddenError.INVALID_PIN, model.uiState.value.hidden.error)
         assertTrue(model.uiState.value.hidden.pinResetAllowed)
-        model.onEvent(DashboardUiEvent.OnHiddenResetPin("5678"))
+        model.onEvent(DashboardUiEvent.OnHiddenResetPin("567890"))
         val h = model.uiState.value.hidden
         assertTrue(h.unlocked)
         assertFalse(h.pinResetAllowed)
         assertNull(h.error)
         assertEquals(HiddenNotice.RESET_DONE, h.notice)
         model.onEvent(DashboardUiEvent.OnHiddenLock)
-        model.onEvent(DashboardUiEvent.OnHiddenUnlock("1234"))
+        model.onEvent(DashboardUiEvent.OnHiddenUnlock("123456"))
         assertFalse(model.uiState.value.hidden.unlocked)
-        model.onEvent(DashboardUiEvent.OnHiddenUnlock("5678"))
+        model.onEvent(DashboardUiEvent.OnHiddenUnlock("567890"))
         assertTrue(model.uiState.value.hidden.unlocked)
     }
 
     @Test
     fun aRefusedOrFailedDeviceAuthDoesNotAllowTheReset() = runBlocking {
-        assertTrue(HiddenStore.setPin("1234"))
+        assertTrue(HiddenStore.setPin("123456"))
         val model = viewModel()
         DeviceAuth.handler = { false }
         model.onEvent(DashboardUiEvent.OnHiddenForgotPin)
@@ -163,7 +163,7 @@ class DashboardRecoveryBackupTest {
         model.onEvent(DashboardUiEvent.OnHiddenForgotPin)
         waitFor("auth failed") { model.uiState.value.hidden.notice == HiddenNotice.AUTH_FAILED }
         assertFalse(model.uiState.value.hidden.pinResetAllowed)
-        model.onEvent(DashboardUiEvent.OnHiddenResetPin("5678"))
+        model.onEvent(DashboardUiEvent.OnHiddenResetPin("567890"))
         assertEquals(HiddenNotice.RESET_EXPIRED, model.uiState.value.hidden.notice)
         DeviceAuth.handler = null
         model.onEvent(DashboardUiEvent.OnHiddenForgotPin)
@@ -172,27 +172,27 @@ class DashboardRecoveryBackupTest {
 
     @Test
     fun lockingEndsTheAllowance() {
-        assertTrue(HiddenStore.setPin("1234"))
+        assertTrue(HiddenStore.setPin("123456"))
         val model = viewModel()
         DeviceAuth.handler = { true }
         model.onEvent(DashboardUiEvent.OnHiddenForgotPin)
         waitFor("allowed") { model.uiState.value.hidden.pinResetAllowed }
         model.onEvent(DashboardUiEvent.OnHiddenLock)
         assertFalse(model.uiState.value.hidden.pinResetAllowed)
-        model.onEvent(DashboardUiEvent.OnHiddenResetPin("5678"))
+        model.onEvent(DashboardUiEvent.OnHiddenResetPin("567890"))
         assertEquals(HiddenNotice.RESET_EXPIRED, model.uiState.value.hidden.notice)
         assertFalse(model.uiState.value.hidden.unlocked)
     }
 
     @Test
     fun theRecoveryCodeNeedsAnUnlockedAreaAndIsClearedWhenShown() {
-        assertTrue(HiddenStore.setPin("1234"))
+        assertTrue(HiddenStore.setPin("123456"))
         assertTrue(HiddenStore.setEncrypted("t1", ByteArray(32) { 1 }, "a.mp4", "x.fjh"))
         val model = viewModel()
         model.onEvent(DashboardUiEvent.OnHiddenLock)
         model.onEvent(DashboardUiEvent.OnHiddenShowRecoveryCode)
         assertNull(model.uiState.value.hidden.recoveryCode)
-        model.onEvent(DashboardUiEvent.OnHiddenUnlock("1234"))
+        model.onEvent(DashboardUiEvent.OnHiddenUnlock("123456"))
         model.onEvent(DashboardUiEvent.OnHiddenShowRecoveryCode)
         val code = assertNotNull(model.uiState.value.hidden.recoveryCode)
         assertEquals(code, HiddenStore.recoveryCode())
@@ -207,7 +207,7 @@ class DashboardRecoveryBackupTest {
 
     @Test
     fun theCodeIsShownAfterTheNoticeEvenWhileTheAreaIsLocked() {
-        assertTrue(HiddenStore.setPin("1234"))
+        assertTrue(HiddenStore.setPin("123456"))
         val model = viewModel()
         model.onEvent(DashboardUiEvent.OnHiddenLock)
         assertFalse(model.uiState.value.hidden.unlocked)
@@ -224,7 +224,7 @@ class DashboardRecoveryBackupTest {
 
     @Test
     fun cancellingTheResetEndsTheAllowance() {
-        assertTrue(HiddenStore.setPin("1234"))
+        assertTrue(HiddenStore.setPin("123456"))
         val model = viewModel()
         DeviceAuth.handler = { true }
         model.onEvent(DashboardUiEvent.OnHiddenForgotPin)
@@ -233,32 +233,32 @@ class DashboardRecoveryBackupTest {
         model.onEvent(DashboardUiEvent.OnHiddenResetCancel)
         assertFalse(model.uiState.value.hidden.pinResetAllowed)
         assertFalse(HiddenStore.pinResetAllowed())
-        model.onEvent(DashboardUiEvent.OnHiddenResetPin("5678"))
+        model.onEvent(DashboardUiEvent.OnHiddenResetPin("567890"))
         assertEquals(HiddenNotice.RESET_EXPIRED, model.uiState.value.hidden.notice)
         assertFalse(model.uiState.value.hidden.unlocked)
     }
 
     @Test
     fun theAllowanceIsGoneAfterASuccessfulReset() {
-        assertTrue(HiddenStore.setPin("1234"))
+        assertTrue(HiddenStore.setPin("123456"))
         val model = viewModel()
         DeviceAuth.handler = { true }
         model.onEvent(DashboardUiEvent.OnHiddenForgotPin)
         waitFor("allowed") { model.uiState.value.hidden.pinResetAllowed }
-        model.onEvent(DashboardUiEvent.OnHiddenResetPin("5678"))
+        model.onEvent(DashboardUiEvent.OnHiddenResetPin("567890"))
         assertEquals(HiddenNotice.RESET_DONE, model.uiState.value.hidden.notice)
         assertFalse(HiddenStore.pinResetAllowed())
         model.onEvent(DashboardUiEvent.OnHiddenNoticeShown)
-        model.onEvent(DashboardUiEvent.OnHiddenResetPin("9999"))
+        model.onEvent(DashboardUiEvent.OnHiddenResetPin("999999"))
         assertEquals(HiddenNotice.RESET_EXPIRED, model.uiState.value.hidden.notice)
         model.onEvent(DashboardUiEvent.OnHiddenLock)
-        model.onEvent(DashboardUiEvent.OnHiddenUnlock("5678"))
+        model.onEvent(DashboardUiEvent.OnHiddenUnlock("567890"))
         assertTrue(model.uiState.value.hidden.unlocked)
     }
 
     @Test
     fun aKeyThatCannotBeWrappedUnderTheCodeTellsTheUser() {
-        assertTrue(HiddenStore.setPin("1234"))
+        assertTrue(HiddenStore.setPin("123456"))
         assertTrue(HiddenStore.setEncrypted("t1", ByteArray(32) { 1 }, "a.mp4", "x.fjh"))
         assertFalse(HiddenStore.takeRecoveryGap())
         val path = File(home, "hidden-test.json")
@@ -443,14 +443,14 @@ class DashboardRecoveryBackupTest {
 
     @Test
     fun restoreWithCodeReportsTheOutcome() {
-        assertTrue(HiddenStore.setPin("1234"))
+        assertTrue(HiddenStore.setPin("123456"))
         assertTrue(HiddenStore.setEncrypted("t1", ByteArray(32) { 1 }, "a.mp4", "x.fjh"))
         val code = assertNotNull(HiddenStore.recoveryCode())
         val model = viewModel()
         model.onEvent(DashboardUiEvent.OnHiddenLock)
         model.onEvent(DashboardUiEvent.OnHiddenRestoreWithCode(code))
         assertNull(model.uiState.value.hidden.notice)
-        model.onEvent(DashboardUiEvent.OnHiddenUnlock("1234"))
+        model.onEvent(DashboardUiEvent.OnHiddenUnlock("123456"))
         model.onEvent(DashboardUiEvent.OnHiddenRestoreWithCode("ABCD-EFGH"))
         assertEquals(HiddenNotice.RESTORE_WRONG_CODE, model.uiState.value.hidden.notice)
         model.onEvent(DashboardUiEvent.OnHiddenNoticeShown)
@@ -554,7 +554,7 @@ class DashboardRecoveryBackupTest {
     @Test
     fun aBackupIsRefusedWhileAnythingIsHidden() {
         seed(repo)
-        assertTrue(HiddenStore.setPin("1234"))
+        assertTrue(HiddenStore.setPin("123456"))
         assertTrue(HiddenStore.hide(listOf("done1")))
         waitFor("hidden") { repo.allTasksFlow.value.any { it.hidden } }
         val made = AppBackup.create(repo)
@@ -604,7 +604,7 @@ class DashboardRecoveryBackupTest {
         assertTrue(backupNoticeText(notice).contains("2"))
         waitFor("list") { model2.uiState.value.allTasks.size == 2 }
 
-        assertTrue(HiddenStore.setPin("1234"))
+        assertTrue(HiddenStore.setPin("123456"))
         assertTrue(HiddenStore.hide(listOf("done1")))
         waitFor("hidden") { other.allTasksFlow.value.any { it.hidden } }
         model2.onEvent(DashboardUiEvent.OnBackupExportRequested)

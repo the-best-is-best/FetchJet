@@ -13,7 +13,7 @@ from test_hidden import add_and_wait, chrome_of, open_hidden, pin_alert, type_pi
 
 PORT = int(os.environ.get("FJ_HIDDEN_PLAYER_PORT", "18267"))
 BASE = "http://127.0.0.1:%d" % PORT
-PIN = "2468"
+PIN = "246810"
 
 
 def copies(core):

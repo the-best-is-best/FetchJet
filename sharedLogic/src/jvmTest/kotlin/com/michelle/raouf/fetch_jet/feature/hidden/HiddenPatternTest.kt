@@ -48,7 +48,7 @@ class HiddenPatternTest {
         assertFalse(HiddenStore.isValidSecret(p, "1230"))
         assertFalse(HiddenStore.isValidSecret(p, "12a4"))
         assertFalse(HiddenStore.isValidSecret(p, "1234567891"))
-        assertTrue(HiddenStore.isValidSecret(HiddenLockType.PIN, "0000"))
+        assertTrue(HiddenStore.isValidSecret(HiddenLockType.PIN, "000000"))
         assertFalse(HiddenStore.isValidSecret(HiddenLockType.PIN, "1234567"))
     }
 
@@ -80,13 +80,13 @@ class HiddenPatternTest {
 
     @Test
     fun changePinToPatternAndBack() {
-        HiddenStore.setPin("4321")
+        HiddenStore.setPin("432109")
         HiddenStore.hide(listOf("a"))
-        assertEquals(HiddenCheck.Invalid, HiddenStore.changePin("4321", "123", HiddenLockType.PATTERN))
+        assertEquals(HiddenCheck.Invalid, HiddenStore.changePin("432109", "123", HiddenLockType.PATTERN))
         assertEquals(HiddenCheck.Wrong(4), HiddenStore.changePin("0000", "1235", HiddenLockType.PATTERN))
-        assertEquals(HiddenCheck.Ok, HiddenStore.changePin("4321", "1235", HiddenLockType.PATTERN))
+        assertEquals(HiddenCheck.Ok, HiddenStore.changePin("432109", "1235", HiddenLockType.PATTERN))
         assertEquals(HiddenLockType.PATTERN, HiddenStore.state.value.lockType)
-        assertEquals(HiddenCheck.Wrong(4), HiddenStore.verify("4321"))
+        assertEquals(HiddenCheck.Wrong(4), HiddenStore.verify("432109"))
         assertEquals(HiddenCheck.Ok, HiddenStore.verify("1235"))
         assertEquals(HiddenCheck.Ok, HiddenStore.changePin("1235", "098765"))
         assertEquals(HiddenLockType.PIN, HiddenStore.state.value.lockType)
@@ -99,29 +99,29 @@ class HiddenPatternTest {
 
     @Test
     fun forgotPinResetsToAPattern() {
-        HiddenStore.setPin("1234")
+        HiddenStore.setPin("123456")
         assertTrue(HiddenStore.allowPinReset())
         assertEquals(PinReset.INVALID, HiddenStore.resetPin("12", HiddenLockType.PATTERN))
         assertEquals(PinReset.OK, HiddenStore.resetPin("7531", HiddenLockType.PATTERN))
         assertEquals(HiddenLockType.PATTERN, HiddenStore.state.value.lockType)
         assertEquals(HiddenCheck.Ok, HiddenStore.verify("7531"))
-        assertEquals(HiddenCheck.Wrong(4), HiddenStore.verify("1234"))
+        assertEquals(HiddenCheck.Wrong(4), HiddenStore.verify("123456"))
     }
 
     @Test
     fun oldFilesLoadAsPin() {
-        HiddenStore.setPin("4321")
+        HiddenStore.setPin("432109")
         val text = file.readText()
         file.writeText(text.replace("\"lockType\":\"pin\"", "\"lockType\":\"\""))
         File(file.path + ".bak").delete()
         reload()
         assertEquals(HiddenLockType.PIN, HiddenStore.state.value.lockType)
-        assertEquals(HiddenCheck.Ok, HiddenStore.verify("4321"))
+        assertEquals(HiddenCheck.Ok, HiddenStore.verify("432109"))
 
         file.writeText(text.replace(",\"lockType\":\"pin\"", "").replace("\"lockType\":\"pin\",", ""))
         reload()
         assertEquals(HiddenLockType.PIN, HiddenStore.state.value.lockType)
-        assertEquals(HiddenCheck.Ok, HiddenStore.verify("4321"))
+        assertEquals(HiddenCheck.Ok, HiddenStore.verify("432109"))
     }
 
     @Test

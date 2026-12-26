@@ -63,7 +63,7 @@ class HiddenRecoveryTest {
     }
 
     private fun twoFiles() {
-        assertTrue(HiddenStore.setPin("1234"))
+        assertTrue(HiddenStore.setPin("123456"))
         assertTrue(HiddenStore.setEncrypted("t1", k1, "One.mp4", "a.fjh"))
         assertTrue(HiddenStore.setEncrypted("t2", k2, "Two.mp3", "b.fjh"))
     }
@@ -142,7 +142,7 @@ class HiddenRecoveryTest {
         assertContentEquals(k1, assertNotNull(HiddenStore.encryptedInfo("t1")).key)
         assertEquals(code, HiddenStore.recoveryCode())
         assertTrue(HiddenStore.state.value.hasLock)
-        assertEquals(HiddenCheck.Ok, HiddenStore.verify("1234"))
+        assertEquals(HiddenCheck.Ok, HiddenStore.verify("123456"))
     }
 
     @Test
@@ -186,7 +186,7 @@ class HiddenRecoveryTest {
 
     @Test
     fun aVaultWithoutEncryptedFilesHasNothingToRestore() {
-        assertTrue(HiddenStore.setPin("1234"))
+        assertTrue(HiddenStore.setPin("123456"))
         val code = assertNotNull(HiddenStore.recoveryCode())
         assertEquals(RecoveryRestore.NOTHING, HiddenStore.restoreWithCode(code))
     }
@@ -229,13 +229,13 @@ class HiddenRecoveryTest {
     fun theRecoveryKeySurvivesRemovingTheLock() {
         twoFiles()
         val code = assertNotNull(HiddenStore.recoveryCode())
-        assertEquals(HiddenCheck.Ok, HiddenStore.removeLock("1234"))
+        assertEquals(HiddenCheck.Ok, HiddenStore.removeLock("123456"))
         assertEquals(code, HiddenStore.recoveryCode())
     }
 
     @Test
     fun theFirstAcceptedNoticeCreatesTheKey() {
-        assertTrue(HiddenStore.setPin("1234"))
+        assertTrue(HiddenStore.setPin("123456"))
         assertTrue(((Json.parseToJsonElement(file.readText()).jsonObject["rk"] as? JsonPrimitive)?.content).orEmpty().isEmpty())
         HiddenStore.acceptNotice()
         assertTrue((Json.parseToJsonElement(file.readText()).jsonObject["rk"] as JsonPrimitive).content.isNotEmpty())
@@ -244,32 +244,32 @@ class HiddenRecoveryTest {
 
     @Test
     fun forgotPinNeedsTheDeviceAuthFirstAndIsOneShot() {
-        assertTrue(HiddenStore.setPin("1234"))
-        assertEquals(PinReset.EXPIRED, HiddenStore.resetPin("5678"))
+        assertTrue(HiddenStore.setPin("123456"))
+        assertEquals(PinReset.EXPIRED, HiddenStore.resetPin("567890"))
         assertTrue(HiddenStore.allowPinReset())
         assertTrue(HiddenStore.pinResetAllowed())
         assertEquals(PinReset.INVALID, HiddenStore.resetPin("12"))
         assertTrue(HiddenStore.pinResetAllowed())
-        assertEquals(PinReset.OK, HiddenStore.resetPin("5678"))
+        assertEquals(PinReset.OK, HiddenStore.resetPin("567890"))
         assertFalse(HiddenStore.pinResetAllowed())
-        assertEquals(PinReset.EXPIRED, HiddenStore.resetPin("9999"))
-        assertEquals(HiddenCheck.Ok, HiddenStore.verify("5678"))
-        assertEquals(HiddenCheck.Wrong(4), HiddenStore.verify("1234"))
+        assertEquals(PinReset.EXPIRED, HiddenStore.resetPin("999999"))
+        assertEquals(HiddenCheck.Ok, HiddenStore.verify("567890"))
+        assertEquals(HiddenCheck.Wrong(4), HiddenStore.verify("123456"))
     }
 
     @Test
     fun theAllowanceExpiresAfterTwoMinutesAndOnCancel() {
-        assertTrue(HiddenStore.setPin("1234"))
+        assertTrue(HiddenStore.setPin("123456"))
         assertTrue(HiddenStore.allowPinReset())
         clock += HiddenStore.PIN_RESET_WINDOW_MS - 1
         assertTrue(HiddenStore.pinResetAllowed())
         clock += 2
         assertFalse(HiddenStore.pinResetAllowed())
-        assertEquals(PinReset.EXPIRED, HiddenStore.resetPin("5678"))
+        assertEquals(PinReset.EXPIRED, HiddenStore.resetPin("567890"))
         assertTrue(HiddenStore.allowPinReset())
         HiddenStore.cancelPinReset()
-        assertEquals(PinReset.EXPIRED, HiddenStore.resetPin("5678"))
-        assertEquals(HiddenCheck.Ok, HiddenStore.verify("1234"))
+        assertEquals(PinReset.EXPIRED, HiddenStore.resetPin("567890"))
+        assertEquals(HiddenCheck.Ok, HiddenStore.verify("123456"))
     }
 
     @Test
@@ -277,10 +277,10 @@ class HiddenRecoveryTest {
         twoFiles()
         assertTrue(HiddenStore.hide(listOf("t1")))
         repeat(5) { HiddenStore.verify("0000") }
-        assertTrue(HiddenStore.verify("1234") is HiddenCheck.Locked)
+        assertTrue(HiddenStore.verify("123456") is HiddenCheck.Locked)
         assertTrue(HiddenStore.allowPinReset())
-        assertEquals(PinReset.OK, HiddenStore.resetPin("4321"))
-        assertEquals(HiddenCheck.Ok, HiddenStore.verify("4321"))
+        assertEquals(PinReset.OK, HiddenStore.resetPin("432109"))
+        assertEquals(HiddenCheck.Ok, HiddenStore.verify("432109"))
         assertEquals(setOf("t1"), HiddenStore.state.value.ids)
         assertContentEquals(k1, assertNotNull(HiddenStore.encryptedInfo("t1")).key)
     }
@@ -288,6 +288,6 @@ class HiddenRecoveryTest {
     @Test
     fun noResetWithoutALock() {
         assertFalse(HiddenStore.allowPinReset())
-        assertEquals(PinReset.NO_LOCK, HiddenStore.resetPin("1234"))
+        assertEquals(PinReset.NO_LOCK, HiddenStore.resetPin("123456"))
     }
 }

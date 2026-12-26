@@ -46,7 +46,7 @@ class DashboardHiddenTest {
         System.setProperty("user.home", home.absolutePath)
         work = File(home, "Work").also { it.mkdirs() }
         HiddenStore.resetForTest(File(home, "hidden-test.json").absolutePath)
-        assertTrue(HiddenStore.setPin("1234"))
+        assertTrue(HiddenStore.setPin("123456"))
         HiddenStore.acceptNotice()
         server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.executor = Executors.newCachedThreadPool()
@@ -94,7 +94,7 @@ class DashboardHiddenTest {
     }
 
     private fun unlock() {
-        vm.onEvent(DashboardUiEvent.OnHiddenUnlock("1234"))
+        vm.onEvent(DashboardUiEvent.OnHiddenUnlock("123456"))
         assertTrue(vm.uiState.value.hidden.unlocked)
     }
 
@@ -161,7 +161,7 @@ class DashboardHiddenTest {
     @Test
     fun theFirstTimeNoticeHoldsTheHideUntilItIsAccepted() = runBlocking {
         HiddenStore.resetForTest(File(home, "hidden-fresh.json").absolutePath)
-        assertTrue(HiddenStore.setPin("1234"))
+        assertTrue(HiddenStore.setPin("123456"))
         val id = add("clip.mp4")
         vm.onEvent(DashboardUiEvent.OnHideTargets(listOf(id)))
         assertTrue(vm.uiState.value.hidden.encryptNoticeNeeded)
@@ -175,7 +175,7 @@ class DashboardHiddenTest {
     @Test
     fun dismissingTheNoticeDropsThePendingHide() = runBlocking {
         HiddenStore.resetForTest(File(home, "hidden-fresh2.json").absolutePath)
-        assertTrue(HiddenStore.setPin("1234"))
+        assertTrue(HiddenStore.setPin("123456"))
         val id = add("clip.mp4")
         vm.onEvent(DashboardUiEvent.OnHideTargets(listOf(id)))
         assertTrue(vm.uiState.value.hidden.encryptNoticeNeeded)
@@ -187,7 +187,7 @@ class DashboardHiddenTest {
 
     private fun freshStore(name: String) {
         HiddenStore.resetForTest(File(home, name).absolutePath)
-        assertTrue(HiddenStore.setPin("1234"))
+        assertTrue(HiddenStore.setPin("123456"))
     }
 
     @Test
@@ -303,7 +303,7 @@ class DashboardHiddenTest {
     fun aPinThatCannotBeSavedSetsTheFailureNoticeAndNoLock() {
         File(home, "x").writeText("blocked")
         HiddenStore.resetForTest(File(home, "x/hidden-add5.json").absolutePath)
-        vm.onEvent(DashboardUiEvent.OnHiddenSetPin("1234"))
+        vm.onEvent(DashboardUiEvent.OnHiddenSetPin("123456"))
         assertEquals(HiddenNotice.MOVE_FAILED, vm.uiState.value.hidden.notice)
         assertFalse(HiddenStore.hasLock())
         assertFalse(vm.uiState.value.hidden.unlocked)
@@ -324,15 +324,15 @@ class DashboardHiddenTest {
         assertEquals(LocalizationManager.Strings.hiddenWrongPattern.replace("{n}", "4"), hiddenWrongPinText(vm.uiState.value.hidden.triesLeft))
         vm.onEvent(DashboardUiEvent.OnHiddenUnlock("15963"))
         assertTrue(vm.uiState.value.hidden.unlocked)
-        vm.onEvent(DashboardUiEvent.OnHiddenChangePin("15963", "2468"))
+        vm.onEvent(DashboardUiEvent.OnHiddenChangePin("15963", "246810"))
         assertEquals(HiddenLockType.PIN, vm.uiState.value.hidden.lockType)
-        assertEquals(HiddenCheck.Ok, HiddenStore.verify("2468"))
+        assertEquals(HiddenCheck.Ok, HiddenStore.verify("246810"))
     }
 
     @Test
     fun aPlainFileIsNotHiddenAndSaysSo() = runBlocking {
         HiddenStore.resetForTest(File(home, "hidden-fresh3.json").absolutePath)
-        assertTrue(HiddenStore.setPin("1234"))
+        assertTrue(HiddenStore.setPin("123456"))
         com.michelle.raouf.fetch_jet.feature.hidden.HiddenMedia.mediaOnly = true
         val id = add("doc.bin")
         vm.onEvent(DashboardUiEvent.OnHideTargets(listOf(id)))

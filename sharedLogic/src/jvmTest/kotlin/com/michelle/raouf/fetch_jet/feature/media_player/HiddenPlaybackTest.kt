@@ -42,7 +42,7 @@ class HiddenPlaybackTest {
         temp = File(home, "tmp-play").also { it.mkdirs() }
         HiddenMedia.tempOverride = temp.absolutePath
         HiddenStore.resetForTest(File(home, "hidden-test.json").absolutePath)
-        assertTrue(HiddenStore.setPin("1234"))
+        assertTrue(HiddenStore.setPin("123456"))
         HiddenStore.acceptNotice()
         PlayerProgress.resetForTest(File(home, "player_progress.json").absolutePath)
         tasks.clear()

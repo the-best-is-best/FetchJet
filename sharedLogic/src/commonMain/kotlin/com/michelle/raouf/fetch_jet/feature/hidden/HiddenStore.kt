@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okio.ByteString.Companion.encodeUtf8
+import okio.ByteString.Companion.decodeHex
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import okio.Path
@@ -61,6 +62,7 @@ private data class HiddenFile(
     val lockType: String = "",
     val salt: String = "",
     val hash: String = "",
+    val hashVersion: Int = 0,
     val ids: List<String> = emptyList(),
     val playlists: List<String> = emptyList(),
     val folders: List<String> = emptyList(),
@@ -74,12 +76,15 @@ private data class HiddenFile(
 )
 
 object HiddenStore {
-    const val PIN_MIN = 4
+    const val PIN_MIN = 6
+    private const val LEGACY_PIN_MIN = 4
     const val PIN_MAX = 6
     const val PATTERN_MIN = 4
     const val PATTERN_MAX = 9
     private const val FREE_TRIES = 5
-    private const val ROUNDS = 20_000
+    private const val LEGACY_ROUNDS = 20_000
+    private const val PBKDF2_ROUNDS = 600_000
+    private const val PBKDF2_VERSION = 1
     const val PIN_RESET_WINDOW_MS = 120_000L
 
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; encodeDefaults = true }
@@ -222,13 +227,33 @@ object HiddenStore {
 
     private fun withSecret(d: HiddenFile, type: HiddenLockType, secret: String): HiddenFile {
         val salt = Secrets.randomHex(16)
-        return d.copy(lockType = lockTypeText(type), salt = salt, hash = hashOf(salt, secret), fails = 0, lockedUntilMs = 0L)
+        return d.copy(lockType = lockTypeText(type), salt = salt, hash = strongerHash(salt, secret),
+            hashVersion = PBKDF2_VERSION, fails = 0, lockedUntilMs = 0L)
     }
 
-    private fun hashOf(salt: String, pin: String): String {
+    private fun legacyHash(salt: String, pin: String): String {
         var bytes = (salt + ":" + pin).encodeUtf8()
-        repeat(ROUNDS) { bytes = (salt + bytes.hex()).encodeUtf8().sha256() }
+        repeat(LEGACY_ROUNDS) { bytes = (salt + bytes.hex()).encodeUtf8().sha256() }
         return bytes.hex()
+    }
+
+    private fun strongerHash(salt: String, secret: String): String {
+        val derived = pinKdf(secret, salt.decodeHex().toByteArray(), PBKDF2_ROUNDS)
+        return try { hexOf(derived) } finally { derived.fill(0) }
+    }
+
+    /** Old four/five-digit locks remain unlockable, even after their verifier is upgraded. */
+    fun isValidExistingSecret(type: HiddenLockType, secret: String): Boolean =
+        if (type == HiddenLockType.PIN) secret.length in LEGACY_PIN_MIN..PIN_MAX && secret.all { it in '0'..'9' }
+        else isValidSecret(type, secret)
+
+    private fun checkHash(d: HiddenFile, secret: String): Boolean {
+        val expected = when (d.hashVersion) {
+            0 -> legacyHash(d.salt, secret)
+            PBKDF2_VERSION -> strongerHash(d.salt, secret)
+            else -> return false
+        }
+        return constantTimeHashEquals(expected, d.hash)
     }
 
     fun hasLock(): Boolean = lock.withLock {
@@ -239,7 +264,7 @@ object HiddenStore {
     fun setPin(secret: String, type: HiddenLockType = HiddenLockType.PIN): Boolean = lock.withLock {
         ensureLoaded()
         if (_state.value.hasLock || !isValidSecret(type, secret)) return@withLock false
-        commit(withSecret(data, type, secret))
+        runCatching { commit(withSecret(data, type, secret)) }.getOrDefault(false)
     }
 
     fun verify(secret: String): HiddenCheck = lock.withLock {
@@ -247,12 +272,18 @@ object HiddenStore {
         val type = _state.value.lockType ?: return@withLock HiddenCheck.NoLock
         val t = now()
         if (data.lockedUntilMs > t) return@withLock HiddenCheck.Locked(((data.lockedUntilMs - t + 999) / 1000).toInt())
-        if (isValidSecret(type, secret) && hashOf(data.salt, secret) == data.hash) {
-            if (data.fails != 0 || data.lockedUntilMs != 0L) {
-                data = data.copy(fails = 0, lockedUntilMs = 0L)
-                save()
+        if (isValidExistingSecret(type, secret)) {
+            val matches = try { checkHash(data, secret) } catch (_: Exception) { return@withLock HiddenCheck.SaveFailed }
+            if (matches) {
+                if (data.hashVersion == 0) {
+                    // Verify the old lock first; persist the new version atomically without deleting data.
+                    runCatching { commit(withSecret(data, type, secret)) }
+                } else if (data.fails != 0 || data.lockedUntilMs != 0L) {
+                    data = data.copy(fails = 0, lockedUntilMs = 0L)
+                    save()
+                }
+                return@withLock HiddenCheck.Ok
             }
-            return@withLock HiddenCheck.Ok
         }
         val fails = data.fails + 1
         if (fails >= FREE_TRIES) {
@@ -271,7 +302,7 @@ object HiddenStore {
         if (!isValidSecret(newType, new)) return@withLock HiddenCheck.Invalid
         val check = verify(old)
         if (check != HiddenCheck.Ok) return@withLock check
-        if (commit(withSecret(data, newType, new))) HiddenCheck.Ok else HiddenCheck.SaveFailed
+        if (runCatching { commit(withSecret(data, newType, new)) }.getOrDefault(false)) HiddenCheck.Ok else HiddenCheck.SaveFailed
     }
 
     fun removeLock(secret: String): HiddenCheck = lock.withLock {
@@ -427,7 +458,7 @@ object HiddenStore {
         if (!_state.value.hasLock) return@withLock PinReset.NO_LOCK
         if (!pinResetAllowed()) return@withLock PinReset.EXPIRED
         if (!isValidSecret(type, secret)) return@withLock PinReset.INVALID
-        if (!commit(withSecret(data, type, secret))) return@withLock PinReset.SAVE_FAILED
+        if (!runCatching { commit(withSecret(data, type, secret)) }.getOrDefault(false)) return@withLock PinReset.SAVE_FAILED
         resetUntilMs = 0L
         PinReset.OK
     }

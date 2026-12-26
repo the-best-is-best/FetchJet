@@ -417,7 +417,7 @@ struct HiddenUnlockSheet: View {
 
     private func submit() {
         let t = HiddenTextsKt.hiddenLockTexts(type: type)
-        if !HiddenStore.shared.isValidSecret(type: type, secret: pin) {
+        if !HiddenStore.shared.isValidExistingSecret(type: type, secret: pin) {
             pin = ""
             error = t.invalid
             return
@@ -471,7 +471,7 @@ struct HiddenChangePinSheet: View {
 
     private func checkOld() {
         error = nil
-        if !HiddenStore.shared.isValidSecret(type: oldType, secret: old) {
+        if !HiddenStore.shared.isValidExistingSecret(type: oldType, secret: old) {
             error = HiddenTextsKt.hiddenLockTexts(type: oldType).invalid
             old = ""
         }
