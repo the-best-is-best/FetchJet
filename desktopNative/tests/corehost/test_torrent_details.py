@@ -48,7 +48,7 @@ def run():
         strings = core.strings()
         seed_dir = core.work + "/seed"
         one = Seeder("dir=" + seed_dir, "out=" + seed_dir + "/pack.torrent", "name=pack",
-                     "files=" + ",".join("%s:%d" % item for item in FILES), "piece=%d" % PIECE)
+                     "files=" + ",".join("%s:%d" % item for item in FILES), "piece=%d" % PIECE, "rate=131072")
         seeders.append(one)
         two = Seeder("dir=" + seed_dir, "out=" + seed_dir + "/other.torrent", "name=other", "files=o.bin:200000", "piece=%d" % PIECE)
         seeders.append(two)
@@ -80,16 +80,10 @@ def run():
         shown = ready_page(core)
         core.check("the engine gives the details on this platform", shown.get("supported", False), shown)
         core.check("ratio, uploaded amount and piece size are filled", plain(shown.get("ratio")) != "" and
-                   plain(shown.get("uploaded")) != "" and plain(shown.get("pieceSize")) == "64.0 KB",
+                   plain(shown.get("uploaded")) != "" and plain(shown.get("pieceSize")) == "64 KB",
                    (shown.get("ratio"), shown.get("uploaded"), shown.get("pieceSize")))
         core.check("the pieces line counts the torrent's %d pieces" % PIECES,
                    plain(shown.get("pieces")).endswith("/ %d" % PIECES), shown.get("pieces"))
-
-        task = core.wait_task("COMPLETED", timeout=90, url_part="pack.torrent")
-        bad = same_files(seed_dir + "/pack", core.downloads, [name for name, _ in FILES])
-        core.check("the files match the seeder's bytes", not bad, bad)
-        done = core.wait_for("all pieces done in the details", lambda: (lambda p: p if p.get("piecesFraction", 0) >= 1.0 else None)(page(core)), 20)
-        core.check("a finished torrent shows every piece done", plain(done.get("pieces")) == "%d / %d" % (PIECES, PIECES), done.get("pieces"))
 
         print("trackers")
         own = core.wait_for("the torrent's own tracker to work",
@@ -108,7 +102,8 @@ def run():
         core.check("the magnet link of the torrent is ready for the copy button",
                    magnet.startswith("magnet:?") and ready_one["hash"].lower() in magnet.lower(), magnet)
 
-        print("add tracker")
+        print("add tracker while downloading")
+        assert core.task(task_id=task["id"])["status"] != "COMPLETED", "fixture must still be downloading"
         before = page(core)
         core.action("TorrentAddTracker", url="not a tracker")
         wrong = core.wait_for("the tracker error", lambda: (lambda p: p if p.get("trackerError") else None)(page(core)), 10)
@@ -139,6 +134,12 @@ def run():
         core.action("TorrentSetFirstLast", on=False)
         core.wait_for("first and last pieces first off", lambda: not page(core).get("firstLast", False), 10)
         core.check("the toggle turns off", True)
+
+        task = core.wait_task("COMPLETED", timeout=90, url_part="pack.torrent")
+        bad = same_files(seed_dir + "/pack", core.downloads, [name for name, _ in FILES])
+        core.check("the files match the seeder's bytes", not bad, bad)
+        done = core.wait_for("all pieces done in the details", lambda: (lambda p: p if p.get("piecesFraction", 0) >= 1.0 else None)(page(core)), 20)
+        core.check("a finished torrent shows every piece done", plain(done.get("pieces")) == "%d / %d" % (PIECES, PIECES), done.get("pieces"))
 
         print("check again")
         seen_partial = [False]

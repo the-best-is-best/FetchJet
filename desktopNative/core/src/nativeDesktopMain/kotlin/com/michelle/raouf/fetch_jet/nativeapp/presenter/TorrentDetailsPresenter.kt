@@ -89,7 +89,7 @@ private fun buildTorrentDetails(id: String?, state: TorrentDetailsUi?, unit: Str
         shown = true,
         id = id,
         supported = true,
-        ratio = ltr(ratioText(page.ratio) + if (page.stopRatio > 0f) " / " + ratioText(page.stopRatio) else ""),
+        ratio = ltr(ratioText(page.ratio)),
         uploaded = formatBytes(details.uploadedBytes),
         pieces = ltr("${details.piecesDone} / ${details.pieceCount}"),
         pieceSize = if (details.pieceSize > 0L) formatBytes(details.pieceSize) else "—",

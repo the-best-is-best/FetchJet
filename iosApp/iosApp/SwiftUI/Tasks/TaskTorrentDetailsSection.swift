@@ -63,7 +63,7 @@ struct TaskTorrentDetailsSection: View {
         let s = store.strings
         let host = store.host
         let details = ui.details
-        let ratio = ratioText(ui.ratio) + (ui.stopRatio > 0 ? " / " + ratioText(ui.stopRatio) : "")
+        let ratio = ratioText(ui.ratio)
 
         HStack(alignment: .top, spacing: 12) {
             TaskDetailStat(label: s.torrentDetailsRatio, value: ratio, color: FJTheme.color.onSurface)

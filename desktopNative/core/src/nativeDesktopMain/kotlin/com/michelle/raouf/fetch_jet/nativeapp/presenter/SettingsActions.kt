@@ -227,11 +227,6 @@ internal fun Presenter.settingPick(id: String, index: Int) {
 
         id == "speedUnit" -> SPEED_UNITS.getOrNull(index)?.let { vm.onEvent(DashboardUiEvent.OnSpeedDisplayUnitChanged(it)) }
         id == "whenDone" -> WhenDoneAction.entries.getOrNull(index)?.let { WhenDone.choose(it) }
-        id == "stopRatio" -> STOP_RATIOS.getOrNull(index)?.let {
-            vm.onEvent(DashboardUiEvent.OnTorrentStopRatioChanged(it))
-            settingsPoke()
-        }
-
         id == "connections" ->
             CONNECTION_COUNTS.getOrNull(index)?.let { vm.onEvent(DashboardUiEvent.OnDefaultConnectionsChanged(it)) }
 

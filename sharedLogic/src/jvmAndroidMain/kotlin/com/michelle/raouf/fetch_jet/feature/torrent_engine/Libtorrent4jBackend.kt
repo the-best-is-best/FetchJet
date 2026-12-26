@@ -269,6 +269,7 @@ internal class Libtorrent4jBackend(private val tempDir: File, private val toolsD
             if (existing.handle.isValid) {
                 existing.handle.prioritizeFiles(prio)
                 if (firstLastFirst[taskId] == true) applyFirstLastPieces(existing, true)
+                existing.handle.unsetFlags(TorrentFlags.STOP_WHEN_READY)
                 existing.handle.resume()
                 return@withContext
             }
@@ -307,6 +308,7 @@ internal class Libtorrent4jBackend(private val tempDir: File, private val toolsD
         }
         entries[taskId] = Entry(th, ti, disableUpload)
         setLimits(taskId, downloadLimitBytesPerSec, uploadLimitBytesPerSec)
+        th.unsetFlags(TorrentFlags.STOP_WHEN_READY)
         th.resume()
     }
 
@@ -347,7 +349,10 @@ internal class Libtorrent4jBackend(private val tempDir: File, private val toolsD
     }
 
     override fun resume(taskId: String) {
-        entries[taskId]?.handle?.takeIf { it.isValid }?.resume()
+        entries[taskId]?.handle?.takeIf { it.isValid }?.let {
+            it.unsetFlags(TorrentFlags.STOP_WHEN_READY)
+            it.resume()
+        }
     }
 
     override fun remove(taskId: String, deleteFiles: Boolean) {
@@ -547,7 +552,13 @@ internal class Libtorrent4jBackend(private val tempDir: File, private val toolsD
         val e = entries[taskId] ?: return false
         return try {
             if (!e.handle.isValid) return false
+            val wasPaused = e.handle.getFlags().and_(TorrentFlags.PAUSED).non_zero()
             e.handle.forceRecheck()
+            if (wasPaused) {
+                // Run local disk verification, then atomically pause before any transfers.
+                e.handle.setFlags(TorrentFlags.STOP_WHEN_READY)
+                if (e.handle.getFlags().and_(TorrentFlags.STOP_WHEN_READY).non_zero()) e.handle.resume()
+            }
             true
         } catch (_: Throwable) {
             false

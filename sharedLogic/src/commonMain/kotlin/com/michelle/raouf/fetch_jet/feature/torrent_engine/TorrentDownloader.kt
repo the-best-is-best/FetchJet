@@ -39,8 +39,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okio.Path.Companion.toPath
-import com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings
-import kotlin.math.roundToInt
 
 /**
  * BitTorrent engine. All networking is done by [TorrentBackend] (libtorrent on desktop and
@@ -437,7 +435,6 @@ class TorrentDownloader(
 
             var lastDown = -1L
             var lastUp = -1L
-            var seedingShown = false
             while (true) {
                 val p = backend.progress(taskId)
                 if (p == null) {
@@ -464,35 +461,24 @@ class TorrentDownloader(
                     if (wanted > 0) (p.downloadedBytes.toFloat() / wanted).coerceIn(0f, 1f) else 0f
 
                 if (p.isFinished) {
-                    val stopSharing = t.disableUpload || shouldStopSharing(
-                        p.uploadedBytes, wanted, BehaviorSettings.torrentStopRatio.value, true
-                    )
-                    if (stopSharing || !seedingShown) {
-                        updateTaskState(taskId) {
-                            it.copy(
-                                status = DownloadStatus.COMPLETED,
-                                downloadedBytes = wanted,
-                                totalBytes = wanted,
-                                progress = 1f,
-                                downloadSpeedBytesPerSec = 0L,
-                                uploadSpeedBytesPerSec = if (stopSharing) 0L else p.uploadRate,
-                                torrentFiles = updatedFiles,
-                                currentStepText = if (stopSharing) "Completed" else "Seeding"
-                            )
-                        }
+                    // Completion is not seeding. Stop the actual session first, regardless
+                    // of legacy share-ratio settings; do not publish Completed while peers
+                    // can still request pieces from this task.
+                    stopCompletedTorrent(taskId)
+                    updateTaskState(taskId) {
+                        it.copy(
+                            status = DownloadStatus.COMPLETED,
+                            downloadedBytes = wanted,
+                            totalBytes = wanted,
+                            progress = 1f,
+                            downloadSpeedBytesPerSec = 0L,
+                            uploadSpeedBytesPerSec = 0L,
+                            torrentFiles = updatedFiles,
+                            currentStepText = "Completed"
+                        )
                     }
-                    // A download manager does not seed forever: stop when the user disabled
-                    // uploading or the share ratio is reached, otherwise leave it seeding while
-                    // the app runs.
-                    if (stopSharing) {
-                        backend.pause(taskId)
-                        return
-                    }
-                    seedingShown = true
-                    delay(SEED_POLL_MS)
-                    continue
+                    return
                 }
-                seedingShown = false
 
                 updateTaskState(taskId) {
                     it.copy(
@@ -524,6 +510,29 @@ class TorrentDownloader(
                 )
             }
         }
+    }
+
+    /** Do not advertise completion until the backend has stopped and disconnected peers. */
+    private suspend fun stopCompletedTorrent(taskId: String) {
+        try {
+            backend.pause(taskId)
+            val stopped = withTimeoutOrNull(COMPLETION_STOP_TIMEOUT_MS) {
+                while (true) {
+                    val stopped = backend.progress(taskId)
+                    if (stopped?.isPaused == true && stopped.peers == 0) break
+                    delay(COMPLETION_STOP_POLL_MS)
+                }
+                true
+            } ?: false
+            if (stopped) return
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // A backend failure must not silently publish a successful completion.
+        }
+        // Release the task without deleting its downloaded data; report the unconfirmed stop.
+        backend.remove(taskId, deleteFiles = false)
+        throw IllegalStateException("Download saved, but stopping torrent sharing could not be confirmed. Please retry.")
     }
 
     // ---- web seeds (BEP 19) -----------------------------------------------------------------
@@ -746,15 +755,10 @@ class TorrentDownloader(
     private companion object {
         const val RUNNER_STOP_TIMEOUT_MS = 2_000L
         const val POLL_MS = 700L
-        const val SEED_POLL_MS = 2000L
+        const val COMPLETION_STOP_TIMEOUT_MS = 5_000L
+        const val COMPLETION_STOP_POLL_MS = 50L
         const val MAX_TORRENT_FILE_BYTES = 20 * 1024 * 1024
         const val MAX_METADATA_CACHE_ENTRIES = 32
         const val MAX_METADATA_CACHE_BYTES = 32L * 1024 * 1024
     }
-}
-
-internal fun shouldStopSharing(uploaded: Long, wanted: Long, ratio: Float, finished: Boolean): Boolean {
-    if (!finished || ratio.isNaN() || ratio <= 0f || wanted <= 0L || uploaded <= 0L) return false
-    val hundredths = (ratio.coerceAtMost(100f) * 100f).roundToInt().coerceAtLeast(1)
-    return uploaded.toDouble() * 100.0 >= wanted.toDouble() * hundredths
 }

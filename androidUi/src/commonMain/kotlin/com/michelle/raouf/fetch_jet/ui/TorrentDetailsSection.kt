@@ -114,9 +114,6 @@ private fun TorrentDetailsBody(
 ) {
     val details = ui.details
     val ratioText = ltr(((ui.ratio * 100f).roundToInt() / 100.0).toString())
-    val stopText = if (ui.stopRatio > 0f) {
-        " / " + ltr(((ui.stopRatio * 100f).roundToInt() / 100.0).toString())
-    } else ""
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -124,7 +121,7 @@ private fun TorrentDetailsBody(
     ) {
         TorrentStat(
             LocalizationManager.Strings.torrentDetailsRatio,
-            ratioText + stopText,
+            ratioText,
             Modifier.weight(1f)
         )
         TorrentStat(

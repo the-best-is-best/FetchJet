@@ -15,12 +15,20 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicBoolean
+import com.michelle.raouf.fetch_jet.domain.model.DownloadStatus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class TorrentMetadataCacheTest {
-    private class FakeBackend(private val bytes: Int = 0, private val beforeFetch: suspend () -> Unit = {}) : TorrentBackend {
+    private class FakeBackend(
+        private val bytes: Int = 0,
+        private val beforeFetch: suspend () -> Unit = {},
+        private val progressProvider: () -> TorrentProgress? = { null },
+        private val onPause: () -> Unit = {},
+        private val onRemove: (Boolean) -> Unit = {},
+    ) : TorrentBackend {
         override val isSupported = true
         val calls = ConcurrentHashMap<String, Int>()
         override fun engineStatus() = "test"
@@ -32,12 +40,12 @@ class TorrentMetadataCacheTest {
             return TorrentMetadata("fixture", listOf(TorrentFileEntry(0, "fixture.bin", 1L)), 1L, key, if (bytes > 0) ByteArray(bytes) else "d4:infod4:name7:fixtureee".encodeToByteArray())
         }
         override suspend fun add(taskId: String, torrentBytes: ByteArray, savePath: String, selected: Set<Int>, priorities: Map<Int, Int>, disableUpload: Boolean, downloadLimitBytesPerSec: Long, uploadLimitBytesPerSec: Long) = Unit
-        override fun pause(taskId: String) = Unit
+        override fun pause(taskId: String) = onPause()
         override fun resume(taskId: String) = Unit
-        override fun remove(taskId: String, deleteFiles: Boolean) = Unit
+        override fun remove(taskId: String, deleteFiles: Boolean) = onRemove(deleteFiles)
         override fun setFileSelection(taskId: String, selected: Set<Int>, priorities: Map<Int, Int>) = Unit
         override fun setLimits(taskId: String, downloadBytesPerSec: Long, uploadBytesPerSec: Long) = Unit
-        override fun progress(taskId: String): TorrentProgress? = null
+        override fun progress(taskId: String): TorrentProgress? = progressProvider()
         override fun shutdown() = Unit
     }
 
@@ -140,6 +148,134 @@ class TorrentMetadataCacheTest {
         } finally {
             release.complete(Unit)
             assertTrue(downloader.cancel(task.id).isSuccess)
+            Files.deleteIfExists(folder)
+        }
+    }
+
+    @Test fun completedTorrentStopsUploadingEvenWhenUploadWasAllowed() = runBlocking<Unit> {
+        val paused = AtomicBoolean(false)
+        val backend = FakeBackend(
+            progressProvider = {
+                TorrentProgress(
+                    downloadedBytes = 1L, wantedBytes = 1L, downloadRate = 0L,
+                    uploadRate = if (paused.get()) 0L else 900L, peers = if (paused.get()) 0 else 1, seeds = if (paused.get()) 0 else 1,
+                    isFinished = true, isSeeding = !paused.get(), isPaused = paused.get(),
+                    hasMetadata = true, fileProgress = listOf(1L), stateText = "fixture", error = null
+                )
+            },
+            onPause = { paused.set(true) }
+        )
+        val downloader = TorrentDownloader(backend = backend)
+        val folder = Files.createTempDirectory("fetchjet-torrent-completion-")
+        val task = DownloadTask(
+            id = "torrent-complete-regression-" + System.nanoTime(),
+            url = magnet(111), fileName = "fixture",
+            destinationPath = folder.toString(), engineType = EngineType.BITTORRENT,
+            disableUpload = false
+        )
+        try {
+            assertTrue(downloader.start(task).isSuccess)
+            withTimeout(5_000) {
+                while (downloader.getAllTasksFlow().value[task.id]?.status != DownloadStatus.COMPLETED) delay(10)
+            }
+            val completed = downloader.getAllTasksFlow().value.getValue(task.id)
+            assertTrue(paused.get(), "backend must be paused before marking Completed")
+            assertEquals(0L, completed.uploadSpeedBytesPerSec)
+            assertEquals("Completed", completed.currentStepText)
+        } finally {
+            downloader.cancel(task.id)
+            Files.deleteIfExists(folder)
+        }
+    }
+
+    @Test fun completionWithoutConfirmedStopPreservesFilesAndFailsClosed() = runBlocking<Unit> {
+        val removed = AtomicBoolean(false)
+        val backend = FakeBackend(
+            progressProvider = {
+                TorrentProgress(
+                    downloadedBytes = 1L, wantedBytes = 1L, downloadRate = 0L,
+                    uploadRate = 900L, peers = 1, seeds = 1, isFinished = true,
+                    isSeeding = true, isPaused = false, hasMetadata = true,
+                    fileProgress = listOf(1L), stateText = "fixture", error = null
+                )
+            },
+            onRemove = { deleteFiles ->
+                assertTrue(!deleteFiles, "stopping sharing must keep the downloaded file")
+                removed.set(true)
+            }
+        )
+        val downloader = TorrentDownloader(backend = backend)
+        val folder = Files.createTempDirectory("fetchjet-torrent-stop-timeout-")
+        val task = DownloadTask(
+            id = "torrent-stop-timeout-" + System.nanoTime(), url = magnet(112),
+            fileName = "fixture", destinationPath = folder.toString(),
+            engineType = EngineType.BITTORRENT, disableUpload = false
+        )
+        try {
+            assertTrue(downloader.start(task).isSuccess)
+            withTimeout(9_000) {
+                while (downloader.getAllTasksFlow().value[task.id]?.status != DownloadStatus.ERROR) {
+                    assertTrue(downloader.getAllTasksFlow().value[task.id]?.status != DownloadStatus.COMPLETED)
+                    delay(20)
+                }
+            }
+            assertTrue(removed.get())
+            assertTrue(downloader.getAllTasksFlow().value.getValue(task.id).errorMessage.orEmpty().contains("could not be confirmed"))
+        } finally {
+            downloader.cancel(task.id)
+            Files.deleteIfExists(folder)
+        }
+    }
+
+    @Test fun completionWaitsForPeerDisconnectAndIgnoresLegacyRatio() = runBlocking<Unit> {
+        val legacy = com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings
+        val previousRatio = legacy.torrentStopRatio.value
+        legacy.setTorrentStopRatio(5f)
+        val finished = AtomicBoolean(false)
+        val paused = AtomicBoolean(false)
+        val disconnected = AtomicBoolean(false)
+        val backend = FakeBackend(
+            progressProvider = {
+                TorrentProgress(
+                    downloadedBytes = if (finished.get()) 1L else 0L, wantedBytes = 1L,
+                    downloadRate = if (finished.get()) 0L else 100L,
+                    uploadRate = if (disconnected.get()) 0L else 900L,
+                    peers = if (disconnected.get()) 0 else 1, seeds = 0,
+                    isFinished = finished.get(), isSeeding = finished.get() && !paused.get(),
+                    isPaused = paused.get(), hasMetadata = true,
+                    fileProgress = listOf(if (finished.get()) 1L else 0L),
+                    stateText = "fixture", error = null
+                )
+            },
+            onPause = { paused.set(true) }
+        )
+        val downloader = TorrentDownloader(backend = backend)
+        val folder = Files.createTempDirectory("fetchjet-torrent-peer-disconnect-")
+        val task = DownloadTask(
+            id = "torrent-peer-disconnect-" + System.nanoTime(), url = magnet(113),
+            fileName = "fixture", destinationPath = folder.toString(),
+            engineType = EngineType.BITTORRENT, disableUpload = false
+        )
+        try {
+            assertTrue(downloader.start(task).isSuccess)
+            withTimeout(5_000) {
+                while (downloader.getAllTasksFlow().value[task.id]?.status != DownloadStatus.DOWNLOADING) delay(10)
+            }
+            assertTrue(!paused.get(), "unfinished torrent must not be stopped")
+            assertEquals(900L, downloader.getAllTasksFlow().value.getValue(task.id).uploadSpeedBytesPerSec)
+            finished.set(true)
+            withTimeout(5_000) { while (!paused.get()) delay(10) }
+            delay(200)
+            assertTrue(downloader.getAllTasksFlow().value.getValue(task.id).status != DownloadStatus.COMPLETED,
+                "pause request alone is not proof that peers are disconnected")
+            disconnected.set(true)
+            withTimeout(5_000) {
+                while (downloader.getAllTasksFlow().value[task.id]?.status != DownloadStatus.COMPLETED) delay(10)
+            }
+            assertEquals(0L, downloader.getAllTasksFlow().value.getValue(task.id).uploadSpeedBytesPerSec)
+        } finally {
+            legacy.setTorrentStopRatio(previousRatio)
+            downloader.cancel(task.id)
             Files.deleteIfExists(folder)
         }
     }

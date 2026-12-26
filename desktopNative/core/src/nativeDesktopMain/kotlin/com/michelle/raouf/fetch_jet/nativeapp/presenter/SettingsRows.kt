@@ -1169,7 +1169,6 @@ internal fun limitTextOf(page: SettingsPage, speed: Long): String = page.limitTe
 internal fun limitIsCustom(page: SettingsPage, speed: Long): Boolean =
     page.limitCustomAt == speed || (speed > 0L && speed !in UPLOAD_PRESETS)
 
-internal val STOP_RATIOS = listOf(0f, 0.5f, 1f, 1.5f, 2f, 3f, 5f)
 
 private fun Presenter.torrentRows(rows: Rows, v: SettingsSlice, page: SettingsPage) {
     val s = LocalizationManager.Strings
@@ -1234,17 +1233,6 @@ private fun Presenter.torrentRows(rows: Rows, v: SettingsSlice, page: SettingsPa
     }
     rows.group(title = s.torrentSharingGroup) {
         rows.add(switchRow("leech", s.downloadOnlyNoUpload, s.downloadOnlyNoUploadHint, v.disableTorrentUpload))
-    }
-    rows.group(title = s.torrentStopRatioTitle, footer = s.torrentStopRatioHint) {
-        rows.add(
-            SettingRowDto(
-                kind = SettingKind.CHIPS.ordinal,
-                id = "stopRatio",
-                title = s.torrentStopRatioTitle,
-                options = STOP_RATIOS.map { if (it == 0f) "0" else it.toString().removeSuffix(".0") },
-                pick = STOP_RATIOS.indexOf(com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings.torrentStopRatio.value) + 1,
-            )
-        )
     }
     rows.group(title = s.torrentEngineGroup) {
         rows.add(

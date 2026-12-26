@@ -1067,8 +1067,7 @@ class DashboardViewModel(
             is DashboardUiEvent.OnTorrentAddTracker,
             is DashboardUiEvent.OnTorrentRecheck,
             is DashboardUiEvent.OnTorrentFirstLastChanged,
-            is DashboardUiEvent.OnTorrentCopyMagnet,
-            is DashboardUiEvent.OnTorrentStopRatioChanged -> handleTorrentDetailsEvent(event)
+            is DashboardUiEvent.OnTorrentCopyMagnet -> handleTorrentDetailsEvent(event)
         }
 
     }

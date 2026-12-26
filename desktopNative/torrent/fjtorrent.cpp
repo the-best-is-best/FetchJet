@@ -450,6 +450,8 @@ void nudge_for_a_while(torrent_entry& entry) {
 }
 
 void wake(torrent_entry& entry) {
+    // An explicit download resume cancels a pending check-only stop.
+    entry.handle.unset_flags(lt::torrent_flags::stop_when_ready);
     if (entry.handle.flags() & lt::torrent_flags::paused) {
         reconnect_soon(entry.handle);
         nudge_for_a_while(entry);
@@ -1142,7 +1144,7 @@ FJT_API int32_t FJT_CALL fjt_torrent_add(
             }
             if (c->local_only) keep_local(atp);
             atp.save_path = save_path == nullptr ? "" : save_path;
-            atp.flags &= ~(lt::torrent_flags::paused | lt::torrent_flags::auto_managed);
+            atp.flags &= ~(lt::torrent_flags::paused | lt::torrent_flags::auto_managed | lt::torrent_flags::stop_when_ready);
             if ((add_flags & FJT_ADD_SEQUENTIAL) != 0) atp.flags |= lt::torrent_flags::sequential_download;
             if (!priorities.empty()) {
                 atp.file_priorities.clear();
@@ -1171,6 +1173,7 @@ FJT_API int32_t FJT_CALL fjt_torrent_add(
         entry.handle = h;
         entry.disable_upload = disable_upload;
         apply_limits(entry, download_limit, upload_limit);
+        h.unset_flags(lt::torrent_flags::stop_when_ready);
         h.resume();
         c->tasks[task_id] = entry;
         return FJT_OK;
@@ -1511,7 +1514,16 @@ FJT_API int32_t FJT_CALL fjt_torrent_recheck(fjt_session* session, const char* t
         if (entry == nullptr) return FJT_E_NOT_FOUND;
         c.flushed.erase(entry->handle);
         c.flush_asked.erase(entry->handle);
-        entry->handle.force_recheck();
+        lt::torrent_handle const h = entry->handle;
+        bool const was_paused = bool(h.flags() & lt::torrent_flags::paused);
+        h.force_recheck();
+        if (was_paused) {
+            // A paused torrent cannot check its pieces. Allow disk checking only:
+            // libtorrent pauses atomically when leaving its checking state, before
+            // it can connect peers (even if the checked files are incomplete).
+            h.set_flags(lt::torrent_flags::stop_when_ready);
+            if (h.flags() & lt::torrent_flags::stop_when_ready) h.resume();
+        }
         return FJT_OK;
     } catch (...) {
         return FJT_E_FAILED;

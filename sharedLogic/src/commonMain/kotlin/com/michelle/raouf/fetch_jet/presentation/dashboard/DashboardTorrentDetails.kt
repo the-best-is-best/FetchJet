@@ -1,7 +1,6 @@
 package com.michelle.raouf.fetch_jet.presentation.dashboard
 
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
-import com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings
 import com.michelle.raouf.fetch_jet.feature.torrent_engine.TorrentDetails
 import com.tbib.kmp_localization.LocalizationManager
 import kotlinx.coroutines.Job
@@ -40,15 +39,6 @@ internal fun DashboardViewModel.handleTorrentDetailsEvent(event: DashboardUiEven
 
         is DashboardUiEvent.OnTorrentCopyMagnet -> copyTorrentMagnet(event.taskId)
 
-        is DashboardUiEvent.OnTorrentStopRatioChanged -> {
-            BehaviorSettings.setTorrentStopRatio(event.ratio)
-            val saved = BehaviorSettings.torrentStopRatio.value
-            _uiState.update { state ->
-                val page = state.torrentDetails ?: return@update state
-                state.copy(torrentDetails = page.copy(stopRatio = saved))
-            }
-        }
-
         else -> Unit
     }
 }
@@ -69,8 +59,7 @@ private fun DashboardViewModel.openTorrentDetails(taskId: String) {
             torrentDetails = TorrentDetailsUi(
                 taskId = taskId,
                 supported = supported,
-                loading = true,
-                stopRatio = BehaviorSettings.torrentStopRatio.value
+                loading = true
             )
         )
     }

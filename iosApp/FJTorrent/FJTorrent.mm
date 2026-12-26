@@ -449,7 +449,7 @@ priorities
 
 - (void)resume:(NSString *)key {
     lt::torrent_handle h = [self handleFor:key];
-    try {if (h.is_valid()) h.resume();} catch (...) {}
+    try {if (h.is_valid()) { h.unset_flags(lt::torrent_flags::stop_when_ready); h.resume(); }} catch (...) {}
 }
 
 - (void)remove:(NSString *)key deleteFiles:(BOOL)deleteFiles {
@@ -596,7 +596,13 @@ priorities
     lt::torrent_handle h = [self handleFor:key];
     if (!h.is_valid()) return NO;
     try {
+        bool const wasPaused = bool(h.flags() & lt::torrent_flags::paused);
         h.force_recheck();
+        if (wasPaused) {
+            // Recheck local disk contents without re-entering a transfer state.
+            h.set_flags(lt::torrent_flags::stop_when_ready);
+            if (h.flags() & lt::torrent_flags::stop_when_ready) h.resume();
+        }
         return YES;
     } catch (...) {
         return NO;

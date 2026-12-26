@@ -445,8 +445,6 @@ data class TorrentDetailsUi(
         com.michelle.raouf.fetch_jet.feature.torrent_engine.TorrentDetails(),
     /** uploaded / downloaded, 0 when nothing was downloaded yet. */
     val ratio: Float = 0f,
-    /** The share ratio at which uploading stops (0 = never), from BehaviorSettings.torrentStopRatio. */
-    val stopRatio: Float = 0f,
     /** English code of the last tracker-add failure ("invalid", "refused") or empty. */
     val trackerError: String = ""
 )
@@ -886,7 +884,6 @@ sealed interface DashboardUiEvent {
     data class OnTorrentRecheck(val taskId: String) : DashboardUiEvent
     data class OnTorrentFirstLastChanged(val taskId: String, val on: Boolean) : DashboardUiEvent
     data class OnTorrentCopyMagnet(val taskId: String) : DashboardUiEvent
-    data class OnTorrentStopRatioChanged(val ratio: Float) : DashboardUiEvent
 
     data class OnAudioCompressSettingsChanged(
         val settings: com.michelle.raouf.fetch_jet.feature.audio_compress.AudioCompressSettings
