@@ -218,6 +218,9 @@ std::string local_listen(std::string const& configured) {
 }
 
 void force_local(lt::settings_pack& pack, bool creating) {
+    // Loopback-only test swarms can have multiple peers on a single address.
+    // This is intentionally limited to FETCHJET_TORRENT_LOCAL_ONLY; real sessions retain their policy.
+    pack.set_bool(lt::settings_pack::allow_multiple_connections_per_ip, true);
     pack.set_bool(lt::settings_pack::enable_dht, false);
     pack.set_bool(lt::settings_pack::enable_lsd, false);
     pack.set_bool(lt::settings_pack::enable_upnp, false);

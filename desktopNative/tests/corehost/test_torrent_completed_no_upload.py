@@ -24,6 +24,9 @@ def read_exact(sock, count):
 
 def request_piece(port, info_hash, seconds=10, source_ip="127.0.0.1"):
     """Probe a local peer's data plane, not its reported status or upload rate."""
+    # A missing source IP is a broken fixture, never evidence of zero upload.
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.bind((source_ip, 0))
     end = time.monotonic() + seconds
     try:
         with socket.create_connection(("127.0.0.1", port), timeout=2, source_address=(source_ip, 0)) as sock:
@@ -93,7 +96,7 @@ def run():
         assert port, seeder.lines[-8:]
         print(f"FetchJet listening on {port}, source peer on {seed['peer']}", flush=True)
         for attempt in range(3):
-            payload = request_piece(port, info_hash, source_ip="127.0.0.2")
+            payload = request_piece(port, info_hash, source_ip="127.0.0.1")
             assert not payload, f"completed FetchJet still serves piece payload ({len(payload)} bytes)"
             core.pump(0.4)
         assert request_piece(int(seed["peer"]), info_hash) == expected_block, "positive-control seeder stopped unexpectedly"
@@ -105,7 +108,7 @@ def run():
         core.action("TorrentRecheck")
         core.pump(4.0)
         core.wait_for("pieces checked", lambda: (core.snapshot("torrentDetails") or {}).get("piecesFraction", 0) >= 1.0, 45)
-        assert not request_piece(port, info_hash, source_ip="127.0.0.2"), "recheck reactivated piece sharing"
+        assert not request_piece(port, info_hash, source_ip="127.0.0.1"), "recheck reactivated piece sharing"
         assert sha256_of_file(downloaded) == sha256_of_file(source)
 
         print("Check again: verification completed without serving payload", flush=True)
@@ -139,7 +142,7 @@ def verify_reopened(work_name, task_id, downloaded, expected_sha, port, info_has
         restored = core.wait_task("COMPLETED", timeout=20, task_id=task_id)
         core.pump(5.0)
         assert restored["id"] == task_id and sha256_of_file(downloaded) == expected_sha
-        assert not request_piece(int(port), bytes.fromhex(info_hash), source_ip="127.0.0.2")
+        assert not request_piece(int(port), bytes.fromhex(info_hash), source_ip="127.0.0.1")
         assert core.task(task_id=task_id)["status"] == "COMPLETED"
     finally:
         core.shutdown()
