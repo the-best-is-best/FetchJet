@@ -71,6 +71,7 @@ private fun Presenter.editProxy(change: ProxyDraft.() -> ProxyDraft) {
 internal fun Presenter.settingToggle(id: String, on: Boolean) {
     when (id) {
         "watchClipboard" -> vm.onEvent(DashboardUiEvent.OnMonitorClipboardChanged(on))
+        "usageStatistics" -> { com.michelle.raouf.fetch_jet.core.telemetry.UsageStatisticsSettings.setEnabled(on); settingsPoke() }
         "clipboardVideoPages" -> vm.onEvent(DashboardUiEvent.OnClipboardVideoPagesChanged(on))
         "startAtLogin" -> changeStartAtLogin(on)
         "startHidden" -> {

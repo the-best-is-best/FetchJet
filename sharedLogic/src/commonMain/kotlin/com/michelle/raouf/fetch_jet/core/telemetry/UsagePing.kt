@@ -15,7 +15,11 @@ import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import okio.Path.Companion.toPath
 import kotlin.random.Random
 
@@ -28,7 +32,7 @@ internal expect fun usagePlatform(): String?
 object UsagePing {
     private val file get() = "${PathResolver().getSettingsDirectory()}/usage.properties".toPath()
 
-    private val clients = NetworkClient {
+    private val clients by lazy { NetworkClient {
         HttpClient {
             install(HttpTimeout) {
                 connectTimeoutMillis = 10_000L
@@ -37,27 +41,31 @@ object UsagePing {
             }
             useNetworkSettings()
         }
-    }
+    } }
 
-    @kotlin.concurrent.Volatile
-    private var running = false
+    private val runner = UsagePingRunner(
+        enabled = UsageStatisticsSettings::currentEnabled,
+        platform = ::usagePlatform,
+        day = { currentEpochMs() / DAY_MS },
+        read = ::read,
+        newId = ::newId,
+        post = ::post,
+        write = ::write,
+    )
 
     suspend fun sendIfDue() {
-        if (running) return
-        running = true
-        try {
-            val platform = usagePlatform() ?: return
-            val today = currentEpochMs() / DAY_MS
-            val saved = read()
-            if (saved.second == today) return
-            val id = saved.first ?: newId()
-            val sent = post(id, platform)
-            write(id, if (sent) today else saved.second)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Throwable) {
-        } finally {
-            running = false
+        if (!UsageStatisticsSettings.currentEnabled()) return
+        coroutineScope {
+            val sending = async(start = CoroutineStart.LAZY) { runner.sendIfDue() }
+            val observer = launch(start = CoroutineStart.UNDISPATCHED) {
+                UsageStatisticsSettings.enabled.first { !it }
+                sending.cancel()
+            }
+            try {
+                sending.await()
+            } finally {
+                observer.cancel()
+            }
         }
     }
 

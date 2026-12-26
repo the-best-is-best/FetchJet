@@ -80,6 +80,14 @@ internal fun GeneralPage(
                 onChange = onClipboardVideoPagesChanged
             )
         }
+        val usage = com.michelle.raouf.fetch_jet.core.telemetry.UsageStatisticsSettings
+        val enabled by usage.enabled.collectAsState()
+        val usageSaveFailed by usage.saveFailed.collectAsState()
+        SettingsGroup(title = LocalizationManager.Strings.moreStats) {
+            SettingSwitch(title = LocalizationManager.Strings.usageStatisticsSend,
+                subtitle = if (usageSaveFailed) LocalizationManager.Strings.usageStatisticsSaveFailed else LocalizationManager.Strings.usageStatisticsHint, checked = enabled,
+                onChange = { usage.setEnabled(it) })
+        }
         val diag = com.michelle.raouf.fetch_jet.core.log.DiagnosticsLog
         if (diag.canExport) {
             var savedTo by remember { mutableStateOf<String?>(null) }

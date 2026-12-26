@@ -312,6 +312,11 @@ private fun generalRows(rows: Rows, v: SettingsSlice, page: SettingsPage) {
             switchRow("clipboardVideoPages", s.alsoVideoPages, s.alsoVideoPagesHint, v.clipboardVideoPages, enabled = v.monitorClipboard)
         )
     }
+    rows.group(title = s.moreStats) {
+        val usage = com.michelle.raouf.fetch_jet.core.telemetry.UsageStatisticsSettings
+        rows.add(switchRow("usageStatistics", s.usageStatisticsSend,
+            if (usage.lastSaveFailed()) s.usageStatisticsSaveFailed else s.usageStatisticsHint, usage.currentEnabled()))
+    }
     rows.group(title = s.appearanceGroup) {
         rows.add(
             pickerRow(

@@ -4,6 +4,8 @@ import SharedLogic
 struct SettingsGeneralPage: View {
     @EnvironmentObject var store: FJStore
     @State private var browserMode = BehaviorSettings.shared.currentLinkOpenBrowserMode()
+    @State private var usageEnabled = UsageStatisticsSettings.shared.currentEnabled()
+    @State private var usageSaveFailed = UsageStatisticsSettings.shared.lastSaveFailed()
 
     var body: some View {
         let s = store.strings
@@ -39,6 +41,15 @@ struct SettingsGeneralPage: View {
                     .onChange(of: browserMode) { mode in
                         BehaviorSettings.shared.setLinkOpenBrowserMode(mode: mode)
                     }
+                }
+            }
+            SettingsGroupBox(title: s.moreStats) {
+                SettingsSwitchRow(title: s.usageStatisticsSend,
+                                  subtitle: usageSaveFailed ? s.usageStatisticsSaveFailed : s.usageStatisticsHint,
+                                  isOn: usageEnabled) {
+                    _ = UsageStatisticsSettings.shared.setEnabled(on: $0)
+                    usageEnabled = UsageStatisticsSettings.shared.currentEnabled()
+                    usageSaveFailed = UsageStatisticsSettings.shared.lastSaveFailed()
                 }
             }
             SettingsGroupBox(title: s.appearanceGroup) {

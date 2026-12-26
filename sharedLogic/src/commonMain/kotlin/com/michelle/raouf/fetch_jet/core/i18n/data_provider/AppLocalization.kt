@@ -39,6 +39,9 @@ interface AppLocalization : LocalizationProvider {
     val moreSource: String
     val morePrivacy: String
     val moreStats: String
+    val usageStatisticsSend: String get() = "Send usage statistics"
+    val usageStatisticsHint: String get() = "Sends a random installation ID, app version and platform for usage counts. Turn off to stop these reports."
+    val usageStatisticsSaveFailed: String get() = "Could not save this setting. It may not persist after restart. Please try again."
     val hiddenTitle: String
     val browserTitle: String
     val browserHint: String
