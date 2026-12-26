@@ -44,6 +44,20 @@ class PlaylistGroupsTest {
     }
 
     @Test
+    fun futureScheduledVideosDoNotOfferAnIneffectivePause() {
+        val future = task("future", "p1", DownloadStatus.QUEUED)
+            .copy(scheduledAtMs = Long.MAX_VALUE, waitingInQueue = true)
+        val queued = task("queued", "p1", DownloadStatus.QUEUED)
+            .copy(waitingInQueue = true)
+        val record = PlaylistRecord(id = "p1", title = "List")
+        assertEquals(PlaylistGroupStatus.WAITING, PlaylistGroup(record, listOf(future)).status)
+        assertEquals(false, PlaylistGroup(record, listOf(future)).canPause)
+        assertEquals(false, FolderGroup("/d", "/d", "d", listOf(future)).canPause)
+        assertTrue(PlaylistGroup(record, listOf(future, queued)).canPause)
+        assertTrue(PlaylistGroup(record, listOf(future, task("active", "p1", DownloadStatus.DOWNLOADING))).canPause)
+    }
+
+    @Test
     fun storeFormatReadsBackAndSkipsBrokenEntries() {
         val record = PlaylistRecord(id = "p1", title = "List", url = "https://x/list", folder = "/d/List",
             quality = "P720", subtitleLanguages = listOf("ar", "en"), embedSubtitles = true)

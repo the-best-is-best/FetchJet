@@ -4,6 +4,7 @@ import com.michelle.raouf.fetch_jet.domain.model.DownloadStatus
 import com.michelle.raouf.fetch_jet.domain.model.DownloadTask
 import com.michelle.raouf.fetch_jet.feature.playlist_group.PlaylistRecord
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
+import com.michelle.raouf.fetch_jet.core.util.currentEpochMs
 import com.tbib.kmp_localization.LocalizationManager
 
 enum class PlaylistGroupStatus { DOWNLOADING, WAITING, PAUSED, DONE, SOME_FAILED }
@@ -36,7 +37,13 @@ interface TaskGroupStats {
         }
 
     val canPause: Boolean
-        get() = tasks.any { it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.CONNECTING || it.status == DownloadStatus.QUEUED }
+        get() {
+            val now = currentEpochMs()
+            return tasks.any {
+                it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.CONNECTING ||
+                    (it.status == DownloadStatus.QUEUED && it.scheduledAtMs <= now)
+            }
+        }
 
     val canResume: Boolean
         get() = tasks.any { it.status == DownloadStatus.PAUSED || it.status == DownloadStatus.ERROR }

@@ -606,47 +606,67 @@ def run():
         chrome = chrome_of(core)
         core.check("it opens a page inside the hidden screen", chrome["hiddenOpen"] and chrome["playlistOpen"] and chrome["title"] == TITLE and not chrome["groupIsFolder"], (chrome["hiddenOpen"], chrome["playlistOpen"], chrome["title"]))
         core.check("the page lists its three videos and no group row", len(row_ids("TASK")) == 3 and not row_ids("GROUP") and set(row_ids("TASK")) == plist_ids, row_ids("TASK"))
+        # These three are deliberately scheduled an hour in the future.
+        # Immediate pause/resume has a separate real-transfer regression in
+        # test_hidden_immediate.py; hidden tasks never appear in core.tasks().
+        def scheduled_rows():
+            return {r["id"]: r.get("stateLine", "") for r in core.rows("tasks")
+                    if r.get("kind", 0) == KIND["TASK"]}
+        core.wait_for("three scheduled hidden rows", lambda:
+                      set(scheduled_rows()) == plist_ids and len(plist_ids) == 3 and
+                      all("Starts " in state for state in scheduled_rows().values()), 20)
+        schedule_before = scheduled_rows()
+        core.check("future-only playlist does not offer ineffective pause or resume",
+                   not chrome_of(core)["playlistCanPause"] and not chrome_of(core)["playlistCanResume"],
+                   chrome_of(core))
         core.action("PlaylistPauseAll")
-        core.wait_for("all paused", lambda: all(t.get("status") == "PAUSED" for t in core.tasks() if t["id"] in plist_ids), 20)
-        core.pump(0.6)
-        core.check("pause all paused them and the page offers resume", chrome_of(core)["playlistCanResume"])
         core.action("PlaylistResumeAll")
-        core.wait_for("all done", lambda: all(t.get("status") == "COMPLETED" for t in core.tasks() if t["id"] in plist_ids), 120)
         core.pump(1.0)
-        core.check("resume all finished them", True)
+        core.check("batch actions preserve all three scheduled rows and times",
+                   scheduled_rows() == schedule_before and len(schedule_before) == 3,
+                   scheduled_rows())
         core.action("ClosePlaylist")
         core.pump(0.6)
         chrome = chrome_of(core)
         core.check("back is the hidden list with the group row", chrome["hiddenOpen"] and not chrome["playlistOpen"] and row_ids("GROUP") == [pkey], (chrome["playlistOpen"], row_ids("GROUP")))
         core.action("RowClick", id=pkey, control=False, shift=False)
         core.pump(0.5)
+        def normal_scheduled():
+            selected = {t["id"]: t for t in core.tasks() if t["id"] in plist_ids}
+            return len(selected) == 3 and set(selected) == plist_ids and all(
+                t.get("status") == "QUEUED" for t in selected.values())
+
+        def hidden_group_checked():
+            return any(r.get("id") == pkey and r.get("checked")
+                       for r in core.rows("tasks"))
+
         core.action("UnhideGroup")
-        try:
-            core.wait_for("the group to empty", lambda: pkey not in row_ids("GROUP"), 30)
-        except CheckFailed:
-            pass
-        core.pump(0.5)
-        chrome = chrome_of(core)
-        core.check("unhide group leaves the page and empties the group", not chrome["playlistOpen"] and pkey not in row_ids("GROUP") and not (plist_ids & set(row_ids("TASK"))), (chrome["playlistOpen"], row_ids("GROUP")))
+        core.wait_for("all three scheduled identities returned", lambda:
+                      normal_scheduled() and not chrome_of(core)["playlistOpen"] and
+                      pkey not in row_ids("GROUP") and not (plist_ids & set(row_ids("TASK"))), 45)
+        core.check("unhide group leaves the page and restores all three", normal_scheduled())
         core.action("HiddenLock")
-        core.pump(0.6)
-        core.check("the group is in the normal list again", pkey in row_ids("GROUP"), row_ids("GROUP"))
+        core.wait_for("normal group and scheduled identities", lambda:
+                      not chrome_of(core)["hiddenOpen"] and pkey in row_ids("GROUP") and normal_scheduled(), 30)
+        core.check("the group is in the normal list again", normal_scheduled())
         core.action("RowCheck", id=pkey, checked=True)
+        core.wait_for("group selection published", hidden_group_checked, 15)
         core.action("HideChecked")
-        core.pump(1.0)
+        core.wait_for("all three identities hidden again", lambda:
+                      pkey not in row_ids("GROUP") and not (plist_ids & {t["id"] for t in core.tasks()}), 45)
         open_hidden(core, "135790")
+        core.wait_for("hidden group published after unlock", lambda:
+                      pin_alert(core) is None and chrome_of(core)["hiddenOpen"] and pkey in row_ids("GROUP"), 30)
         core.action("RowCheck", id=pkey, checked=True)
-        core.pump(0.3)
+        core.wait_for("hidden group selection published", hidden_group_checked, 15)
         core.action("UnhideChecked")
-        try:
-            core.wait_for("the group to empty", lambda: pkey not in row_ids("GROUP"), 30)
-        except CheckFailed:
-            pass
-        core.pump(0.5)
-        core.check("unhide selected on a group row unhides all its videos", pkey not in row_ids("GROUP") and not (plist_ids & set(row_ids("TASK"))), (row_ids("GROUP"), row_ids("TASK")))
+        core.wait_for("all three scheduled identities returned from selection", lambda:
+                      normal_scheduled() and pkey not in row_ids("GROUP") and not (plist_ids & set(row_ids("TASK"))), 45)
+        core.check("unhide selected on a group row unhides all its videos", normal_scheduled())
         core.action("HiddenLock")
-        core.pump(0.6)
-        core.check("the group row is back in the normal list", pkey in row_ids("GROUP"), row_ids("GROUP"))
+        core.wait_for("normal group restored after second lock", lambda:
+                      not chrome_of(core)["hiddenOpen"] and pkey in row_ids("GROUP") and normal_scheduled(), 30)
+        core.check("the group row is back in the normal list", normal_scheduled())
         core.action("RowCheck", id=pkey, checked=True)
         core.action("RemoveChecked")
         core.pump(0.4)
