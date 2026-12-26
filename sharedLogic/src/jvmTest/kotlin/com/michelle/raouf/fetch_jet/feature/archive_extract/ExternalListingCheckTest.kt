@@ -33,4 +33,24 @@ class ExternalListingCheckTest {
         assertFailsWith<ArchiveException> { ArchiveExtractor.checkListing(List(6) { file("f$it") }, ExtractLimits(maxFiles = 5)) }
         assertFailsWith<ArchiveException> { ArchiveExtractor.checkListing(listOf(file("a", 40), file("b", 40)), ExtractLimits(maxBytes = 50)) }
     }
+
+    @Test
+    fun externalListingRejectsAmbiguousOrCollidingOutputPaths() {
+        val cases = listOf(
+            listOf(file("a.txt"), file("a.txt")),
+            listOf(file("folder/a.txt"), file("folder/./a.txt")),
+            listOf(file("folder/a.txt"), file("folder\\a.txt")),
+            listOf(file("FILE.txt"), file("file.txt")),
+            listOf(file("folder"), file("folder/child.txt")),
+            listOf(file("folder/child.txt"), file("folder")),
+            listOf(file("folder"), ExternalEntry("folder", 0, true, false)),
+            listOf(file(".")),
+            listOf(file("file?.txt"))
+        )
+        for (entries in cases) {
+            assertFailsWith<ArchiveException>(entries.joinToString { it.path }) {
+                ArchiveExtractor.checkListing(entries, ExtractLimits())
+            }
+        }
+    }
 }

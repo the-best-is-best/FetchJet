@@ -171,11 +171,27 @@ object ArchiveExtractor {
             if (made.add(path)) AppFileSystem.createDirectories(path)
         }
 
-        suspend fun write(parts: List<String>, source: Source, declared: Long, expectedCrc: Long?, executable: Boolean = false) {
-            if (files >= limits.maxFiles) throw ArchiveException("the archive holds too many files")
+        fun externalDirectory(parts: List<String>): Path {
             var target = root
-            for (i in 0 until parts.size - 1) target = target / parts[i]
-            folder(target)
+            for (part in parts) {
+                target /= part
+                val existing = AppFileSystem.metadataOrNull(target)
+                if (existing != null && (!existing.isDirectory || existing.symlinkTarget != null)) {
+                    throw ArchiveException("the archive contains a conflicting output path")
+                }
+                folder(target)
+            }
+            return target
+        }
+
+        suspend fun write(parts: List<String>, source: Source, declared: Long, expectedCrc: Long?, executable: Boolean = false, exclusive: Boolean = false) {
+            if (files >= limits.maxFiles) throw ArchiveException("the archive holds too many files")
+            val target = if (exclusive) externalDirectory(parts.dropLast(1)) else {
+                var parent = root
+                for (i in 0 until parts.size - 1) parent /= parts[i]
+                folder(parent)
+                parent
+            }
             if (declared > 0) checkSpace(target, declared, declared)
             val file = target / parts.last()
             val crc = Crc32()
@@ -184,7 +200,7 @@ object ArchiveExtractor {
             val input = source.buffer()
             var complete = false
             try {
-                AppFileSystem.sink(file).buffer().use { out ->
+                AppFileSystem.sink(file, mustCreate = exclusive).buffer().use { out ->
                     while (true) {
                         currentCoroutineContext().ensureActive()
                         val read = input.read(chunk)
@@ -222,7 +238,7 @@ object ArchiveExtractor {
         password: String? = null,
         place: ExtractPlace = ExtractPlace.SMART,
         onProgress: (Float) -> Unit = {},
-    ): ExtractResult = extractWithStorage(archive, limits, password, place, ::storageAt, onProgress)
+    ): ExtractResult = extractWithStorage(archive, limits, password, place, ::storageAt, onProgress = onProgress)
 
     internal suspend fun extractWithStorage(
         archive: Path,
@@ -230,6 +246,7 @@ object ArchiveExtractor {
         password: String? = null,
         place: ExtractPlace = ExtractPlace.SMART,
         storageLookup: (Path) -> StorageVolume?,
+        externalAccess: ExternalArchiveAccess = platformExternalArchiveAccess,
         onProgress: (Float) -> Unit = {},
     ): ExtractResult {
         val name = archive.name
@@ -242,15 +259,15 @@ object ArchiveExtractor {
         val run = Run(limits, size, work, onProgress, storageLookup)
         try {
             when (kind) {
-                ArchiveKind.SEVEN_Z, ArchiveKind.RAR, ArchiveKind.SPLIT_ZIP -> external(archive, work, password, run)
+                ArchiveKind.SEVEN_Z, ArchiveKind.RAR, ArchiveKind.SPLIT_ZIP -> external(archive, work, password, run, externalAccess)
                 ArchiveKind.ZIP -> try {
-                    if (password != null && ExternalArchiver.available()) external(archive, work, password, run) else extractZip(archive, run)
+                    if (password != null && externalAccess.available()) external(archive, work, password, run, externalAccess) else extractZip(archive, run)
                 } catch (e: ArchivePasswordException) {
-                    if (!ExternalArchiver.available()) throw ArchiveException("this zip file has a password: install 7-Zip from 7-zip.org to open it")
+                    if (!externalAccess.available()) throw ArchiveException("this zip file has a password: install 7-Zip from 7-zip.org to open it")
                     AppFileSystem.deleteRecursively(work, mustExist = false)
                     AppFileSystem.createDirectories(work)
                     run.reset()
-                    external(archive, work, password, run)
+                    external(archive, work, password, run, externalAccess)
                 }
                 ArchiveKind.TAR -> extractTar(counted(archive, size, onProgress).buffer(), run)
                 ArchiveKind.TAR_GZ -> extractTar(GzipSource(counted(archive, size, onProgress).buffer()).buffer(), run)
@@ -290,13 +307,38 @@ object ArchiveExtractor {
         }
     }
 
+    private fun externalParts(name: String): List<String>? {
+        val parts = safeParts(name) ?: return null
+        val original = name.replace('\\', '/').split('/').filter { it.isNotEmpty() && it != "." }
+        // Never silently rename an externally listed file.
+        return parts.takeIf { it == original }
+    }
+
     internal fun checkListing(entries: List<ExternalEntry>, limits: ExtractLimits): Long {
         var files = 0
         var bytes = 0L
+        val declared = HashSet<String>()
+        val filePaths = HashSet<String>()
+        val directories = HashSet<String>()
         for (entry in entries) {
-            if (entry.isLink) throw ArchiveException("the archive holds a link (${entry.path.take(120)}): it is not extracted")
-            if (!isSafeEntryPath(entry.path)) throw ArchiveException("the archive holds an unsafe path (${entry.path.take(120)}): it is not extracted")
-            if (entry.isDirectory) continue
+            if (entry.isLink) throw ArchiveException("the archive holds a link (" + entry.path.take(120) + "): it is not extracted")
+            val parts = externalParts(entry.path)
+                ?: throw ArchiveException("the archive holds an unsafe path (" + entry.path.take(120) + "): it is not extracted")
+            val keys = parts.map { it.lowercase() }
+            val key = keys.joinToString("/")
+            if (!declared.add(key)) throw ArchiveException("the archive contains duplicate or colliding paths")
+            for (i in 1 until keys.size) {
+                val parent = keys.take(i).joinToString("/")
+                if (parent in filePaths) throw ArchiveException("the archive contains a file and folder with conflicting paths")
+                directories.add(parent)
+            }
+            if (entry.isDirectory) {
+                if (key in filePaths) throw ArchiveException("the archive contains a file and folder with conflicting paths")
+                directories.add(key)
+                continue
+            }
+            if (key in directories) throw ArchiveException("the archive contains a file and folder with conflicting paths")
+            filePaths.add(key)
             files++
             if (entry.size !in 0L..(limits.maxBytes - bytes)) throw ArchiveException("invalid archive entry size")
             bytes += entry.size
@@ -306,33 +348,42 @@ object ArchiveExtractor {
         return bytes
     }
 
-    internal fun isSafeEntryPath(name: String): Boolean {
-        val unified = name.replace('\\', '/')
-        if (unified.isEmpty() || unified.startsWith("/") || unified.any { it.code == 0 }) return false
-        if (unified.length >= 2 && unified[1] == ':' && unified[0].isLetter()) return false
-        return unified.split('/').none(::unsafeArchiveComponent)
-    }
+    internal fun isSafeEntryPath(name: String): Boolean = externalParts(name) != null
 
-    private suspend fun external(archive: Path, work: Path, password: String?, run: Run) {
-        val entries = listWithExternalArchiver(archive.toString(), password)
+    private suspend fun external(archive: Path, work: Path, password: String?, run: Run, access: ExternalArchiveAccess) {
+        val entries = access.list(archive.toString(), password)
         val bytes = checkListing(entries, run.limits)
-        run.checkSpace(work, bytes, entries.maxOfOrNull { it.size } ?: 0L)
-        ExternalArchiver.extract(archive.toString(), work.toString(), password, run.onProgress)
+        run.checkSpace(work, bytes, entries.filterNot { it.isDirectory }.maxOfOrNull { it.size } ?: 0L)
+        run.progressTotal = bytes
+        for (entry in entries) {
+            currentCoroutineContext().ensureActive()
+            val parts = externalParts(entry.path) ?: throw ArchiveException("unsafe external archive entry")
+            if (entry.isDirectory) {
+                run.externalDirectory(parts)
+                continue
+            }
+            // The archiver writes stdout only; FetchJet owns each output path and verifies
+            // every byte against size, quota, ratio and CRC before publishing the staging tree.
+            access.stream(archive.toString(), entry, password) { source ->
+                run.write(parts, source, entry.size, entry.crc, entry.executable, exclusive = true)
+            }
+        }
+        var filesSeen = 0
+        var bytesSeen = 0L
         for (path in AppFileSystem.listRecursively(work).toList()) {
-            val meta = AppFileSystem.metadataOrNull(path) ?: continue
-            if (meta.symlinkTarget != null) {
-                run.skipped.add(path.name)
-                AppFileSystem.delete(path, mustExist = false)
-                continue
+            val meta = AppFileSystem.metadataOrNull(path)
+                ?: throw ArchiveException("an extracted file disappeared")
+            if (meta.symlinkTarget != null) throw ArchiveException("an extracted link was rejected")
+            if (meta.isDirectory) continue
+            if (!meta.isRegularFile) throw ArchiveException("an extracted entry is not a regular file")
+            val size = meta.size ?: throw ArchiveException("invalid extracted entry size")
+            if (++filesSeen > run.limits.maxFiles || size !in 0L..(run.limits.maxBytes - bytesSeen)) {
+                throw ArchiveException("the archive exceeds the extraction limit")
             }
-            if (meta.isDirectory) {
-                run.made.add(path)
-                continue
-            }
-            run.files++
-            run.bytes += meta.size ?: 0L
-            if (run.files > run.limits.maxFiles) throw ArchiveException("the archive holds too many files")
-            if (run.bytes > run.limits.maxBytes) throw ArchiveException("the archive is larger than the limit")
+            bytesSeen += size
+        }
+        if (filesSeen != run.files || bytesSeen != run.bytes || bytesSeen != bytes) {
+            throw ArchiveException("the extracted files do not match the verified archive listing")
         }
     }
 

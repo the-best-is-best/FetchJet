@@ -7,7 +7,21 @@ import com.michelle.raouf.fetch_jet.platform.desktop.nativePath
 import com.michelle.raouf.fetch_jet.platform.desktop.runForOutput
 import com.michelle.raouf.fetch_jet.platform.desktop.runProcess
 
-private val PERCENT = Regex("""^(\d{1,3})%""")
+import kotlin.concurrent.AtomicInt
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okio.Buffer
+import okio.Source
+import okio.Timeout
+
+private const val LIST_OUTPUT_LIMIT = 64 * 1024 * 1024
+private const val DIAGNOSTIC_LIMIT = 128 * 1024
 private val VERSION = Regex("""7-Zip\D*?(?:\[\d+]\s*)?(\d{1,2})\.(\d{2})""")
 private const val NO_PASSWORD = "fetchjet-no-password-1f8a"
 private const val SAFE_MAJOR = 25
@@ -84,7 +98,8 @@ actual object ExternalArchiver {
     internal suspend fun list(archive: String, password: String?): List<ExternalEntry> {
         val tool = tool()
         val command = listOf(tool, "l", "-slt", "-ba", "-bse1") + utf8Console() + passwordSwitch(password) + DesktopOs.nativePath(archive)
-        val result = DesktopOs.runProcess(command, mergeStderr = true, stdinBytes = passwordInput(password) ?: ByteArray(0), timeoutMs = 120_000)
+        val result = DesktopOs.runProcess(command, mergeStderr = true, stdinBytes = passwordInput(password) ?: ByteArray(0), timeoutMs = 120_000, maxOutputBytes = LIST_OUTPUT_LIMIT)
+        if (result.outputOverflow) throw ArchiveException("the archive listing is larger than the limit")
         if (result.timedOut) throw ArchiveException("7-Zip took too long to read the archive")
         val entries = parseSlt(result.stdout)
         val usable = result.exitCode == 0 || (result.exitCode == 1 && entries.isNotEmpty())
@@ -95,19 +110,95 @@ actual object ExternalArchiver {
         return entries
     }
 
-    actual suspend fun extract(archive: String, into: String, password: String?, onProgress: (Float) -> Unit) {
-        val tool = tool()
-        val command = listOf(tool, "x", "-y", "-bd", "-bsp1", "-bso1", "-bse1") + utf8Console() + passwordSwitch(password) +
-            listOf("-o" + DesktopOs.nativePath(into), DesktopOs.nativePath(archive))
-        val lines = ArrayList<String>()
-        val result = DesktopOs.runProcess(command, mergeStderr = true, stdinBytes = passwordInput(password) ?: ByteArray(0), onStdoutLine = { line ->
-            val text = line.trim()
-            PERCENT.find(text)?.let { onProgress((it.groupValues[1].toInt() / 100f).coerceIn(0f, 1f)) }
-            if (text.isNotEmpty() && PERCENT.find(text) == null && lines.size < 400) lines.add(text)
-        })
-        if (result.exitCode == 0 || result.exitCode == 1) return
-        throw failure(lines.joinToString("\n") + "\n" + result.stdout, password, archive, result.exitCode,
-            lines.lastOrNull { it.startsWith("ERROR", true) || it.contains("error", true) })
+    actual suspend fun streamEntry(
+        archive: String, entry: ExternalEntry, password: String?, consume: suspend (Source) -> Unit
+    ): Unit = withContext(Dispatchers.IO) {
+        // Exact entry filter, no wildcard/case folding, no output-directory option.
+        // stdout is the binary member; all diagnostics go to stderr.
+        val command = listOf(tool(), "x", "-so", "-spd", "-ssc", "-bd", "-bsp0", "-bso0", "-bse2", "-y") +
+            utf8Console() + passwordSwitch(password) + listOf("-i!" + entry.path, DesktopOs.nativePath(archive))
+        val process = DesktopOs.startProcess(command, emptyMap(), null, pipeStdin = true,
+            mergeStderr = false, captureOutput = true, detached = false)
+        val finished = AtomicInt(0)
+        try {
+            coroutineScope {
+                val guard = launch {
+                    try { awaitCancellation() } finally { if (finished.value == 0) process.kill() }
+                }
+                val errors = async {
+                    val diagnostic = Buffer()
+                    val buffer = ByteArray(8192)
+                    if (process.hasStderr) while (true) {
+                        val n = process.readStderr(buffer)
+                        if (n < 0) break
+                        if (diagnostic.size + n > DIAGNOSTIC_LIMIT) {
+                            process.kill()
+                            throw ArchiveException("7-Zip diagnostics exceeded the limit")
+                        }
+                        diagnostic.write(buffer, 0, n)
+                    }
+                    diagnostic.readUtf8()
+                }
+                val writer = launch {
+                    val input = passwordInput(password) ?: ByteArray(0)
+                    try {
+                        if (input.isNotEmpty()) process.writeStdin(input)
+                    } finally {
+                        input.fill(0)
+                        process.closeStdin()
+                    }
+                }
+                var ended = false
+                val source = object : Source {
+                    private val chunk = ByteArray(65536)
+                    private var offset = 0
+                    private var count = 0
+                    override fun read(sink: Buffer, byteCount: Long): Long {
+                        require(byteCount >= 0L)
+                        if (byteCount == 0L) return 0L
+                        if (ended) return -1L
+                        while (offset == count) {
+                            count = process.readStdout(chunk)
+                            offset = 0
+                            if (count < 0) { ended = true; return -1L }
+                        }
+                        val n = minOf(byteCount, (count - offset).toLong()).toInt()
+                        sink.write(chunk, offset, n)
+                        offset += n
+                        return n.toLong()
+                    }
+                    override fun close() = Unit // The process owner closes its pipes.
+                    override fun timeout() = Timeout.NONE
+                }
+                var readFailure: Throwable? = null
+                try {
+                    consume(source)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    if (!ended) {
+                        process.kill()
+                        throw e
+                    }
+                    // At EOF prefer the tool's error, e.g. a wrong password, over
+                    // the secondary shorter-than-declared error from the byte reader.
+                    readFailure = e
+                }
+                if (!ended) throw ArchiveException("7-Zip output was not consumed completely")
+                writer.join()
+                process.waitFor(-1)
+                val text = errors.await()
+                val code = process.exitCode() ?: -1
+                finished.value = 1
+                guard.cancel()
+                if (code != 0) throw failure(text, password, archive, code,
+                    text.lineSequence().lastOrNull { it.startsWith("ERROR", true) || it.contains("error", true) })
+                readFailure?.let { throw it }
+            }
+        } finally {
+            process.kill()
+            process.close()
+        }
     }
 }
 
@@ -123,7 +214,13 @@ internal fun parseSlt(output: String): List<ExternalEntry> {
             val isDirectory = fields["Folder"] == "+" || 'D' in winAttributes || unixMode.startsWith("d")
             val isLink = unixMode.startsWith("l") || 'L' in winAttributes ||
                 listOf("Symbolic Link", "Hard Link", "Link").any { !fields[it].isNullOrBlank() }
-            entries.add(ExternalEntry(path, fields["Size"]?.trim()?.toLongOrNull() ?: 0L, isDirectory, isLink))
+            val size = fields["Size"]?.trim()?.toLongOrNull() ?: if (isDirectory) 0L else -1L
+            val crc = fields["CRC"]?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                it.toLongOrNull(16)?.takeIf { value -> value in 0L..0xffffffffL }
+                    ?: throw ArchiveException("invalid archive entry checksum")
+            }
+            val executable = unixMode.startsWith("-") && unixMode.any { it == 'x' || it == 's' || it == 't' }
+            entries.add(ExternalEntry(path, size, isDirectory, isLink, crc, executable))
         }
         fields = HashMap()
     }
