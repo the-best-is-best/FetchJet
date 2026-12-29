@@ -1,3 +1,4 @@
+import { BrowserUi, BrowserTool } from "pages/BrowserTool.slint";
 import { Theme, Dir } from "theme.slint";
 import { Emoji } from "widgets/Icons.slint";
 import { Screen } from "widgets/Menu.slint";
@@ -25,7 +26,7 @@ import { Core } from "generated/dto.slint";
 import { Tr } from "generated/tr.slint";
 import { Act } from "generated/actions.slint";
 export * from "generated/dto.slint";
-export { Theme, Dir, Tr, Act, Emoji }
+export { Theme, Dir, Tr, Act, Emoji, BrowserUi }
 export { PlayerUi, PlayerRow, TrimTile } from "pages/Player.slint";
 export { PdfUi, PdfPageRow } from "pages/PdfReader.slint";
 
@@ -82,11 +83,13 @@ export component AppWindow inherits Window {
     private property <bool> medium: root.width < 1100px;
     private property <bool> side-panel: root.width >= 1280px;
     private property <bool> details-side: root.side-panel && Core.chrome.detailsOpen;
-    private property <length> nav: root.medium ? 84px : 232px;
+    private property <length> nav: root.medium ? 84px : 224px;
     private property <length> panel: root.details-side ? 340px : 0px;
-    private property <bool> overlay-open: Core.chrome.settingsOpen || Core.add.visible || Core.clipPicker.open || Core.deviceSheet.open
+    private property <bool> dialog-open: Core.add.visible || Core.clipPicker.open || Core.deviceSheet.open
         || Core.devicePairing.state != PairingCode.none || Core.audioCompress.open || Core.audioCompress.cut.open || Core.audioCompress.merge.open || Core.subtitlesPage.open || Core.updateDialog.open
         || Core.alerts.length > 0 || Core.choices.length > 0 || PlayerUi.open || PdfUi.open;
+    private property <bool> overlay-open: Core.chrome.settingsOpen || root.dialog-open || BrowserUi.open;
+    changed dialog-open => { if root.dialog-open && BrowserUi.open { BrowserUi.close(); } }
     changed overlay-open => {
         if !root.overlay-open {
             list.focus();
@@ -135,6 +138,7 @@ export component AppWindow inherits Window {
                 search-escaped => { list.focus(); }
             }
             list := TaskList {
+                pick-source => { bar.show-source(); }
                 vertical-stretch: 1;
                 visible: !Core.chrome.settingsOpen;
                 keys-enabled: !root.overlay-open && (root.side-panel || !Core.chrome.detailsOpen);
@@ -171,6 +175,7 @@ export component AppWindow inherits Window {
         y: parent.height - (!root.side-panel && Core.chrome.detailsOpen ? 24px : 88px) - self.height;
         visible: Core.shell.toastText != "";
     }
+    if BrowserUi.open: BrowserTool { }
     if Core.add.visible: AddDialog { }
     if Core.audioCompress.cut.open: VideoCutDialog { }
     if Core.audioCompress.merge.open: VideoMergeDialog { }

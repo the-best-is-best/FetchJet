@@ -310,6 +310,7 @@ internal fun Presenter.dispatch(action: UiAction) {
         is UiAction.SetSignInUser -> addLocal.update { it.copy(signInUser = action.value) }
         is UiAction.SetSignInPassword -> addLocal.update { it.copy(signInPassword = action.value) }
         UiAction.SaveSignIn -> addSaveSignIn()
+        is UiAction.ModelChoice -> vm.onEvent(DashboardUiEvent.OnModelChoice(action.scope, action.key))
         UiAction.TestLink -> vm.onEvent(DashboardUiEvent.OnTestLinkClicked)
         UiAction.InspectMedia -> vm.onEvent(DashboardUiEvent.OnInspectMediaClicked)
         UiAction.DownloadTools -> vm.onEvent(DashboardUiEvent.OnDownloadYtDlpClicked)

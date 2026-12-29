@@ -318,6 +318,17 @@ inline EngineChoiceDto parse_EngineChoiceDto(const fj::Json &j) {
     return d;
 }
 
+inline ModelRowDto parse_ModelRowDto(const fj::Json &j) {
+    ModelRowDto d{};
+    d.key = fj::text(j, "key");
+    d.group = fj::text(j, "group");
+    d.label = fj::text(j, "label");
+    d.size = fj::text(j, "size");
+    d.selected = fj::flag(j, "selected");
+    d.available = fj::flag(j, "available");
+    return d;
+}
+
 inline ChoiceDto parse_ChoiceDto(const fj::Json &j) {
     ChoiceDto d{};
     d.value = fj::integer(j, "value");
@@ -373,6 +384,15 @@ inline AddDto parse_AddDto(const fj::Json &j) {
     d.checksumShown = fj::flag(j, "checksumShown");
     d.checksum = fj::text(j, "checksum");
     d.checksumRev = fj::integer(j, "checksumRev");
+    d.modelScope = fj::text(j, "modelScope");
+    d.modelRepo = fj::text(j, "modelRepo");
+    d.modelRevision = fj::text(j, "modelRevision");
+    d.modelTitle = fj::text(j, "modelTitle");
+    d.modelSummary = fj::text(j, "modelSummary");
+    d.modelReview = fj::flag(j, "modelReview");
+    d.modelAction = fj::text(j, "modelAction");
+    d.modelEdit = fj::text(j, "modelEdit");
+    d.modelRows = fj::struct_model<ModelRowDto>(j, "modelRows", parse_ModelRowDto);
     d.testLinkShown = fj::flag(j, "testLinkShown");
     d.testLinkBusy = fj::flag(j, "testLinkBusy");
     d.testLinkOk = fj::flag(j, "testLinkOk");
@@ -2773,6 +2793,7 @@ template <class Send> void bind_actions(const Act &act, Send send) {
     act.on_setConnections([send](int count) { fj::ActionWriter w("SetConnections"); w.add("count", count); send(w.finish()); });
     act.on_resetFileName([send]() { fj::ActionWriter w("ResetFileName"); send(w.finish()); });
     act.on_setChecksum([send](slint::SharedString value) { fj::ActionWriter w("SetChecksum"); w.add("value", value); send(w.finish()); });
+    act.on_modelChoice([send](slint::SharedString scope, slint::SharedString key) { fj::ActionWriter w("ModelChoice"); w.add("scope", scope); w.add("key", key); send(w.finish()); });
     act.on_testLink([send]() { fj::ActionWriter w("TestLink"); send(w.finish()); });
     act.on_pickDestination([send]() { fj::ActionWriter w("PickDestination"); send(w.finish()); });
     act.on_setQuickFolder([send](slint::SharedString path) { fj::ActionWriter w("SetQuickFolder"); w.add("path", path); send(w.finish()); });

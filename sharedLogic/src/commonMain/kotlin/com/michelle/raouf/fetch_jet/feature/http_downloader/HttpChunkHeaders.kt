@@ -20,8 +20,9 @@ internal fun headersFor(
     requestUrl: String
 ): Map<String, String> {
     if (extra.isEmpty() || requestUrl.isBlank()) return extra
-    val sameHost = hostOf(originalUrl) == hostOf(requestUrl)
-    return if (sameHost) extra else extra.filterKeys {
+    val origin = com.michelle.raouf.fetch_jet.core.network.CapturedHeaders.originOf(originalUrl)
+    val sameOrigin = origin != null && origin == com.michelle.raouf.fetch_jet.core.network.CapturedHeaders.originOf(requestUrl)
+    return if (sameOrigin) extra else extra.filterKeys {
         it.equals(
             "User-Agent",
             ignoreCase = true

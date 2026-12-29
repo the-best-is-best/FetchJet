@@ -508,6 +508,7 @@ internal fun Presenter.browserDialogExtra() {
 }
 
 internal fun Presenter.settingClick(id: String) {
+    if (id == "browserToolStatus") return openSettingsSection(SettingsSection.MEDIA)
     if (reportClick(id)) return
     if (moreClick(id)) return
     when {

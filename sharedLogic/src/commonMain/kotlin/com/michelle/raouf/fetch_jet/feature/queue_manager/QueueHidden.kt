@@ -330,17 +330,17 @@ private suspend fun QueueManagerRepository.reconcileFinished(task: DownloadTask,
     if (moved.result != HiddenMove.FAILED && moved.fileName != name) setEngineDestination(task, dest, moved.fileName)
 }
 
-private fun QueueManagerRepository.pendingEncryption(tasks: List<DownloadTask>): List<DownloadTask> {
-    if (!HiddenStore.state.value.noticeAccepted) return emptyList()
-    return tasks.filter {
-        it.hidden && it.status == DownloadStatus.COMPLETED && it.id !in HiddenMedia.triedIds.value &&
-                HiddenMedia.encryptable(it) && HiddenFiles.isPrivate(pathResolver, it.destinationPath)
-    }
+private fun QueueManagerRepository.needsEncryption(task: DownloadTask): Boolean {
+    val state = HiddenStore.state.value
+    return state.noticeAccepted && state.hides(task) && task.status == DownloadStatus.COMPLETED &&
+            task.id !in HiddenMedia.triedIds.value && HiddenMedia.encryptable(task) &&
+            HiddenFiles.isPrivate(pathResolver, task.destinationPath)
 }
 
-private fun QueueManagerRepository.encryptFinished(tasks: List<DownloadTask>) {
-    for (old in tasks) {
-        val task = latestTask(old.id)?.takeIf { it.hidden && it.status == DownloadStatus.COMPLETED } ?: continue
+private fun QueueManagerRepository.encryptFinished() {
+    for (old in getAllCurrentTasks()) {
+        if (!needsEncryption(old)) continue
+        val task = latestTask(old.id)?.takeIf { needsEncryption(it) } ?: continue
         HiddenMedia.triedIds.update { it + task.id }
         val plain = "${task.destinationPath.trimEnd('/', '\\')}/${task.fileName}".toPath()
         if (AppFileSystem.metadataOrNull(plain)?.isRegularFile != true) continue
@@ -349,7 +349,7 @@ private fun QueueManagerRepository.encryptFinished(tasks: List<DownloadTask>) {
 }
 
 suspend fun QueueManagerRepository.encryptHiddenPending() = hideLock.withLock {
-    encryptFinished(pendingEncryption(allTasksFlow.value))
+    encryptFinished()
 }
 
 internal fun QueueManagerRepository.observeHiddenTasks() {
@@ -363,8 +363,8 @@ internal fun QueueManagerRepository.observeHiddenTasks() {
             val finished = if (watch.isEmpty()) emptyList() else
                 tasks.filter { it.status == DownloadStatus.COMPLETED && it.id in watch }
             for (t in tasks) if (t.hidden && t.status != DownloadStatus.COMPLETED && t.id in HiddenMedia.triedIds.value) HiddenMedia.triedIds.update { it - t.id }
-            val encrypt = pendingEncryption(tasks)
-            if (stray.isEmpty() && finished.isEmpty() && encrypt.isEmpty()) return@collect
+            val encrypt = tasks.any { needsEncryption(it) }
+            if (stray.isEmpty() && finished.isEmpty() && !encrypt) return@collect
             try {
                 hideLock.withLock {
                     for (old in stray) {
@@ -385,7 +385,7 @@ internal fun QueueManagerRepository.observeHiddenTasks() {
                         val task = latestTask(old.id) ?: continue
                         reconcileFinished(task, wrong)
                     }
-                    if (encrypt.isNotEmpty()) encryptFinished(pendingEncryption(allTasksFlow.value))
+                    if (encrypt) encryptFinished()
                 }
             } catch (e: CancellationException) {
                 throw e

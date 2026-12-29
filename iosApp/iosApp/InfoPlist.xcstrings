@@ -1,0 +1,196 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSCameraUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the camera for video on a website you allow in Browser settings."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تُستخدم الكاميرا للفيديو على موقع تسمح له بذلك في إعدادات المتصفح."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Kamera liefert Video für eine in den Browsereinstellungen zugelassene Website."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa la cámara para vídeo en un sitio que autorices en los ajustes del navegador."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دوربین برای ویدیو در سایتی استفاده می‌شود که در تنظیمات مرورگر اجازه می‌دهید."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La caméra fournit la vidéo à un site autorisé dans les réglages du navigateur."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ब्राउज़र सेटिंग में आपकी अनुमति वाली साइट पर वीडियो के लिए कैमरे का उपयोग होता है।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kamera digunakan untuk video di situs yang Anda izinkan di pengaturan peramban."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La fotocamera serve per il video su un sito autorizzato nelle impostazioni del browser."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ブラウザ設定で許可したサイトで映像を送るためにカメラを使用します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "브라우저 설정에서 허용한 사이트에서 영상 전송에 카메라를 사용합니다."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A câmara fornece vídeo a um site autorizado nas definições do navegador."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Камера нужна для видео на сайте, разрешённом в настройках браузера."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarayıcı ayarlarında izin verdiğiniz sitede görüntü için kamera kullanılır."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在你通过浏览器设置授权的网站上使用摄像头传输视频。"
+          }
+        }
+      }
+    },
+    "NSMicrophoneUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the microphone for audio on a website you allow in Browser settings."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يُستخدم الميكروفون للصوت على موقع تسمح له بذلك في إعدادات المتصفح."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Mikrofon liefert Ton für eine in den Browsereinstellungen zugelassene Website."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa el micrófono para audio en un sitio que autorices en los ajustes del navegador."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "میکروفون برای صدا در سایتی استفاده می‌شود که در تنظیمات مرورگر اجازه می‌دهید."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le micro fournit le son à un site autorisé dans les réglages du navigateur."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ब्राउज़र सेटिंग में आपकी अनुमति वाली साइट पर आवाज़ के लिए माइक्रोफ़ोन का उपयोग होता है।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mikrofon digunakan untuk audio di situs yang Anda izinkan di pengaturan peramban."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il microfono serve per l’audio su un sito autorizzato nelle impostazioni del browser."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ブラウザ設定で許可したサイトで音声を送るためにマイクを使用します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "브라우저 설정에서 허용한 사이트에서 음성 전송에 마이크를 사용합니다."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O microfone fornece áudio a um site autorizado nas definições do navegador."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Микрофон нужен для звука на сайте, разрешённом в настройках браузера."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarayıcı ayarlarında izin verdiğiniz sitede ses için mikrofon kullanılır."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在你通过浏览器设置授权的网站上使用麦克风传输音频。"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

@@ -23,6 +23,7 @@ internal fun DashboardViewModel.addDownload(
 ) {
     val currentState = _uiState.value
     val url = currentState.inputUrl
+    if (currentState.linkList.isEmpty() && publicModelId(url) != null) return
     if (url.isBlank()) {
         _uiState.update { it.copy(errorMessage = LocalizationManager.Strings.sysEnterValidUrlOrMagnet) }
         return
@@ -162,8 +163,17 @@ internal fun DashboardViewModel.addDownload(
         }
     }
 
+    val back = browserReviewPage
+    if (back != null) {
+        if (currentState.isLoading || !currentState.isAddDialogVisible) return
+        if (!_uiState.compareAndSet(currentState, currentState.copy(isLoading = true, errorMessage = null))) {
+            if (!_uiState.value.isLoading && _uiState.value.isAddDialogVisible)
+                _uiState.update { it.copy(errorMessage = LocalizationManager.Strings.retry) }
+            return
+        }
+    }
     scope.launch {
-        _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+        if (back == null) _uiState.update { it.copy(isLoading = true, errorMessage = null) }
         queueRepository.enqueueTask(
             url = url,
             hidden = currentState.addHidden,
@@ -200,6 +210,7 @@ internal fun DashboardViewModel.addDownload(
             if (!task.hidden && pendingExternalUrl == url) {
                 com.michelle.raouf.fetch_jet.core.network.SiteCookieJar.remember(url, pendingExternalHeaders)
             }
+            browserReviewPage = null
             pendingExternalUrl = null
             pendingExternalHeaders = emptyMap()
             pendingBatchHeaders = emptyMap()
@@ -236,6 +247,7 @@ internal fun DashboardViewModel.addDownload(
                     mediaDurationSeconds = 0L
                 )
             }
+            returnToBrowser(back)
             if (!currentState.addHidden) _uiEffect.emit(
                 DashboardUiEffect.ShowToast(
                     LocalizationManager.Strings.sysStartedDownload(startedName(task.fileName, task.url))

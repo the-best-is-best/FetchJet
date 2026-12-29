@@ -382,6 +382,9 @@ internal fun Presenter.startSettings() {
         combine(open, AppLanguage.current) { _, _ -> Unit }.drop(1).collect {
             settingsLocal.update {
                 SettingsLocal(
+                    // An explicit Tools route can arrive before the settings tab emission.
+                    section = it.section?.takeIf { target -> target == SettingsSection.MEDIA &&
+                        it.inSettings && vm.uiState.value.selectedTab == DashboardTab.SETTINGS },
                     generation = it.generation + 1,
                     poke = it.poke + 1,
                     inSettings = it.inSettings && vm.uiState.value.selectedTab == DashboardTab.SETTINGS,

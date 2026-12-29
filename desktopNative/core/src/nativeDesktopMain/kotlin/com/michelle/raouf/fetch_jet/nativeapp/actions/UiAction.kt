@@ -551,6 +551,10 @@ sealed interface UiAction {
     data class SetChecksum(val value: String = "") : UiAction
 
     @Serializable
+    @SerialName("ModelChoice")
+    data class ModelChoice(val scope: String = "", val key: String = "") : UiAction
+
+    @Serializable
     @SerialName("TestLink")
     data object TestLink : UiAction
 

@@ -926,6 +926,10 @@ private fun Presenter.networkRows(rows: Rows, page: SettingsPage) {
 
 private fun mediaRows(rows: Rows, v: SettingsSlice) {
     val s = LocalizationManager.Strings
+    rows.group(title = "FetchJet") {
+        rows.add(infoRow(title = s.browserTitle, subtitle = browserToolNotice(s.localeCode),
+            id = "browserToolStatus", status = s.playlistNotAvailable, statusTone = ToneCode.MUTED))
+    }
     val ready = v.toolsReady
     rows.group(title = s.mediaToolsGroup) {
         rows.add(

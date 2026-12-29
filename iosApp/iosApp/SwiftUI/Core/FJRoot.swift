@@ -134,9 +134,10 @@ struct FJListPage: View {
 struct FJAddButton: View {
     @EnvironmentObject var store: FJStore
     var action: (() -> Void)? = nil
+    @State private var choosingSource = false
 
     var body: some View {
-        Button(action: action ?? openAddDialog) {
+        Button(action: action ?? { choosingSource = true }) {
             Image(systemName: "plus")
                 .font(.fj(24, .bold))
                 .foregroundStyle(FJTheme.color.onPrimary)
@@ -145,6 +146,13 @@ struct FJAddButton: View {
                 .shadow(color: .black.opacity(0.25), radius: 6, y: 3)
         }
         .accessibilityLabel(store.strings.homeAddDownload)
+        .confirmationDialog(store.strings.addDialogTitle, isPresented: $choosingSource, titleVisibility: .visible) {
+            Button(store.strings.addLinkLabel, action: openAddDialog)
+            Button(store.strings.browserTitle) {
+                FJPageBrowser.shared.page = URL(string: "about:blank")
+            }
+            Button(store.strings.cancel, role: .cancel) {}
+        }
     }
 
     private func openAddDialog() {

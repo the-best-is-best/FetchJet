@@ -39,6 +39,7 @@ class HttpChunkDownloader(
 ) : HttpDownloadEngine {
 
     override val engineType: EngineType = EngineType.HTTP_DIRECT
+    override val supportsModelTransfers: Boolean get() = true
 
     private val clients = NetworkClient {
         HttpClient {
@@ -101,6 +102,8 @@ class HttpChunkDownloader(
 
     override suspend fun resume(taskId: String): Result<Unit> = lock(taskId).withLock {
         val task = tasksState.value[taskId] ?: return@withLock Result.failure(Exception("Task not found"))
+        // ERROR is visible before the worker finishes releasing its budget. Do not lose an immediate retry.
+        if (task.status == DownloadStatus.ERROR) activeJobs.value[taskId]?.join()
         if (task.status == DownloadStatus.COMPLETED || activeJobs.value[taskId]?.isActive == true) {
             return@withLock Result.success(Unit)
         }
@@ -135,6 +138,10 @@ class HttpChunkDownloader(
         }
 
         try {
+            if (initialTask.isModelTransfer) {
+                initialTask.checkModelRequest()
+                initialTask.checkModelPath()
+            }
             if (initialTask.restartHttpFromZero) {
                 val dir = "${pathResolver.getDownloadTempDirectory(taskId, initialTask.destinationPath)}/task_$taskId".toPath()
                 if (AppFileSystem.exists(dir)) AppFileSystem.deleteRecursively(dir)
@@ -175,12 +182,16 @@ class HttpChunkDownloader(
                 }
             }
 
-            val answer = retryForbiddenOverIpv4(fetchWithRetry {
-                resolveFinalUrlAndMetadata(initialTask.url, initialTask.requestHeaders)
-            }) {
-                resolveFinalUrlAndMetadata(initialTask.url, initialTask.requestHeaders)
+            val metadata = if (initialTask.isModelTransfer) {
+                fetchWithRetry { resolveFinalUrlAndMetadata(initialTask.url, model = true) }
+            } else {
+                val answer = retryForbiddenOverIpv4(fetchWithRetry {
+                    resolveFinalUrlAndMetadata(initialTask.url, initialTask.requestHeaders)
+                }) {
+                    resolveFinalUrlAndMetadata(initialTask.url, initialTask.requestHeaders)
+                }
+                fromOriginalLink(initialTask, answer)
             }
-            val metadata = fromOriginalLink(initialTask, answer)
 
             if (metadata.statusCode !in 200..299) {
                 val detailMsg = when (metadata.statusCode) {
@@ -202,7 +213,12 @@ class HttpChunkDownloader(
                 throw Exception("Protected by Cloudflare/WAF Challenge. Please use 'Open in Browser' to get the direct file link.")
             }
 
-            val contentLength = metadata.contentLength
+            val contentLength = if (initialTask.isModelTransfer) {
+                check(metadata.contentLength < 0 || metadata.contentLength == initialTask.modelBytes) {
+                    "Model file size differs from the pinned listing"
+                }
+                initialTask.modelBytes
+            } else metadata.contentLength
             val acceptRanges = metadata.acceptRanges
             val identity = metadata.identity
 
@@ -369,6 +385,7 @@ class HttpChunkDownloader(
 
     internal fun taskHeaders(taskId: String, requestUrl: String = ""): Map<String, String> {
         val task = tasksState.value[taskId] ?: return emptyMap()
+        if (task.isModelTransfer) return emptyMap()
         return headersFor(task.requestHeaders, task.url, requestUrl)
     }
 

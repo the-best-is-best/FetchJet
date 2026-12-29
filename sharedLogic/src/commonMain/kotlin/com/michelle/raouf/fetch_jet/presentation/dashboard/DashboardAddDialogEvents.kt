@@ -1,9 +1,15 @@
 package com.michelle.raouf.fetch_jet.presentation.dashboard
 
+import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
 import com.michelle.raouf.fetch_jet.domain.model.EngineType
 import com.michelle.raouf.fetch_jet.feature.site_grabber.LinkKind
 import com.michelle.raouf.fetch_jet.feature.media_extractor.selectableByAll
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
 
 internal fun DashboardViewModel.handleAddDialogEvent(event: DashboardUiEvent) {
     when (event) {
@@ -62,6 +68,16 @@ internal fun DashboardViewModel.handleAddDialogEvent(event: DashboardUiEvent) {
             _uiState.update { it.copy(checksumInput = event.value) }
         }
 
+        is DashboardUiEvent.OnModelChoice -> if (event.key == ":download") {
+            submitModel(event.scope)
+        } else _uiState.update { state ->
+            if (state.isLoading) return@update state
+            val test = state.testLink ?: return@update state
+            val picker = test.modelPicker ?: return@update state
+            if (!state.isAddDialogVisible || state.linkList.isNotEmpty() || state.inputUrl != test.url ||
+                publicModelId(state.inputUrl) != picker.repository) return@update state
+            state.copy(errorMessage = null, testLink = test.copy(modelPicker = picker.change(event.scope, event.key)))
+        }
         DashboardUiEvent.OnTestLinkClicked -> testLink()
 
         is DashboardUiEvent.OnUrlChanged -> {
@@ -74,7 +90,7 @@ internal fun DashboardViewModel.handleAddDialogEvent(event: DashboardUiEvent) {
                 ?: event.url
 
             // App Store edition: media and torrent engines are not shipped.
-            val engine = when (val detected = detectLinkTypeUseCase(inputUrl)) {
+            val engine = if (publicModelId(inputUrl) != null) EngineType.HTTP_DIRECT else when (val detected = detectLinkTypeUseCase(inputUrl)) {
                 EngineType.MEDIA_STREAM -> if (com.michelle.raouf.fetch_jet.core.edition.AppFeatures.mediaExtractor) detected else EngineType.HTTP_DIRECT
                 EngineType.BITTORRENT -> if (com.michelle.raouf.fetch_jet.core.edition.AppFeatures.torrent) detected else EngineType.HTTP_DIRECT
                 else -> detected
@@ -156,7 +172,16 @@ internal fun DashboardViewModel.handleAddDialogEvent(event: DashboardUiEvent) {
         }
 
         is DashboardUiEvent.OnToggleAddDialog -> {
+            val active = _uiState.value
+            if (!event.show && active.isLoading && active.testLink?.modelPicker != null) return
 
+            val back = browserReviewPage.takeUnless { event.show }
+            if (back != null) {
+                if (_uiState.value.isLoading) return
+                browserReviewPage = null
+                pendingExternalUrl = null
+                pendingExternalFileName = null
+            }
             if (!event.show) cancelPageGrab()
             if (!event.show) cancelLinkProbe()
             if (!event.show) {
@@ -254,10 +279,17 @@ internal fun DashboardViewModel.handleAddDialogEvent(event: DashboardUiEvent) {
             }
             if (event.show && !installed) pollToolStatusWhileNotReady()
             if (event.show) scheduleLinkProbe()
+            returnToBrowser(back)
 
         }
 
         DashboardUiEvent.OnAddDownloadClicked -> {
+            val current = _uiState.value
+            if (!current.isAddDialogVisible || current.isLoading) return
+            if (current.linkList.isEmpty() && publicModelId(current.inputUrl) != null) {
+                if (current.testLink?.modelPicker == null) testLink()
+                return
+            }
             if (!destinationAllowed()) return
             rememberAddFolder()
             addDownload()
@@ -456,5 +488,62 @@ internal fun DashboardViewModel.handleAddDialogEvent(event: DashboardUiEvent) {
         }
 
         else -> Unit
+    }
+}
+
+private fun DashboardViewModel.submitModel(expectedScope: String) {
+    val state = _uiState.value
+    val test = state.testLink ?: return
+    val picker = test.modelPicker ?: return
+    val plan = picker.plan ?: return
+    if (!state.isAddDialogVisible || state.isLoading || !picker.reviewing || picker.confirmed ||
+        state.linkList.isNotEmpty() || state.inputUrl != test.url ||
+        (picker.scope != expectedScope && picker.downloadScope != expectedScope) ||
+        publicModelId(state.inputUrl) != plan.repository ||
+        pinnedRevision(state.inputUrl)?.let { it != plan.revision } == true) return
+    val labels = picker.labels(com.tbib.kmp_localization.LocalizationManager.Strings.localeCode)
+    if (plan.files.any { it.sha256 == null && it.gitBlob == null }) {
+        _uiState.update { it.copy(errorMessage = labels.integrity) }
+        return
+    }
+    if (state.addHidden || !destinationAllowed()) {
+        _uiState.update { it.copy(errorMessage = labels.folder) }
+        return
+    }
+    fun DashboardUiState.canClaim() = testLink === test && !isLoading && isAddDialogVisible && !addHidden &&
+        inputUrl == test.url && linkList.isEmpty() && destinationPath == state.destinationPath
+    val claimed = _uiState.getAndUpdate {
+        if (it.canClaim()) it.copy(isLoading = true, errorMessage = null) else it
+    }
+    if (!claimed.canClaim()) return
+    scope.launch {
+        val task = try {
+            withContext(Dispatchers.IO) { queueRepository.enqueueModel(plan, state.destinationPath) }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            _uiState.update {
+                it.copy(isLoading = false, errorMessage = if (it.testLink === test) {
+                    when (failure) {
+                        is com.michelle.raouf.fetch_jet.feature.queue_manager.DuplicateModelFile ->
+                            com.tbib.kmp_localization.LocalizationManager.Strings.duplicateDialogTitle
+                        is IllegalArgumentException -> labels.folder
+                        else -> labels.save
+                    }
+                } else it.errorMessage)
+            }
+            return@launch
+        }
+        val previous = _uiState.getAndUpdate {
+            if (it.testLink === test) it.copy(isLoading = false, testLink = null)
+            else it.copy(isLoading = false)
+        }
+        if (previous.testLink === test) {
+            pendingExternalUrl = null
+            pendingExternalFileName = null
+            onEvent(DashboardUiEvent.OnToggleAddDialog(false))
+            showGroupOf(task)
+            revealTask(task.id)
+        }
     }
 }

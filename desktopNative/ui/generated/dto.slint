@@ -7,6 +7,15 @@ export struct EngineChoiceDto {
     selected: bool,
 }
 
+export struct ModelRowDto {
+    key: string,
+    group: string,
+    label: string,
+    size: string,
+    selected: bool,
+    available: bool,
+}
+
 export struct ChoiceDto {
     value: int,
     label: string,
@@ -55,6 +64,15 @@ export struct AddDto {
     checksumShown: bool,
     checksum: string,
     checksumRev: int,
+    modelScope: string,
+    modelRepo: string,
+    modelRevision: string,
+    modelTitle: string,
+    modelSummary: string,
+    modelReview: bool,
+    modelAction: string,
+    modelEdit: string,
+    modelRows: [ModelRowDto],
     testLinkShown: bool,
     testLinkBusy: bool,
     testLinkOk: bool,

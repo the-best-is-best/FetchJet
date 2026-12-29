@@ -360,6 +360,7 @@ struct AddActions: View {
     }
 
     private func startLabel(_ s: DashboardUiState, _ strings: AppLocalization, _ v: AddValidity) -> String {
+        if !v.showsLinkList, PublicModelKt.publicModelId(input: s.inputUrl) != nil { return "Hugging Face · " + strings.testLinkButton }
         let linkCount = v.showsLinkList ? Int32(s.linkList.filter { $0.isSelected }.count) : 0
         if s.isLoading { return strings.addStarting }
         if v.isInspecting { return strings.addInspecting }

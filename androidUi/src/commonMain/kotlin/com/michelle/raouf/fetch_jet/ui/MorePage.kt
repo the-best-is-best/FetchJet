@@ -120,7 +120,7 @@ internal fun MorePage(
                 SettingsGroup {
                     SettingRow(
                         title = s.browserTitle,
-                        subtitle = s.browserHint,
+                        subtitle = s.browserAddressHint,
                         onClick = onOpenBrowser
                     ) { MoreChevron() }
                     SettingDivider()

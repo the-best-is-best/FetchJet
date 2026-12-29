@@ -291,7 +291,8 @@ class ClipSeekTest {
                     for (frame in listOf(359, 360)) {
                         val pending = result.copy(retainedSection = RetainedSectionState.UNVERIFIED,
                             retainedSectionIdentity = result.retainedSectionIdentity + ":" + reference[frame])
-                        val restored = TaskCache.decode(TaskCache.encode(listOf(pending), protect = { it })).single().toTask(out.path)
+                        val restored = TaskCache.decode(TaskCache.encode(listOf(pending))).single().toTask(out.path)
+                        assertEquals(pending.url, restored.url)
                         val restarted = MediaStreamDownloader()
                         restarted.enqueueTask(restored)
                         assertEquals(frame == 360, restarted.recoverSection(task.id, SectionAction.CHECK))

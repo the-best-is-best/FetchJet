@@ -48,6 +48,7 @@ class IosHybridHttpEngine(
         pathResolver = pathResolver,
         speedLimitProvider = speedLimitProvider
     )
+    override val supportsModelTransfers: Boolean get() = foreground.supportsModelTransfers
     private val background = IosBackgroundHttpEngine(pathResolver)
 
     private enum class Owner { FOREGROUND, BACKGROUND }
@@ -67,22 +68,35 @@ class IosHybridHttpEngine(
         background.setDestination(taskId, destinationPath, fileName)
     }
 
-    override fun enqueueTask(task: DownloadTask): DownloadTask {
-        // Not started yet: park it with the engine the current limit implies.
-        return engineFor(task.id, create = true, url = task.url, headers = task.requestHeaders).enqueueTask(task)
+    private fun DownloadTask.withContainerPath(): DownloadTask {
+        if (!isModelTransfer || !modelRoot.startsWith("/var/") || !destinationPath.startsWith("/var/")) return this
+        if (FileSystem.SYSTEM.canonicalize("/var".toPath()) != "/private/var".toPath()) return this
+        return copy(modelRoot = "/private$modelRoot", destinationPath = "/private$destinationPath")
+    }
+
+    override fun enqueueTask(task: DownloadTask): DownloadTask =
+        engineFor(task).enqueueTask(task.withContainerPath())
+
+    private fun engineFor(task: DownloadTask): HttpDownloadEngine {
+        if (task.isModelTransfer) {
+            owners.update { it + (task.id to Owner.FOREGROUND) }
+            return foreground
+        }
+        return engineFor(task.id, create = true, url = task.url, headers = task.requestHeaders)
     }
 
     override suspend fun start(task: DownloadTask): Result<Unit> {
-        if (moveUnauthenticatedTaskToForeground(task.id)) return foreground.resume(task.id)
-        val engine = engineFor(task.id, create = true, url = task.url, headers = task.requestHeaders)
+        if (!task.isModelTransfer && moveUnauthenticatedTaskToForeground(task.id)) return foreground.resume(task.id)
+        val engine = engineFor(task)
         if (engine === background && !canUseBackground(task)) return foregroundRequired(task.id)
-        return engine.start(task)
+        return engine.start(task.withContainerPath())
     }
 
     override suspend fun pause(taskId: String): Result<Unit> =
         engineFor(taskId, create = false).pause(taskId)
 
     override suspend fun resume(taskId: String): Result<Unit> {
+        if (foreground.getAllTasksFlow().value[taskId]?.isModelTransfer == true) return foreground.resume(taskId)
         if (moveUnauthenticatedTaskToForeground(taskId)) return foreground.resume(taskId)
         val engine = engineFor(taskId, create = false)
         val task = engine.getAllTasksFlow().value[taskId]

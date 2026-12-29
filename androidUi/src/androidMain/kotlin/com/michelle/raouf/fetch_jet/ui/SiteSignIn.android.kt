@@ -50,6 +50,7 @@ internal actual fun SiteSignInDialog(site: String, onFinished: (cookie: String?)
                                 android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                                 android.view.ViewGroup.LayoutParams.MATCH_PARENT
                             )
+                            settings.setGeolocationEnabled(false)
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
                             CookieManager.getInstance().setAcceptCookie(true)

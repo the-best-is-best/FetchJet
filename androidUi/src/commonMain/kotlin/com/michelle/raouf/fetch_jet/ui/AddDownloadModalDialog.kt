@@ -15,6 +15,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -84,6 +89,7 @@ fun AddDownloadModalDialog(
     onChecksumChanged: (String) -> Unit = {},
     testLink: com.michelle.raouf.fetch_jet.presentation.dashboard.TestLinkUi? = null,
     onTestLink: () -> Unit = {},
+    onModelChoice: (String, String) -> Unit,
     onDisableTorrentUploadToggled: (Boolean) -> Unit,
     onInspectTorrent: () -> Unit,
     onInspectMedia: () -> Unit,
@@ -288,7 +294,8 @@ fun AddDownloadModalDialog(
     }
     val isInspecting = isInspectingTorrent || isInspectingMedia || listInspecting
     val hasActiveError = errorMessage != null || inspectError != null || inspectMediaError != null
-    val canStartDownload =
+    val publicModel = !showsLinkList && com.michelle.raouf.fetch_jet.presentation.dashboard.publicModelId(inputUrl) != null
+    val canStartDownload = if (publicModel) !isLoading && testLink?.testing != true else
         isUrlValid && isInspectionComplete && !isLoading && !isInspecting && !hasActiveError && isClipRangeValid
 
     Dialog(
@@ -315,6 +322,13 @@ fun AddDownloadModalDialog(
             ),
             elevation = CardDefaults.cardElevation(defaultElevation = 12.dp)
         ) {
+            val picker = testLink?.modelPicker
+            if (publicModel && picker != null && testLink.url == inputUrl) {
+                ModelPlanContent(picker, onModelChoice, onDismiss, isLoading, errorMessage, destinationPath.ifBlank { defaultDownloads }) {
+                    showDirectoryPicker = true
+                }
+                return@Card
+            }
             val dialogScroll = rememberScrollState()
             Box(modifier = Modifier.fillMaxWidth()) {
             Column(
@@ -331,7 +345,7 @@ fun AddDownloadModalDialog(
                     inputUrl = inputUrl,
                     urlField = urlFieldState,
                     onUrlChanged = onUrlChanged,
-                    testLinkShown = !showsLinkList &&
+                    testLinkShown = publicModel || !showsLinkList &&
                             com.michelle.raouf.fetch_jet.feature.http_downloader.canProbeLink(inputUrl),
                     testLink = testLink,
                     engine = detectedEngine,
@@ -551,6 +565,7 @@ fun AddDownloadModalDialog(
                 Spacer(modifier = Modifier.height(20.dp))
 
                 AddDialogActions(
+                    publicModel = publicModel,
                     errorMessage = errorMessage,
                     inspectError = inspectError,
                     inspectMediaError = inspectMediaError,
@@ -577,6 +592,58 @@ fun AddDownloadModalDialog(
                     AppScrollbar(dialogScroll, Modifier.align(Alignment.CenterEnd))
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ModelPlanContent(
+    picker: com.michelle.raouf.fetch_jet.presentation.dashboard.ModelPicker,
+    send: (String, String) -> Unit,
+    close: () -> Unit,
+    busy: Boolean,
+    error: String?,
+    destination: String,
+    chooseFolder: () -> Unit
+) {
+    val hf = picker.labels(LocalizationManager.Strings.localeCode)
+    val rows = picker.visibleChoices
+    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+        AddDialogHeader(onDismiss = close)
+        Text("\u2066${picker.repository}\u2069")
+        Text("\u2066${picker.revision}\u2069", fontSize = 12.sp)
+        androidx.compose.runtime.key(picker.scope, picker.reviewing) {
+            LazyColumn(Modifier.weight(1f, fill = false)) {
+                itemsIndexed(rows, key = { _, row -> row.key }) { i, row ->
+                    if (i == 0 || rows[i - 1].group != row.group) {
+                        Text(hf.group(row.group), color = MaterialTheme.colorScheme.primary)
+                    }
+                    if (picker.reviewing) {
+                        row.files.forEach { Text("${it.name} · ${hf.size(it.bytes)}") }
+                    } else {
+                        TextButton(onClick = { send(picker.scope, row.key) }, enabled = !busy && row.bytes != null) {
+                            val mark = if (picker.isSelected(row.key)) "☑" else "☐"
+                            Text("$mark  ${row.label} · ${hf.size(row.bytes)}")
+                        }
+                    }
+                }
+            }
+        }
+        Text(hf.summary(picker))
+        if (picker.reviewing) {
+            TextButton(onClick = chooseFolder, enabled = !busy) { Text(destination, maxLines = 2) }
+            TextButton(onClick = { send(picker.scope, ":edit") }, enabled = !busy) { Text(hf.edit) }
+        }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        Button(enabled = !busy && picker.plan != null, onClick = {
+            if (picker.reviewing) send(picker.downloadScope, ":download")
+            else send(picker.scope, ":review")
+        }) {
+            Text(when {
+                busy -> LocalizationManager.Strings.addStarting
+                picker.reviewing -> LocalizationManager.Strings.addStartDownload
+                else -> hf.review
+            })
         }
     }
 }

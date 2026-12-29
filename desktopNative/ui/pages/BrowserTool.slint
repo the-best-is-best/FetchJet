@@ -1,0 +1,78 @@
+import { Theme } from "../theme.slint";
+import { HBox, T } from "../widgets/Base.slint";
+import { FilledButton, OutlinedButton } from "../widgets/Buttons.slint";
+import { TextField } from "../widgets/TextField.slint";
+import { Tr } from "../generated/tr.slint";
+
+export global BrowserUi {
+    in property <bool> available;
+    in property <bool> enabled;
+    in property <bool> rejected;
+    in property <bool> open;
+    in property <bool> busy;
+    in property <bool> offered;
+    in property <string> address;
+    in property <string> message;
+    in property <int> revision;
+    callback enable(bool);
+    callback show();
+    callback close();
+    callback visit(string);
+    callback review(string);
+}
+
+export component BrowserTool inherits Rectangle {
+    background: Theme.background;
+    TouchArea { }
+    forward-focus: address;
+    init => { address.focus-field(); }
+    Rectangle {
+        height: 104px;
+        background: Theme.surface;
+        HBox {
+            y: 10px;
+            height: 44px;
+            spacing: 8px;
+            padding-start: 12px;
+            padding-end: 12px;
+            cross-axis-alignment: center;
+            address := TextField {
+                placeholder: "https://";
+                ltr: true;
+                value: BrowserUi.address;
+                rev: BrowserUi.revision;
+                read-only: BrowserUi.busy || BrowserUi.offered;
+                accepted(text) => {
+                    if !BrowserUi.busy && !BrowserUi.offered { BrowserUi.visit(text); }
+                }
+                escaped => { BrowserUi.close(); }
+            }
+            if !BrowserUi.busy && !BrowserUi.offered: FilledButton {
+                text: Tr.open;
+                enabled: address.text != "";
+                pad: 14px;
+                clicked => { BrowserUi.visit(address.text); }
+            }
+            if BrowserUi.offered: FilledButton {
+                text: Tr.homeAdd;
+                pad: 14px;
+                clicked => { BrowserUi.review(address.text); }
+            }
+            OutlinedButton {
+                text: BrowserUi.offered ? Tr.cancel : Tr.close;
+                pad: 14px;
+                clicked => { BrowserUi.close(); }
+            }
+        }
+        T {
+            x: 16px;
+            y: 62px;
+            width: parent.width - 32px;
+            text: BrowserUi.message;
+            line: 24px;
+            color: Theme.on-surface-variant;
+            tracking: 0px;
+            overflow: elide;
+        }
+    }
+}

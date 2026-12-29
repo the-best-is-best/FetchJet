@@ -145,6 +145,7 @@ internal fun HiddenWorkBanner(hidden: HiddenUiState) {
 
 @Composable
 internal fun TaskListArea(
+    onAddRequest: () -> Unit,
     tasks: List<DownloadTask>,
     viewModel: DashboardViewModel,
     speedDisplayUnit: String = "MB/s",
@@ -438,7 +439,7 @@ internal fun TaskListArea(
                     }
 
                     e.key == Key.N && mod -> {
-                        viewModel.onEvent(DashboardUiEvent.OnToggleAddDialog(true))
+                        onAddRequest()
                         true
                     }
 

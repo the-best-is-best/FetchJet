@@ -474,6 +474,7 @@ internal fun DestinationSection(
 
 @Composable
 internal fun AddDialogActions(
+    publicModel: Boolean,
     errorMessage: String?,
     inspectError: String?,
     inspectMediaError: String?,
@@ -570,6 +571,7 @@ internal fun AddDialogActions(
 
             Text(
                 text = when {
+                    publicModel -> "Hugging Face · " + LocalizationManager.Strings.testLinkButton
                     isLoading -> LocalizationManager.Strings.addStarting
                     isInspecting -> LocalizationManager.Strings.addInspecting
                     hasActiveError -> LocalizationManager.Strings.addInspectionFailed

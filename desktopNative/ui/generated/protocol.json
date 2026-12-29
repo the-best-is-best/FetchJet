@@ -494,6 +494,32 @@
     "Boolean"
    ]
   ],
+  "ModelRowDto": [
+   [
+    "key",
+    "String"
+   ],
+   [
+    "group",
+    "String"
+   ],
+   [
+    "label",
+    "String"
+   ],
+   [
+    "size",
+    "String"
+   ],
+   [
+    "selected",
+    "Boolean"
+   ],
+   [
+    "available",
+    "Boolean"
+   ]
+  ],
   "ChoiceDto": [
    [
     "value",
@@ -652,6 +678,42 @@
    [
     "checksumRev",
     "Int"
+   ],
+   [
+    "modelScope",
+    "String"
+   ],
+   [
+    "modelRepo",
+    "String"
+   ],
+   [
+    "modelRevision",
+    "String"
+   ],
+   [
+    "modelTitle",
+    "String"
+   ],
+   [
+    "modelSummary",
+    "String"
+   ],
+   [
+    "modelReview",
+    "Boolean"
+   ],
+   [
+    "modelAction",
+    "String"
+   ],
+   [
+    "modelEdit",
+    "String"
+   ],
+   [
+    "modelRows",
+    "List<ModelRowDto>"
    ],
    [
     "testLinkShown",
@@ -4233,6 +4295,16 @@
   "SetChecksum": [
    [
     "value",
+    "String"
+   ]
+  ],
+  "ModelChoice": [
+   [
+    "scope",
+    "String"
+   ],
+   [
+    "key",
     "String"
    ]
   ],

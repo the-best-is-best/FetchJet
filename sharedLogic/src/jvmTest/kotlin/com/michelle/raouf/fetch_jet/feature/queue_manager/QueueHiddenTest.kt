@@ -10,7 +10,9 @@ import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.io.File
@@ -536,6 +538,24 @@ class QueueHiddenTest {
         assertNotNull(storedFile(id))
         assertFalse(File(HiddenFiles.dirFor(repo.pathResolver, id), "late.mp4").exists())
         assertEquals(0, repo.unhideTasks(listOf(id)).issues)
+        assertContentEquals(payload, File(work, "late.mp4").readBytes())
+    }
+
+    @Test
+    fun pendingEncryptionUsesThePrivateDestinationEvenWhenTheQueueViewIsStale() = runBlocking {
+        storeFile = File(home, "fresh-hidden.json")
+        HiddenStore.resetForTest(storeFile.absolutePath)
+        assertTrue(HiddenStore.setPin("123456"))
+        val id = add("late.mp4").id
+        finished(id)
+        repo.scope.coroutineContext.job.cancelAndJoin()
+        assertEquals(1, repo.hideTasks(listOf(id)).moved)
+        assertFalse(assertNotNull(task(id)).hidden)
+        assertContentEquals(payload, privateFile(id, "late.mp4").readBytes())
+        HiddenStore.acceptNotice()
+        repo.encryptHiddenPending()
+        assertEncryptedAndHidden(id, "late.mp4")
+        assertEquals(1, repo.unhideTasks(listOf(id)).moved)
         assertContentEquals(payload, File(work, "late.mp4").readBytes())
     }
 

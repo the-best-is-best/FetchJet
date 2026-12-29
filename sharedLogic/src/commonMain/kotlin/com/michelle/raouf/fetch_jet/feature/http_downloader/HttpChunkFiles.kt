@@ -50,8 +50,16 @@ internal fun HttpChunkDownloader.cleanupTempFiles(task: DownloadTask) {
 }
 
 internal suspend fun copyIntoPlace(
-    from: Path, target: Path, expectedHash: String? = null, onCopy: ((Long, Long) -> Unit)? = null
+    from: Path, target: Path, expectedHash: String? = null,
+    model: DownloadTask? = null, onCopy: ((Long, Long) -> Unit)? = null
 ): Path {
+    fun checkDestination() {
+        if (model != null) {
+            model.checkModelPath(target)
+            check(AppFileSystem.metadataOrNull(target) == null) { "Model destination already exists" }
+        }
+    }
+    checkDestination()
     val dir = requireNotNull(target.parent)
     AppFileSystem.createDirectories(dir)
     val size = AppFileSystem.metadata(from).size ?: error("Unknown local file size")
@@ -61,6 +69,7 @@ internal suspend fun copyIntoPlace(
     if (journal?.recover(size) == true) return target
     val cache = storageAt(from.parent)
     val destination = storageAt(dir)
+    checkDestination()
     if ((cache == null || destination == null || cache.id == destination.id) &&
         runCatching { AppFileSystem.atomicMove(from, target) }.isSuccess) return target
     destination?.checkCapacity(size, size, "Destination copy")
@@ -87,11 +96,12 @@ internal suspend fun copyIntoPlace(
         }
         check(localDigest(staged) == (expectedHash ?: localDigest(from))) { "Destination copy verification failed" }
         context.ensureActive()
+        checkDestination()
         try {
             AppFileSystem.atomicMove(staged, target)
             return target
         } catch (failure: Exception) {
-            if (!AppFileSystem.exists(target)) throw failure
+            if (model != null || !AppFileSystem.exists(target)) throw failure
             val next = freePathNextTo(target)
             AppFileSystem.atomicMove(staged, next)
             return next

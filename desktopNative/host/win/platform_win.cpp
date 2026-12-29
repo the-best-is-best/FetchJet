@@ -7,6 +7,7 @@
 #include <shobjidl.h>
 
 #include "../app_host.h"
+#include "../browser_tool.h"
 #include "emoji_atlas.h"
 
 #include <cstdlib>
@@ -224,6 +225,7 @@ namespace fjhost::os {
         WNDPROC g_slint_proc = nullptr;
 
         LRESULT CALLBACK paint_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
+            if (message == WM_SIZE && wparam == SIZE_MINIMIZED) browser_tool::close();
             if (message == WM_PAINT && GetUpdateRect(window, nullptr, FALSE))
                 slint::invoke_from_event_loop([] {
                     if (has_ui() && ui().window().is_visible())

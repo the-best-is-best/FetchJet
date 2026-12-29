@@ -71,7 +71,7 @@ class DashboardViewModel(
         val task = queueRepository.allTasksFlow.value.firstOrNull { it.id == taskId && it.canReplaceHttpLink() } ?: return
         _uiState.update { if (it.linkRefreshNeeded?.id == taskId) it.copy(linkRefreshNeeded = null) else it }
         val page = task.recapturePage()
-        BrowserRecapture.arm(task.id, page, task.url) { session, url ->
+        BrowserRecapture.arm(task.id, page, task.url, inApp) { session, url ->
             val candidate = try {
                 queueRepository.prepareHttpLinkReplacement(task.id, url, original = task)
             } catch (e: CancellationException) {
@@ -92,8 +92,9 @@ class DashboardViewModel(
                 _uiEffect.emit(DashboardUiEffect.ShowToast(LocalizationManager.Strings.refreshLinkMismatch))
                 false
             } else {
-                queueRepository.resumeTask(task.id)
-                true
+                val resumed = queueRepository.resumeTask(task.id).isSuccess
+                if (!resumed) _uiEffect.emit(DashboardUiEffect.ShowToast(LocalizationManager.Strings.replaceLinkInvalid))
+                resumed
             }
         }
         _uiEffect.tryEmit(DashboardUiEffect.ShowToast(LocalizationManager.Strings.refreshLinkWaiting))
@@ -170,6 +171,14 @@ class DashboardViewModel(
     internal var addFolderPickedFor = ""
 
     internal var pendingBatchHeaders: Map<String, Map<String, String>> = emptyMap()
+    internal var browserReviewPage: String? = null
+
+    internal fun returnToBrowser(page: String?) {
+        if (page != null && BrowserRequests.lastPage() == page && BrowserRequests.url.value == null) {
+            BrowserRequests.open(page)
+        }
+    }
+
     internal var pendingExternalUrl: String? = null
     internal var pendingExternalHeaders: Map<String, String> = emptyMap()
     internal var pendingExternalFileName: String? = null
@@ -367,6 +376,17 @@ class DashboardViewModel(
     /** One link from the browser: open the Add dialog pre-filled, remember its headers. */
     fun handleExternalRequest(request: com.michelle.raouf.fetch_jet.core.network.ExternalDownloadRequest) {
         if (BrowserRecapture.blocksUnboundRequest(request.url)) return
+        if (publicModelId(request.url) != null) {
+            browserReviewPage = request.browserPage
+            pendingExternalUrl = null
+            pendingExternalFileName = null
+            pendingExternalPlaylist = null
+            pendingExternalHeaders = emptyMap()
+            pendingBatchHeaders = emptyMap()
+            onEvent(DashboardUiEvent.OnUrlChanged(request.url))
+            onEvent(DashboardUiEvent.OnToggleAddDialog(true))
+            return
+        }
         com.michelle.raouf.fetch_jet.core.network.LinkSources.remember(request)
         if ((request.openClip || request.review) && request.mediaQualities.isNotEmpty()) {
             openClipDialog(request)
@@ -409,6 +429,7 @@ class DashboardViewModel(
         if (pendingExternalConflict == null) {
             _uiState.update { it.copy(fileConflictAlert = null, duplicateTaskAlert = null) }
         }
+        browserReviewPage = request.browserPage
         pendingExternalUrl = request.url
         pendingExternalHeaders = request.toRequestHeaders()
         pendingExternalFileName = request.fileName.ifBlank { null }
@@ -689,6 +710,10 @@ class DashboardViewModel(
         requests: List<com.michelle.raouf.fetch_jet.core.network.ExternalDownloadRequest>,
         review: Boolean = false
     ) {
+        if (requests.size == 1 && publicModelId(requests.first().url) != null) {
+            handleExternalRequest(requests.first())
+            return
+        }
         scope.launch {
             val existing = queueRepository.visibleTasksFlow.value
             var added = 0
@@ -940,7 +965,7 @@ class DashboardViewModel(
         when (event) {
             DashboardUiEvent.OnGrabPageClicked, DashboardUiEvent.OnGrabCancelClicked, is DashboardUiEvent.OnGrabDepthChanged, is DashboardUiEvent.OnGrabGroupToggled -> handleSiteGrabEvent(event)
 
-            is DashboardUiEvent.OnEngineSelected, is DashboardUiEvent.OnClipboardLink, DashboardUiEvent.OnClipboardOfferAccepted, DashboardUiEvent.OnClipboardOfferDismissed, is DashboardUiEvent.OnFileNameChanged, is DashboardUiEvent.OnChecksumChanged, DashboardUiEvent.OnTestLinkClicked, is DashboardUiEvent.OnUrlChanged, is DashboardUiEvent.OnDestinationPathChanged, is DashboardUiEvent.OnDisableTorrentUploadToggled, is DashboardUiEvent.OnToggleAddDialog, DashboardUiEvent.OnAddDownloadClicked, DashboardUiEvent.OnInspectTorrentClicked, DashboardUiEvent.OnInspectMediaClicked, is DashboardUiEvent.OnMediaQualitySelectionToggled, is DashboardUiEvent.OnClipStartTimeChanged, is DashboardUiEvent.OnClipEndTimeChanged, is DashboardUiEvent.OnToggleClipFastMode, is DashboardUiEvent.OnAudioConvertFormatSelected, is DashboardUiEvent.OnPlaylistEntryToggled, is DashboardUiEvent.OnLinkListEntryToggled, is DashboardUiEvent.OnLinkListSelectAll, is DashboardUiEvent.OnLinkListFolderChanged, is DashboardUiEvent.OnLinkListTorrentFileToggled, is DashboardUiEvent.OnLinkListTorrentFilePriority, is DashboardUiEvent.OnLinkListTorrentSelectAll, is DashboardUiEvent.OnLinkListQualitySelected, is DashboardUiEvent.OnLinkListRetryInspect, is DashboardUiEvent.OnPlaylistSelectAll, is DashboardUiEvent.OnPlaylistFolderChanged, is DashboardUiEvent.OnPlaylistQualityChanged, DashboardUiEvent.OnPlaylistUseSingleVideo, is DashboardUiEvent.OnPlaylistOldestFirst, is DashboardUiEvent.OnScheduleChanged, is DashboardUiEvent.OnConnectionsChanged, is DashboardUiEvent.OnToggleClipRange, is DashboardUiEvent.OnSelectAllMediaQualitiesToggled, is DashboardUiEvent.OnSubtitleToggled, is DashboardUiEvent.OnToggleEmbedSubtitles, is DashboardUiEvent.OnSubtitleFormatSelected, is DashboardUiEvent.OnTorrentFileSelectionToggled, is DashboardUiEvent.OnTorrentFilePriorityChanged, is DashboardUiEvent.OnSelectAllTorrentFilesToggled -> handleAddDialogEvent(
+            is DashboardUiEvent.OnEngineSelected, is DashboardUiEvent.OnClipboardLink, DashboardUiEvent.OnClipboardOfferAccepted, DashboardUiEvent.OnClipboardOfferDismissed, is DashboardUiEvent.OnFileNameChanged, is DashboardUiEvent.OnChecksumChanged, is DashboardUiEvent.OnModelChoice, DashboardUiEvent.OnTestLinkClicked, is DashboardUiEvent.OnUrlChanged, is DashboardUiEvent.OnDestinationPathChanged, is DashboardUiEvent.OnDisableTorrentUploadToggled, is DashboardUiEvent.OnToggleAddDialog, DashboardUiEvent.OnAddDownloadClicked, DashboardUiEvent.OnInspectTorrentClicked, DashboardUiEvent.OnInspectMediaClicked, is DashboardUiEvent.OnMediaQualitySelectionToggled, is DashboardUiEvent.OnClipStartTimeChanged, is DashboardUiEvent.OnClipEndTimeChanged, is DashboardUiEvent.OnToggleClipFastMode, is DashboardUiEvent.OnAudioConvertFormatSelected, is DashboardUiEvent.OnPlaylistEntryToggled, is DashboardUiEvent.OnLinkListEntryToggled, is DashboardUiEvent.OnLinkListSelectAll, is DashboardUiEvent.OnLinkListFolderChanged, is DashboardUiEvent.OnLinkListTorrentFileToggled, is DashboardUiEvent.OnLinkListTorrentFilePriority, is DashboardUiEvent.OnLinkListTorrentSelectAll, is DashboardUiEvent.OnLinkListQualitySelected, is DashboardUiEvent.OnLinkListRetryInspect, is DashboardUiEvent.OnPlaylistSelectAll, is DashboardUiEvent.OnPlaylistFolderChanged, is DashboardUiEvent.OnPlaylistQualityChanged, DashboardUiEvent.OnPlaylistUseSingleVideo, is DashboardUiEvent.OnPlaylistOldestFirst, is DashboardUiEvent.OnScheduleChanged, is DashboardUiEvent.OnConnectionsChanged, is DashboardUiEvent.OnToggleClipRange, is DashboardUiEvent.OnSelectAllMediaQualitiesToggled, is DashboardUiEvent.OnSubtitleToggled, is DashboardUiEvent.OnToggleEmbedSubtitles, is DashboardUiEvent.OnSubtitleFormatSelected, is DashboardUiEvent.OnTorrentFileSelectionToggled, is DashboardUiEvent.OnTorrentFilePriorityChanged, is DashboardUiEvent.OnSelectAllTorrentFilesToggled -> handleAddDialogEvent(
                 event
             )
 
@@ -1385,6 +1410,7 @@ class DashboardViewModel(
      * from the browser), else nothing.
      */
     internal fun headersForLink(url: String): Map<String, String> {
+        if (browserReviewPage != null) return emptyMap()
         val own = if (pendingExternalUrl == url) pendingExternalHeaders else pendingBatchHeaders[url].orEmpty()
         return com.michelle.raouf.fetch_jet.core.network.SiteCookieJar.headersFor(url, own)
     }

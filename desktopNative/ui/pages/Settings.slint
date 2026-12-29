@@ -1,3 +1,5 @@
+import { BrowserUi } from "BrowserTool.slint";
+import { OutlinedButton } from "../widgets/Buttons.slint";
 import { Theme, Dir } from "../theme.slint";
 import { T, Hover } from "../widgets/Base.slint";
 import { TextField, FieldIconButton } from "../widgets/TextField.slint";
@@ -343,7 +345,9 @@ component TitleRow inherits Rectangle {
                     overflow: elide;
                     width: parent.width;
                     height: parent.height;
-                    text: (root.data.subtitleEmoji != "" ? "  " : "") + root.data.subtitle;
+                    text: BrowserUi.available && root.data.id == "browserToolStatus" ?
+                        Tr.linkBrowserInApp + " · HTTPS · WebView2 Evergreen" :
+                        (root.data.subtitleEmoji != "" ? "  " : "") + root.data.subtitle;
                     color: Theme.on-surface-variant.with-alpha(root.fade);
                     font-family: Theme.font;
                     font-size: 12px;
@@ -801,7 +805,25 @@ component RowView inherits VerticalLayout {
                         toggled(on) => { Act.settingToggle(root.data.id, on); }
                     }
                 }
-                if root.data.status != "": Rectangle {
+                if BrowserUi.available && root.data.id == "browserToolStatus": Rectangle {
+                    width: 52px;
+                    min-height: 48px;
+                    Switch {
+                        label: root.data.title;
+                        checked: BrowserUi.enabled;
+                        toggled(value) => { BrowserUi.enable(value); }
+                    }
+                }
+                if BrowserUi.enabled && root.data.id == "browserToolStatus": Rectangle {
+                    width: 96px;
+                    min-height: 48px;
+                    open-browser := OutlinedButton {
+                        text: Tr.open;
+                        pad: 14px;
+                        clicked => { BrowserUi.show(); }
+                    }
+                }
+                if root.data.status != "" && (root.data.id != "browserToolStatus" || !BrowserUi.available || BrowserUi.rejected): Rectangle {
                     width: status.width;
                     status := StatusLabel {
                         text: root.data.status;

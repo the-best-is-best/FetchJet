@@ -1081,6 +1081,10 @@ class QueueManagerRepository(
             else codeHostRawUrl(it)
         }
         if (trimmedUrl.isBlank()) return Result.failure(Exception("URL cannot be empty"))
+        if (com.michelle.raouf.fetch_jet.presentation.dashboard.publicModelId(trimmedUrl) != null) {
+            val labels = com.michelle.raouf.fetch_jet.presentation.dashboard.modelLabels(LocalizationManager.Strings.localeCode)
+            return Result.failure(IllegalArgumentException(labels.select))
+        }
 
         var targetUrl = trimmedUrl
         var formatId: String? = null
@@ -1667,8 +1671,32 @@ class QueueManagerRepository(
         flushTaskCache()
     }
 
-    suspend fun flushTaskCache(): Unit = persistenceLock.withLock {
-        val waiting = pendingTasks.value
+    suspend fun flushTaskCache(): Unit = persistenceLock.withLock { saveSnapshot(emptyMap()) }
+
+    // A batch becomes visible in one state change only after the complete cache is durable.
+    internal suspend fun enqueueModel(plan: com.michelle.raouf.fetch_jet.presentation.dashboard.ModelJobPlan, folder: String) =
+        pumpLock.withLock {
+            check(!desktopExiting && foregroundSchedulingAllowed.value && httpEngine.supportsModelTransfers) {
+                "Model transfers are unavailable on this platform or while suspended."
+            }
+            persistenceLock.withLock {
+                val batch = prepareModelTasks(plan, folder)
+                try {
+                    saveSnapshot(batch)
+                } catch (failure: Exception) {
+                    // Only this newly reserved, still empty directory belongs to this attempt.
+                    runCatching { AppFileSystem.delete(batch.values.first().modelRoot.toPath()) }
+                    throw failure
+                }
+                pendingTasks.update { it + batch }
+                pumpQueue()
+                batch.values.first()
+            }
+        }
+
+    private fun saveSnapshot(batch: Map<String, DownloadTask>) {
+        var committed = false
+        val waiting = pendingTasks.value + batch
         val resumeIds = resumeQueue.value
         val checksums = _checksumResults.value
         val scans = scanResults.value
@@ -1710,6 +1738,7 @@ class QueueManagerRepository(
                     protectionFailed = true
                     protectionWarning.record(true)
                 }, onLockedHeadersRetained = { retainedLocked[it.id] = it })
+                if (batch.isNotEmpty()) check(!protectionFailed) { "Secure storage unavailable" }
                 // Atomic: a crash mid-write used to leave a half file and lose every task.
                 val tmp = "$persistencePath.tmp".toPath()
                 AppFileSystem.write(tmp) {
@@ -1725,6 +1754,7 @@ class QueueManagerRepository(
                     }
                 }
                 AppFileSystem.atomicMove(tmp, persistencePath)
+                committed = true
                 if (!protectionFailed) {
                     // Only drop the snapshot's old locked headers after a successful save.
                     // A changed link or replacement credentials must not leave a stale warning.
@@ -1746,6 +1776,7 @@ class QueueManagerRepository(
                 protectionWarning.record(protectionFailed || inaccessible || lockedTaskHeaders.value.isNotEmpty())
             }
         } catch (e: Exception) {
+            if (batch.isNotEmpty() && !committed) throw e
             e.printStackTrace()
         }
     }

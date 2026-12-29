@@ -74,6 +74,13 @@ internal suspend fun HttpChunkDownloader.publishVerified(
     } finally {
         reportIntegrityStep(taskId, null)
     }
+    task.checkModelFile(file, size)
+    if (task.isModelTransfer) {
+        if (task.expectedChecksum != null && task.expectedChecksum != "sha256:$digest")
+            throw ChecksumMismatchException("sha256")
+        task.checkModelPath(destination)
+        check(AppFileSystem.metadataOrNull(destination) == null) { "Model destination already exists" }
+    }
     val tmp = "$cache.assembled.tmp".toPath()
     val data = listOf(task.publicationKey(), single, size, digest, result.verified, result.note != null)
         .joinToString("|").encodeToByteArray()
@@ -83,13 +90,15 @@ internal suspend fun HttpChunkDownloader.publishVerified(
         it.flush()
     }
     AppFileSystem.atomicMove(tmp, "$cache.assembled".toPath())
-    return publishToFolder(taskId, file, retargetFinal(tasksState.value[taskId]?.destinationPath, destination), digest)
+    val target = if (task.isModelTransfer) destination else retargetFinal(tasksState.value[taskId]?.destinationPath, destination)
+    return publishToFolder(taskId, file, target, digest)
 }
 
 private suspend fun HttpChunkDownloader.publishToFolder(taskId: String, file: Path, target: Path, digest: String): Path {
     var last = -1
     return try {
-        copyIntoPlace(file, target, digest) { done, size ->
+        val task = checkNotNull(tasksState.value[taskId])
+        copyIntoPlace(file, target, digest, model = task.takeIf { it.isModelTransfer }) { done, size ->
             val percent = if (size > 0L) (done.toDouble() * 100 / size).toInt() else 0
             if (percent != last) {
                 last = percent
@@ -114,6 +123,11 @@ internal suspend fun HttpChunkDownloader.retryPublication(task: DownloadTask, ca
     val source = if (pending) file else target
     check(AppFileSystem.metadataOrNull(source)?.size == size && localDigest(source) == fields[3]) {
         "Saved download is missing or changed"
+    }
+    if (task.modelBytes >= 0) {
+        task.checkModelPath(target)
+        task.checkModelFile(source, size)
+        if (pending) check(AppFileSystem.metadataOrNull(target) == null) { "Model destination already exists" }
     }
     checkAssembledFile(task.id, source, name, null)
     val saved = if (pending) publishToFolder(task.id, source, target, fields[3]) else target

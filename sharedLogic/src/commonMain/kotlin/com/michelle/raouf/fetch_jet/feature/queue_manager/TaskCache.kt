@@ -72,7 +72,11 @@ internal data class PersistedTask(
     val retainedSection: String = "",
     val retainedSectionIdentity: String = "",
     val selectedClipFormat: String = "",
-    val clipTimingDifferenceMs: Long = 0L
+    val clipTimingDifferenceMs: Long = 0L,
+    val modelBytes: Long = -1L,
+    val modelRoot: String = "",
+    val modelRelative: String = "",
+    val modelBlob: String = ""
 )
 
 internal object TaskCache {
@@ -206,6 +210,7 @@ internal fun PersistedTask.lockedHeaders(): PersistedTask? {
 internal fun DownloadTask.toPersisted(sealed: (String) -> String = ::sealed) = PersistedTask(
     id = id,
     url = sealed(url),
+    modelBytes = modelBytes, modelRoot = modelRoot, modelRelative = modelRelative, modelBlob = modelBlob,
     fileName = fileName,
     destinationPath = destinationPath,
     engineType = engineType.name,
@@ -277,6 +282,7 @@ internal fun PersistedTask.toTask(
     }
     return DownloadTask(
         id = id,
+        modelBytes = modelBytes, modelRoot = relocateAppPath(modelRoot), modelRelative = modelRelative, modelBlob = modelBlob,
         url = Secrets.reveal(url) ?: url,
         fileName = fileName,
         destinationPath = relocateAppPath(destinationPath.ifBlank { defaultDestination }),

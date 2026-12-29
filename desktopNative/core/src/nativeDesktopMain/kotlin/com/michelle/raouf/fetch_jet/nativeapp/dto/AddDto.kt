@@ -15,6 +15,16 @@ data class EngineChoiceDto(
 )
 
 @Serializable
+data class ModelRowDto(
+    val key: String = "",
+    val group: String = "",
+    val label: String = "",
+    val size: String = "",
+    val selected: Boolean = false,
+    val available: Boolean = false,
+)
+
+@Serializable
 data class ChoiceDto(
     val value: Int = 0,
     val label: String = "",
@@ -66,6 +76,15 @@ data class AddDto(
     val checksumShown: Boolean = false,
     val checksum: String = "",
     val checksumRev: Int = 0,
+    val modelScope: String = "",
+    val modelRepo: String = "",
+    val modelRevision: String = "",
+    val modelTitle: String = "",
+    val modelSummary: String = "",
+    val modelReview: Boolean = false,
+    val modelAction: String = "",
+    val modelEdit: String = "",
+    val modelRows: List<ModelRowDto> = emptyList(),
     val testLinkShown: Boolean = false,
     val testLinkBusy: Boolean = false,
     val testLinkOk: Boolean = false,

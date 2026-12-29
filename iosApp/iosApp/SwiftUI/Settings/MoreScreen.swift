@@ -100,8 +100,8 @@ struct MoreScreen: View {
                         Image(systemName: "chevron.forward").font(.fj(13, .semibold)).foregroundStyle(FJTheme.color.onSurfaceVariant)
                     }
                     SettingsDivider()
-                    SettingsRow(title: s.browserTitle, subtitle: s.browserHint, onTap: {
-                        FJPageBrowser.shared.page = URL(string: BrowserRequests.shared.lastPage() ?? "https://www.google.com")
+                    SettingsRow(title: s.browserTitle, subtitle: s.browserAddressHint, onTap: {
+                        FJPageBrowser.shared.page = URL(string: "about:blank")
                     }) {
                         Image(systemName: "chevron.forward").font(.fj(13, .semibold)).foregroundStyle(FJTheme.color.onSurfaceVariant)
                     }

@@ -283,7 +283,10 @@ private fun Presenter.buildAdd(s: AddSlice, ui: AddLocal): AddDto {
     val inspecting = s.isInspectingMedia || s.isInspectingTorrent
     val complete = s.isInspectionComplete
     val isUrlValid = s.inputUrl.isNotBlank()
-    val canStart = isUrlValid && complete && !s.isLoading && !s.isInspecting && !s.hasActiveError && s.clipValid && !s.webmClipBlocked
+    val model = !s.showsLinkList && com.michelle.raouf.fetch_jet.presentation.dashboard.publicModelId(s.inputUrl) != null
+    val picker = s.testLink?.modelPicker?.takeIf { model && s.testLink.url == s.inputUrl }
+    val hf = com.michelle.raouf.fetch_jet.presentation.dashboard.modelLabels(strings.localeCode)
+    val canStart = if (picker != null) picker.plan != null && !picker.confirmed && !s.isLoading else if (model) s.testLink?.testing != true && !s.isLoading else isUrlValid && complete && !s.isLoading && !s.isInspecting && !s.hasActiveError && s.clipValid && !s.webmClipBlocked
     val engines = buildList {
         add(EngineChoiceDto(EngineType.HTTP_DIRECT.ordinal, "⚡", strings.engineDirect, s.detectedEngine == EngineType.HTTP_DIRECT))
         if (AppFeatures.mediaExtractor) {
@@ -297,6 +300,10 @@ private fun Presenter.buildAdd(s: AddSlice, ui: AddLocal): AddDto {
     val documents = pathResolver.getDocumentsDirectory()
     val desktop = pathResolver.getDesktopDirectory()
     val primaryLabel = when {
+        picker?.confirmed == true -> hf.ready
+        picker?.reviewing == true -> strings.addStartDownload
+        picker != null -> hf.review
+        model -> if (s.testLink?.testing == true) strings.addInspecting else "Hugging Face · " + strings.testLinkButton
         s.isLoading -> strings.addStarting
         s.isInspecting -> strings.addInspecting
         s.hasActiveError -> strings.addInspectionFailed
@@ -364,6 +371,31 @@ private fun Presenter.buildAdd(s: AddSlice, ui: AddLocal): AddDto {
         checksumShown = !s.showsLinkList && !s.hasPlaylist && s.detectedEngine == EngineType.HTTP_DIRECT,
         checksum = s.checksumInput,
         checksumRev = addFields.checksum.rev(s.checksumInput),
+        modelScope = picker?.scope.orEmpty(),
+        modelRepo = picker?.repository.orEmpty(),
+        modelRevision = picker?.revision.orEmpty(),
+        modelTitle = when {
+            picker == null -> ""
+            picker.confirmed -> hf.nothing
+            picker.reviewing -> hf.download
+            else -> hf.select
+        },
+        modelSummary = picker?.let { s.errorMessage ?: hf.summary(it) }.orEmpty(),
+        modelReview = picker?.reviewing == true,
+        modelAction = if (picker?.reviewing == true) ":download" else ":review",
+        modelEdit = hf.edit,
+        modelRows = picker?.let {
+            val rows = it.visibleChoices
+            rows.mapIndexed { index, choice ->
+                com.michelle.raouf.fetch_jet.nativeapp.dto.ModelRowDto(
+                    key = choice.key,
+                    group = if (index == 0 || rows[index - 1].group != choice.group) hf.group(choice.group) else "",
+                    label = if (it.reviewing) choice.files.joinToString("\n") { f -> f.name } else choice.label,
+                    size = hf.size(choice.bytes),
+                    selected = it.isSelected(choice.key), available = choice.bytes != null
+                )
+            }
+        }.orEmpty(),
         testLinkShown = s.canTestLink,
         testLinkBusy = s.testLink?.testing == true,
         testLinkOk = s.testLink?.ok == true,

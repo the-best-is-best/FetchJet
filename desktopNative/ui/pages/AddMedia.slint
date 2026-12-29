@@ -12,22 +12,22 @@ import { Act } from "../generated/actions.slint";
 import { Tr } from "../generated/tr.slint";
 
 component SectionCard inherits Rectangle {
-    border-radius: 12px;
+    border-radius: 6px;
     border-width: 1px;
     border-color: Theme.outline-variant.with-alpha(0.6);
     background: Theme.surface-variant.with-alpha(0.35);
 }
 
 component LoadingBanner inherits Rectangle {
-    height: 74px;
-    border-radius: 10px;
+    height: 64px;
+    border-radius: 6px;
     border-width: 1px;
     border-color: Theme.primary.with-alpha(0.4);
     background: Theme.primary-container.with-alpha(0.3);
     HBox {
         padding-start: 14px;
         padding-end: 14px;
-        spacing: 12px;
+        spacing: 10px;
         cross-axis-alignment: center;
         Spinner {
             size: 20px;
@@ -55,12 +55,12 @@ component LoadingBanner inherits Rectangle {
 }
 
 component InspectError inherits Rectangle {
-    border-radius: 10px;
+    border-radius: 6px;
     border-width: 1px;
     border-color: Theme.error.with-alpha(0.6);
     background: Theme.error-container.with-alpha(0.25);
     VerticalLayout {
-        padding: 12px;
+        padding: 10px;
         spacing: 0px;
         HBox {
             height: 24px;
@@ -102,7 +102,7 @@ component InspectError inherits Rectangle {
             cross-axis-alignment: center;
             if !Core.addMedia.retryHidden: FilledButton {
                 text: "🔄 " + Tr.addRetryInspection;
-                border-radius: 8px;
+                border-radius: 6px;
                 font-size: 12px;
                 font-weight: 600;
                 container: Theme.error;
@@ -114,12 +114,12 @@ component InspectError inherits Rectangle {
 }
 
 component EngineMissing inherits Rectangle {
-    border-radius: 10px;
+    border-radius: 6px;
     border-width: 1px;
-    border-color: #DC2626;
-    background: #451A1A;
+    border-color: Theme.error;
+    background: Theme.error-container;
     VerticalLayout {
-        padding: 12px;
+        padding: 10px;
         spacing: 0px;
         HBox {
             height: 24px;
@@ -133,7 +133,7 @@ component EngineMissing inherits Rectangle {
                 text: Core.addMedia.engineTitle;
                 font-size: 13px;
                 font-weight: 700;
-                color: Core.addMedia.enginePreparing ? #FDE68A : Theme.error;
+                color: Core.addMedia.enginePreparing ? (Theme.dark ? #FDE68A : #92400E) : Theme.error;
                 horizontal-stretch: 1;
                 overflow: elide;
             }
@@ -144,7 +144,7 @@ component EngineMissing inherits Rectangle {
         Text {
             overflow: elide;
             text: Core.addMedia.engineStatus;
-            color: #FEE2E2;
+            color: Theme.on-error-container;
             font-family: Theme.font;
             font-size: 11px;
             letter-spacing: Dir.rtl ? 0px : 0.5px;
@@ -159,7 +159,7 @@ component EngineMissing inherits Rectangle {
             OutlinedButton {
                 width: parent.width;
                 text: Core.addMedia.enginePreparing ? Tr.preparingEngine : Tr.startMediaEngine;
-                border-radius: 10px;
+                border-radius: 6px;
                 font-size: 12px;
                 enabled: !Core.addMedia.enginePreparing;
                 clicked => { Act.downloadTools(); }
@@ -211,7 +211,7 @@ component CheckRow inherits Rectangle {
 
 component QualitiesCard inherits SectionCard {
     VerticalLayout {
-        padding: 12px;
+        padding: 10px;
         spacing: 0px;
         HBox {
             height: 48px;
@@ -255,7 +255,7 @@ component QualitiesCard inherits SectionCard {
         }
         Rectangle {
             height: min(140px, Core.addQualities.length * 58px + 8px);
-            border-radius: 8px;
+            border-radius: 6px;
             background: Theme.surface;
             clip: true;
             ListView {
@@ -361,7 +361,7 @@ export component OptionCard inherits Rectangle {
 
 export component SubtitlesCard inherits SectionCard {
     VerticalLayout {
-        padding: 12px;
+        padding: 10px;
         spacing: 0px;
         HBox {
             height: 24px;
@@ -398,7 +398,7 @@ export component SubtitlesCard inherits SectionCard {
         }
         Rectangle {
             height: min(120px, Core.addSubtitles.length * 58px + 8px);
-            border-radius: 8px;
+            border-radius: 6px;
             background: Theme.surface;
             clip: true;
             ListView {
@@ -523,7 +523,7 @@ export component TimeCard inherits Rectangle {
 
 component ClipCard inherits SectionCard {
     VerticalLayout {
-        padding: 12px;
+        padding: 10px;
         spacing: 0px;
         Rectangle {
             height: 48px;
@@ -568,7 +568,7 @@ component ClipCard inherits SectionCard {
             }
             if Core.addMedia.clipFullRange != "": Rectangle {
                 height: 28px;
-                border-radius: 8px;
+                border-radius: 6px;
                 background: Theme.primary-container.with-alpha(0.45);
                 HBox {
                     padding-start: 10px;
@@ -618,7 +618,7 @@ component ClipCard inherits SectionCard {
                 size: 8px;
             }
             if Core.addMedia.clipError != "": Rectangle {
-                border-radius: 8px;
+                border-radius: 6px;
                 border-width: 1px;
                 border-color: Theme.error.with-alpha(0.5);
                 background: Theme.error-container.with-alpha(0.35);
@@ -659,16 +659,15 @@ component ClipCard inherits SectionCard {
             Gap {
                 size: 8px;
             }
-            Rectangle {
-                height: 32px;
-                clip: true;
-                HBox {
-                    spacing: 6px;
-                    alignment: start;
-                    for chip in Core.addMedia.clipChips: SmallChip {
-                        label: chip.label;
-                        clicked => { Act.setClipRange(chip.start, chip.end); }
-                    }
+            FlexboxLayout {
+                min-height: 32px;
+                flex-direction: Dir.rtl ? row-reverse : row;
+                flex-wrap: wrap;
+                spacing: 6px;
+                alignment: start;
+                for chip in Core.addMedia.clipChips: SmallChip {
+                    label: chip.label;
+                    clicked => { Act.setClipRange(chip.start, chip.end); }
                 }
             }
             Gap {
@@ -707,7 +706,7 @@ component ClipCard inherits SectionCard {
 
 component PlaylistCard inherits SectionCard {
     VerticalLayout {
-        padding: 12px;
+        padding: 10px;
         spacing: 0px;
         HBox {
             height: 48px;
@@ -787,17 +786,16 @@ component PlaylistCard inherits SectionCard {
             Gap {
                 size: 6px;
             }
-            Rectangle {
-                height: 36px;
-                clip: true;
-                HBox {
-                    spacing: 6px;
-                    alignment: start;
-                    for choice in Core.addMedia.playlistQualities: ChoiceChip {
-                        label: choice.label;
-                        selected: choice.selected;
-                        clicked => { Act.setPlaylistQuality(choice.value); }
-                    }
+            FlexboxLayout {
+                min-height: 36px;
+                flex-direction: Dir.rtl ? row-reverse : row;
+                flex-wrap: wrap;
+                spacing: 6px;
+                alignment: start;
+                for choice in Core.addMedia.playlistQualities: ChoiceChip {
+                    label: choice.label;
+                    selected: choice.selected;
+                    clicked => { Act.setPlaylistQuality(choice.value); }
                 }
             }
             T {
@@ -827,7 +825,7 @@ component PlaylistCard inherits SectionCard {
         }
         Rectangle {
             height: min(260px, Core.addPlaylist.length * 48px);
-            border-radius: 8px;
+            border-radius: 6px;
             background: Theme.surface.with-alpha(0.6);
             clip: true;
             ListView {
@@ -951,11 +949,11 @@ export component MediaSection inherits VerticalLayout {
     if root.state == MediaStateCode.playlist && Core.addMedia.subtitlesShown: SubtitlesCard { }
     if root.state == MediaStateCode.not-inspected: OutlinedButton {
         text: Core.addMedia.inspectIcon + " " + Core.addMedia.inspectLabel;
-        border-radius: 10px;
+        border-radius: 6px;
         font-size: 13px;
         font-weight: 700;
-        ink: #38BDF8;
-        line: #0284C7;
+        ink: Theme.primary;
+        line: Theme.primary;
         enabled: Core.addMedia.inspectEnabled;
         clicked => { Act.inspectMedia(); }
     }
@@ -987,7 +985,7 @@ component FormatChip inherits Rectangle {
     chip := Rectangle {
         width: text.preferred-width + 24px;
         height: 40px;
-        border-radius: 10px;
+        border-radius: 6px;
         border-width: 1px;
         border-color: root.selected ? Theme.primary : Theme.outline-variant.with-alpha(0.6);
         background: root.selected ? Theme.primary : Theme.surface-variant.with-alpha(0.5);
@@ -1003,7 +1001,7 @@ component FormatChip inherits Rectangle {
             vertical-alignment: center;
         }
         Hover {
-            border-radius: 10px;
+            border-radius: 6px;
             ink: root.selected ? Theme.on-primary : Theme.on-surface;
             hovered: ta.has-hover;
             pressed: ta.pressed;

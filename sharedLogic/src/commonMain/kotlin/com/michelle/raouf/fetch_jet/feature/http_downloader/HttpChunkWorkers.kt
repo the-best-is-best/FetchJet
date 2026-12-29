@@ -346,7 +346,7 @@ internal suspend fun HttpChunkDownloader.downloadPiece(
         val from = piece.start + piece.downloaded
         val to = piece.end
 
-        client.prepareGet(url) {
+        transferClient(taskId, url).prepareGet(url) {
             timeout {
                 connectTimeoutMillis = PIECE_STALL_MS
                 socketTimeoutMillis = PIECE_STALL_MS
@@ -499,7 +499,7 @@ internal suspend fun pumpPiece(
 
 /** After a 200 to a conditional range request: what the server says about its file now (null when it does not do ranges at all). */
 internal suspend fun HttpChunkDownloader.probeIdentity(taskId: String, url: String): FileIdentity? = try {
-    client.prepareGet(url) {
+    transferClient(taskId, url).prepareGet(url) {
         applyDownloadHeaders(url, taskHeaders(taskId, url))
         header(HttpHeaders.Range, "bytes=0-0")
     }.execute { response ->
@@ -544,6 +544,7 @@ internal suspend fun HttpChunkDownloader.downloadSingleStream(
     serverChecksum: ServerChecksum? = null
 ) {
     val destPath = "$cachePath.part"
+    val emptyModel = tasksState.value[taskId]?.modelBytes == 0L
     val targetOkioPath = destPath.toPath()
     try {
         targetOkioPath.parent?.let { parentDir ->
@@ -581,7 +582,7 @@ internal suspend fun HttpChunkDownloader.downloadSingleStream(
                 if (validator != null && existingBytes in 1 until totalLength) existingBytes else 0L
 
             val downloaded = HostTransfers.shared.transfer(url, taskId, ConnectionTuner.START_CONNECTIONS) {
-                client.prepareGet(url) {
+                transferClient(taskId, url).prepareGet(url) {
                     applyDownloadHeaders(url, taskHeaders(taskId, url))
                     if (startByte > 0) {
                         header(HttpHeaders.Range, "bytes=$startByte-")
@@ -646,7 +647,7 @@ internal suspend fun HttpChunkDownloader.downloadSingleStream(
                                 val read = channel.readAvailable(writer.array, writer.position, writer.room)
                                 if (read <= 0) break
 
-                                if (responseEnd > 0 && read.toLong() > responseEnd - downloaded) {
+                                if (emptyModel || (responseEnd > 0 && read.toLong() > responseEnd - downloaded)) {
                                     excess = true
                                     error("Response exceeds its declared range or file length")
                                 }

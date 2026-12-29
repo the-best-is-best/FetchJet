@@ -1,3 +1,4 @@
+import { AddSource } from "AddSource.slint";
 import { Theme, Dir } from "../theme.slint";
 import { HBox, T, Hover } from "../widgets/Base.slint";
 import { FilledButton, IconButton } from "../widgets/Buttons.slint";
@@ -14,16 +15,17 @@ component SpeedMenu inherits OptionsMenu {
 }
 
 export component SpeedControl inherits Rectangle {
-    height: 36px;
+    in property <bool> dense: false;
+    height: root.dense ? 32px : 36px;
     width: row.preferred-width;
     horizontal-stretch: 0;
     row := HBox {
         spacing: 4px;
         cross-axis-alignment: center;
         Rectangle {
-            width: 40px;
-            height: 36px;
-            border-radius: 10px;
+            width: root.dense ? 34px : 40px;
+            height: root.dense ? 32px : 36px;
+            border-radius: root.dense ? 5px : 10px;
             background: Core.chrome.turtleActive ? Theme.primary.with-alpha(0.22) : transparent;
             accessible-role: button;
             accessible-label: Tr.sectionSpeed;
@@ -35,18 +37,18 @@ export component SpeedControl inherits Rectangle {
             }
             EmojiIcon {
                 glyph: "🐢";
-                size: 22px;
+                size: root.dense ? 18px : 22px;
             }
             Hover {
-                border-radius: 10px;
+                border-radius: root.dense ? 5px : 10px;
                 hovered: turtle.has-hover;
                 pressed: turtle.pressed;
             }
         }
         chip := Rectangle {
             width: content.preferred-width;
-            height: 36px;
-            border-radius: 10px;
+            height: root.dense ? 32px : 36px;
+            border-radius: root.dense ? 5px : 10px;
             background: Core.chrome.capped ? Theme.primary.with-alpha(0.18) : Theme.surface-variant.with-alpha(0.4);
             accessible-role: button;
             accessible-label: Core.chrome.modeLabel;
@@ -86,7 +88,7 @@ export component SpeedControl inherits Rectangle {
                 }
             }
             Hover {
-                border-radius: 10px;
+                border-radius: root.dense ? 5px : 10px;
                 hovered: mode.has-hover;
                 pressed: mode.pressed;
             }
@@ -101,7 +103,9 @@ export component SpeedControl inherits Rectangle {
 component SearchField inherits TextField {
     in property <int> focus-ask;
     changed focus-ask => { root.focus-field(); }
-    height: 44px;
+    height: 36px;
+    border-radius: 5px;
+    font-size: 13px;
     placeholder: Tr.homeSearchDownloadsPlaceholder;
     leading: "⌕";
     has-trailing: self.text != "";
@@ -122,6 +126,7 @@ component SearchField inherits TextField {
 }
 
 export component TopBar inherits Rectangle {
+    public function show-source() { source.show(); }
     in property <bool> compact;
     callback search-escaped();
     public function focus-search() {
@@ -129,11 +134,12 @@ export component TopBar inherits Rectangle {
     }
     private property <int> search-ask;
     private property <bool> show-search: !Core.chrome.settingsOpen;
-    height: root.compact && root.show-search ? 48px + 10px + 44px + 10px : 48px + 10px;
+    private property <length> toolbar-height: root.show-search ? 40px : 48px;
+    height: root.toolbar-height + 10px + (root.compact && root.show-search ? 36px + 10px : 0px);
     HBox {
         y: 0;
-        height: 48px;
-        spacing: 10px;
+        height: root.toolbar-height;
+        spacing: root.show-search ? 8px : 10px;
         cross-axis-alignment: center;
         if !root.compact && root.show-search: SearchField {
             horizontal-stretch: 1;
@@ -144,7 +150,7 @@ export component TopBar inherits Rectangle {
             text: Core.chrome.title;
             line: 32px;
             tracking: 0px;
-            font-size: 24px;
+            font-size: root.show-search ? 20px : 24px;
             font-weight: 700;
             color: Theme.on-background;
             horizontal-stretch: 1;
@@ -152,8 +158,8 @@ export component TopBar inherits Rectangle {
         }
         if !root.compact: Rectangle {
             width: speeds.preferred-width;
-            height: 44px;
-            border-radius: 12px;
+            height: root.show-search ? 36px : 44px;
+            border-radius: root.show-search ? 5px : 12px;
             background: Theme.surface-variant.with-alpha(0.45);
             speeds := HBox {
                 padding-start: 12px;
@@ -186,26 +192,35 @@ export component TopBar inherits Rectangle {
             font-weight: 600;
             color: Theme.on-surface-variant;
         }
-        SpeedControl { }
+        SpeedControl { dense: root.show-search; }
         IconButton {
+            size: root.show-search ? 36px : 48px;
+            circle: root.show-search ? 30px : 40px;
             glyph: Theme.dark ? "☀" : "☾";
             label: Theme.dark ? Tr.homeLightTheme : Tr.homeDarkTheme;
             glyph-size: 18px;
             ink: Theme.on-background;
             clicked => { Act.toggleTheme(); }
         }
-        FilledButton {
-            text: "+  " + (root.compact ? Tr.homeAdd : Tr.homeAddDownload);
-            height: 44px;
-            border-radius: 12px;
-            pad: root.compact ? 16px : 18px;
-            font-weight: 700;
-            clicked => { Act.showAddDialog(true); }
+        add := FilledButton {
+            glyph: "+";
+            text: Tr.homeAdd;
+            trail: "▾";
+            height: root.show-search ? 36px : 44px;
+            border-radius: root.show-search ? 5px : 12px;
+            pad: root.show-search ? (root.compact ? 12px : 14px) : (root.compact ? 16px : 18px);
+            font-size: root.show-search ? 13px : 14px;
+            font-weight: root.show-search ? 600 : 700;
+            clicked => { root.show-source(); }
+            source := AddSource {
+                x: Dir.rtl ? -7px : add.width - self.width + 7px;
+                y: add.height;
+            }
         }
     }
     if root.compact && root.show-search: SearchField {
         x: 0;
-        y: 58px;
+        y: root.toolbar-height + 10px;
         width: parent.width;
         focus-ask: root.search-ask;
         escaped => { root.search-escaped(); }

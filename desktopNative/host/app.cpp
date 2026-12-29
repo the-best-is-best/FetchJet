@@ -1,4 +1,5 @@
 #include "app_host.h"
+#include "browser_tool.h"
 #include "emoji_files.h"
 #include "pdf_reader.h"
 #include "player_mpv.h"
@@ -391,6 +392,7 @@ namespace fjhost {
     }
 
     void quit_app() {
+        browser_tool::close();
         os::remove_tray();
         slint::quit_event_loop();
     }
@@ -403,6 +405,7 @@ namespace fjhost {
     }
 
     void hide_window() {
+        browser_tool::close();
         if (!os::tray_on()) {
             quit_app();
             return;
@@ -462,6 +465,7 @@ namespace fjhost {
         fjgen::bind_models(window.global<Core>(), g_models);
         fjgen::bind_actions(window.global<Act>(), [](const std::string &json) { send_action(json); });
         window.window().on_close_requested([] {
+            browser_tool::close();
             if (!os::tray_on()) {
                 quit_app();
                 return slint::CloseRequestResponse::HideWindow;
@@ -479,6 +483,7 @@ namespace fjhost {
             return 3;
         }
         g_running = true;
+        browser_tool::wire();
         send_action(std::string("{\"type\":\"SystemTheme\",\"dark\":") + (os::system_uses_dark() ? "true" : "false") + "}");
         for (int channel = 0; channel < fjgen::Channel::Count; channel++)
             apply_channel(channel);
@@ -492,6 +497,7 @@ namespace fjhost {
         slint::run_event_loop(slint::EventLoopMode::RunUntilQuit);
 
         g_running = false;
+        browser_tool::close();
         os::remove_tray();
         player::shutdown();
         pdf::shutdown();

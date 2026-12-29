@@ -25,6 +25,11 @@ object BrowserRequests {
         savedScroll = position.coerceAtLeast(0)
     }
 
+    internal fun forgetPage() {
+        savedPage = null
+        savedScroll = 0
+    }
+
     fun lastPage(): String? = savedPage
 
     fun takeSavedScrollPosition(url: String): Int {

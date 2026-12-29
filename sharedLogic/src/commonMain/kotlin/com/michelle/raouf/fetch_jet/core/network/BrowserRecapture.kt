@@ -22,6 +22,7 @@ object BrowserRecapture {
         val taskId: String,
         val page: String,
         val originalUrl: String,
+        internal val inApp: Boolean,
         internal val accept: suspend (Session, String) -> Boolean
     )
 
@@ -31,8 +32,8 @@ object BrowserRecapture {
     private var lastLegacy: Triple<String, String, Long>? = null
     val state = current.asStateFlow()
 
-    fun arm(taskId: String, page: String, url: String, accept: suspend (Session, String) -> Boolean): Session =
-        Session(Uuid.random().toString(), taskId, page, url, accept).also { current.value = it }
+    fun arm(taskId: String, page: String, url: String, inApp: Boolean = false, accept: suspend (Session, String) -> Boolean): Session =
+        Session(Uuid.random().toString(), taskId, page, url, inApp, accept).also { current.value = it }
 
     fun active(): Session? = current.value
 
@@ -41,7 +42,7 @@ object BrowserRecapture {
             lastLegacy?.let { it.second == url && currentEpochMs() < it.third } == true
 
     fun configuration(paired: Boolean): String {
-        val session = if (paired) active() else null
+        val session = if (paired) active()?.takeUnless { it.inApp } else null
         if (session == null) return ""
         return "\"recapture\":" + buildJsonObject {
             put("id", session.id)
@@ -58,7 +59,7 @@ object BrowserRecapture {
         current.compareAndSet(session, null)
 
     suspend fun submit(id: String, url: String, page: String, source: String = ""): Boolean {
-        val session = active()?.takeIf { it.id == id } ?: return false
+        val session = active()?.takeIf { !it.inApp && it.id == id } ?: return false
         if (!matches(session, url, page, source)) return false
         return session.accept(session, url)
     }
@@ -69,6 +70,7 @@ object BrowserRecapture {
         if (session == null && previous != null && previous.first == origin && previous.second == request.url &&
             currentEpochMs() < previous.third) return@withLock true
         if (session == null) return@withLock null
+        if (session.inApp) return@withLock null
         if (!matches(session, request.url, request.referer, request.sourceUrl)) return@withLock null
         val accepted = submit(session.id, request.url, request.referer, request.sourceUrl)
         if (accepted) lastLegacy = Triple(origin, request.url, currentEpochMs() + 30_000L)
@@ -77,6 +79,7 @@ object BrowserRecapture {
 
     fun offerFromBrowser(url: String, page: String, onResult: (Boolean) -> Unit): Boolean {
         val session = active() ?: return false
+        if (session.inApp) return false
         if (!matches(session, url, page, "")) return false
         CoroutineScope(Dispatchers.Default).launch {
             val accepted = submit(session.id, url, page)

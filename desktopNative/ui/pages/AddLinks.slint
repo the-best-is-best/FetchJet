@@ -20,7 +20,7 @@ component QualityChip inherits Rectangle {
     in property <length> limit;
     width: min(root.limit, name.preferred-width + arrow.preferred-width + 28px);
     height: 36px;
-    border-radius: 8px;
+    border-radius: 6px;
     border-width: 1px;
     border-color: Theme.primary.with-alpha(0.5);
     background: Theme.primary.with-alpha(0.08);
@@ -52,7 +52,7 @@ component QualityChip inherits Rectangle {
         vertical-alignment: center;
     }
     Hover {
-        border-radius: 8px;
+        border-radius: 6px;
         ink: Theme.primary;
         hovered: tap.has-hover;
         pressed: tap.pressed;
@@ -315,7 +315,7 @@ component GrabGroupChip inherits Rectangle {
     in property <GrabGroupDto> data;
     height: 32px;
     width: label.preferred-width + 22px;
-    border-radius: 16px;
+    border-radius: 6px;
     border-width: 1px;
     border-color: root.data.selected ? Theme.primary : Theme.outline-variant.with-alpha(0.6);
     background: root.data.selected ? Theme.primary.with-alpha(0.18) : Theme.surface.with-alpha(0.6);
@@ -339,7 +339,7 @@ component GrabGroupChip inherits Rectangle {
         vertical-alignment: center;
     }
     Hover {
-        border-radius: 16px;
+        border-radius: 6px;
         hovered: ta.has-hover;
         pressed: ta.pressed;
     }
@@ -362,13 +362,13 @@ export component GrabNote inherits VerticalLayout {
 
 export component GrabCard inherits Rectangle {
     private property <int> depth-pick: Core.add.grabDepths[1].selected ? 1 : Core.add.grabDepths[2].selected ? 2 : 0;
-    border-radius: 12px;
+    border-radius: 6px;
     border-width: 1px;
     border-color: Theme.outline-variant.with-alpha(0.6);
     background: Theme.surface-variant.with-alpha(0.25);
     height: body.preferred-height;
     body := VerticalLayout {
-        padding: 14px;
+        padding: 10px;
         spacing: 0px;
         HBox {
             height: 28px;
@@ -417,11 +417,12 @@ export component GrabCard inherits Rectangle {
             height: 12px;
         }
         if !Core.add.grabRunning: HBox {
-            height: 40px;
+            height: 36px;
             alignment: start;
             FilledButton {
                 text: Tr.grabFindFiles;
-                border-radius: 10px;
+                height: 36px;
+                border-radius: 6px;
                 font-size: 13px;
                 font-weight: 700;
                 clicked => { Act.grabPage(); }
@@ -455,11 +456,12 @@ export component GrabCard inherits Rectangle {
             height: 12px;
         }
         if Core.add.grabRunning: HBox {
-            height: 40px;
+            height: 36px;
             alignment: start;
             OutlinedButton {
                 text: Tr.grabStop;
-                border-radius: 10px;
+                height: 36px;
+                border-radius: 6px;
                 font-size: 12px;
                 font-weight: 600;
                 ink: Theme.on-surface;
@@ -533,6 +535,9 @@ export component LinkListSection inherits VerticalLayout {
         }
     }
     folder := TextField {
+        height: 36px;
+        border-radius: 5px;
+        font-size: 13px;
         leading-emoji: "📁";
         value: Core.add.linkFolder;
         rev: Core.add.linkFolderRev;
@@ -551,7 +556,7 @@ export component LinkListSection inherits VerticalLayout {
         }
     }
     Rectangle {
-        border-radius: 12px;
+        border-radius: 6px;
         border-width: 1px;
         border-color: Theme.outline-variant.with-alpha(0.6);
         background: Theme.surface-variant.with-alpha(0.25);

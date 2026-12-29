@@ -35,6 +35,7 @@ internal suspend fun HttpChunkDownloader.claimFileName(taskId: String, wanted: S
             "Another download is using this name. Your saved parts are unchanged."
         }
         val taken = heldByOther(wanted) || (keepFiles && AppFileSystem.exists("$dir/$wanted".toPath()))
+        check(me.modelBytes < 0 || (!taken && wanted == me.fileName)) { "Model file name conflict" }
         val chosen = if (!taken) wanted else firstFreeFileName(wanted) { name ->
             heldByOther(name) || AppFileSystem.exists("$dir/$name".toPath())
         }

@@ -8,7 +8,8 @@ import io.ktor.http.contentLength
 
 internal suspend fun HttpChunkDownloader.resolveFinalUrlAndMetadata(
     initialUrl: String,
-    extraHeaders: Map<String, String> = emptyMap()
+    extraHeaders: Map<String, String> = emptyMap(),
+    model: Boolean = false
 ): ResolvedHttpMetadata {
     var currentUrl = initialUrl
     var redirectCount = 0
@@ -16,8 +17,10 @@ internal suspend fun HttpChunkDownloader.resolveFinalUrlAndMetadata(
 
     while (redirectCount < maxRedirects) {
         var redirectTarget: String? = null
-        val metadata = client.prepareGet(currentUrl) {
-            applyBrowserHeaders(currentUrl, headersFor(extraHeaders, initialUrl, currentUrl))
+        val http = if (model) modelTransferClient(currentUrl) else client
+        val metadata = http.prepareGet(currentUrl) {
+            if (model) applyDownloadHeaders()
+            else applyBrowserHeaders(currentUrl, headersFor(extraHeaders, initialUrl, currentUrl))
         }.execute { response ->
             val status = response.status.value
             if (status in 300..399) {
@@ -31,7 +34,7 @@ internal suspend fun HttpChunkDownloader.resolveFinalUrlAndMetadata(
             val contentType = response.headers[HttpHeaders.ContentType]?.lowercase() ?: ""
             var pageText = ""
             var pageHead = ""
-            if (contentType.contains("text/html") && redirectCount < maxRedirects) {
+            if (!model && contentType.contains("text/html") && redirectCount < maxRedirects) {
                 try {
                     val html = response.bodyAsText()
                     pageText = html.take(4000)

@@ -132,7 +132,11 @@ data class DownloadTask(
     val retainedSection: RetainedSectionState? = null,
     val retainedSectionIdentity: String = "",
     val selectedClipFormat: String = "",
-    val clipTimingDifferenceMs: Long = 0L
+    val clipTimingDifferenceMs: Long = 0L,
+    val modelBytes: Long = -1L,
+    val modelRoot: String = "",
+    val modelRelative: String = "",
+    val modelBlob: String = ""
 ) {
     val clipTimingNotice: String?
         get() = if (status == DownloadStatus.COMPLETED && engineType == EngineType.MEDIA_STREAM &&

@@ -1,6 +1,7 @@
 package com.michelle.raouf.fetch_jet.feature.media_extractor
 
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
+import com.michelle.raouf.fetch_jet.core.security.Secrets
 import com.michelle.raouf.fetch_jet.domain.model.DownloadStatus
 import com.michelle.raouf.fetch_jet.domain.model.DownloadTask
 import com.michelle.raouf.fetch_jet.domain.model.EngineType
@@ -346,7 +347,8 @@ class ClipRegressionTest {
             assertTrue(checked.retainedSectionIdentity.isNotEmpty())
             assertTrue(staged.readBytes().contentEquals(before))
             assertFalse(File(dir, name).exists())
-            val restored = TaskCache.decode(TaskCache.encode(listOf(checked), protect = { it })).single().toTask(dir.path)
+            val restored = TaskCache.decode(TaskCache.encode(listOf(checked))).single().toTask(dir.path)
+            assertEquals(checked.url, restored.url)
             val retry = MediaStreamDownloader()
             retry.enqueueTask(restored)
             assertTrue(retry.start(restored).isFailure)
@@ -584,7 +586,7 @@ class ClipRegressionTest {
             assertFalse(result.exists())
             val failed = offered.copy(retainedSection = RetainedSectionState.UNVERIFIED, status = DownloadStatus.ERROR,
                 errorMessage = LocalizationManager.Strings.clipOriginalUnavailable)
-            val restored = TaskCache.decode(TaskCache.encode(listOf(failed), protect = { it })).single().toTask(dir.path)
+            val restored = TaskCache.decode(TaskCache.encode(listOf(failed))).single().toTask(dir.path)
             val retry = MediaStreamDownloader()
             retry.enqueueTask(restored)
             assertFalse(retry.recoverSection(task.id, SectionAction.KEEP))
@@ -691,7 +693,7 @@ class ClipRegressionTest {
             assertTrue(engine.start(failed).isFailure)
             assertTrue(before.contentEquals(staged.readBytes()))
             assertFalse(File(dir, task.fileName).exists())
-            val saved = TaskCache.decode(TaskCache.encode(listOf(failed), protect = { it })).single().toTask(dir.path)
+            val saved = TaskCache.decode(TaskCache.encode(listOf(failed))).single().toTask(dir.path)
             val error = checkNotNull(com.michelle.raouf.fetch_jet.domain.model.DownloadErrorClassifier.classify(saved))
             assertEquals(LocalizationManager.Strings.clipMissingStart, error.summary)
             assertEquals(null, error.actionLabel)
@@ -766,7 +768,8 @@ class ClipRegressionTest {
                     destinationPath = out.path, engineType = EngineType.MEDIA_STREAM, status = DownloadStatus.QUEUED,
                     clipStart = if (zeroStart) "" else "1", clipEnd = if (zeroStart) "00:00:10" else "4",
                     formatId = format, selectedClipFormat = "webm")
-                val restored = TaskCache.decode(TaskCache.encode(listOf(task), protect = { it })).single().toTask(out.path)
+                val restored = TaskCache.decode(TaskCache.encode(listOf(task))).single().toTask(out.path)
+                assertEquals(task.url, restored.url)
                 assertEquals("webm", restored.selectedClipFormat)
                 engine.enqueueTask(restored)
                 engine.executeMediaDownload(task.id)
@@ -785,7 +788,7 @@ class ClipRegressionTest {
                     val expectedDifference = maxOf(actualStart, actualEnd - 10_000L)
                     assertTrue(expectedDifference in 1L..24L)
                     assertEquals(expectedDifference, downloaded.clipTimingDifferenceMs)
-                    val saved = TaskCache.decode(TaskCache.encode(listOf(downloaded), protect = { it })).single().toTask(out.path)
+                    val saved = TaskCache.decode(TaskCache.encode(listOf(downloaded))).single().toTask(out.path)
                     assertEquals(DownloadStatus.COMPLETED, saved.status)
                     assertEquals(downloaded.clipTimingNotice, saved.clipTimingNotice)
                     assertEquals(expectedDifference, saved.clipTimingDifferenceMs)
@@ -900,6 +903,32 @@ class ClipRegressionTest {
     }
 
     @Test
+    fun protectedClipCacheRestoresTheLinkAndRetainedSelection() {
+        val task = DownloadTask(id = dir.name, url = "http://127.0.0.1/test.mpd", fileName = "clip.webm",
+            destinationPath = dir.path, engineType = EngineType.MEDIA_STREAM, status = DownloadStatus.PAUSED,
+            clipStart = "12.012", clipEnd = "22.012", formatId = "313", selectedClipFormat = "webm",
+            retainedSection = RetainedSectionState.BOUNDED, retainedSectionIdentity = "a".repeat(64))
+        val json = TaskCache.encode(listOf(task))
+        assertFalse(json.contains(task.url))
+        val record = TaskCache.decode(json).single()
+        assertTrue(Secrets.isProtected(record.url))
+        assertEquals(task, record.toTask(dir.path))
+    }
+
+    @Test
+    fun plaintextProtectorCannotPersistAUsableClipLink() {
+        val task = DownloadTask(id = dir.name, url = "http://127.0.0.1/test.mpd", fileName = "clip.webm",
+            destinationPath = dir.path, engineType = EngineType.MEDIA_STREAM, status = DownloadStatus.QUEUED)
+        var failed = false
+        val json = TaskCache.encode(listOf(task), onProtectionFailure = { failed = true }, protect = { it })
+        assertTrue(failed)
+        assertFalse(json.contains(task.url))
+        val restored = TaskCache.decode(json).single().toTask(dir.path)
+        assertEquals("", restored.url)
+        assertEquals(DownloadStatus.ERROR, restored.status)
+    }
+
+    @Test
     fun unchangedClipSurvivesProcessRestart() = restart(false)
 
     @Test
@@ -928,7 +957,7 @@ class ClipRegressionTest {
             val checked = engine.tasksState.value.getValue(task.id)
             assertTrue(checkNotNull(engine.sectionRecovery(checked)).verified)
             val saved = if (changeSelection) checked.copy(clipStart = "2", clipEnd = "4") else checked
-            File(dir, "cache.json").writeText(TaskCache.encode(listOf(saved), protect = { it }))
+            File(dir, "cache.json").writeText(TaskCache.encode(listOf(saved)))
             if (replace) generate("blue")
             val expected = frame(staged)
             assertEquals(replace, original != expected)
@@ -965,6 +994,7 @@ object ClipRecoveryChild {
         LocalizationManager.registerProviders(com.michelle.raouf.fetch_jet.core.i18n.data_provider.EnglishProvider)
         val out = File(args.single())
         val task = TaskCache.decode(File(out, "cache.json").readText()).single().toTask(out.path)
+        check(task.url == "http://127.0.0.1/clip.mp4")
         val engine = MediaStreamDownloader()
         engine.enqueueTask(task)
         val checked = engine.recoverSection(task.id, SectionAction.CHECK)

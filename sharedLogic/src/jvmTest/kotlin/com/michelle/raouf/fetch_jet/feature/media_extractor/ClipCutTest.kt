@@ -837,11 +837,11 @@ class ClipCutTest {
             val originalBytes = staged.readBytes()
 
             val persistedJson = com.michelle.raouf.fetch_jet.feature.queue_manager.TaskCache.encode(
-                listOf(task.copy(downloadedBytes = staged.length())),
-                protect = { it }
+                listOf(task.copy(downloadedBytes = staged.length()))
             )
             val restored = com.michelle.raouf.fetch_jet.feature.queue_manager.TaskCache.decode(persistedJson)
                 .single().toTask(out.path)
+            assertEquals(task.url, restored.url)
             assertEquals(com.michelle.raouf.fetch_jet.domain.model.RetainedSectionState.BOUNDED, restored.retainedSection)
 
             LocalizationManager.registerProviders(com.michelle.raouf.fetch_jet.core.i18n.data_provider.ArabicProvider)

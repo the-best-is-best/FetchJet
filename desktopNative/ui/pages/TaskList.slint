@@ -35,7 +35,7 @@ component SortButton inherits TextButton {
 
 component BarButton inherits OutlinedButton {
     height: 34px;
-    border-radius: 10px;
+    border-radius: 5px;
     pad: 12px;
     font-size: 12px;
     font-weight: 600;
@@ -43,7 +43,7 @@ component BarButton inherits OutlinedButton {
 
 component BarFilledButton inherits FilledButton {
     height: 34px;
-    border-radius: 10px;
+    border-radius: 5px;
     pad: 12px;
     font-size: 12px;
     font-weight: 600;
@@ -112,19 +112,23 @@ component WhenDoneBanner inherits Rectangle {
 }
 
 component ListToolbar inherits Rectangle {
-    height: 34px + 8px;
+    height: 32px + 6px;
     HBox {
         y: 0;
-        height: 34px;
+        height: 32px;
         spacing: 8px;
         cross-axis-alignment: center;
         BarButton {
+            height: 32px;
+            pad: 10px;
             glyph: "⏸";
             text: Tr.homePauseAll;
             enabled: Core.chrome.anyPausable;
             clicked => { Act.pauseAll(); }
         }
         BarButton {
+            height: 32px;
+            pad: 10px;
             glyph: "⬇";
             text: Tr.homeResumeAll;
             enabled: Core.chrome.anyResumable;
@@ -133,7 +137,7 @@ component ListToolbar inherits Rectangle {
         Rectangle {
             horizontal-stretch: 1;
         }
-        SortButton { }
+        SortButton { height: 32px; }
     }
 }
 
@@ -438,7 +442,7 @@ component ColumnsHeader inherits Rectangle {
             toggled => { Act.checkAll(!Core.chrome.allChecked); }
         }
         Rectangle {
-            width: 34px;
+            width: 30px;
         }
         T {
             text: Tr.homeColumnName;
@@ -528,6 +532,7 @@ component EmptyState inherits Rectangle {
 }
 
 export component TaskList inherits Rectangle {
+    callback pick-source();
     public function scroll-to-top() {
         list.scroll-to-y(0px);
     }
@@ -535,8 +540,10 @@ export component TaskList inherits Rectangle {
     callback focus-search();
     callback show-shortcuts();
     private property <bool> wide: root.width >= 720px;
-    private property <length> open-height: (root.wide ? 68px : 90px) + 6px;
-    private property <length> done-height: (root.wide ? 68px : 75px) + 6px;
+    // Keep row pitch and gap aligned with TaskRow; header pitch remains 38px.
+    private property <length> row-gap: root.wide ? 2px : 6px;
+    private property <length> open-height: (root.wide ? 56px : 90px) + root.row-gap;
+    private property <length> done-height: (root.wide ? 56px : 75px) + root.row-gap;
     private property <int> page-rows: max(1, Math.floor(list.visible-height / root.open-height));
     private property <int> focus-rev: Core.chrome.focusRev;
     private property <bool> reveal-pending;
@@ -549,7 +556,7 @@ export component TaskList inherits Rectangle {
             } else {
                 list.ensure-visible(Core.chrome.focusHeads * 38px + Core.chrome.focusDone * root.done-height
                     + (Core.chrome.focusRow - 1 - Core.chrome.focusHeads - Core.chrome.focusDone) * root.open-height,
-                    root.open-height - 6px);
+                    root.open-height - root.row-gap);
             }
             root.reveal-ask += 1;
         }
@@ -619,22 +626,22 @@ export component TaskList inherits Rectangle {
         KeyBinding {
             keys: @keys(Control + N);
             enabled: root.keys-enabled;
-            activated => { Act.showAddDialog(true); }
+            activated => { root.pick-source(); }
         }
         KeyBinding {
             keys: @keys(Control + "ى");
             enabled: root.keys-enabled;
-            activated => { Act.showAddDialog(true); }
+            activated => { root.pick-source(); }
         }
         KeyBinding {
             keys: @keys(Control + "т");
             enabled: root.keys-enabled;
-            activated => { Act.showAddDialog(true); }
+            activated => { root.pick-source(); }
         }
         KeyBinding {
             keys: @keys(Control + "د");
             enabled: root.keys-enabled;
-            activated => { Act.showAddDialog(true); }
+            activated => { root.pick-source(); }
         }
         KeyBinding {
             keys: @keys(Control + F);

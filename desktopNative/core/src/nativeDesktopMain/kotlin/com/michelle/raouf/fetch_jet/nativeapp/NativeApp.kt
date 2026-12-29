@@ -13,6 +13,8 @@ import com.michelle.raouf.fetch_jet.core.notification.SystemNotice
 import com.michelle.raouf.fetch_jet.core.power.WhenDone
 import com.michelle.raouf.fetch_jet.core.startup.StartupPreferences
 import com.michelle.raouf.fetch_jet.core.update.APP_VERSION
+import com.michelle.raouf.fetch_jet.core.update.browserPackageBytes
+import com.michelle.raouf.fetch_jet.core.update.verifyBrowserPackage
 import com.michelle.raouf.fetch_jet.feature.queue_manager.QueueManagerRepository
 import com.michelle.raouf.fetch_jet.feature.torrent_engine.createTorrentBackend
 import com.michelle.raouf.fetch_jet.nativeapp.actions.UiAction
@@ -259,6 +261,8 @@ internal object NativeApp {
             name == "ping" -> "pong"
             name == "version" -> APP_VERSION
             name == "home" -> DesktopApp.appHome
+            name == "browser.bytes.v1" -> browserPackageBytes()
+            name == "browser.verify.v1" -> if (verifyBrowserPackage(args)) "verified" else ""
             name == "openUrl" -> openExternal(args)
             name.startsWith("player.") -> com.michelle.raouf.fetch_jet.nativeapp.presenter.playerCall(name.removePrefix("player."), args)
             name.startsWith("pdf.") -> com.michelle.raouf.fetch_jet.nativeapp.presenter.pdfCall(name.removePrefix("pdf."), args)

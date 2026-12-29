@@ -15,7 +15,7 @@ import io.ktor.http.hostWithPort
 import okio.Path.Companion.toPath
 
 fun DownloadTask.canReplaceHttpLink(): Boolean =
-    engineType == EngineType.HTTP_DIRECT &&
+    !isModelTransfer && engineType == EngineType.HTTP_DIRECT &&
         (status == DownloadStatus.PAUSED || status == DownloadStatus.ERROR) && url.isPlainHttpUrl()
 
 internal fun DownloadTask.needsLinkRefresh(): Boolean =

@@ -302,7 +302,7 @@ data class DashboardUiState(
 ) {
     /** The link box holds one web page address (not a file, video or magnet): the link is worth probing for "Find files on this page". */
     val grabShape: Boolean
-        get() = isAddDialogVisible && linkList.all { it.folder.isNotBlank() } && inspectedPlaylist == null &&
+        get() = isAddDialogVisible && publicModelId(inputUrl) == null && linkList.all { it.folder.isNotBlank() } && inspectedPlaylist == null &&
                 (detectedEngine == EngineType.HTTP_DIRECT || (detectedEngine == EngineType.MEDIA_STREAM && com.michelle.raouf.fetch_jet.feature.queue_manager.LearnedMediaHosts.knows(com.michelle.raouf.fetch_jet.feature.queue_manager.LearnedMediaHosts.hostOf(inputUrl)))) && inputUrl.trim().let { u ->
             (u.startsWith("http://", true) || u.startsWith("https://", true)) && u.none { it.isWhitespace() } &&
                     !com.michelle.raouf.fetch_jet.feature.site_grabber.PageLinks.namesAFile(u)
@@ -606,6 +606,7 @@ sealed interface DashboardUiEvent {
     data class OnDestinationPathChanged(val path: String) : DashboardUiEvent
     data class OnFileNameChanged(val name: String) : DashboardUiEvent
     data class OnChecksumChanged(val value: String) : DashboardUiEvent
+    data class OnModelChoice(val scope: String, val key: String) : DashboardUiEvent
     data object OnTestLinkClicked : DashboardUiEvent
 
     data class OnDisableTorrentUploadToggled(val disable: Boolean) : DashboardUiEvent

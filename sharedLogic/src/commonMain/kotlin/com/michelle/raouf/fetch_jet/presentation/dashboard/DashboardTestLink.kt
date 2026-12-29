@@ -18,13 +18,15 @@ data class TestLinkUi(
     val mediaText: String? = null,
     val mediaGood: Boolean = false,
     /** Media mode: the site wants a sign-in; the site to sign in to. */
-    val signInSite: String? = null
+    val signInSite: String? = null,
+    val modelPicker: ModelPicker? = null,
+    val modelFiles: List<ModelFile> = emptyList()
 ) {
     val ok: Boolean get() = if (mediaText != null) mediaGood else result is LinkProbeResult.Ok
 }
 
 fun DashboardUiState.canTestLink(): Boolean =
-    linkList.isEmpty() && canProbeLink(inputUrl)
+    linkList.isEmpty() && (publicModelId(inputUrl) != null || canProbeLink(inputUrl))
 
 /** What to say about a site yt-dlp will never support (DRM, or refused for good). */
 internal fun refusedSiteText(reason: com.michelle.raouf.fetch_jet.feature.media_extractor.RefusedSites.Reason): String =
@@ -34,6 +36,20 @@ internal fun refusedSiteText(reason: com.michelle.raouf.fetch_jet.feature.media_
 internal fun DashboardViewModel.testLink() {
     val state = _uiState.value
     if (!state.canTestLink() || state.testLink?.testing == true) return
+    publicModelId(state.inputUrl)?.let { id ->
+        val pending = TestLinkUi(state.inputUrl)
+        _uiState.update { it.copy(testLink = pending) }
+        testLinkJob?.cancel()
+        testLinkJob = scope.launch {
+            val info = inspectModel(id, pinnedRevision(pending.url))
+            _uiState.update { current ->
+                if (current.inputUrl != pending.url || current.testLink !== pending || !current.isAddDialogVisible) current
+                else current.copy(testLink = pending.copy(testing = false, mediaText = "Hugging Face · " + info.message(modelLabels(LocalizationManager.Strings.localeCode)),
+                    mediaGood = info.files.isNotEmpty(), modelPicker = info.picker, modelFiles = info.files))
+            }
+        }
+        return
+    }
     com.michelle.raouf.fetch_jet.feature.media_extractor.RefusedSites.reasonFor(state.inputUrl)?.let { reason ->
         testLinkJob?.cancel()
         _uiState.update {
@@ -129,7 +145,7 @@ private fun DashboardViewModel.testMediaLink(url: String) {
 internal fun DashboardViewModel.startNameProbe(url: String) {
     nameProbeJob?.cancel()
     val state = _uiState.value
-    if (state.detectedEngine != EngineType.HTTP_DIRECT || state.linkList.isNotEmpty() || !canProbeLink(url) || probedNameUrl == url) return
+    if (publicModelId(url) != null || state.detectedEngine != EngineType.HTTP_DIRECT || state.linkList.isNotEmpty() || !canProbeLink(url) || probedNameUrl == url) return
     nameProbeJob = scope.launch {
         kotlinx.coroutines.delay(700)
         val probed = probedLink(url)
@@ -149,6 +165,14 @@ internal fun DashboardViewModel.clearTestLink() {
 
 fun testLinkText(test: TestLinkUi?, engine: EngineType, suggestedFileName: String, formatSize: (Long) -> String): String {
     if (test == null || test.testing) return ""
+    if (test.modelFiles.isNotEmpty()) return buildString {
+        append(test.mediaText)
+        test.modelFiles.take(6).forEach { file ->
+            append("\n").append(file.name.take(90)).append(" · ").append(file.bytes?.let(formatSize) ?: "—")
+            if (file.sha256 != null) append(" · SHA-256 ").append(file.sha256.take(12)).append("…")
+        }
+        if (test.modelFiles.size > 6) append("\n… +").append(test.modelFiles.size - 6)
+    }
     test.mediaText?.let { return it }
     val strings = LocalizationManager.Strings
     return when (val result = test.result) {

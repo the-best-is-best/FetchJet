@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 /** What the queue needs from the plain-HTTP engine, whatever implements it. */
 interface HttpDownloadEngine : DownloadEngine {
+    val supportsModelTransfers: Boolean get() = false
     fun enqueueTask(task: DownloadTask): DownloadTask
     fun getAllTasksFlow(): StateFlow<Map<String, DownloadTask>>
 

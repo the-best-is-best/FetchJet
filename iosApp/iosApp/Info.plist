@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Use the camera for video on a website you allow in Browser settings.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Use the microphone for audio on a website you allow in Browser settings.</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>FetchJetSans-Bold.ttf</string>

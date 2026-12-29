@@ -12,6 +12,7 @@ final class FJSiteSignInModel: NSObject, ObservableObject, WKNavigationDelegate 
         webView = WKWebView(frame: .zero, configuration: config)
         super.init()
         webView.navigationDelegate = self
+        webView.uiDelegate = FJDeniedWebUI.shared
         webView.allowsBackForwardNavigationGestures = true
     }
 

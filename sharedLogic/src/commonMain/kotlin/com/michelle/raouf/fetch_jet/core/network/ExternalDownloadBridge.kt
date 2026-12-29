@@ -49,7 +49,8 @@ data class ExternalDownloadRequest(
     val extraHeaders: Map<String, String> = emptyMap(),
     /** The link [url] came from by redirects, and that link's own cookies. */
     val sourceUrl: String = "",
-    val sourceCookie: String = ""
+    val sourceCookie: String = "",
+    internal val browserPage: String? = null
 ) {
     /** Headers worth replaying on the download requests. */
     fun toRequestHeaders(): Map<String, String> = buildMap {

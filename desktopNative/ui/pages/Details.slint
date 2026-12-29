@@ -18,13 +18,13 @@ component DetailChip inherits Rectangle {
     in property <bool> pill;
     private property <color> tone: Theme.tone(root.chip.tone);
     width: content.preferred-width;
-    height: 30px;
-    border-radius: root.pill ? 15px : 6px;
+    height: 24px;
+    border-radius: root.pill ? 6px : 4px;
     background: root.pill && root.chip.tone == 1 ? Theme.surface-variant.with-alpha(0.5) : root.tone.with-alpha(0.14);
     content := HorizontalLayout {
-        padding-left: 8px;
-        padding-right: 8px;
-        spacing: 5px;
+        padding-left: 7px;
+        padding-right: 7px;
+        spacing: 4px;
         if root.chip.dot: VerticalLayout {
             alignment: center;
             Rectangle {
@@ -39,7 +39,7 @@ component DetailChip inherits Rectangle {
             text: root.chip.text;
             color: root.tone;
             font-family: Theme.font;
-            font-size: root.pill ? 10px : 11px;
+            font-size: 11px;
             font-weight: 600;
             letter-spacing: Dir.rtl ? 0px : 0.5px;
             vertical-alignment: center;
@@ -100,20 +100,22 @@ component DetailStat inherits VerticalLayout {
 component ConnectionCard inherits Rectangle {
     in property <ConnectionDto> data;
     private property <color> tint: root.data.active ? Theme.piece-active : Theme.status-paused;
-    height: 52px;
+    height: 48px;
     horizontal-stretch: 1;
-    border-radius: 10px;
-    background: Theme.surface-variant.with-alpha(0.35);
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: Theme.outline-variant.with-alpha(0.5);
+    background: Theme.surface-variant.with-alpha(0.2);
     HBox {
-        x: 10px;
-        y: 8px;
-        width: parent.width - 20px;
-        height: 26px;
-        spacing: 8px;
+        x: 8px;
+        y: 6px;
+        width: parent.width - 16px;
+        height: 24px;
+        spacing: 6px;
         cross-axis-alignment: center;
         Rectangle {
             width: badge.preferred-width + 12px;
-            height: 26px;
+            height: 24px;
             border-radius: 5px;
             background: root.tint.with-alpha(0.18);
             badge := Text {
@@ -144,9 +146,9 @@ component ConnectionCard inherits Rectangle {
         }
     }
     Rectangle {
-        x: 10px;
-        y: 40px;
-        width: parent.width - 20px;
+        x: 8px;
+        y: 36px;
+        width: parent.width - 16px;
         height: 4px;
         border-radius: 2px;
         background: Theme.surface-variant;
@@ -165,8 +167,8 @@ component PieceMap inherits Rectangle {
         : root.width / Core.detailPieces.length > 60px ? 2px
         : root.width / Core.detailPieces.length > 6px ? 1px : 0px;
     private property <float> sheen: Math.mod(animation-tick() / 1600ms, 1) * 1.8 - 0.4;
-    height: 22px;
-    border-radius: 6px;
+    height: 18px;
+    border-radius: 4px;
     clip: true;
     for piece in Core.detailPieces: Rectangle {
         private property <length> seg: max(1px, root.width * (piece.end - piece.start) - root.gap);
@@ -207,7 +209,7 @@ component PieceMap inherits Rectangle {
 component PiecesBar inherits VerticalLayout {
     spacing: 0px;
     HBox {
-        height: 30px;
+        height: 26px;
         spacing: 6px;
         cross-axis-alignment: center;
         T {
@@ -224,7 +226,7 @@ component PiecesBar inherits VerticalLayout {
         }
     }
     Rectangle {
-        height: 8px;
+        height: 6px;
     }
     PieceMap { }
     if Core.details.piecesSummary != "": Rectangle {
@@ -241,13 +243,13 @@ component PiecesBar inherits VerticalLayout {
         wrap: word-wrap;
     }
     if Core.detailConnections.length > 0: Rectangle {
-        height: 10px;
+        height: 8px;
     }
     for card[index] in Core.detailConnections: Rectangle {
-        height: Math.mod(index, 2) == 0 ? 58px : 0px;
+        height: Math.mod(index, 2) == 0 ? 54px : 0px;
         if Math.mod(index, 2) == 0: HBox {
             y: 0;
-            height: 52px;
+            height: 48px;
             spacing: 8px;
             ConnectionCard {
                 data: card;
@@ -265,9 +267,9 @@ component PiecesBar inherits VerticalLayout {
 component FileRow inherits Rectangle {
     in property <FileRowDto> data;
     private property <color> tone: root.data.priority > 0 ? Theme.primary : root.data.priority < 0 ? Theme.error : Theme.on-surface-variant;
-    height: 52px + 2px;
+    height: 50px;
     HBox {
-        y: 2px;
+        y: 1px;
         height: 48px;
         padding-start: 4px;
         padding-end: 4px;
@@ -302,7 +304,7 @@ component FileRow inherits Rectangle {
         }
         Rectangle {
             width: label.preferred-width + 12px;
-            height: 20px;
+            height: 28px;
             border-radius: 4px;
             background: root.tone.with-alpha(0.15);
             accessible-role: button;
@@ -457,7 +459,7 @@ component TorrentSectionLabel inherits T {
 component TorrentReady inherits VerticalLayout {
     spacing: 0px;
     GridLayout {
-        spacing: 12px;
+        spacing: 10px;
         DetailStat {
             row: 0;
             col: Dir.rtl ? 1 : 0;
@@ -472,10 +474,10 @@ component TorrentReady inherits VerticalLayout {
         }
     }
     Rectangle {
-        height: 10px;
+        height: 8px;
     }
     GridLayout {
-        spacing: 12px;
+        spacing: 10px;
         DetailStat {
             row: 0;
             col: Dir.rtl ? 1 : 0;
@@ -490,14 +492,14 @@ component TorrentReady inherits VerticalLayout {
         }
     }
     Rectangle {
-        height: 6px;
+        height: 4px;
     }
     ThinBar {
         height: 4px;
         value: Core.torrentDetails.piecesFraction;
     }
     Rectangle {
-        height: 12px;
+        height: 8px;
     }
     TorrentSectionLabel {
         text: Core.torrentDetails.trackersTitle;
@@ -508,7 +510,7 @@ component TorrentReady inherits VerticalLayout {
     if Core.torrentDetails.trackers.length > 0: Rectangle {
         height: clamp(Core.torrentDetails.trackers.length * 36px + 8px, 58px, 124px);
         border-radius: 6px;
-        background: Theme.surface-variant.with-alpha(0.4);
+        background: Theme.surface-variant.with-alpha(0.28);
         ListView {
             x: 4px;
             y: 4px;
@@ -562,7 +564,7 @@ component TorrentReady inherits VerticalLayout {
         wrap: word-wrap;
     }
     Rectangle {
-        height: 12px;
+        height: 8px;
     }
     TorrentSectionLabel {
         text: Core.torrentDetails.peersTitle;
@@ -573,7 +575,7 @@ component TorrentReady inherits VerticalLayout {
     if Core.torrentDetails.peers.length > 0: Rectangle {
         height: clamp(Core.torrentDetails.peers.length * 44px + 8px, 58px, 184px);
         border-radius: 6px;
-        background: Theme.surface-variant.with-alpha(0.4);
+        background: Theme.surface-variant.with-alpha(0.28);
         ListView {
             x: 4px;
             y: 4px;
@@ -591,7 +593,7 @@ component TorrentReady inherits VerticalLayout {
         color: Theme.on-surface.with-alpha(0.75);
     }
     Rectangle {
-        height: 6px;
+        height: 4px;
     }
     HBox {
         height: 48px;
@@ -611,7 +613,7 @@ component TorrentReady inherits VerticalLayout {
         }
     }
     Rectangle {
-        height: 6px;
+        height: 4px;
     }
     HBox {
         height: 42px;
@@ -619,7 +621,7 @@ component TorrentReady inherits VerticalLayout {
         OutlinedButton {
             text: Tr.torrentDetailsRecheck;
             height: 42px;
-            border-radius: 10px;
+            border-radius: 6px;
             pad: 8px;
             font-size: 13px;
             font-weight: 600;
@@ -631,7 +633,7 @@ component TorrentReady inherits VerticalLayout {
         OutlinedButton {
             text: Tr.torrentDetailsCopyMagnet;
             height: 42px;
-            border-radius: 10px;
+            border-radius: 6px;
             pad: 8px;
             font-size: 13px;
             font-weight: 600;
@@ -687,10 +689,10 @@ component ToolButton inherits Rectangle {
         }
     }
     height: 40px;
-    border-radius: 10px;
+    border-radius: 6px;
     border-width: 1px;
     border-color: Theme.outline-variant.with-alpha(0.7);
-    background: Theme.surface-variant.with-alpha(0.5);
+    background: Theme.surface-variant.with-alpha(0.22);
     ta := TouchArea {
         enabled: !root.data.disabled;
         clicked => { Act.detailsTool(root.data.code); }
@@ -715,7 +717,7 @@ component ToolButton inherits Rectangle {
         }
     }
     Hover {
-        border-radius: 10px;
+        border-radius: 6px;
         hovered: ta.has-hover && !root.data.disabled;
         pressed: ta.pressed && !root.data.disabled;
     }
@@ -738,10 +740,10 @@ component ToolGrid inherits Rectangle {
 component DetailsBody inherits VerticalLayout {
     in-out property <bool> show-files: false;
     private property <string> error-help-task;
-    padding-left: 20px;
-    padding-right: 20px;
-    padding-top: 8px;
-    padding-bottom: 20px;
+    padding-left: 16px;
+    padding-right: 16px;
+    padding-top: 4px;
+    padding-bottom: 16px;
     spacing: 0px;
     alignment: start;
     Text {
@@ -756,12 +758,12 @@ component DetailsBody inherits VerticalLayout {
         wrap: char-wrap;
     }
     Rectangle {
-        height: 10px;
+        height: 8px;
     }
     FlexboxLayout {
         flex-direction: Dir.rtl ? row-reverse : row;
         flex-wrap: wrap;
-        spacing: 6px;
+        spacing: 4px;
         for chip in Core.details.chips: DetailChip {
             chip: chip;
         }
@@ -770,7 +772,7 @@ component DetailsBody inherits VerticalLayout {
         height: 6px;
     }
     if Core.details.hasFiles: Rectangle {
-        height: 20px;
+        height: 28px;
         accessible-role: button;
         accessible-label: Core.details.filesTitle;
         accessible-checkable: true;
@@ -818,34 +820,38 @@ component DetailsBody inherits VerticalLayout {
         height: 8px;
     }
     Rectangle {
-        border-radius: 14px;
-        background: Theme.surface-variant.with-alpha(0.35);
+        border-radius: 6px;
+        border-width: 1px;
+        border-color: Theme.outline-variant.with-alpha(0.65);
+        background: Theme.surface-variant.with-alpha(0.22);
         VerticalLayout {
-            padding: 14px;
+            padding: 12px;
             spacing: 0px;
-            Rectangle {
-                height: 30px;
+            HBox {
+                height: 28px;
+                spacing: 8px;
+                cross-axis-alignment: center;
                 Text {
                     overflow: elide;
-                    x: Dir.rtl ? parent.width - self.width : 0;
-                    y: (parent.height - self.height) / 2 - 3px;
-                    width: self.preferred-width;
-                    height: self.preferred-height;
+                    width: min(self.preferred-width, parent.width * 0.48);
+                    height: 28px;
                     text: Core.details.percent;
                     color: Theme.on-surface;
                     font-family: Theme.font;
-                    font-size: 30px;
+                    font-size: 26px;
                     font-weight: 700;
+                    horizontal-alignment: Dir.start;
+                    vertical-alignment: center;
                 }
                 T {
-                    x: Dir.rtl ? 0 : parent.width - self.width;
-                    y: 8px;
-                    width: self.preferred-width;
                     text: Core.details.statusWord;
                     line: 18px;
                     font-size: 12px;
                     font-weight: 500;
                     color: Theme.on-surface-variant;
+                    horizontal-alignment: Dir.end;
+                    horizontal-stretch: 1;
+                    min-width: 0px;
                 }
             }
             Rectangle {
@@ -883,15 +889,15 @@ component DetailsBody inherits VerticalLayout {
                 }
             }
             Rectangle {
-                height: 8px;
-                border-radius: 4px;
-                background: Theme.secondary-container;
+                height: 6px;
+                border-radius: 3px;
+                background: Theme.surface-variant;
                 clip: true;
                 Rectangle {
                     x: Dir.rtl ? parent.width - self.width : 0;
                     width: parent.width * clamp(Core.details.progress, 0, 1);
-                    height: 8px;
-                    border-radius: 4px;
+                    height: 6px;
+                    border-radius: 3px;
                     background: Theme.primary;
                 }
             }
@@ -937,7 +943,7 @@ component DetailsBody inherits VerticalLayout {
                 height: 8px;
             }
             GridLayout {
-                spacing: 12px;
+                spacing: 10px;
                 DetailStat {
                     row: 0;
                     col: Dir.rtl ? 1 : 0;
@@ -957,7 +963,7 @@ component DetailsBody inherits VerticalLayout {
                 height: 10px;
             }
             GridLayout {
-                spacing: 12px;
+                spacing: 10px;
                 DetailStat {
                     row: 0;
                     col: Dir.rtl ? 1 : 0;
@@ -974,7 +980,7 @@ component DetailsBody inherits VerticalLayout {
         }
     }
     if Core.details.piecesShown: Rectangle {
-        height: 12px;
+        height: 10px;
     }
     if Core.details.piecesShown: PiecesBar { }
     if Core.details.error != "": Rectangle {
@@ -1012,11 +1018,11 @@ component DetailsBody inherits VerticalLayout {
         wrap: word-wrap;
     }
     if Core.torrentDetails.shown: Rectangle {
-        height: 14px;
+        height: 10px;
     }
     if Core.torrentDetails.shown: TorrentSection { }
     Rectangle {
-        height: 14px;
+        height: 10px;
     }
     T {
         text: Tr.detailsSavedTo;
@@ -1042,10 +1048,10 @@ component DetailsBody inherits VerticalLayout {
     for link in Core.details.links: VerticalLayout {
         spacing: 0px;
         Rectangle {
-            height: 10px;
+            height: 8px;
         }
         HBox {
-            height: 20px;
+            height: 26px;
             spacing: 0px;
             cross-axis-alignment: center;
             T {
@@ -1059,7 +1065,7 @@ component DetailsBody inherits VerticalLayout {
             Rectangle {
                 visible: link.note == "";
                 width: copy.preferred-width + 12px;
-                height: 20px;
+                height: 26px;
                 border-radius: 4px;
                 accessible-role: button;
                 accessible-label: Tr.copy + " " + link.label;
@@ -1102,7 +1108,7 @@ component DetailsBody inherits VerticalLayout {
         }
     }
     if Core.details.checksumShown: Rectangle {
-        height: 13px;
+        height: 8px;
     }
     if Core.details.checksumShown: HBox {
         height: 16px;
@@ -1123,7 +1129,7 @@ component DetailsBody inherits VerticalLayout {
         }
     }
     if Core.details.scanShown: Rectangle {
-        height: 10px;
+        height: 8px;
     }
     if Core.details.scanShown: HBox {
         height: 16px;
@@ -1144,12 +1150,12 @@ component DetailsBody inherits VerticalLayout {
         }
     }
     Rectangle {
-        height: 18px;
+        height: 12px;
     }
     if Core.details.primaryLabel != "": FilledButton {
         text: Core.details.primaryLabel;
         height: 44px;
-        border-radius: 12px;
+        border-radius: 6px;
         pad: 8px;
         font-size: 14px;
         font-weight: 700;
@@ -1162,9 +1168,9 @@ component DetailsBody inherits VerticalLayout {
         tools: Core.details.fileTools;
     }
     if Core.details.mediaTools.length > 0: Rectangle {
-        height: 16px;
+        height: 12px;
         Rectangle {
-            y: 7px;
+            y: 5px;
             height: 1px;
             background: Theme.outline-variant.with-alpha(0.5);
         }
@@ -1173,7 +1179,7 @@ component DetailsBody inherits VerticalLayout {
         tools: Core.details.mediaTools;
     }
     if Core.details.clips.length > 0: Rectangle {
-        height: 16px;
+        height: 12px;
     }
     if Core.details.clips.length > 0: T {
         text: Tr.videoCutClips;
@@ -1193,9 +1199,9 @@ component DetailsBody inherits VerticalLayout {
         }
     }
     Rectangle {
-        height: 16px;
+        height: 12px;
         Rectangle {
-            y: 7px;
+            y: 5px;
             height: 1px;
             background: Theme.outline-variant.with-alpha(0.5);
         }
@@ -1203,7 +1209,7 @@ component DetailsBody inherits VerticalLayout {
     OutlinedButton {
         text: Core.details.removeLabel;
         height: 40px;
-        border-radius: 10px;
+        border-radius: 6px;
         font-size: 13px;
         font-weight: 600;
         ink: Theme.error;
@@ -1214,12 +1220,12 @@ component DetailsBody inherits VerticalLayout {
 
 export component DetailsPane inherits Rectangle {
     in property <color> surface: Theme.surface;
-    out property <length> wanted-height: 60px + body.preferred-height;
+    out property <length> wanted-height: 54px + body.preferred-height;
     background: root.surface;
     VerticalLayout {
         spacing: 0px;
         HBox {
-            height: 8px + 48px + 4px;
+            height: 4px + 48px + 2px;
             padding-start: 8px;
             padding-end: 8px;
             spacing: 0px;
