@@ -418,9 +418,23 @@
   function scanImages() {
     resetImageScope();
     if (!imageDiscoveryOn()) return;
-    const imgs = document.images || [];
-    if (imgs.length > IMAGE_SCAN_LIMIT) imageTruncated = true;
-    for (let i=0;i<Math.min(imgs.length,IMAGE_SCAN_LIMIT);i++) recordImage(imgs[i]);
+    let scanned = 0;
+    const scanDoc = (doc) => {
+      const imgs = doc?.images || [];
+      for (let i = 0; i < imgs.length; i++) {
+        if (scanned >= IMAGE_SCAN_LIMIT) { imageTruncated = true; return; }
+        scanned++;
+        recordImage(imgs[i]);
+      }
+      const frames = doc?.querySelectorAll ? doc.querySelectorAll("iframe") : [];
+      for (let f = 0; f < frames.length && scanned < IMAGE_SCAN_LIMIT; f++) {
+        try {
+          const child = frames[f].contentDocument;
+          if (child && child !== doc) scanDoc(child);
+        } catch (_) {}
+      }
+    };
+    scanDoc(document);
   }
   function scheduleImageScan() {
     resetImageScope();

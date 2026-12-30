@@ -48,7 +48,25 @@ actual class PathResolver actual constructor() {
         return dir.absolutePath
     }
 
-    actual fun getDownloadTempDirectory(taskId: String, destination: String?): String = getTempDirectory()
+    actual fun getDownloadTempDirectory(taskId: String, destination: String?): String {
+        val default = getTempDirectory()
+        val taskFolder = "task_$taskId"
+        if (destination.isNullOrBlank() || File(default, taskFolder).isDirectory) return default
+        return try {
+            val destDir = File(destination)
+            if (!destDir.isDirectory) return default
+            val local = File(destDir, ".FetchJetDownloads-${getSettingsDirectory().hashCode().toUInt()}")
+            if (File(local, taskFolder).isDirectory) return local.absolutePath
+            val defaultStore = java.nio.file.Files.getFileStore(File(default).toPath())
+            val destStore = java.nio.file.Files.getFileStore(destDir.toPath())
+            if (defaultStore == destStore) return default
+            if (!local.exists()) local.mkdirs()
+            if (!isWindows()) privateFolder(local)
+            if (local.isDirectory && local.canWrite()) local.absolutePath else default
+        } catch (_: Throwable) {
+            default
+        }
+    }
     actual fun getTempDirectory(): String {
         val tempDir = File(System.getProperty("java.io.tmpdir") ?: ".", "FetchJetDownloads")
         if (!tempDir.exists()) tempDir.mkdirs()

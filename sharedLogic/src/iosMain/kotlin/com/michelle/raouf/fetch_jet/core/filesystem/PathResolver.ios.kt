@@ -5,6 +5,7 @@ import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSCharacterSet
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSFileSystemNumber
 import platform.Foundation.NSFileType
 import platform.Foundation.NSFileTypeDirectory
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
@@ -133,7 +134,24 @@ actual class PathResolver actual constructor() {
         return dir
     }
 
-    actual fun getDownloadTempDirectory(taskId: String, destination: String?): String = getTempDirectory()
+    actual fun getDownloadTempDirectory(taskId: String, destination: String?): String {
+        val default = getTempDirectory()
+        val taskFolder = "task_$taskId"
+        val fm = NSFileManager.defaultManager
+        if (destination.isNullOrBlank() || fm.fileExistsAtPath("$default/$taskFolder")) return default
+        val destDir = destination.trimEnd('/')
+        val local = "$destDir/.FetchJetDownloads-${getSettingsDirectory().hashCode().toUInt()}"
+        if (fm.fileExistsAtPath("$local/$taskFolder")) return local
+        return try {
+            val defaultFs = fm.attributesOfFileSystemForPath(default, null)?.get(NSFileSystemNumber)
+            val destFs = fm.attributesOfFileSystemForPath(destDir, null)?.get(NSFileSystemNumber)
+            if (defaultFs != null && destFs != null && defaultFs == destFs) return default
+            if (!fm.fileExistsAtPath(local)) fm.createDirectoryAtPath(local, true, null, null)
+            if (fm.fileExistsAtPath(local) && fm.isWritableFileAtPath(local)) local else default
+        } catch (_: Throwable) {
+            default
+        }
+    }
     actual fun getTempDirectory(): String {
         val temp = NSTemporaryDirectory().trimEnd('/')
         val sub = "$temp/temp"

@@ -54,7 +54,7 @@ object ArchiveExtractor {
         ".rar" to ArchiveKind.RAR,
     )
 
-    private val VOLUME = Regex("""^(.*)(\.(7z|zip)\.(\d{3})|\.part(\d+)\.rar)$""", RegexOption.IGNORE_CASE)
+    private val VOLUME = Regex("""^(.*)(\.(7z|zip)\.(\d{3})|\.part(\d+)\.rar|\.z(\d{2,})|\.r(\d{2,}))$""", RegexOption.IGNORE_CASE)
 
     const val MISSING_PART = "a part of this split archive is missing"
 
@@ -62,12 +62,22 @@ object ArchiveExtractor {
 
     fun volumeNumber(fileName: String): Int? {
         val m = VOLUME.matchEntire(fileName) ?: return null
-        return (m.groupValues[4].ifEmpty { m.groupValues[5] }).toIntOrNull()
+        return when {
+            m.groupValues[4].isNotEmpty() -> m.groupValues[4].toIntOrNull()
+            m.groupValues[5].isNotEmpty() -> m.groupValues[5].toIntOrNull()
+            m.groupValues[6].isNotEmpty() -> m.groupValues[6].toIntOrNull()
+            m.groupValues[7].isNotEmpty() -> m.groupValues[7].toIntOrNull()?.plus(1)
+            else -> null
+        }
     }
 
     fun volumeSet(fileName: String): String? {
         val m = VOLUME.matchEntire(fileName) ?: return null
-        val kind = if (m.groupValues[3].isNotEmpty()) m.groupValues[3].lowercase() else "rar"
+        val kind = when {
+            m.groupValues[3].isNotEmpty() -> m.groupValues[3].lowercase()
+            m.groupValues[6].isNotEmpty() -> "zip"
+            else -> "rar"
+        }
         return m.groupValues[1].lowercase() + "|" + kind
     }
 
@@ -77,7 +87,7 @@ object ArchiveExtractor {
             if (volumeNumber(fileName) != 1) return null
             return when {
                 m.groupValues[3].equals("7z", true) -> ArchiveKind.SEVEN_Z
-                m.groupValues[3].equals("zip", true) -> ArchiveKind.SPLIT_ZIP
+                m.groupValues[3].equals("zip", true) || m.groupValues[6].isNotEmpty() -> ArchiveKind.SPLIT_ZIP
                 else -> ArchiveKind.RAR
             }
         }
