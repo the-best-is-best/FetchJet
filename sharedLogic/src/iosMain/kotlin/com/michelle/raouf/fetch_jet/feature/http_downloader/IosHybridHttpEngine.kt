@@ -146,13 +146,13 @@ class IosHybridHttpEngine(
             }
             val decided = existing ?: onDisk
             ?: if (create && (speedLimitProvider(taskId) > 0L ||
-                        backgroundNeedsForeground(com.michelle.raouf.fetch_jet.core.network.NetworkSettings.proxy.value.isOn,
+                        backgroundNeedsForeground(com.michelle.raouf.fetch_jet.core.network.NetworkSettings.activeProxy().isOn,
                             hasSiteLogin(url), headers))
             ) Owner.FOREGROUND else Owner.BACKGROUND
             val prior = owners.getAndUpdate { if (taskId in it) it else it + (taskId to decided) }
             println(
                 "IosHybrid: task $taskId -> $decided (existing=$existing onDisk=$onDisk create=$create limit=${speedLimitProvider(taskId)} " +
-                        "proxy=${com.michelle.raouf.fetch_jet.core.network.NetworkSettings.proxy.value.isOn} login=${hasSiteLogin(url)} session=${backgroundNeedsForeground(false, false, headers)})"
+                        "proxy=${com.michelle.raouf.fetch_jet.core.network.NetworkSettings.activeProxy().isOn} login=${hasSiteLogin(url)} session=${backgroundNeedsForeground(false, false, headers)})"
             )
             prior[taskId] ?: decided
         }
@@ -162,7 +162,7 @@ class IosHybridHttpEngine(
     private fun canUseBackground(task: DownloadTask): Boolean =
         (!task.restartHttpFromZero && FileSystem.SYSTEM.exists(
             iosPendingDeliveryPath(pathResolver.getSettingsDirectory(), task.id).toPath()
-        )) || !backgroundNeedsForeground(com.michelle.raouf.fetch_jet.core.network.NetworkSettings.proxy.value.isOn,
+        )) || !backgroundNeedsForeground(com.michelle.raouf.fetch_jet.core.network.NetworkSettings.activeProxy().isOn,
             hasSiteLogin(task.url), task.requestHeaders)
 
     private suspend fun foregroundRequired(taskId: String): Result<Unit> {

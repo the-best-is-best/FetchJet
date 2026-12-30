@@ -145,8 +145,12 @@ class IosBackgroundHttpEngine(
             current + (task.id to restored)
         }
         restoredTasks.add(task.id)
-        if (NSFileManager.defaultManager.fileExistsAtPath(pendingFile(task.id))) {
-            updateTask(task.id) { it.copy(status = DownloadStatus.PAUSED, downloadSpeedBytesPerSec = 0L) }
+        if (!task.restartHttpFromZero && task.status != DownloadStatus.COMPLETED &&
+            NSFileManager.defaultManager.fileExistsAtPath(pendingFile(task.id))
+        ) {
+            val current = tasksState.value[task.id] ?: task
+            detach(task.id).task?.cancel()
+            deliver(task.id, current.fileName.ifBlank { task.fileName }, current.destinationPath)
         }
         task
     }
@@ -163,7 +167,7 @@ class IosBackgroundHttpEngine(
         // A complete private delivery needs no network connection. Never bypass the
         // selected proxy or captured-origin policy for a new background request.
         if ((task.restartHttpFromZero || !NSFileManager.defaultManager.fileExistsAtPath(pendingFile(task.id))) &&
-            backgroundNeedsForeground(com.michelle.raouf.fetch_jet.core.network.NetworkSettings.proxy.value.isOn,
+            backgroundNeedsForeground(com.michelle.raouf.fetch_jet.core.network.NetworkSettings.activeProxy().isOn,
                 false, task.requestHeaders)) {
             pause(task.id)
             return Result.failure(IllegalStateException(
@@ -173,9 +177,11 @@ class IosBackgroundHttpEngine(
             locked {
                 if (task.restartHttpFromZero) deleteIfExists(pendingFile(task.id))
                 enqueueTask(task)
+                val current = tasksState.value[task.id] ?: task
+                if (current.status == DownloadStatus.COMPLETED) return@runCatching
                 if (NSFileManager.defaultManager.fileExistsAtPath(pendingFile(task.id))) {
                     detach(task.id).task?.cancel()
-                    deliver(task.id, task.fileName, task.destinationPath)
+                    deliver(task.id, current.fileName.ifBlank { task.fileName }, current.destinationPath)
                     return@runCatching
                 }
                 ownership.owner(task.id)?.let { live ->
@@ -239,7 +245,7 @@ class IosBackgroundHttpEngine(
     }
 
     override suspend fun resume(taskId: String): Result<Unit> {
-        val task = tasksState.value[taskId] ?: return Result.failure(Exception("Task not found"))
+        val task = locked { tasksState.value[taskId] } ?: return Result.failure(Exception("Task not found"))
         return start(task)
     }
 
