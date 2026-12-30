@@ -149,11 +149,23 @@ private fun BrowserSettingsPage(
                     SettingDivider()
                     BrowserToggle(labels.cookies, settings.thirdPartyCookies) { change(settings.copy(thirdPartyCookies = it)) }
                     SettingDivider()
-                    BrowserToggle(labels.filter, settings.filterRequests, "\u2066" + BrowserFilter.domains.joinToString() + "\u2069") {
+                    val extraCount by com.michelle.raouf.fetch_jet.core.network.BrowserFilterListStore.domainCount.collectAsState()
+                    val filterSummary = "\u2066" + BrowserFilter.domains.joinToString() + "\u2069" +
+                        (if (extraCount > 0) " (+$extraCount)" else "")
+                    BrowserToggle(labels.filter, settings.filterRequests, filterSummary) {
                         change(settings.copy(filterRequests = it))
                     }
                     if (settings.filterRequests || blocked > 0) {
-                        SettingRow(labels.blocked) { Text(blocked.toString()) }
+                        SettingRow(labels.blocked) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(blocked.toString())
+                                if (blocked > 0) {
+                                    TextButton(onClick = { com.michelle.raouf.fetch_jet.core.network.BrowserBlockingStats.reset() }) {
+                                        Text(delete)
+                                    }
+                                }
+                            }
+                        }
                     }
                     if (settings.filterRequests && canBypass) {
                         BrowserToggle(labels.bypass, bypass) { setBypass(it) }

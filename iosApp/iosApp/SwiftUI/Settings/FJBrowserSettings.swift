@@ -14,19 +14,41 @@ struct FJBrowserSettings: View {
     private var liveURL: String { model.webView.url?.absoluteString ?? "" }
 
     private func save(engine: String? = nil, home: Bool? = nil, zoom: Int32? = nil,
-                      restore: Bool? = nil, popups: Bool? = nil, attachments: Bool? = nil) {
+                      restore: Bool? = nil, popups: Bool? = nil, attachments: Bool? = nil,
+                      thirdPartyCookies: Bool? = nil, filterRequests: Bool? = nil) {
         let next = BrowserSettings(
             engine: engine ?? value.engine, searchHome: home ?? value.searchHome,
             zoom: zoom ?? value.zoom, restoreTabs: restore ?? value.restoreTabs,
             blockPopups: popups ?? value.blockPopups, reviewAttachments: attachments ?? value.reviewAttachments,
-            thirdPartyCookies: value.thirdPartyCookies, filterRequests: value.filterRequests
+            thirdPartyCookies: thirdPartyCookies ?? value.thirdPartyCookies,
+            filterRequests: filterRequests ?? value.filterRequests
         )
         guard model.settingsOpen, model.tabs.updateSettings(value: next) else {
             failed = true
             return
         }
         if zoom != nil { model.webView.pageZoom = CGFloat(next.zoom) / 100 }
+        if filterRequests != nil { applyContentRules(enabled: next.filterRequests) }
         model.objectWillChange.send()
+    }
+
+    private func applyContentRules(enabled: Bool) {
+        let store = model.webView.configuration.userContentController
+        let ruleId = "fetchjet-browser-filter"
+        store.removeAllContentRuleLists()
+        guard enabled else { return }
+        let domains = BrowserFilterListStore.shared.effectiveDomains()
+        let rules: [[String: Any]] = domains.map { domain in
+            [
+                "trigger": ["url-filter": ".*", "if-domain": ["*" + domain], "load-type": ["third-party"]],
+                "action": ["type": "block"]
+            ]
+        }
+        guard let data = try? JSONSerialization.data(withJSONObject: rules),
+              let json = String(data: data, encoding: .utf8) else { return }
+        WKContentRuleListStore.default().compileContentRuleList(forIdentifier: ruleId, encodedContentRuleList: json) { list, _ in
+            if let list { DispatchQueue.main.async { store.add(list) } }
+        }
     }
 
     private func privacySection(labels: BrowserSettingsLabels, privacy: PrivateBrowserLabels) -> some View {
@@ -56,6 +78,30 @@ struct FJBrowserSettings: View {
                     VStack(alignment: .leading) {
                         Text(labels.exception)
                         Text(verbatim: "\u{2066}" + site + "\u{2069}").font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            Toggle(labels.cookies, isOn: Binding(get: { value.thirdPartyCookies }, set: { save(thirdPartyCookies: $0) }))
+            let extraCount = BrowserFilterListStore.shared.domainCount.value as? Int32 ?? 0
+            let blockedCount = (BrowserBlockingStats.shared.totalBlocked.value as? Int64) ?? 0
+            Toggle(isOn: Binding(get: { value.filterRequests }, set: { save(filterRequests: $0) })) {
+                VStack(alignment: .leading) {
+                    Text(labels.filter)
+                    Text(verbatim: BrowserFilter.shared.domains.joined(separator: ", ") + (extraCount > 0 ? " (+\(extraCount))" : ""))
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            if value.filterRequests || blockedCount > 0 {
+                HStack {
+                    Text(labels.blocked)
+                    Spacer()
+                    Text(String(blockedCount)).foregroundStyle(.secondary)
+                    if blockedCount > 0 {
+                        Button(store.strings.delete_) {
+                            BrowserBlockingStats.shared.reset()
+                            model.objectWillChange.send()
+                        }
+                        .buttonStyle(.borderless)
                     }
                 }
             }

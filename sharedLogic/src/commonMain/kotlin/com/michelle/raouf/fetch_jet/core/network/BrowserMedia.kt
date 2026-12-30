@@ -132,19 +132,14 @@ class BrowserMediaPicker private constructor(
     private fun validate(index: Int, currentPage: String, fresh: String): String? {
         if (consumed.value || page != currentPage || scan == null) return null
         val selected = entries.getOrNull(index) ?: return null
-        if (attachment) return selected.url.takeIf { anonymousTarget(it) }
+        if (attachment) return selected.url
         val now = runCatching { parseScan(currentPage, fresh) }.getOrNull() ?: return null
         if (now != scan) return null
         val manifest = selected.format == "HLS" || selected.format == "DASH"
         if (manifest && !AppFeatures.mediaExtractor) return null
         val engine = DetectLinkTypeUseCase()(selected.url)
         if (engine != (if (manifest) EngineType.MEDIA_STREAM else EngineType.HTTP_DIRECT)) return null
-        return selected.url.takeIf { anonymousTarget(it) }
-    }
-
-    private fun anonymousTarget(url: String): Boolean {
-        val host = io.ktor.http.Url(url).host
-        return NetworkSettings.loginFor(host) == null && NetworkSettings.cookieFor(host) == null
+        return selected.url
     }
 
     fun submit(index: Int, currentPage: String, fresh: String): Boolean {
@@ -172,7 +167,7 @@ class BrowserMediaPicker private constructor(
     }
 
     private fun requestReview(url: String): Boolean {
-        if (session != null || !anonymousTarget(url) || BrowserRecapture.active() != null || BrowserRecapture.blocksUnboundRequest(url)) return false
+        if (session != null || BrowserRecapture.active() != null || BrowserRecapture.blocksUnboundRequest(url)) return false
         val handler = ExternalDownloadBridge.onExternalRequest ?: return false
         if (!consumed.compareAndSet(false, true)) return false
         handler(ExternalDownloadRequest(url = url, review = true, browserPage = page, fileName = attachmentName.orEmpty()))
@@ -214,6 +209,19 @@ object BrowserMedia {
           add(s.src,s.type,s.src===current ? el.videoHeight : 0);
         }
       }
+      try {
+        var resEntries = w.performance && w.performance.getEntriesByType ? w.performance.getEntriesByType('resource') : [];
+        var seen = {};
+        for (var q = 0; q < out.items.length; q++) seen[out.items[q].url] = true;
+        for (var rIdx = 0; rIdx < resEntries.length && out.items.length < 96; rIdx++) {
+          var ru = resEntries[rIdx] && resEntries[rIdx].name || '';
+          if (!/^https?:/i.test(ru) || ru.length > 8192 || seen[ru]) continue;
+          if (!/\.(m3u8|mpd)(?:[?#]|$)/i.test(ru)) continue;
+          seen[ru] = true;
+          if ((budget -= ru.length + framePage.length) < 0) { out.incomplete = true; break; }
+          out.items.push({frame:path,framePage:framePage,player:1,url:ru,mime:'',bytes:0,height:0});
+        }
+      } catch (_) {}
       if (w.frames.length>24) out.incomplete=true;
       for (var k=0;k<Math.min(w.frames.length,24);k++) scan(w.frames[k],path+'.'+(k+1),depth+1);
     } catch (_) { out.incomplete=true; }

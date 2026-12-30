@@ -259,7 +259,8 @@ private fun BrowserTabView(tabs: BrowserTabs, initial: String, onClose: () -> Un
     var preferences by remember { mutableStateOf(tabs.settings) }
     val baseZoom = remember { intArrayOf(100) }
     val filtering = remember { AtomicBoolean(tabs.settings.filterRequests) }
-    val blocked = remember { AtomicInteger() }
+    val blocked by com.michelle.raouf.fetch_jet.core.network.BrowserBlockingStats.totalBlocked.collectAsState()
+    val extraFilterList = remember { com.michelle.raouf.fetch_jet.core.network.BrowserFilterListStore.hostList }
     val linkLabels = remember(s.localeCode) { PageLinkLabels(s.localeCode) }
     var reviewedPage by remember { mutableStateOf<BrowserPageLink?>(null) }
     var linkIssue by remember { mutableStateOf<String?>(null) }
@@ -598,7 +599,7 @@ private fun BrowserTabView(tabs: BrowserTabs, initial: String, onClose: () -> Un
                         },
                         onClose = { settingsOpen = false; settingsSite = null },
                         liveUrl = { holder[0]?.url.orEmpty() },
-                        blocked = blocked.get(),
+                        blocked = blocked.toInt(),
                         bypass = bypass,
                         canBypass = settingsSite != null,
                         setBypass = { on ->
@@ -774,8 +775,8 @@ private fun BrowserTabView(tabs: BrowserTabs, initial: String, onClose: () -> Un
                                         }
                                     }
                                     if (!filtering.get() || (request.url.scheme != "http" && request.url.scheme != "https") ||
-                                        !BrowserFilter.blocks(request.url.host.orEmpty(), request.isForMainFrame, filterState.get(), BrowserHostList.empty)) return null
-                                    blocked.incrementAndGet()
+                                        !BrowserFilter.blocks(request.url.host.orEmpty(), request.isForMainFrame, filterState.get(), extraFilterList.value)) return null
+                                    com.michelle.raouf.fetch_jet.core.network.BrowserBlockingStats.recordBlocked(isPrivate = false)
                                     return WebResourceResponse("text/plain", "utf-8", 403, "Blocked", emptyMap(),
                                         java.io.ByteArrayInputStream(byteArrayOf()))
                                 }

@@ -36,7 +36,16 @@ fun publicModelId(input: String): String? {
     return id
 }
 
-data class ModelFile(val name: String, val bytes: Long?, val sha256: String?, val gitBlob: String? = null)
+enum class ModelFileHashKind { SHA256, GIT_BLOB, MISSING }
+
+data class ModelFile(val name: String, val bytes: Long?, val sha256: String?, val gitBlob: String? = null) {
+    val hashKind: ModelFileHashKind
+        get() = when {
+            !sha256.isNullOrBlank() -> ModelFileHashKind.SHA256
+            !gitBlob.isNullOrBlank() -> ModelFileHashKind.GIT_BLOB
+            else -> ModelFileHashKind.MISSING
+        }
+}
 internal data class ModelInfo(val message: ModelLabels.() -> String, val files: List<ModelFile> = emptyList(), val picker: ModelPicker? = null)
 
 private val invalid = ModelInfo({ this.invalid })
