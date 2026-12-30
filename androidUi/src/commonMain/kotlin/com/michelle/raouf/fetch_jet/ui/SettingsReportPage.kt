@@ -8,13 +8,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DatePickerDialog
@@ -29,12 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -42,12 +35,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
-import com.michelle.raouf.fetch_jet.core.util.localUtcOffsetMs
 import com.michelle.raouf.fetch_jet.feature.queue_manager.QueueManagerRepository
 import com.michelle.raouf.fetch_jet.feature.report.DayKey
-import com.michelle.raouf.fetch_jet.feature.report.DownloadReport
 import com.michelle.raouf.fetch_jet.feature.report.ReportPeriod
+import com.michelle.raouf.fetch_jet.feature.report.ReportUiEvent
+import com.michelle.raouf.fetch_jet.feature.report.ReportUiState
+import com.michelle.raouf.fetch_jet.feature.report.ReportViewModel
 import com.michelle.raouf.fetch_jet.utils.formatBytes
 import com.tbib.kmp_localization.LocalizationManager
 
@@ -71,26 +67,34 @@ internal fun reportDayText(day: DayKey): String {
     return "${day.day} ${names.getOrNull(day.month - 1)?.trim() ?: day.month} ${day.year}"
 }
 
-internal fun reportToday(): DayKey =
-    DayKey.of(kotlin.time.Clock.System.now().toEpochMilliseconds(), localUtcOffsetMs())
+@Composable
+internal fun ReportPage() {
+    val viewModel: ReportViewModel = viewModel {
+        ReportViewModel(QueueManagerRepository.getInstance().visibleTasksFlow)
+    }
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    ReportScreenContent(state = state, onEvent = viewModel::onEvent)
+}
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-internal fun ReportPage() {
+internal fun ReportScreenContent(
+    state: ReportUiState,
+    onEvent: (ReportUiEvent) -> Unit
+) {
     val s = LocalizationManager.Strings
-    val tasks by QueueManagerRepository.getInstance().visibleTasksFlow.collectAsState()
-    var period by rememberSaveable { mutableStateOf(ReportPeriod.THIS_MONTH) }
-    var from by rememberSaveable { mutableStateOf<String?>(null) }
-    var to by rememberSaveable { mutableStateOf<String?>(null) }
-    var picking by remember { mutableStateOf(false) }
-    val today = remember { reportToday() }
-    val range = DownloadReport.rangeOf(period, today, from?.let { DayKey.parse(it) }, to?.let { DayKey.parse(it) })
-    val report = remember(tasks, range) { DownloadReport.forRange(tasks, range.first, range.second, localUtcOffsetMs()) }
+    val fromDay = state.rangeStart
+    val toDay = state.rangeEnd
+    val report = state.report
 
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
         SettingsGroup(
             title = s.reportPeriod,
-            footer = range.first?.let { a -> range.second?.let { b -> if (a == b) reportDayText(a) else reportDayText(a) + "  –  " + reportDayText(b) } }
+            footer = fromDay?.let { a ->
+                toDay?.let { b ->
+                    if (a == b) reportDayText(a) else reportDayText(a) + "  –  " + reportDayText(b)
+                }
+            }
         ) {
             FlowRow(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -99,15 +103,8 @@ internal fun ReportPage() {
             ) {
                 ReportPeriod.entries.forEach { p ->
                     FilterChip(
-                        selected = p == period,
-                        onClick = {
-                            if (p == ReportPeriod.CUSTOM) {
-                                from = from ?: (range.first ?: today.monthKey.firstDay).label
-                                to = to ?: (range.second ?: today).label
-                                picking = true
-                            }
-                            period = p
-                        },
+                        selected = p == state.selectedPeriod,
+                        onClick = { onEvent(ReportUiEvent.SelectPeriod(p)) },
                         label = { Text(reportPeriodText(p)) },
                         shape = RoundedCornerShape(50),
                         colors = FilterChipDefaults.filterChipColors(
@@ -117,16 +114,32 @@ internal fun ReportPage() {
                     )
                 }
             }
-            if (period == ReportPeriod.CUSTOM) {
+            if (state.selectedPeriod == ReportPeriod.CUSTOM) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    OutlinedButton(onClick = { picking = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(50)) {
-                        Text(s.reportFrom + " · " + (range.first?.let { reportDayText(it) } ?: ""), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    OutlinedButton(
+                        onClick = { onEvent(ReportUiEvent.OpenCustomPicker) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(50)
+                    ) {
+                        Text(
+                            s.reportFrom + " · " + (fromDay?.let { reportDayText(it) } ?: ""),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
-                    OutlinedButton(onClick = { picking = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(50)) {
-                        Text(s.reportTo + " · " + (range.second?.let { reportDayText(it) } ?: ""), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    OutlinedButton(
+                        onClick = { onEvent(ReportUiEvent.OpenCustomPicker) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(50)
+                    ) {
+                        Text(
+                            s.reportTo + " · " + (toDay?.let { reportDayText(it) } ?: ""),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
@@ -140,43 +153,49 @@ internal fun ReportPage() {
 
         SettingsGroup(title = s.reportTopSites, footer = s.reportFooter) {
             if (report.sites.isEmpty()) {
-                SettingRow(title = if (tasks.isEmpty()) s.reportEmpty else s.reportNothingInPeriod)
+                SettingRow(title = if (!state.hasAnyTasks) s.reportEmpty else s.reportNothingInPeriod)
                 return@SettingsGroup
             }
             val top = report.sites.maxOf { it.bytes }.coerceAtLeast(1L)
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 report.sites.forEachIndexed { i, site ->
-                    SiteBar(i, site.site, formatBytes(site.bytes) + " · " + site.files, (site.bytes.toFloat() / top).coerceIn(0.02f, 1f))
+                    SiteBar(
+                        index = i,
+                        site = site.site,
+                        value = formatBytes(site.bytes) + " · " + site.files,
+                        fraction = (site.bytes.toFloat() / top).coerceIn(0.02f, 1f)
+                    )
                 }
             }
         }
     }
 
-    if (picking) {
-        val state = rememberDateRangePickerState(
-            initialSelectedStartDateMillis = range.first?.let { it.epochDay * DAY_MS },
-            initialSelectedEndDateMillis = range.second?.let { it.epochDay * DAY_MS },
+    if (state.isCustomPickerOpen) {
+        val pickerState = rememberDateRangePickerState(
+            initialSelectedStartDateMillis = fromDay?.let { it.epochDay * DAY_MS },
+            initialSelectedEndDateMillis = toDay?.let { it.epochDay * DAY_MS },
         )
         DatePickerDialog(
-            onDismissRequest = { picking = false },
+            onDismissRequest = { onEvent(ReportUiEvent.DismissCustomPicker) },
             confirmButton = {
                 TextButton(
-                    enabled = state.selectedStartDateMillis != null,
+                    enabled = pickerState.selectedStartDateMillis != null,
                     onClick = {
-                        val a = state.selectedStartDateMillis?.let { DayKey.fromEpochDay(it.floorDiv(DAY_MS)) }
-                        val b = state.selectedEndDateMillis?.let { DayKey.fromEpochDay(it.floorDiv(DAY_MS)) } ?: a
+                        val a = pickerState.selectedStartDateMillis?.let { DayKey.fromEpochDay(it.floorDiv(DAY_MS)) }
+                        val b = pickerState.selectedEndDateMillis?.let { DayKey.fromEpochDay(it.floorDiv(DAY_MS)) } ?: a
                         if (a != null && b != null) {
-                            from = a.label
-                            to = b.label
-                            period = ReportPeriod.CUSTOM
+                            onEvent(ReportUiEvent.ApplyCustomRange(a, b))
+                        } else {
+                            onEvent(ReportUiEvent.DismissCustomPicker)
                         }
-                        picking = false
                     }
-                ) { Text("OK") }
+                ) { Text(s.ok) }
             },
-            dismissButton = { TextButton(onClick = { picking = false }) { Text(s.cancel) } }
+            dismissButton = {
+                TextButton(onClick = { onEvent(ReportUiEvent.DismissCustomPicker) }) { Text(s.cancel) }
+            }
         ) {
-            DateRangePicker(state = state, modifier = Modifier.height(520.dp), showModeToggle = false)
+            DateRangePicker(state = pickerState, modifier = Modifier.height(520.dp), showModeToggle = false)
         }
     }
 }
@@ -193,7 +212,10 @@ private fun StatTile(value: String, label: String, modifier: Modifier = Modifier
         Box(
             modifier = Modifier.background(
                 Brush.linearGradient(
-                    listOf(primary.copy(alpha = if (highlight) 0.16f else 0.07f), MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                    listOf(
+                        primary.copy(alpha = if (highlight) 0.16f else 0.07f),
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                    )
                 )
             )
         ) {

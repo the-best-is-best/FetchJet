@@ -115,20 +115,20 @@ class IosAppHost {
     fun localizeStep(text: String): String =
         com.michelle.raouf.fetch_jet.core.i18n.start.localizeStep(text)
 
-    fun ltr(text: String): String = com.michelle.raouf.fetch_jet.ios.ltr(text)
-    fun formatBytes(bytes: Long): String = com.michelle.raouf.fetch_jet.ios.formatBytes(bytes)
-    fun formatSizeDisplay(bytes: Long): String = com.michelle.raouf.fetch_jet.ios.formatSizeDisplay(bytes)
+    fun ltr(text: String): String = com.michelle.raouf.fetch_jet.utils.ltr(text)
+    fun formatBytes(bytes: Long): String = com.michelle.raouf.fetch_jet.utils.formatBytes(bytes)
+    fun formatSizeDisplay(bytes: Long): String = com.michelle.raouf.fetch_jet.utils.formatSizeDisplay(bytes)
     fun formatSpeed(bytesPerSec: Long, unit: String): String =
-        com.michelle.raouf.fetch_jet.ios.formatSpeed(bytesPerSec, unit)
-    fun decodeUnicodeText(input: String): String = com.michelle.raouf.fetch_jet.ios.decodeUnicodeText(input)
+        com.michelle.raouf.fetch_jet.utils.formatSpeed(bytesPerSec, unit)
+    fun decodeUnicodeText(input: String): String = com.michelle.raouf.fetch_jet.utils.decodeUnicodeText(input)
     fun displayUrl(url: String): String = com.michelle.raouf.fetch_jet.feature.http_downloader.displayUrl(url)
     fun formatSecondsToHhMm(totalSeconds: Long): String =
-        com.michelle.raouf.fetch_jet.ios.formatSecondsToHhMm(totalSeconds)
-    fun parseHhMmToSeconds(hhMm: String): Long = com.michelle.raouf.fetch_jet.ios.parseHhMmToSeconds(hhMm)
+        com.michelle.raouf.fetch_jet.utils.formatSecondsToHhMm(totalSeconds)
+    fun parseHhMmToSeconds(hhMm: String): Long = com.michelle.raouf.fetch_jet.utils.parseHhMmToSeconds(hhMm)
     fun clipRange(enabled: Boolean, start: String, end: String, durationSeconds: Long) =
         com.michelle.raouf.fetch_jet.feature.media_extractor.checkClipRange(enabled, start, end, durationSeconds)
     fun formatSecondsToDisplayFriendly(totalSeconds: Long): String =
-        com.michelle.raouf.fetch_jet.ios.formatSecondsToDisplayFriendly(totalSeconds)
+        com.michelle.raouf.fetch_jet.utils.formatSecondsToDisplayFriendly(totalSeconds)
 
     /** false = the file is gone from disk (show the "missing file" dialog). */
     fun openDownloadedFile(fullPath: String): Boolean {
@@ -141,7 +141,7 @@ class IosAppHost {
     fun taskFilePath(task: DownloadTask): String {
         val dest = task.destinationPath.trimEnd('/', '\\')
         val sep = if (dest.contains('\\')) "\\" else "/"
-        return com.michelle.raouf.fetch_jet.ios.decodeUnicodeText("$dest$sep${task.fileName}").trim()
+        return com.michelle.raouf.fetch_jet.utils.decodeUnicodeText("$dest$sep${task.fileName}").trim()
     }
 
     fun openTaskFile(task: DownloadTask): Boolean = openDownloadedFile(taskFilePath(task))
@@ -153,12 +153,12 @@ class IosAppHost {
         return com.michelle.raouf.fetch_jet.feature.media_player.MediaPlayback.queueFor(
             task,
             viewModel.uiState.value.allTasks
-        ) { com.michelle.raouf.fetch_jet.ios.decodeUnicodeText(it) }
+        ) { com.michelle.raouf.fetch_jet.utils.decodeUnicodeText(it) }
     }
 
     fun playbackQueue(groupKey: String, tasks: List<DownloadTask>): com.michelle.raouf.fetch_jet.feature.media_player.PlaybackQueue? {
         val queue = com.michelle.raouf.fetch_jet.feature.media_player.MediaPlayback.queueForGroup(groupKey, tasks) {
-            com.michelle.raouf.fetch_jet.ios.decodeUnicodeText(it)
+            com.michelle.raouf.fetch_jet.utils.decodeUnicodeText(it)
         } ?: return null
         val missing = queue.items.firstOrNull { !PathResolver().fileExists(it.path) }
         return if (missing == null) queue else null

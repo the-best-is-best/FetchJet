@@ -12,38 +12,6 @@ import kotlinx.coroutines.withContext
 import okio.FileSystem
 import okio.Path.Companion.toPath
 
-private fun parseTimeToSeconds(timeStr: String?): Double {
-    if (timeStr.isNullOrBlank()) return 0.0
-    val cleaned = timeStr.trim()
-    val parts = cleaned.split(":")
-    return try {
-        when (parts.size) {
-            3 -> (parts[0].toDoubleOrNull() ?: 0.0) * 3600.0 + (parts[1].toDoubleOrNull()
-                ?: 0.0) * 60.0 + (parts[2].toDoubleOrNull() ?: 0.0)
-
-            2 -> (parts[0].toDoubleOrNull() ?: 0.0) * 60.0 + (parts[1].toDoubleOrNull() ?: 0.0)
-            1 -> parts[0].toDoubleOrNull() ?: 0.0
-            else -> 0.0
-        }
-    } catch (_: Exception) {
-        0.0
-    }
-}
-
-private fun formatDurationSeconds(totalSeconds: Long): String {
-    val s = if (totalSeconds < 0) 0L else totalSeconds
-    val hours = s / 3600
-    val minutes = (s % 3600) / 60
-    val seconds = s % 60
-    return if (hours > 0) {
-        "${hours.toString().padStart(2, '0')}:${
-            minutes.toString().padStart(2, '0')
-        }:${seconds.toString().padStart(2, '0')}"
-    } else {
-        "${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}"
-    }
-}
-
 private fun parseSizeToBytes(sizeStr: String): Long {
     val cleaned = sizeStr.trim().lowercase()
     val numStr = cleaned.filter { it.isDigit() || it == '.' }

@@ -128,7 +128,7 @@ final class FJPrivateBrowser: NSObject, ObservableObject, Identifiable, WKNaviga
         if response.isForMainFrame {
             if file {
                 loading = false
-                let source = webView.backForwardList.currentItem?.url?.absoluteString ?? ""
+                let source = webView.backForwardList.currentItem?.url.absoluteString ?? ""
                 if http.statusCode == 200 {
                     review = session.attachment(source: source, target: url.absoluteString)
                 }

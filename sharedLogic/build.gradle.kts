@@ -57,9 +57,12 @@ kotlin {
     }
 
     sourceSets {
+        val nonIosMain by creating {
+            dependsOn(commonMain.get())
+        }
         // Code shared by JVM desktop and Android only (the libtorrent engine).
         val jvmAndroidMain by creating {
-            dependsOn(commonMain.get())
+            dependsOn(nonIosMain)
             dependencies {
                 implementation(libs.libtorrent4j.core)
                 implementation(libs.ktor.client.okhttp)
@@ -67,6 +70,12 @@ kotlin {
         }
         jvmMain.get().dependsOn(jvmAndroidMain)
         androidMain.get().dependsOn(jvmAndroidMain)
+
+        val mobileMain by creating {
+            dependsOn(commonMain.get())
+        }
+        androidMain.get().dependsOn(mobileMain)
+        iosMain.get().dependsOn(mobileMain)
 
         commonMain.dependencies {
             implementation(libs.kotlinx.coroutinesCore)
@@ -105,25 +114,30 @@ kotlin {
             implementation(libs.gson)
             implementation(libs.okhttp3)
         }
-        iosMain.dependencies {
+        appleMain.dependencies {
             implementation(libs.ktor.client.darwin)
         }
         if (nativeDesktop) {
             val nativeDesktopMain by creating {
                 dependsOn(getByName("nativeMain"))
+                dependsOn(nonIosMain)
             }
-            getByName("mingwX64Main").dependsOn(nativeDesktopMain)
-            getByName("linuxX64Main").dependsOn(nativeDesktopMain)
-            getByName("macosArm64Main").dependsOn(nativeDesktopMain)
+            val posixDesktopMain by creating {
+                dependsOn(nativeDesktopMain)
+            }
+            val nonAppleDesktopMain by creating {
+                dependsOn(nativeDesktopMain)
+            }
+            getByName("mingwX64Main").dependsOn(nonAppleDesktopMain)
+            getByName("linuxX64Main").dependsOn(posixDesktopMain)
+            getByName("linuxX64Main").dependsOn(nonAppleDesktopMain)
+            getByName("macosArm64Main").dependsOn(posixDesktopMain)
             val nativeDesktopTest by creating {
                 dependsOn(commonTest.get())
             }
             getByName("mingwX64Test").dependsOn(nativeDesktopTest)
             getByName("linuxX64Test").dependsOn(nativeDesktopTest)
             getByName("macosArm64Test").dependsOn(nativeDesktopTest)
-            getByName("macosArm64Main").dependencies {
-                implementation(libs.ktor.client.darwin)
-            }
         }
     }
 }

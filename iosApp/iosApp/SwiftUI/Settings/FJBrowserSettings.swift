@@ -29,6 +29,39 @@ struct FJBrowserSettings: View {
         model.objectWillChange.send()
     }
 
+    private func privacySection(labels: BrowserSettingsLabels, privacy: PrivateBrowserLabels) -> some View {
+        Section(labels.privacy) {
+            FJPrivateEntry(labels: privacy) {
+                guard model.settingsOpen, model.siteAccess?.enabled != true, privateBrowser == nil, !model.busy, !model.lost else { return }
+                guard let browser = FJPrivateBrowser(settings: value) else {
+                    unavailable = true
+                    return
+                }
+                unavailable = false
+                model.webView.pauseAllMediaPlayback()
+                privateBrowser = browser
+            }
+            .disabled(model.siteAccess?.enabled == true)
+            if model.siteAccess?.enabled == true {
+                Button(labels.permissions.revoke, role: .destructive) { model.endPageAccess(renew: true) }
+            }
+            if unavailable { Text(privacy.unavailable).font(.footnote) }
+            Toggle(labels.popups, isOn: Binding(get: { value.blockPopups }, set: { save(popups: $0) }))
+            if value.blockPopups, let site = model.tabs.popupSite(liveUrl: liveURL) {
+                Toggle(isOn: Binding(get: { model.tabs.popupException(site: site) }, set: { _ in
+                    if model.tabs.togglePopupException(site: site, liveUrl: liveURL) {
+                        model.objectWillChange.send()
+                    } else { failed = true }
+                })) {
+                    VStack(alignment: .leading) {
+                        Text(labels.exception)
+                        Text(verbatim: "\u{2066}" + site + "\u{2069}").font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+    }
+
     var body: some View {
         let s = store.strings
         let labels = BrowserSettingsLabels(locale: s.localeCode)
@@ -46,36 +79,7 @@ struct FJBrowserSettings: View {
                         }
                     }
                 }
-                Section(labels.privacy) {
-                    FJPrivateEntry(labels: privacy) {
-                        guard model.settingsOpen, model.siteAccess?.enabled != true, privateBrowser == nil, !model.busy, !model.lost else { return }
-                        guard let browser = FJPrivateBrowser(settings: value) else {
-                            unavailable = true
-                            return
-                        }
-                        unavailable = false
-                        model.webView.pauseAllMediaPlayback()
-                        privateBrowser = browser
-                    }
-                    .disabled(model.siteAccess?.enabled == true)
-                    if model.siteAccess?.enabled == true {
-                        Button(labels.permissions.revoke, role: .destructive) { model.endPageAccess(renew: true) }
-                    }
-                    if unavailable { Text(privacy.unavailable).font(.footnote) }
-                    Toggle(labels.popups, isOn: Binding(get: { value.blockPopups }, set: { save(popups: $0) }))
-                    if value.blockPopups, let site = model.tabs.popupSite(liveUrl: liveURL) {
-                        Toggle(isOn: Binding(get: { model.tabs.popupException(site: site) }, set: { _ in
-                            if model.tabs.togglePopupException(site: site, liveUrl: liveURL) {
-                                model.objectWillChange.send()
-                            } else { failed = true }
-                        })) {
-                            VStack(alignment: .leading) {
-                                Text(labels.exception)
-                                Text(verbatim: "\u{2066}" + site + "\u{2069}").font(.footnote).foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
+                privacySection(labels: labels, privacy: privacy)
                 FJBrowserPermissions(model: model, labels: labels.permissions, cancel: s.cancel)
                 Section {
                     Toggle(labels.attachments, isOn: Binding(get: { value.reviewAttachments }, set: { save(attachments: $0) }))
@@ -98,7 +102,7 @@ struct FJBrowserSettings: View {
                 }
             }
             .alert(labels.clearTabs, isPresented: $confirm) {
-                Button(s.delete, role: .destructive) { failed = !model.clearTabs() }
+                Button(s.delete_, role: .destructive) { failed = !model.clearTabs() }
                 Button(s.cancel, role: .cancel) {}
             } message: { Text(labels.kept) }
             .alert(labels.failure, isPresented: $failed) {

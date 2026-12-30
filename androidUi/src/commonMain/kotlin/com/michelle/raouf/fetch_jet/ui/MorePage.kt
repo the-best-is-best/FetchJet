@@ -1,11 +1,8 @@
 package com.michelle.raouf.fetch_jet.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,11 +17,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,8 +32,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
 import com.michelle.raouf.fetch_jet.core.more.MoreLinks
+import com.michelle.raouf.fetch_jet.core.more.MoreUiEvent
+import com.michelle.raouf.fetch_jet.core.more.MoreUiState
+import com.michelle.raouf.fetch_jet.core.more.toMoreUpdateUiState
 import com.michelle.raouf.fetch_jet.core.update.UpdateManager
 import com.tbib.kmp_localization.LocalizationManager
 
@@ -53,7 +53,37 @@ internal fun MorePage(
     val s = LocalizationManager.Strings
     val uri = LocalUriHandler.current
     val clipboard = LocalClipboardManager.current
-    val update by UpdateManager.state.collectAsState()
+    val update by UpdateManager.state.collectAsStateWithLifecycle()
+    val state = remember(update) { MoreUiState(update = update.toMoreUpdateUiState()) }
+
+    MoreScreenContent(
+        state = state,
+        onEvent = { event ->
+            when (event) {
+                MoreUiEvent.CheckForUpdates -> UpdateManager.checkNow()
+                MoreUiEvent.OpenUpdateDetails -> UpdateManager.showDialog()
+                MoreUiEvent.OpenSettings -> onOpenSettings()
+                MoreUiEvent.OpenBrowser -> onOpenBrowser()
+                MoreUiEvent.OpenHidden -> onOpenHidden()
+                MoreUiEvent.ExportBackup -> onBackup()
+                MoreUiEvent.RestoreBackup -> onRestore()
+                MoreUiEvent.ShareApp -> MoreLinks.share { text ->
+                    clipboard.setText(AnnotatedString(text))
+                    onToast(s.copied)
+                }
+                is MoreUiEvent.OpenUrl -> uri.openUri(event.url)
+            }
+        }
+    )
+}
+
+@Composable
+internal fun MoreScreenContent(
+    state: MoreUiState,
+    onEvent: (MoreUiEvent) -> Unit
+) {
+    val s = LocalizationManager.Strings
+    val update = state.update
     val scroll = rememberScrollState()
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -73,16 +103,16 @@ internal fun MorePage(
                     if (update.supported) {
                         SettingDivider()
                         SettingRow(
-                            title = update.available?.let { s.versionIsAvailable(it.version) } ?: s.youHaveLatest
+                            title = update.availableVersion?.let { s.versionIsAvailable(it) } ?: s.youHaveLatest
                         ) {
-                            if (update.available != null) {
+                            if (update.availableVersion != null) {
                                 Button(
-                                    onClick = { UpdateManager.showDialog() },
+                                    onClick = { onEvent(MoreUiEvent.OpenUpdateDetails) },
                                     shape = RoundedCornerShape(10.dp)
                                 ) { Text(s.updateSeeWhatsNew) }
                             } else {
                                 OutlinedButton(
-                                    onClick = { UpdateManager.checkNow() },
+                                    onClick = { onEvent(MoreUiEvent.CheckForUpdates) },
                                     enabled = !update.checking,
                                     shape = RoundedCornerShape(10.dp)
                                 ) {
@@ -101,7 +131,7 @@ internal fun MorePage(
                             Text(
                                 text = it,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (update.messageIsInstallError || update.messageIsError) MaterialTheme.colorScheme.error
+                                color = if (update.isError) MaterialTheme.colorScheme.error
                                 else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
                             )
@@ -113,7 +143,7 @@ internal fun MorePage(
                     SettingRow(
                         title = s.homeSettings,
                         subtitle = s.moreSettingsHint,
-                        onClick = onOpenSettings
+                        onClick = { onEvent(MoreUiEvent.OpenSettings) }
                     ) { MoreChevron() }
                 }
 
@@ -121,12 +151,12 @@ internal fun MorePage(
                     SettingRow(
                         title = s.browserTitle,
                         subtitle = s.browserAddressHint,
-                        onClick = onOpenBrowser
+                        onClick = { onEvent(MoreUiEvent.OpenBrowser) }
                     ) { MoreChevron() }
                     SettingDivider()
                     SettingRow(
                         title = s.hiddenTitle,
-                        onClick = onOpenHidden
+                        onClick = { onEvent(MoreUiEvent.OpenHidden) }
                     ) { MoreChevron() }
                 }
 
@@ -134,39 +164,34 @@ internal fun MorePage(
                     SettingRow(
                         title = s.backupExport,
                         subtitle = s.backupExportHint,
-                        onClick = onBackup
+                        onClick = { onEvent(MoreUiEvent.ExportBackup) }
                     ) { MoreChevron() }
                     SettingDivider()
                     SettingRow(
                         title = s.backupRestore,
                         subtitle = s.backupRestoreHint,
-                        onClick = onRestore
+                        onClick = { onEvent(MoreUiEvent.RestoreBackup) }
                     ) { MoreChevron() }
                 }
 
                 SettingsGroup {
                     SettingRow(
                         title = s.moreEverywhereTitle,
-                        onClick = { uri.openUri(MoreLinks.SITE) }
+                        onClick = { onEvent(MoreUiEvent.OpenUrl(state.siteUrl)) }
                     ) { MoreOpenArrow() }
                     SettingDivider()
                     SettingRow(
                         title = s.moreShare,
-                        onClick = {
-                            MoreLinks.share { text ->
-                                clipboard.setText(AnnotatedString(text))
-                                onToast(s.copied)
-                            }
-                        }
+                        onClick = { onEvent(MoreUiEvent.ShareApp) }
                     ) { MoreShareIcon(MaterialTheme.colorScheme.primary) }
                 }
 
                 SettingsGroup(title = s.moreCommunityTitle) {
-                    MoreLinks.community.forEachIndexed { index, link ->
+                    state.communityLinks.forEachIndexed { index, link ->
                         if (index > 0) SettingDivider()
                         SettingRow(
                             title = MoreLinks.communityTitle(link.key),
-                            onClick = { uri.openUri(link.url) }
+                            onClick = { onEvent(MoreUiEvent.OpenUrl(link.url)) }
                         ) { MoreOpenArrow() }
                     }
                 }
