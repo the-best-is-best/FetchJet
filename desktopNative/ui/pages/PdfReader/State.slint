@@ -1,0 +1,32 @@
+
+
+export struct PdfPageRow { top: float, left: float, width: float, height: float, image: image, ready: bool }
+
+export global PdfUi {
+    in-out property <bool> open;
+    in property <string> title;
+    in property <[PdfPageRow]> pages;
+    in property <float> content-width;
+    in property <float> content-height;
+    in property <int> page;
+    in property <int> count;
+    in property <string> page-label;
+    in property <string> zoom-label;
+    in property <bool> fit;
+    in property <bool> loading;
+    in property <string> error;
+    in property <bool> error-system;
+    in property <int> jump-tick;
+    in property <float> jump-x;
+    in property <float> jump-y;
+    in property <int> goto-tick;
+    in property <bool> goto-bad;
+    callback close();
+    callback zoom(int);
+    callback fit-width();
+    callback viewport(float, float, float, float);
+    callback go-to(string);
+    callback step(int);
+    callback edge(bool);
+    callback system();
+}

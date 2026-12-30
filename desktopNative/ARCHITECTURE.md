@@ -50,7 +50,7 @@ desktopNative/
         win/             platform_win.cpp (tray, single instance, dialogs, focus), emoji_atlas.h
         linux/           platform_linux.cpp (dlopen of libfjcore.so, flock single instance)
         generated/       generated C++ (fj_bridge.h: parsers, row diff, action senders, strings)
-    ui/                  theme.slint, widgets/, pages/, app.slint
+    ui/                  theme.slint, widgets/, components/, layout/, pages/<Name>/Page.slint, app.slint
         generated/       generated Slint (dto.slint, actions.slint, tr.slint) + protocol.json
     tools/gen/           the generator (one command: python tools/gen/gen.py)
     tools/shot/          off-screen screenshots of any .slint component; deskrun (hidden desktop)
@@ -338,9 +338,10 @@ selection, formatting) so the Slint side has no logic:
    inline `ContextMenuArea` in an inline popup crashes the compiler).
 9. Keyboard shortcuts are `KeyBinding`s inside a `FocusScope` (the window has none of its own).
    A focused text field keeps Ctrl+A, Delete and typing; Escape and unknown shortcuts pass on.
-10. One file per page or dialog in `ui/pages/` (its small private components stay in the same
-    file), one file per widget family in `ui/widgets/`. File owners are fixed during parallel
-    work: nobody edits another unit's file.
+10. Each page or dialog has a feature folder `ui/pages/<Name>/Page.slint`; feature-only
+    components live in that folder's `components/`. Components reused by multiple features live
+    in `ui/components/`; application shell/navigation belongs in `ui/layout/`. Existing primitive
+    widgets remain in `ui/widgets/`. Keep file ownership separate during parallel work.
 11. The toast is drawn above the page and the details sheet and under the dialogs.
 
 ## 13. Tests

@@ -1,0 +1,26 @@
+import { Theme, Dir } from "../../theme.slint";
+import { Core } from "../../generated/dto.slint";
+import { MorePage, NavList, Page } from "components/Navigation.slint";
+
+export component SettingsPanel inherits Rectangle {
+    private property <bool> wide: root.width >= 720px;
+    if !Core.settingsNav.inSettings: MorePage { }
+    if Core.settingsNav.inSettings && root.wide: NavList {
+        x: Dir.rtl ? parent.width - 250px : 0;
+        width: 250px;
+        narrow: false;
+    }
+    if Core.settingsNav.inSettings && root.wide: Rectangle {
+        x: Dir.rtl ? parent.width - 251px : 250px;
+        width: 1px;
+        background: Theme.outline-variant.with-alpha(0.35);
+    }
+    if Core.settingsNav.inSettings && !root.wide && !Core.settingsNav.pageOpen: NavList {
+        narrow: true;
+    }
+    if Core.settingsNav.inSettings && (root.wide || Core.settingsNav.pageOpen): Page {
+        x: root.wide && !Dir.rtl ? 251px : 0;
+        width: root.wide ? parent.width - 251px : parent.width;
+        wide: root.wide;
+    }
+}

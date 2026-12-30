@@ -1,0 +1,46 @@
+import { Theme } from "../../theme.slint";
+import { HBox, T } from "../../widgets/Base.slint";
+import { IconButton } from "../../widgets/Buttons.slint";
+import { ScrollArea } from "../../widgets/Scroll.slint";
+import { Act } from "../../generated/actions.slint";
+import { Tr } from "../../generated/tr.slint";
+import { DetailsBody } from "components/Components.slint";
+
+export component DetailsPane inherits Rectangle {
+    in property <color> surface: Theme.surface;
+    out property <length> wanted-height: 54px + body.preferred-height;
+    background: root.surface;
+    VerticalLayout {
+        spacing: 0px;
+        HBox {
+            height: 4px + 48px + 2px;
+            padding-start: 8px;
+            padding-end: 8px;
+            spacing: 0px;
+            cross-axis-alignment: center;
+            Rectangle {
+                width: 8px;
+            }
+            T {
+                text: Tr.detailsHeaderDetails;
+                line: 18px;
+                tracking: 0.8px;
+                font-size: 12px;
+                font-weight: 700;
+                color: Theme.on-surface-variant;
+                horizontal-stretch: 1;
+            }
+            IconButton {
+                glyph: "✕";
+                label: Tr.close;
+                glyph-size: 15px;
+                ink: Theme.on-surface;
+                clicked => { Act.closeDetails(); }
+            }
+        }
+        ScrollArea {
+            vertical-stretch: 1;
+            body := DetailsBody { }
+        }
+    }
+}

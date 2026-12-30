@@ -1,0 +1,30 @@
+import { Theme } from "../theme.slint";
+import { HBox, T } from "../widgets/Base.slint";
+import { Core } from "../generated/dto.slint";
+
+component StatusText inherits T {
+    line: 18px;
+    font-size: 12px;
+    font-weight: 500;
+    color: Theme.on-surface-variant;
+}
+
+export component StatusBar inherits Rectangle {
+    height: 24px;
+    Rectangle {
+        y: 0px;
+        height: 1px;
+        background: Theme.outline-variant.with-alpha(0.65);
+    }
+    HBox {
+        y: 4px;
+        height: 18px;
+        spacing: 16px;
+        cross-axis-alignment: center;
+        StatusText { text: Core.status.summary; }
+        StatusText { text: Core.status.queue; }
+        StatusText { text: Core.status.limit; }
+        Rectangle { horizontal-stretch: 1; }
+        StatusText { text: Core.status.version; }
+    }
+}

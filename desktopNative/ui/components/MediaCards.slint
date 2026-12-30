@@ -1,0 +1,133 @@
+import { Theme, Dir } from "../theme.slint";
+import { HBox, T, Hover } from "../widgets/Base.slint";
+import { EmojiIcon } from "../widgets/Icons.slint";
+import { Gap, RadioMark } from "../widgets/Kit.slint";
+
+export component OptionCard inherits Rectangle {
+    in property <bool> selected;
+    in property <string> icon;
+    in property <string> title;
+    in property <[string]> lines;
+    callback clicked();
+    accessible-role: button;
+    accessible-label: root.title;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    accessible-action-default => { root.clicked(); }
+    horizontal-stretch: 1;
+    border-radius: 10px;
+    border-width: root.selected ? 2px : 1px;
+    border-color: root.selected ? Theme.primary : Theme.outline-variant.with-alpha(0.5);
+    background: root.selected ? Theme.primary.with-alpha(0.12) : Theme.surface-variant.with-alpha(0.25);
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+    Hover {
+        border-radius: 10px;
+        hovered: ta.has-hover;
+        pressed: ta.pressed;
+    }
+    VerticalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+        spacing: 0px;
+        alignment: start;
+        HBox {
+            height: 24px;
+            spacing: 6px;
+            cross-axis-alignment: center;
+            RadioMark {
+                selected: root.selected;
+            }
+            if root.icon != "": EmojiIcon {
+                glyph: root.icon;
+                size: 13px;
+            }
+            T {
+                text: root.title;
+                font-size: 12px;
+                font-weight: 700;
+                color: root.selected ? Theme.primary : Theme.on-surface;
+                horizontal-stretch: 1;
+                overflow: elide;
+            }
+        }
+        Gap {
+            size: 4px;
+        }
+        for line in root.lines: Text {
+            overflow: elide;
+            text: "• " + line;
+            color: Theme.on-surface-variant;
+            font-family: Theme.font;
+            font-size: 10px;
+            letter-spacing: Dir.rtl ? 0px : 0.5px;
+            horizontal-alignment: Dir.start;
+            min-height: 24px;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+}
+
+export component TimeCard inherits Rectangle {
+    in property <string> label;
+    in property <string> time;
+    in property <string> friendly;
+    in property <bool> has-error;
+    callback clicked();
+    accessible-role: button;
+    accessible-label: root.label + " " + root.time;
+    accessible-action-default => { root.clicked(); }
+    height: 96px;
+    horizontal-stretch: 1;
+    border-radius: 10px;
+    border-width: root.has-error ? 1.5px : 1px;
+    border-color: root.has-error ? Theme.error : Theme.primary.with-alpha(0.5);
+    background: root.has-error ? Theme.error-container.with-alpha(0.15) : Theme.surface;
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+    Hover {
+        border-radius: 10px;
+        hovered: ta.has-hover;
+        pressed: ta.pressed;
+    }
+    VerticalLayout {
+        padding: 10px;
+        spacing: 0px;
+        HBox {
+            height: 24px;
+            spacing: 4px;
+            cross-axis-alignment: center;
+            T {
+                text: root.label;
+                font-size: 11px;
+                font-weight: 600;
+                color: root.has-error ? Theme.error : Theme.on-surface-variant;
+                horizontal-stretch: 1;
+                overflow: elide;
+            }
+            EmojiIcon {
+                glyph: "🕒";
+                size: 13px;
+            }
+        }
+        Gap {
+            size: 4px;
+        }
+        T {
+            text: root.time;
+            font-size: 20px;
+            font-weight: 700;
+            color: root.has-error ? Theme.error : Theme.primary;
+        }
+        T {
+            text: root.friendly;
+            font-size: 10px;
+            color: Theme.on-surface-variant;
+        }
+    }
+}

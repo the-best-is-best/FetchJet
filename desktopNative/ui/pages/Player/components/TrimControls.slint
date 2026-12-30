@@ -1,0 +1,454 @@
+import { Theme, Dir } from "../../../theme.slint";
+import { FilledButton } from "../../../widgets/Buttons.slint";
+import { Tr } from "../../../generated/tr.slint";
+import { Core } from "../../../generated/dto.slint";
+import { Act } from "../../../generated/actions.slint";
+import { CheckLine } from "../../../widgets/CheckBox.slint";
+import { EmojiIcon } from "../../../widgets/Icons.slint";
+import { PlayerUi } from "../State.slint";
+import { PBtn } from "../../../components/MediaControlButton.slint";
+
+component TrimHandle inherits Rectangle {
+    in property <int> side;
+    in property <bool> active;
+    callback grab();
+    callback drag(length);
+    callback release();
+    width: 18px;
+    background: Theme.primary;
+    border-top-left-radius: root.side == 0 ? 8px : 0px;
+    border-bottom-left-radius: root.side == 0 ? 8px : 0px;
+    border-top-right-radius: root.side == 1 ? 8px : 0px;
+    border-bottom-right-radius: root.side == 1 ? 8px : 0px;
+    border-width: root.active ? 2px : 0px;
+    border-color: #FFFFFF;
+    accessible-role: slider;
+    accessible-label: root.side == 0 ? Tr.videoCutFrom : Tr.videoCutTo;
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 3px;
+        height: 22px;
+        border-radius: 1.5px;
+        background: root.active ? Theme.on-primary : Theme.on-primary.with-alpha(0.55);
+    }
+    ta := TouchArea {
+        mouse-cursor: ew-resize;
+        pointer-event(e) => {
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.down {
+                root.grab();
+            }
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.up {
+                root.release();
+            }
+        }
+        moved => {
+            if self.pressed {
+                root.drag(self.mouse-x - self.pressed-x);
+            }
+        }
+    }
+}
+
+component TrimStrip inherits Rectangle {
+    private property <length> hw: 18px;
+    private property <length> track-x: root.hw;
+    private property <length> track-w: max(root.width - 2 * root.hw, 1px);
+    private property <float> vs: PlayerUi.trim-view-start;
+    private property <float> vw: max(PlayerUi.trim-view-span, 0.000001);
+    private property <length> sx: root.track-x + (PlayerUi.trim-start - root.vs) / root.vw * root.track-w;
+    private property <length> ex: root.track-x + (PlayerUi.trim-end - root.vs) / root.vw * root.track-w;
+    private property <length> csx: clamp(root.sx, root.track-x, root.track-x + root.track-w);
+    private property <length> cex: clamp(root.ex, root.track-x, root.track-x + root.track-w);
+    private property <length> px: root.track-x + (PlayerUi.trim-playhead - root.vs) / root.vw * root.track-w;
+    private property <bool> panning;
+    private property <length> last-x;
+    function report() {
+        PlayerUi.trim-strip-size(Math.round(root.track-w / 1phx), Math.round(thumbs.height / 1phx));
+    }
+    height: 60px;
+    init => { root.report(); }
+    changed width => { root.report(); }
+    thumbs := Rectangle {
+        x: root.track-x;
+        y: 4px;
+        width: root.track-w;
+        height: parent.height - 8px;
+        background: PlayerUi.trim-audio ? #1C1C24 : #FFFFFF14;
+        clip: true;
+        if PlayerUi.trim-audio: Rectangle {
+            private property <length> step: PlayerUi.trim-wave-step / root.vw * root.track-w;
+            private property <length> first: (PlayerUi.trim-wave-first - root.vs) / root.vw * root.track-w;
+            for peak[i] in PlayerUi.trim-wave: Rectangle {
+                x: parent.first + i * parent.step + parent.step * 0.2;
+                width: max(1px, parent.step * 0.6);
+                height: max(1.5px, clamp(peak, 0, 1) * parent.height * 0.9);
+                y: (parent.height - self.height) / 2;
+                background: #8FA3C8;
+            }
+        }
+        for tile in PlayerUi.trim-thumbs: Image {
+            x: (tile.at - root.vs) / root.vw * root.track-w;
+            width: tile.len / root.vw * root.track-w + 1px;
+            height: parent.height;
+            source: tile.img;
+            image-fit: cover;
+        }
+    }
+    scrub := TouchArea {
+        x: root.track-x;
+        width: root.track-w;
+        enabled: PlayerUi.trim-ready;
+        mouse-cursor: root.panning ? MouseCursor.grabbing : MouseCursor.default;
+        pointer-event(e) => {
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.down {
+                root.panning = false;
+                root.last-x = self.mouse-x;
+            }
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.up {
+                if !root.panning {
+                    PlayerUi.trim-seek(clamp(root.vs + self.mouse-x / self.width * root.vw, 0, 1));
+                }
+                root.panning = false;
+            }
+        }
+        moved => {
+            if self.pressed {
+                if !root.panning && abs(self.mouse-x - self.pressed-x) > 4px {
+                    root.panning = true;
+                }
+                if root.panning {
+                    PlayerUi.trim-pan((root.last-x - self.mouse-x) / self.width);
+                }
+                root.last-x = self.mouse-x;
+            }
+        }
+        scroll-event(e) => {
+            if e.modifiers.control {
+                if e.delta-y != 0px {
+                    PlayerUi.trim-zoom(e.delta-y > 0 ? 0.8 : 1.25, clamp(self.mouse-x / self.width, 0, 1));
+                }
+                return accept;
+            }
+            PlayerUi.trim-pan(-(abs(e.delta-x) > abs(e.delta-y) ? e.delta-x : e.delta-y) / self.width);
+            accept
+        }
+    }
+    Rectangle {
+        x: root.track-x;
+        y: thumbs.y;
+        width: max(0px, root.csx - root.track-x);
+        height: thumbs.height;
+        background: #000000B8;
+    }
+    Rectangle {
+        x: root.cex;
+        y: thumbs.y;
+        width: max(0px, root.track-x + root.track-w - root.cex);
+        height: thumbs.height;
+        background: #000000B8;
+    }
+    Rectangle {
+        x: root.csx;
+        y: 0px;
+        width: max(0px, root.cex - root.csx);
+        height: 4px;
+        background: Theme.primary;
+    }
+    Rectangle {
+        x: root.csx;
+        y: parent.height - 4px;
+        width: max(0px, root.cex - root.csx);
+        height: 4px;
+        background: Theme.primary;
+    }
+    if root.px >= root.track-x - 1px && root.px <= root.track-x + root.track-w + 1px: Rectangle {
+        x: root.px - 1px;
+        y: -5px;
+        width: 2px;
+        height: parent.height + 10px;
+        border-radius: 1px;
+        background: #FFFFFF;
+    }
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        clip: true;
+        TrimHandle {
+            side: 0;
+            x: root.sx - self.width;
+            height: parent.height;
+            visible: self.x > -self.width && self.x < parent.width;
+            active: PlayerUi.trim-active == 0;
+            grab => { PlayerUi.trim-select(0); }
+            drag(d) => { PlayerUi.trim-drag-view(0, (root.sx + d - root.track-x) / root.track-w); }
+            release => { PlayerUi.trim-drag-end(); }
+        }
+        TrimHandle {
+            side: 1;
+            x: root.ex;
+            height: parent.height;
+            visible: self.x > -self.width && self.x < parent.width;
+            active: PlayerUi.trim-active == 1;
+            grab => { PlayerUi.trim-select(1); }
+            drag(d) => { PlayerUi.trim-drag-view(1, (root.ex + d - root.track-x) / root.track-w); }
+            release => { PlayerUi.trim-drag-end(); }
+        }
+    }
+}
+
+component TrimOverview inherits Rectangle {
+    private property <float> vs: clamp(PlayerUi.trim-view-start, 0, 1);
+    private property <float> vw: clamp(PlayerUi.trim-view-span, 0, 1);
+    height: 10px;
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        height: 4px;
+        border-radius: 2px;
+        background: #FFFFFF14;
+    }
+    thumb := Rectangle {
+        x: min(parent.width * root.vs, parent.width - self.width);
+        y: (parent.height - self.height) / 2;
+        width: max(24px, parent.width * root.vw);
+        height: area.has-hover || area.pressed ? 8px : 6px;
+        border-radius: self.height / 2;
+        background: area.pressed ? #FFFFFFB3 : area.has-hover ? #FFFFFF8C : #FFFFFF59;
+    }
+    area := TouchArea {
+        enabled: PlayerUi.trim-ready;
+        mouse-cursor: default;
+        pointer-event(e) => {
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.down {
+                PlayerUi.trim-overview(clamp(self.mouse-x / self.width, 0, 1));
+            }
+        }
+        moved => {
+            if self.pressed {
+                PlayerUi.trim-overview(clamp(self.mouse-x / self.width, 0, 1));
+            }
+        }
+        scroll-event(e) => {
+            PlayerUi.trim-pan(-(abs(e.delta-x) > abs(e.delta-y) ? e.delta-x : e.delta-y) / self.width);
+            accept
+        }
+    }
+}
+
+component TrimTime inherits Rectangle {
+    in property <string> caption;
+    in property <string> value;
+    in property <bool> active;
+    in property <bool> editable;
+    in property <TextHorizontalAlignment> align;
+    callback clicked();
+    private property <bool> at-right: root.align == TextHorizontalAlignment.right;
+    box := Rectangle {
+        x: root.editable && root.at-right ? parent.width - self.width : 0px;
+        y: -4px;
+        width: root.editable ? min(parent.width, 156px) : parent.width;
+        height: 46px;
+        border-radius: 10px;
+        border-width: root.editable ? 1px : 0px;
+        background: !root.editable ? transparent : root.active ? Theme.primary.with-alpha(0.22) : touch.has-hover ? #FFFFFF24 : #FFFFFF14;
+        border-color: root.active ? Theme.primary : transparent;
+        Text {
+            overflow: elide;
+            x: 12px;
+            y: 4px;
+            width: parent.width - 24px;
+            height: 16px;
+            text: root.caption;
+            color: root.active ? Theme.primary : #FFFFFFA6;
+            font-family: Theme.font;
+            font-size: 11px;
+            horizontal-alignment: root.align;
+            vertical-alignment: center;
+        }
+        Text {
+            overflow: elide;
+            x: 12px;
+            y: 20px;
+            width: parent.width - 24px;
+            height: 22px;
+            text: root.value;
+            color: #FFFFFF;
+            font-family: Theme.font;
+            font-size: 15px;
+            font-weight: 700;
+            horizontal-alignment: root.align;
+            vertical-alignment: center;
+        }
+        if root.editable && root.active: EmojiIcon {
+            x: root.at-right ? 10px : parent.width - self.width - 10px;
+            y: 4px;
+            glyph: "📝";
+            size: 12px;
+        }
+        touch := TouchArea {
+            enabled: root.editable;
+            mouse-cursor: root.editable ? pointer : default;
+            clicked => { root.clicked(); }
+        }
+    }
+}
+
+export component TrimPanel inherits Rectangle {
+    height: 204px + (Core.audioCompress.cut.canDeleteOriginal ? 36px : 0px);
+    background: #000000E6;
+    TouchArea { }
+    Rectangle {
+        x: 16px;
+        y: 10px;
+        width: parent.width - 32px;
+        height: 40px;
+        TrimTime {
+            x: 0px;
+            width: parent.width * 0.34;
+            caption: Tr.videoCutFrom;
+            value: PlayerUi.trim-start-label;
+            active: PlayerUi.trim-active == 0;
+            editable: true;
+            align: left;
+            clicked => {
+                if PlayerUi.trim-active == 0 {
+                    PlayerUi.trim-edit(0);
+                } else {
+                    PlayerUi.trim-select(0);
+                }
+            }
+        }
+        TrimTime {
+            x: parent.width * 0.33;
+            width: parent.width * 0.34;
+            caption: Tr.videoCutDuration;
+            value: PlayerUi.trim-length-label;
+            align: center;
+        }
+        TrimTime {
+            x: parent.width * 0.66;
+            width: parent.width * 0.34;
+            caption: Tr.videoCutTo;
+            value: PlayerUi.trim-end-label;
+            active: PlayerUi.trim-active == 1;
+            editable: true;
+            align: right;
+            clicked => {
+                if PlayerUi.trim-active == 1 {
+                    PlayerUi.trim-edit(1);
+                } else {
+                    PlayerUi.trim-select(1);
+                }
+            }
+        }
+    }
+    TrimStrip {
+        x: 16px;
+        y: 60px;
+        width: parent.width - 32px;
+    }
+    if Core.audioCompress.cut.canDeleteOriginal: CheckLine {
+        x: 16px;
+        y: 202px;
+        width: parent.width - 32px;
+        height: 32px;
+        ink: #FFFFFF;
+        text: Tr.deleteOriginalAfterCut;
+        checked: Core.audioCompress.cut.deleteOriginal;
+        toggled(on) => { Act.videoCutDeleteOriginal(on); }
+    }
+    if PlayerUi.trim-view-span < 0.999: TrimOverview {
+        x: 34px;
+        y: 131px;
+        width: parent.width - 68px;
+    }
+    Rectangle {
+        x: 16px;
+        y: 144px;
+        width: parent.width - 32px;
+        height: 56px;
+        cancel := FilledButton {
+            x: Dir.rtl ? parent.width - self.width : 0px;
+            y: (parent.height - self.height) / 2;
+            width: self.min-width;
+            pad: 20px;
+            text: Tr.cancel;
+            container: #FFFFFF1F;
+            ink: #FFFFFF;
+            clicked => { PlayerUi.trim-cancel(); }
+        }
+        HorizontalLayout {
+            x: Dir.rtl ? cancel.x - 12px - self.preferred-width : cancel.x + cancel.width + 12px;
+            width: self.preferred-width;
+            height: parent.height;
+            spacing: 4px;
+            alignment: center;
+            PBtn {
+                y: (parent.height - self.height) / 2;
+                size: 34px;
+                glyph-size: 18px;
+                filled: true;
+                enabled: PlayerUi.trim-ready && PlayerUi.trim-zoom-out;
+                container: #FFFFFF14;
+                commands: "M 5 11 L 19 11 L 19 13 L 5 13 Z";
+                label: "-";
+                clicked => { PlayerUi.trim-zoom(1.6, 0.5); }
+            }
+            PBtn {
+                y: (parent.height - self.height) / 2;
+                size: 34px;
+                glyph-size: 18px;
+                filled: true;
+                enabled: PlayerUi.trim-ready && PlayerUi.trim-zoom-in;
+                container: #FFFFFF14;
+                commands: "M 11 5 L 13 5 L 13 11 L 19 11 L 19 13 L 13 13 L 13 19 L 11 19 L 11 13 L 5 13 L 5 11 L 11 11 Z";
+                label: "+";
+                clicked => { PlayerUi.trim-zoom(0.625, 0.5); }
+            }
+        }
+        HorizontalLayout {
+            x: (parent.width - self.preferred-width) / 2;
+            width: self.preferred-width;
+            spacing: 12px;
+            alignment: center;
+            PBtn {
+                y: (parent.height - self.height) / 2;
+                commands: "M 19 6 L 11 12 L 19 18 Z M 6 6 L 8 6 L 8 18 L 6 18 Z";
+                filled: true;
+                enabled: PlayerUi.trim-ready;
+                container: #FFFFFF14;
+                label: PlayerUi.trim-audio ? "-10 ms" : "-1";
+                clicked => { PlayerUi.trim-nudge(PlayerUi.trim-active, -1); }
+            }
+            PBtn {
+                size: 52px;
+                glyph-size: 28px;
+                filled: true;
+                enabled: PlayerUi.trim-ready;
+                container: #FFFFFF26;
+                commands: PlayerUi.playing ? "M 7 5 L 10 5 L 10 19 L 7 19 Z M 14 5 L 17 5 L 17 19 L 14 19 Z" : "M 2 5 L 5.5 5 L 5.5 6.8 L 3.8 6.8 L 3.8 17.2 L 5.5 17.2 L 5.5 19 L 2 19 Z M 22 5 L 18.5 5 L 18.5 6.8 L 20.2 6.8 L 20.2 17.2 L 18.5 17.2 L 18.5 19 L 22 19 Z M 9 7 L 16.5 12 L 9 17 Z";
+                label: Tr.videoCutPlayRange;
+                clicked => { PlayerUi.trim-play-range(); }
+            }
+            PBtn {
+                y: (parent.height - self.height) / 2;
+                commands: "M 5 6 L 13 12 L 5 18 Z M 16 6 L 18 6 L 18 18 L 16 18 Z";
+                filled: true;
+                enabled: PlayerUi.trim-ready;
+                container: #FFFFFF14;
+                label: PlayerUi.trim-audio ? "+10 ms" : "+1";
+                clicked => { PlayerUi.trim-nudge(PlayerUi.trim-active, 1); }
+            }
+        }
+        FilledButton {
+            x: Dir.rtl ? 0px : parent.width - self.width;
+            y: (parent.height - self.height) / 2;
+            width: self.min-width;
+            pad: 26px;
+            font-weight: 700;
+            text: Tr.videoCutApply;
+            enabled: PlayerUi.trim-ready;
+            clicked => { PlayerUi.trim-apply(); }
+        }
+    }
+}

@@ -1,0 +1,88 @@
+import { RowMenuItemDto } from "../../generated/dto.slint";
+
+export struct PlayerRow { title: string, video: bool, active: bool }
+
+export struct TrimTile { img: image, at: float, len: float }
+
+export global PlayerUi {
+    in-out property <bool> open;
+    in property <image> frame;
+    in property <bool> has-video;
+    in property <string> title;
+    in property <int> index;
+    in property <int> count;
+    in property <bool> playing;
+    in property <float> position-s;
+    in property <float> duration-s;
+    in property <string> position-label;
+    in property <string> duration-label;
+    in property <float> speed;
+    in property <string> speed-label;
+    in property <int> hold;
+    in property <bool> finished;
+    in property <bool> failed;
+    in property <bool> opening;
+    in property <int> opening-percent;
+    in property <[PlayerRow]> items;
+    in property <[string]> speed-labels;
+    callback close();
+    callback toggle-play();
+    callback seek(float);
+    callback skip(int);
+    callback next();
+    callback previous();
+    callback pick(int);
+    callback set-speed(int);
+    callback hold-start(bool);
+    callback hold-end();
+    callback start-over();
+    callback surface-size(int, int);
+    callback controls-shown(bool);
+    in property <float> volume: 100;
+    in property <bool> muted;
+    in property <bool> autoplay: true;
+    in property <bool> fullscreen;
+    callback set-volume(float);
+    callback toggle-mute();
+    callback set-autoplay(bool);
+    callback toggle-fullscreen();
+    in property <[RowMenuItemDto]> sub-items;
+    in property <int> sub-checked: -1;
+    in property <bool> sub-on;
+    in property <int> sub-menu-tick;
+    in property <string> notice;
+    callback sub-menu();
+    callback sub-pick(int);
+    in property <bool> trim;
+    in property <bool> trim-ready;
+    in property <[TrimTile]> trim-thumbs;
+    in property <bool> trim-audio;
+    in property <[float]> trim-wave;
+    in property <float> trim-wave-first;
+    in property <float> trim-wave-step;
+    in property <float> trim-view-start;
+    in property <float> trim-view-span: 1;
+    in property <bool> trim-zoom-in;
+    in property <bool> trim-zoom-out;
+    in property <float> trim-start;
+    in property <float> trim-end: 1;
+    in property <float> trim-playhead;
+    in property <string> trim-start-label;
+    in property <string> trim-end-label;
+    in property <string> trim-length-label;
+    in property <int> trim-active;
+    callback trim-drag-view(int, float);
+    callback trim-drag-end();
+    callback trim-pan(float);
+    callback trim-zoom(float, float);
+    callback trim-overview(float);
+    callback trim-seek(float);
+    callback trim-select(int);
+    callback trim-edit(int);
+    callback trim-nudge(int, int);
+    callback trim-step(int, int);
+    callback trim-play-range();
+    callback trim-apply();
+    callback trim-cancel();
+    callback trim-strip-size(int, int);
+}

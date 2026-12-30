@@ -78,8 +78,8 @@ Top 10 gaps a user would notice first (updated 2026-11-10, night):
 
 | Feature | JVM app | Native status | Evidence | Note |
 |---|---|---|---|---|
-| Sidebar with state / type filters and counts | `sharedUI/HomeNavigation.kt`, `App.kt` | done and checked | `test_home` (41): "six state filters", "sidebar counts"; pictures `home-dark`, `home-light` | `ui/pages/Sidebar.slint`, `core/presenter/HomePresenter.kt` |
-| Rail on a medium-width window | `HomeNavigation.kt` | done and checked | picture `home-dark-medium` | `ui/pages/Rail.slint` |
+| Sidebar with state / type filters and counts | `sharedUI/HomeNavigation.kt`, `App.kt` | done and checked | `test_home` (41): "six state filters", "sidebar counts"; pictures `home-dark`, `home-light` | `ui/layout/Sidebar.slint`, `core/presenter/HomePresenter.kt` |
+| Rail on a medium-width window | `HomeNavigation.kt` | done and checked | picture `home-dark-medium` | `ui/layout/Rail.slint` |
 | Phone layout (bottom nav, below 680 dp) | `HomeNavigation.kt`, `App.kt` | missing | none | Deliberate: native window minimum 680 x 480 (STATUS "Decisions") |
 | Search | `HomeNavigation.kt` top bar | done and checked | `test_home`: "search ignores case", "no match text" | |
 | Sort menu | `HomeNavigation.kt`, `DashboardFilters.kt` | done and checked | `test_home`: "sort menu marks name order" | |
@@ -95,7 +95,7 @@ Top 10 gaps a user would notice first (updated 2026-11-10, night):
 | Pause all / Resume all | `HomeNavigation.kt` | done and checked | `test_home`: "nothing is pausable any more" | |
 | Tools download banner above the list | `App.kt` `ToolsDownloadBanner` | written, not run | none | `toolsBanner*` in `dto/HomeDto.kt`; tools download never ran |
 | When-done banner above the list | `ui/WhenDoneUi.kt` `WhenDoneBanner` | written, not run | none | Test host refuses any choice but "Do nothing" |
-| Status bar (version, limit, counts, total speed) | `App.kt` | done and checked | `test_home`: "status bar texts", "total speed is shown" | `ui/pages/StatusBar.slint` |
+| Status bar (version, limit, counts, total speed) | `App.kt` | done and checked | `test_home`: "status bar texts", "total speed is shown" | `ui/layout/StatusBar.slint` |
 | Toast (snackbar) | `App.kt` `SnackbarHost` | done and checked | `test_download`: "a toast was published" | Drawn above page and sheet, under dialogs (STATUS "Decisions") |
 | Empty list state | `TaskList.kt` | done and checked | `test_home`: "empty list state"; picture `home-empty-dark` | |
 | 15 languages, RTL for ar / fa | `core/i18n`, `App.kt` | done and checked | `test_home`: "tr channel has every string"; pictures `home-light-ar`, `home-dark-zh` | Only Arabic and Chinese seen on screen |
@@ -132,7 +132,7 @@ Top 10 gaps a user would notice first (updated 2026-11-10, night):
 | Choose a folder | `ui/DirectoryPickerDialog.kt` (own browser) | written, not run | none | Native uses the Windows folder dialog (`host/main.cpp` `pick_path`); needs a click on a real desktop |
 | Import links from a `.txt` | `TextFilePicker.jvm.kt` | written, not run | none | `TextFilePicker.mingw.kt`; its dialog title "Import links" / "Text files" is hard-coded English |
 | Open a `.torrent` file from the dialog | `TorrentFilePicker.jvm.kt` | written, not run | `test_torrent`: "Open .torrent follows the host's file picker (none when headless)" | Needs a click on a real desktop |
-| Duplicate download dialog | `ui/DuplicateDownloadDialog.kt` | done and checked | `test_media`: "the dialog has three answers", "dismiss closes it"; picture `choice-dialog-dark` | `ui/pages/ChoiceDialogs.slint` |
+| Duplicate download dialog | `ui/DuplicateDownloadDialog.kt` | done and checked | `test_media`: "the dialog has three answers", "dismiss closes it"; picture `choice-dialog-dark` | `ui/pages/ChoiceDialogs/Page.slint` |
 | File already exists dialog | `ui/FileOverwriteDialog.kt` | done and checked | STATUS (inside `test_media`, 31) | Same choice component |
 | Start downloads the file | `DashboardAddDownload.kt` | done and checked | `test_add`: "content is right" (sha256); `test_download` (29) | |
 | github / gitlab `blob` link turned into `raw` | `DashboardAddDownload.kt` `codeHostRawUrl` | written, not run | none | Common code, not exercised natively |
@@ -168,7 +168,7 @@ Top 10 gaps a user would notice first (updated 2026-11-10, night):
 
 | Feature | JVM app | Native status | Evidence | Note |
 |---|---|---|---|---|
-| Inspect magnet / `.torrent`, error | `ui/AddDownloadTorrent.kt` | done and checked | `test_torrent` (17, local seeder) on Windows and Linux | `ui/pages/AddTorrent.slint`, `core/presenter/AddTorrentPresenter.kt` |
+| Inspect magnet / `.torrent`, error | `ui/AddDownloadTorrent.kt` | done and checked | `test_torrent` (17, local seeder) on Windows and Linux | `ui/pages/AddDownload/components/Torrent.slint`, `core/presenter/AddTorrentPresenter.kt` |
 | File list with selection and priorities, select all | `AddDownloadTorrent.kt` | done and checked | `test_torrent`: "c.txt is left out", "c.txt was not downloaded in full" |  |
 | Download only (no upload) | `AddDownloadTorrent.kt` | written, not run | none | |
 
@@ -233,7 +233,7 @@ Top 10 gaps a user would notice first (updated 2026-11-10, night):
 
 | Feature | JVM app | Native status | Evidence | Note |
 |---|---|---|---|---|
-| Dialog: new version, notes, Skip / Later, download progress | `ui/UpdateUi.kt` `UpdateDialog` | done and checked | `test_settings` (`debug.update`); pictures `update-dialog-dark`, `update-dialog-progress-dark` | `ui/pages/UpdateDialog.slint`, `core/presenter/UpdatePresenter.kt` |
+| Dialog: new version, notes, Skip / Later, download progress | `ui/UpdateUi.kt` `UpdateDialog` | done and checked | `test_settings` (`debug.update`); pictures `update-dialog-dark`, `update-dialog-progress-dark` | `ui/pages/Update/Page.slint`, `core/presenter/UpdatePresenter.kt` |
 | Update check against GitHub (API + web-page fallback) | `UpdateManager` (common) | written, not run | none | Runs only when automatic downloads are allowed |
 | Signature check of the downloaded file | `UpdateSignature` (common) + platform verify | written, not run | `winhelpers crypto` (ECDSA P-256 checks) | `UpdateSignature.mingw.kt` |
 | Install: `msiexec /i ... /passive`, quit, restart | `WindowsUpdater.kt` | written, not run | none | `PlatformUpdater.mingw.kt` writes `fetchjet-update.cmd`; picks `.msi` then `.exe`; off in development builds |

@@ -1,0 +1,279 @@
+import { Theme, Dir } from "../../../theme.slint";
+import { T, Hover } from "../../../widgets/Base.slint";
+import { ScrollArea } from "../../../widgets/Scroll.slint";
+import { Glyph } from "../../../widgets/Icons.slint";
+import { Core, SettingsSectionDto } from "../../../generated/dto.slint";
+import { Tr } from "../../../generated/tr.slint";
+import { Act } from "../../../generated/actions.slint";
+import { RowView } from "RowView.slint";
+
+component NavItem inherits Rectangle {
+    in property <SettingsSectionDto> data;
+    in property <bool> selected;
+    in property <bool> chevron;
+    callback clicked();
+    accessible-role: button;
+    accessible-label: root.data.title;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    accessible-action-default => { root.clicked(); }
+    private property <length> text-width: root.width - 66px - (root.chevron ? 20px : 0px);
+    height: 60px;
+    border-radius: 12px;
+    background: root.selected ? Theme.primary.with-alpha(0.12) : transparent;
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+    Rectangle {
+        x: Dir.rtl ? parent.width - 44px : 10px;
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        background: root.selected ? Theme.primary.with-alpha(0.2) : Theme.surface-variant.with-alpha(0.5);
+        Glyph {
+            text: root.data.glyph;
+            color: root.selected ? Theme.primary : Theme.on-surface-variant;
+            font-family: Theme.symbol-font;
+            font-size: 16px;
+            font-weight: 700;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+    T {
+        x: Dir.rtl ? parent.width - 56px - root.text-width : 56px;
+        y: 8px;
+        width: root.text-width;
+        text: root.data.title;
+        line: 20px;
+        tracking: 0.2px;
+        font-weight: 600;
+        color: root.selected ? Theme.primary : Theme.on-surface;
+        overflow: elide;
+    }
+    Rectangle {
+        x: Dir.rtl ? parent.width - 56px - root.text-width : 56px;
+        y: 28px;
+        width: root.text-width;
+        height: hint-text.height;
+        clip: true;
+        hint-text := T {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            text: root.data.hint;
+            font-size: 12px;
+            color: Theme.tone(root.data.hintTone);
+            overflow: elide;
+        }
+    }
+    if root.chevron: Text {
+        overflow: elide;
+        x: Dir.rtl ? 10px : parent.width - 10px - self.width;
+        width: 14px;
+        text: Dir.rtl ? "‹" : "›";
+        color: Theme.on-surface-variant;
+        font-family: Theme.font;
+        font-size: 22px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    Hover {
+        border-radius: 12px;
+        hovered: ta.has-hover;
+        pressed: ta.pressed;
+    }
+}
+
+component BackButton inherits Rectangle {
+    in property <string> label;
+    callback clicked();
+    height: 40px;
+    Rectangle {
+        x: Dir.rtl ? parent.width - self.width : 0;
+        width: 12px + arrow.preferred-width + 8px + word.preferred-width;
+        border-radius: 10px;
+        accessible-role: button;
+        accessible-label: root.label;
+        accessible-action-default => { root.clicked(); }
+        back := TouchArea {
+            clicked => { root.clicked(); }
+        }
+        arrow := Text {
+            overflow: elide;
+            x: Dir.rtl ? parent.width - 6px - self.preferred-width : 6px;
+            width: self.preferred-width;
+            text: Dir.rtl ? "→" : "←";
+            color: Theme.primary;
+            font-family: Theme.font;
+            font-size: 18px;
+            vertical-alignment: center;
+        }
+        word := Text {
+            overflow: elide;
+            x: Dir.rtl ? 6px : 6px + arrow.preferred-width + 8px;
+            width: self.preferred-width;
+            text: root.label;
+            color: Theme.primary;
+            font-family: Theme.font;
+            font-size: 14px;
+            font-weight: 500;
+            letter-spacing: Dir.rtl ? 0px : 0.1px;
+            vertical-alignment: center;
+        }
+        Hover {
+            border-radius: 10px;
+            ink: Theme.primary;
+            hovered: back.has-hover;
+            pressed: back.pressed;
+        }
+    }
+}
+
+export component MorePage inherits Rectangle {
+    private property <length> start-pad: root.width >= 720px ? 28px : 4px;
+    private property <length> end-pad: 14px + max(0px, root.width - root.start-pad - 14px - 720px);
+    ScrollArea {
+        VerticalLayout {
+            padding-left: Dir.rtl ? root.end-pad : root.start-pad;
+            padding-right: Dir.rtl ? root.start-pad : root.end-pad;
+            padding-top: 4px;
+            padding-bottom: 28px;
+            spacing: 0px;
+            for row[i] in Core.moreRows: RowView {
+                data: row;
+                index: i;
+            }
+        }
+    }
+}
+
+export component NavList inherits Rectangle {
+    in property <bool> narrow;
+    ScrollArea {
+        VerticalLayout {
+            padding-left: root.narrow ? 4px : Dir.rtl ? 12px : 0px;
+            padding-right: root.narrow ? 4px : Dir.rtl ? 0px : 12px;
+            padding-top: 4px;
+            padding-bottom: 4px;
+            spacing: root.narrow ? 6px : 4px;
+            BackButton {
+                label: Tr.moreTitle;
+                clicked => { Act.openMore(); }
+            }
+            for section[i] in Core.settingsNav.sections: NavItem {
+                data: section;
+                selected: !root.narrow && section.selected;
+                chevron: root.narrow;
+                clicked => {
+                    if root.narrow || !section.selected {
+                        Act.setSettingsSection(i);
+                    }
+                }
+            }
+            VerticalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                padding-top: root.narrow ? 8px : 12px;
+                padding-bottom: 8px;
+                Text {
+                    overflow: elide;
+                    text: Tr.changesSavedAutomatically;
+                    color: Theme.on-surface-variant;
+                    font-family: Theme.font;
+                    font-size: 11px;
+                    font-weight: 500;
+                    letter-spacing: Dir.rtl ? 0px : 0.5px;
+                    horizontal-alignment: Dir.start;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+}
+
+export component Page inherits Rectangle {
+    in property <bool> wide;
+    private property <length> start-pad: root.wide ? 28px : 4px;
+    private property <length> end-pad: 14px + max(0px, root.width - root.start-pad - 14px - 720px);
+    ScrollArea {
+        VerticalLayout {
+            padding-left: Dir.rtl ? root.end-pad : root.start-pad;
+            padding-right: Dir.rtl ? root.start-pad : root.end-pad;
+            padding-top: root.wide ? 4px : 0px;
+            padding-bottom: root.wide ? 28px : 24px;
+            spacing: 0px;
+            if !root.wide: Rectangle {
+                height: 40px;
+                Rectangle {
+                    x: Dir.rtl ? parent.width - self.width : 0;
+                    width: 12px + arrow.preferred-width + 8px + all.preferred-width;
+                    border-radius: 10px;
+                    accessible-role: button;
+                    accessible-label: Tr.back;
+                    accessible-action-default => { Act.setSettingsSection(-1); }
+                    back := TouchArea {
+                        clicked => { Act.setSettingsSection(-1); }
+                    }
+                    arrow := Text {
+                        overflow: elide;
+                        x: Dir.rtl ? parent.width - 6px - self.preferred-width : 6px;
+                        width: self.preferred-width;
+                        text: Dir.rtl ? "→" : "←";
+                        color: Theme.primary;
+                        font-family: Theme.font;
+                        font-size: 18px;
+                        vertical-alignment: center;
+                    }
+                    all := Text {
+                        overflow: elide;
+                        x: Dir.rtl ? 6px : 6px + arrow.preferred-width + 8px;
+                        width: self.preferred-width;
+                        text: Tr.settingsAllSettings;
+                        color: Theme.primary;
+                        font-family: Theme.font;
+                        font-size: 14px;
+                        font-weight: 500;
+                        letter-spacing: Dir.rtl ? 0px : 0.1px;
+                        vertical-alignment: center;
+                    }
+                    Hover {
+                        border-radius: 10px;
+                        ink: Theme.primary;
+                        hovered: back.has-hover;
+                        pressed: back.pressed;
+                    }
+                }
+            }
+            T {
+                text: Core.settingsNav.title;
+                line: 32px;
+                tracking: 0px;
+                font-size: 24px;
+                font-weight: 700;
+                overflow: elide;
+            }
+            Rectangle {
+                height: 4px;
+            }
+            Text {
+                overflow: elide;
+                min-height: 20px;
+                text: Core.settingsNav.blurb;
+                color: Theme.on-surface-variant;
+                font-family: Theme.font;
+                font-size: 14px;
+                letter-spacing: Dir.rtl ? 0px : 0.2px;
+                horizontal-alignment: Dir.start;
+                wrap: word-wrap;
+            }
+            Rectangle {
+                height: 20px;
+            }
+            for row[i] in Core.settingsRows: RowView {
+                data: row;
+                index: i;
+            }
+        }
+    }
+}

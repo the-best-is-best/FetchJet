@@ -15,9 +15,12 @@ def read(path):
     return path.read_text(encoding="utf-8")
 
 
-entry = read(ui / "pages/AddSource.slint")
-settings = read(ui / "pages/Settings.slint")
-browser = read(ui / "pages/BrowserTool.slint")
+entry = read(ui / "layout/components/AddSource.slint")
+settings = "\n".join(read(ui / path) for path in (
+    "pages/Settings/components/Fields.slint",
+    "pages/Settings/components/RowView.slint",
+))
+browser = read(ui / "pages/Browser/Page.slint")
 host = read(win / "host.cpp")
 pin = read(update / "BrowserPackage.kt")
 assert 'if BrowserUi.enabled { BrowserUi.show(); }' in entry

@@ -1,0 +1,270 @@
+import { Theme, Dir } from "../../../theme.slint";
+import { HBox, Hover } from "../../../widgets/Base.slint";
+import { Tr } from "../../../generated/tr.slint";
+import { PlayerUi } from "../State.slint";
+
+export component Arrows inherits Rectangle {
+    in property <bool> forward;
+    width: 22px;
+    height: 14px;
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 22;
+        viewbox-height: 14;
+        commands: root.forward ? "M 1 1 L 10 7 L 1 13 Z M 12 1 L 21 7 L 12 13 Z" : "M 10 1 L 1 7 L 10 13 Z M 21 1 L 12 7 L 21 13 Z";
+        fill: #FFFFFF;
+    }
+}
+
+export component Seek inherits Rectangle {
+    in property <float> position;
+    in property <float> duration;
+    out property <bool> dragging: ta.pressed;
+    out property <float> dragged-s: root.live * root.duration;
+    callback released(float);
+    private property <float> frac: root.duration > 0 ? clamp(root.position / root.duration, 0, 1) : 0;
+    private property <float> live: ta.pressed ? clamp(ta.mouse-x / max(root.width, 1px), 0, 1) : root.frac;
+    height: 20px;
+    accessible-role: slider;
+    accessible-value: root.position;
+    accessible-value-minimum: 0;
+    accessible-value-maximum: root.duration;
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        height: ta.pressed || ta.has-hover ? 5px : 3px;
+        border-radius: self.height / 2;
+        background: #FFFFFF40;
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            width: parent.width * root.live;
+            height: parent.height;
+            border-radius: parent.border-radius;
+            background: Theme.primary;
+        }
+    }
+    Rectangle {
+        x: clamp(root.width * root.live - self.width / 2, 0px, root.width - self.width);
+        y: (parent.height - self.height) / 2;
+        width: ta.pressed || ta.has-hover ? 14px : 10px;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: Theme.primary;
+    }
+    ta := TouchArea {
+        enabled: root.duration > 0;
+        pointer-event(e) => {
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.up {
+                root.released(clamp(self.mouse-x / max(root.width, 1px), 0, 1) * root.duration);
+            }
+        }
+    }
+}
+
+component PSwitch inherits Rectangle {
+    in property <bool> checked;
+    width: 30px;
+    height: 16px;
+    border-radius: 8px;
+    background: root.checked ? Theme.primary : #FFFFFF40;
+    animate background { duration: 120ms; }
+    Rectangle {
+        x: (root.checked != Dir.rtl) ? parent.width - self.width - 2px : 2px;
+        y: 2px;
+        width: 12px;
+        height: 12px;
+        border-radius: 6px;
+        background: #FFFFFF;
+        animate x { duration: 120ms; }
+    }
+}
+
+export component Autoplay inherits Rectangle {
+    width: line.preferred-width + 8px;
+    height: 32px;
+    border-radius: 16px;
+    accessible-role: switch;
+    accessible-label: Tr.playerAutoplay;
+    accessible-checkable: true;
+    accessible-checked: PlayerUi.autoplay;
+    accessible-action-default => { PlayerUi.set-autoplay(!PlayerUi.autoplay); }
+    ta := TouchArea {
+        clicked => { PlayerUi.set-autoplay(!PlayerUi.autoplay); }
+    }
+    Hover {
+        border-radius: root.border-radius;
+        ink: #FFFFFF;
+        hovered: ta.has-hover;
+        pressed: ta.pressed;
+    }
+    line := HBox {
+        x: 4px;
+        width: parent.width - 8px;
+        height: parent.height;
+        spacing: 8px;
+        cross-axis-alignment: center;
+        PSwitch {
+            checked: PlayerUi.autoplay;
+        }
+        Text {
+            overflow: elide;
+            text: Tr.playerAutoplay;
+            color: #FFFFFFE6;
+            font-family: Theme.font;
+            font-size: 13px;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component Speaker inherits Rectangle {
+    width: 36px;
+    height: 36px;
+    border-radius: 18px;
+    accessible-role: button;
+    accessible-label: Tr.playerMute;
+    accessible-checkable: true;
+    accessible-checked: PlayerUi.muted;
+    accessible-action-default => { PlayerUi.toggle-mute(); }
+    ta := TouchArea {
+        clicked => { PlayerUi.toggle-mute(); }
+    }
+    Hover {
+        border-radius: root.border-radius;
+        ink: #FFFFFF;
+        hovered: ta.has-hover;
+        pressed: ta.pressed;
+    }
+    Path {
+        x: 7px;
+        y: 7px;
+        width: 22px;
+        height: 22px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: "M 3 9 L 7 9 L 12 4.5 L 12 19.5 L 7 15 L 3 15 Z";
+        fill: #FFFFFF;
+    }
+    Path {
+        x: 7px;
+        y: 7px;
+        width: 22px;
+        height: 22px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: PlayerUi.muted || PlayerUi.volume <= 0 ? "M 16 9 L 22 15 M 22 9 L 16 15"
+            : PlayerUi.volume < 50 ? "M 15.5 9 Q 17.5 12 15.5 15"
+            : "M 15.5 9 Q 17.5 12 15.5 15 M 18.5 6 Q 22.5 12 18.5 18";
+        stroke: #FFFFFF;
+        stroke-width: 2px;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+        fill: transparent;
+    }
+}
+
+export component Volume inherits Rectangle {
+    private property <length> pad: 7px;
+    private property <length> span: max(root.width - 2 * root.pad, 1px);
+    private property <float> dragged;
+    private property <float> share: (ta.pressed ? root.dragged : (PlayerUi.muted ? 0 : PlayerUi.volume)) / 200;
+    private property <length> fill-to: root.pad + root.share * root.span;
+    pure function value-at(x: length) -> float {
+        Math.round(clamp(x - root.pad, 0px, root.span) / root.span * 40) * 5
+    }
+    width: 96px;
+    height: 28px;
+    accessible-role: slider;
+    accessible-label: Tr.playerVolume;
+    accessible-value: Math.round(PlayerUi.volume) + "%";
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 200;
+    accessible-value-step: 5;
+    accessible-action-increment => { PlayerUi.set-volume(min(200, PlayerUi.volume + 5)); }
+    accessible-action-decrement => { PlayerUi.set-volume(max(0, PlayerUi.volume - 5)); }
+    Rectangle {
+        x: root.pad;
+        y: (parent.height - self.height) / 2;
+        width: root.span;
+        height: 3px;
+        border-radius: 1.5px;
+        background: #FFFFFF40;
+    }
+    Rectangle {
+        x: root.pad;
+        y: (parent.height - self.height) / 2;
+        width: root.fill-to - root.pad;
+        height: 3px;
+        border-radius: 1.5px;
+        background: Theme.primary;
+    }
+    Rectangle {
+        x: root.pad + root.span / 2 - 1px;
+        y: (parent.height - self.height) / 2;
+        width: 2px;
+        height: 11px;
+        border-radius: 1px;
+        background: #FFFFFFCC;
+    }
+    Rectangle {
+        x: root.fill-to - self.width / 2;
+        y: (parent.height - self.height) / 2;
+        width: ta.pressed || ta.has-hover ? 14px : 10px;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: #FFFFFF;
+    }
+    ta := TouchArea {
+        pointer-event(e) => {
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.down {
+                root.dragged = root.value-at(self.mouse-x);
+                PlayerUi.set-volume(root.dragged);
+            }
+        }
+        moved => {
+            if self.pressed && root.value-at(self.mouse-x) != root.dragged {
+                root.dragged = root.value-at(self.mouse-x);
+                PlayerUi.set-volume(root.dragged);
+            }
+        }
+    }
+}
+
+export component CcButton inherits Rectangle {
+    callback clicked();
+    width: 36px;
+    height: 36px;
+    border-radius: 18px;
+    accessible-role: button;
+    accessible-label: Tr.playerSubtitles;
+    accessible-action-default => { root.clicked(); }
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+    Hover {
+        border-radius: root.border-radius;
+        ink: #FFFFFF;
+        hovered: ta.has-hover;
+        pressed: ta.pressed;
+    }
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 26px;
+        height: 18px;
+        border-radius: 4px;
+        border-width: PlayerUi.sub-on ? 0px : 1.5px;
+        border-color: #FFFFFF;
+        background: PlayerUi.sub-on ? #FFFFFF : transparent;
+        Text {
+            text: "CC";
+            color: PlayerUi.sub-on ? #000000 : #FFFFFF;
+            font-family: Theme.font;
+            font-size: 11px;
+            font-weight: 800;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}

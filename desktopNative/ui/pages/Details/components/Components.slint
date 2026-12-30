@@ -1,0 +1,1219 @@
+import { Theme, Dir } from "../../../theme.slint";
+import { HBox, T, Hover } from "../../../widgets/Base.slint";
+import { FilledButton, OutlinedButton, IconButton } from "../../../widgets/Buttons.slint";
+import { CheckBox } from "../../../widgets/CheckBox.slint";
+import { LinearProgress, ThinBar } from "../../../widgets/Progress.slint";
+import { ListView } from "../../../widgets/Scroll.slint";
+import { EmojiIcon } from "../../../widgets/Icons.slint";
+import { ElideText } from "../../../widgets/ElideText.slint";
+import { Switch } from "../../../widgets/Kit.slint";
+import { TextField } from "../../../widgets/TextField.slint";
+import { ClipRow } from "../../../components/ClipRow.slint";
+import { Core, DetailToolDto, ChipDto, ConnectionDto, FileRowDto, PieceStateCode, TorrentTrackerDto, TorrentPeerDto } from "../../../generated/dto.slint";
+import { Act } from "../../../generated/actions.slint";
+import { Tr } from "../../../generated/tr.slint";
+
+component DetailChip inherits Rectangle {
+    in property <ChipDto> chip;
+    in property <bool> pill;
+    private property <color> tone: Theme.tone(root.chip.tone);
+    width: content.preferred-width;
+    height: 24px;
+    border-radius: root.pill ? 6px : 4px;
+    background: root.pill && root.chip.tone == 1 ? Theme.surface-variant.with-alpha(0.5) : root.tone.with-alpha(0.14);
+    content := HorizontalLayout {
+        padding-left: 7px;
+        padding-right: 7px;
+        spacing: 4px;
+        if root.chip.dot: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 6px;
+                height: 6px;
+                border-radius: 3px;
+                background: root.tone;
+            }
+        }
+        Text {
+            overflow: elide;
+            text: root.chip.text;
+            color: root.tone;
+            font-family: Theme.font;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: Dir.rtl ? 0px : 0.5px;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component DetailStat inherits VerticalLayout {
+    in property <string> label;
+    in property <string> value;
+    in property <string> icon;
+    in property <color> ink: Theme.on-surface;
+    spacing: 2px;
+    alignment: start;
+    horizontal-stretch: 1;
+    min-width: 0px;
+    preferred-width: 0px;
+    T {
+        text: root.label;
+        line: 18px;
+        font-size: 11px;
+        font-weight: 500;
+        color: Theme.on-surface-variant;
+        overflow: elide;
+    }
+    GridLayout {
+        spacing: 0px;
+        if root.icon != "": Rectangle {
+            row: 0;
+            col: Dir.rtl ? 1 : 0;
+            width: 20px;
+            height: 20px;
+            EmojiIcon {
+                x: Dir.rtl ? 6px : 0;
+                glyph: root.icon;
+                size: 14px;
+                ink: root.ink;
+            }
+        }
+        Text {
+            row: 0;
+            col: Dir.rtl ? 0 : 1;
+            text: root.value;
+            color: root.ink;
+            font-family: Theme.font;
+            font-size: 14px;
+            font-weight: 600;
+            letter-spacing: Dir.rtl ? 0px : 0.2px;
+            horizontal-alignment: Dir.start;
+            horizontal-stretch: 1;
+            wrap: word-wrap;
+            overflow: elide;
+            max-height: 40px;
+        }
+    }
+}
+
+component ConnectionCard inherits Rectangle {
+    in property <ConnectionDto> data;
+    private property <color> tint: root.data.active ? Theme.piece-active : Theme.status-paused;
+    height: 48px;
+    horizontal-stretch: 1;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: Theme.outline-variant.with-alpha(0.5);
+    background: Theme.surface-variant.with-alpha(0.2);
+    HBox {
+        x: 8px;
+        y: 6px;
+        width: parent.width - 16px;
+        height: 24px;
+        spacing: 6px;
+        cross-axis-alignment: center;
+        Rectangle {
+            width: badge.preferred-width + 12px;
+            height: 24px;
+            border-radius: 5px;
+            background: root.tint.with-alpha(0.18);
+            badge := Text {
+                overflow: elide;
+                text: root.data.label;
+                color: root.tint;
+                font-family: Theme.font;
+                font-size: 10px;
+                font-weight: 700;
+                letter-spacing: 0.5px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+        T {
+            text: root.data.text;
+            font-size: 11px;
+            font-weight: 600;
+            color: root.data.active ? Theme.on-surface : root.tint;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+        T {
+            text: root.data.percent;
+            font-size: 11px;
+            font-weight: 700;
+            color: Theme.on-surface.with-alpha(0.85);
+        }
+    }
+    Rectangle {
+        x: 8px;
+        y: 36px;
+        width: parent.width - 16px;
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.surface-variant;
+        Rectangle {
+            x: Dir.rtl ? parent.width - self.width : 0;
+            width: parent.width * clamp(root.data.fraction, 0, 1);
+            height: 4px;
+            border-radius: 2px;
+            background: root.tint;
+        }
+    }
+}
+
+component PieceMap inherits Rectangle {
+    private property <length> gap: Core.detailPieces.length == 0 ? 0px
+        : root.width / Core.detailPieces.length > 60px ? 2px
+        : root.width / Core.detailPieces.length > 6px ? 1px : 0px;
+    private property <float> sheen: Math.mod(animation-tick() / 1600ms, 1) * 1.8 - 0.4;
+    height: 18px;
+    border-radius: 4px;
+    clip: true;
+    for piece in Core.detailPieces: Rectangle {
+        private property <length> seg: max(1px, root.width * (piece.end - piece.start) - root.gap);
+        x: root.width * piece.start + root.gap / 2;
+        width: self.seg;
+        height: root.height;
+        background: piece.state == PieceStateCode.completed ? Theme.primary : Theme.surface-variant.with-alpha(0.55);
+        if piece.state == PieceStateCode.active && piece.fill > 0: Rectangle {
+            x: 0;
+            width: parent.seg * piece.fill;
+            background: @linear-gradient(90deg, Theme.primary 0%, Theme.piece-active 100%);
+            clip: true;
+            Rectangle {
+                x: parent.width * (root.sheen - 0.18);
+                width: parent.width * 0.36;
+                background: @linear-gradient(90deg, #ffffff00 0%, #ffffff73 50%, #ffffff00 100%);
+            }
+        }
+        if piece.state == PieceStateCode.idle && piece.fill > 0: Rectangle {
+            x: 0;
+            width: parent.seg * piece.fill;
+            background: Theme.primary.with-alpha(0.6);
+        }
+        if piece.state == PieceStateCode.waiting && piece.fill > 0: Rectangle {
+            x: 0;
+            width: parent.seg * piece.fill;
+            background: Theme.status-paused.with-alpha(0.85);
+        }
+        if piece.state == PieceStateCode.waiting && piece.fill <= 0: Rectangle {
+            x: 0;
+            y: parent.height - 3px;
+            height: 3px;
+            background: Theme.status-paused.with-alpha(0.5);
+        }
+    }
+}
+
+component PiecesBar inherits VerticalLayout {
+    spacing: 0px;
+    HBox {
+        height: 26px;
+        spacing: 6px;
+        cross-axis-alignment: center;
+        T {
+            text: Tr.homePiecesLabel;
+            line: 18px;
+            font-size: 11px;
+            font-weight: 500;
+            color: Theme.on-surface-variant;
+            horizontal-stretch: 1;
+        }
+        for pill in Core.details.piecePills: DetailChip {
+            chip: pill;
+            pill: true;
+        }
+    }
+    Rectangle {
+        height: 6px;
+    }
+    PieceMap { }
+    if Core.details.piecesSummary != "": Rectangle {
+        height: 6px;
+    }
+    if Core.details.piecesSummary != "": Text {
+        overflow: elide;
+        text: Core.details.piecesSummary;
+        color: Theme.on-surface-variant;
+        font-family: Theme.font;
+        font-size: 11px;
+        letter-spacing: Dir.rtl ? 0px : 0.5px;
+        horizontal-alignment: Dir.start;
+        wrap: word-wrap;
+    }
+    if Core.detailConnections.length > 0: Rectangle {
+        height: 8px;
+    }
+    for card[index] in Core.detailConnections: Rectangle {
+        height: Math.mod(index, 2) == 0 ? 54px : 0px;
+        if Math.mod(index, 2) == 0: HBox {
+            y: 0;
+            height: 48px;
+            spacing: 8px;
+            ConnectionCard {
+                data: card;
+            }
+            if index + 1 < Core.detailConnections.length: ConnectionCard {
+                data: Core.detailConnections[index + 1];
+            }
+            if index + 1 >= Core.detailConnections.length: Rectangle {
+                horizontal-stretch: 1;
+            }
+        }
+    }
+}
+
+component FileRow inherits Rectangle {
+    in property <FileRowDto> data;
+    private property <color> tone: root.data.priority > 0 ? Theme.primary : root.data.priority < 0 ? Theme.error : Theme.on-surface-variant;
+    height: 50px;
+    HBox {
+        y: 1px;
+        height: 48px;
+        padding-start: 4px;
+        padding-end: 4px;
+        spacing: 0px;
+        cross-axis-alignment: center;
+        Rectangle {
+            width: 48px;
+            height: 48px;
+            CheckBox {
+                checked: root.data.selected;
+                label: root.data.path;
+                toggled(on) => { Act.toggleDetailFile(root.data.index, on); }
+            }
+        }
+        Rectangle {
+            width: 4px + 18px;
+            height: 20px;
+            EmojiIcon {
+                x: Dir.rtl ? 0 : 4px;
+                glyph: root.data.completed ? "✅" : "⚪";
+                size: 13px;
+            }
+        }
+        ElideText {
+            text: root.data.path;
+            text-rtl: root.data.pathRtl;
+            behind: Theme.surface;
+            ink: root.data.selected ? Theme.on-surface : Theme.on-surface-variant.with-alpha(0.5);
+            font-size: 12px;
+            line: 18px;
+            tracking: 0.4px;
+        }
+        Rectangle {
+            width: label.preferred-width + 12px;
+            height: 28px;
+            border-radius: 4px;
+            background: root.tone.with-alpha(0.15);
+            accessible-role: button;
+            accessible-label: root.data.priorityLabel;
+            accessible-action-default => { Act.cycleDetailFilePriority(root.data.index); }
+            ta := TouchArea {
+                clicked => { Act.cycleDetailFilePriority(root.data.index); }
+            }
+            label := Text {
+                overflow: elide;
+                text: root.data.priorityLabel;
+                color: root.tone;
+                font-family: Theme.font;
+                font-size: 11px;
+                font-weight: 700;
+                letter-spacing: Dir.rtl ? 0px : 0.5px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            Hover {
+                border-radius: 4px;
+                ink: root.tone;
+                hovered: ta.has-hover;
+                pressed: ta.pressed;
+            }
+        }
+        Rectangle {
+            width: 8px;
+        }
+        T {
+            text: root.data.sizeText;
+            line: 18px;
+            font-size: 11px;
+            font-weight: 500;
+            color: Theme.on-surface-variant;
+        }
+    }
+}
+
+component TrackerRow inherits Rectangle {
+    in property <TorrentTrackerDto> data;
+    private property <color> tone: Theme.tone(root.data.tone);
+    height: root.data.message != "" ? 50px : 32px;
+    HBox {
+        y: 0;
+        height: 32px;
+        padding-start: 8px;
+        padding-end: 8px;
+        spacing: 8px;
+        cross-axis-alignment: center;
+        Rectangle {
+            width: 8px;
+            height: 8px;
+            border-radius: 4px;
+            background: root.tone;
+        }
+        ElideText {
+            text: root.data.name;
+            behind: Theme.surface;
+            font-size: 12px;
+            line: 18px;
+            tracking: 0.4px;
+        }
+        T {
+            text: root.data.stateLabel;
+            line: 18px;
+            font-size: 11px;
+            font-weight: 600;
+            color: root.tone;
+        }
+    }
+    if root.data.message != "": Text {
+        x: Dir.rtl ? 8px : 24px;
+        y: 30px;
+        width: parent.width - 32px;
+        height: 16px;
+        text: root.data.message;
+        color: Theme.error;
+        font-family: Theme.font;
+        font-size: 11px;
+        horizontal-alignment: Dir.start;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+component PeerRow inherits Rectangle {
+    in property <TorrentPeerDto> data;
+    height: 44px;
+    HBox {
+        y: 4px;
+        height: 18px;
+        padding-start: 8px;
+        padding-end: 8px;
+        spacing: 8px;
+        cross-axis-alignment: center;
+        ElideText {
+            text: root.data.address;
+            behind: Theme.surface;
+            font-size: 12px;
+            font-weight: 600;
+            line: 18px;
+            tracking: 0.4px;
+        }
+        T {
+            text: root.data.percent;
+            line: 18px;
+            font-size: 11px;
+            font-weight: 700;
+            color: root.data.seed ? Theme.status-completed : Theme.on-surface.with-alpha(0.85);
+        }
+    }
+    HBox {
+        y: 22px;
+        height: 18px;
+        padding-start: 8px;
+        padding-end: 8px;
+        spacing: 8px;
+        cross-axis-alignment: center;
+        ElideText {
+            text: root.data.client;
+            behind: Theme.surface;
+            ink: Theme.on-surface-variant;
+            font-size: 11px;
+            line: 18px;
+            tracking: 0.4px;
+        }
+        T {
+            text: root.data.down;
+            line: 18px;
+            font-size: 11px;
+            font-weight: 500;
+            color: Theme.primary;
+        }
+        T {
+            text: root.data.up;
+            line: 18px;
+            font-size: 11px;
+            font-weight: 500;
+            color: Theme.on-surface-variant;
+        }
+    }
+}
+
+component TorrentSectionLabel inherits T {
+    line: 18px;
+    font-size: 11px;
+    font-weight: 500;
+    color: Theme.on-surface-variant;
+}
+
+component TorrentReady inherits VerticalLayout {
+    spacing: 0px;
+    GridLayout {
+        spacing: 10px;
+        DetailStat {
+            row: 0;
+            col: Dir.rtl ? 1 : 0;
+            label: Tr.torrentDetailsRatio;
+            value: Core.torrentDetails.ratio;
+        }
+        DetailStat {
+            row: 0;
+            col: Dir.rtl ? 0 : 1;
+            label: Tr.torrentDetailsUploaded;
+            value: Core.torrentDetails.uploaded;
+        }
+    }
+    Rectangle {
+        height: 8px;
+    }
+    GridLayout {
+        spacing: 10px;
+        DetailStat {
+            row: 0;
+            col: Dir.rtl ? 1 : 0;
+            label: Tr.homePiecesLabel;
+            value: Core.torrentDetails.pieces;
+        }
+        DetailStat {
+            row: 0;
+            col: Dir.rtl ? 0 : 1;
+            label: Tr.torrentDetailsPieceSize;
+            value: Core.torrentDetails.pieceSize;
+        }
+    }
+    Rectangle {
+        height: 4px;
+    }
+    ThinBar {
+        height: 4px;
+        value: Core.torrentDetails.piecesFraction;
+    }
+    Rectangle {
+        height: 8px;
+    }
+    TorrentSectionLabel {
+        text: Core.torrentDetails.trackersTitle;
+    }
+    Rectangle {
+        height: 4px;
+    }
+    if Core.torrentDetails.trackers.length > 0: Rectangle {
+        height: clamp(Core.torrentDetails.trackers.length * 36px + 8px, 58px, 124px);
+        border-radius: 6px;
+        background: Theme.surface-variant.with-alpha(0.28);
+        ListView {
+            x: 4px;
+            y: 4px;
+            width: parent.width - 8px;
+            height: parent.height - 8px;
+            for tracker in Core.torrentDetails.trackers: TrackerRow {
+                data: tracker;
+            }
+        }
+    }
+    if Core.torrentDetails.trackers.length == 0: T {
+        text: Tr.torrentDetailsNoTrackers;
+        line: 20px;
+        font-size: 12px;
+        color: Theme.on-surface.with-alpha(0.75);
+    }
+    Rectangle {
+        height: 8px;
+    }
+    HBox {
+        height: 48px;
+        spacing: 8px;
+        cross-axis-alignment: center;
+        field := TextField {
+            placeholder: Tr.torrentDetailsTrackerHint;
+            value: "";
+            rev: Core.torrentDetails.trackerRev;
+            font-size: 13px;
+            has-error: Core.torrentDetails.trackerError != "";
+            accepted(text) => { Act.torrentAddTracker(text); }
+        }
+        OutlinedButton {
+            text: Tr.torrentDetailsAddTracker;
+            pad: 12px;
+            font-size: 13px;
+            enabled: field.text != "";
+            clicked => { Act.torrentAddTracker(field.text); }
+        }
+    }
+    if Core.torrentDetails.trackerError != "": Rectangle {
+        height: 4px;
+    }
+    if Core.torrentDetails.trackerError != "": Text {
+        overflow: elide;
+        text: Core.torrentDetails.trackerError;
+        color: Theme.error;
+        font-family: Theme.font;
+        font-size: 12px;
+        letter-spacing: Dir.rtl ? 0px : 0.4px;
+        horizontal-alignment: Dir.start;
+        wrap: word-wrap;
+    }
+    Rectangle {
+        height: 8px;
+    }
+    TorrentSectionLabel {
+        text: Core.torrentDetails.peersTitle;
+    }
+    Rectangle {
+        height: 4px;
+    }
+    if Core.torrentDetails.peers.length > 0: Rectangle {
+        height: clamp(Core.torrentDetails.peers.length * 44px + 8px, 58px, 184px);
+        border-radius: 6px;
+        background: Theme.surface-variant.with-alpha(0.28);
+        ListView {
+            x: 4px;
+            y: 4px;
+            width: parent.width - 8px;
+            height: parent.height - 8px;
+            for peer in Core.torrentDetails.peers: PeerRow {
+                data: peer;
+            }
+        }
+    }
+    if Core.torrentDetails.peers.length == 0: T {
+        text: Tr.torrentDetailsNoPeers;
+        line: 20px;
+        font-size: 12px;
+        color: Theme.on-surface.with-alpha(0.75);
+    }
+    Rectangle {
+        height: 4px;
+    }
+    HBox {
+        height: 48px;
+        spacing: 8px;
+        cross-axis-alignment: center;
+        T {
+            text: Tr.torrentDetailsFirstLast;
+            line: 20px;
+            font-size: 13px;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+        Switch {
+            checked: Core.torrentDetails.firstLast;
+            label: Tr.torrentDetailsFirstLast;
+            toggled(on) => { Act.torrentSetFirstLast(on); }
+        }
+    }
+    Rectangle {
+        height: 4px;
+    }
+    HBox {
+        height: 42px;
+        spacing: 8px;
+        OutlinedButton {
+            text: Tr.torrentDetailsRecheck;
+            height: 42px;
+            border-radius: 6px;
+            pad: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            ink: Theme.on-surface;
+            line: Theme.outline-variant.with-alpha(0.6);
+            horizontal-stretch: 1;
+            clicked => { Act.torrentRecheck(); }
+        }
+        OutlinedButton {
+            text: Tr.torrentDetailsCopyMagnet;
+            height: 42px;
+            border-radius: 6px;
+            pad: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            ink: Theme.on-surface;
+            line: Theme.outline-variant.with-alpha(0.6);
+            horizontal-stretch: 1;
+            enabled: Core.torrentDetails.magnet != "";
+            clicked => { Act.torrentCopyMagnet(); }
+        }
+    }
+}
+
+component TorrentSection inherits VerticalLayout {
+    spacing: 0px;
+    T {
+        text: Tr.torrentDetailsTitle;
+        line: 20px;
+        tracking: 0.4px;
+        font-size: 12px;
+        font-weight: 700;
+        color: Theme.engine-torrent;
+    }
+    Rectangle {
+        height: 6px;
+    }
+    if Core.torrentDetails.loading: T {
+        text: Tr.torrentDetailsLoading;
+        line: 20px;
+        font-size: 12px;
+        color: Theme.on-surface-variant;
+    }
+    if !Core.torrentDetails.loading && !Core.torrentDetails.supported: Text {
+        overflow: elide;
+        text: Tr.torrentDetailsUnsupported;
+        color: Theme.on-surface-variant;
+        font-family: Theme.font;
+        font-size: 12px;
+        letter-spacing: Dir.rtl ? 0px : 0.4px;
+        horizontal-alignment: Dir.start;
+        wrap: word-wrap;
+    }
+    if !Core.torrentDetails.loading && Core.torrentDetails.supported: TorrentReady { }
+}
+
+component ToolButton inherits Rectangle {
+    in property <DetailToolDto> data;
+    accessible-role: button;
+    accessible-label: root.data.label;
+    accessible-enabled: !root.data.disabled;
+    accessible-action-default => {
+        if !root.data.disabled {
+            Act.detailsTool(root.data.code);
+        }
+    }
+    height: 40px;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: Theme.outline-variant.with-alpha(0.7);
+    background: Theme.surface-variant.with-alpha(0.22);
+    ta := TouchArea {
+        enabled: !root.data.disabled;
+        clicked => { Act.detailsTool(root.data.code); }
+    }
+    HBox {
+        x: (parent.width - min(self.preferred-width, parent.width - 16px)) / 2;
+        width: min(self.preferred-width, parent.width - 16px);
+        spacing: 6px;
+        cross-axis-alignment: center;
+        EmojiIcon {
+            glyph: root.data.icon;
+            size: 14px;
+        }
+        T {
+            text: root.data.label;
+            line: 40px;
+            tracking: 0.1px;
+            font-size: 13px;
+            font-weight: 600;
+            color: root.data.disabled ? Theme.on-surface-variant.with-alpha(0.6) : Theme.on-surface;
+            overflow: elide;
+        }
+    }
+    Hover {
+        border-radius: 6px;
+        hovered: ta.has-hover && !root.data.disabled;
+        pressed: ta.pressed && !root.data.disabled;
+    }
+}
+
+component ToolGrid inherits Rectangle {
+    in property <[DetailToolDto]> tools;
+    private property <length> half: (root.width - 8px) / 2;
+    height: Math.ceil(root.tools.length / 2) * 48px - 8px;
+    for tool[i] in root.tools: ToolButton {
+        private property <bool> alone: Math.mod(i, 2) == 0 && i == root.tools.length - 1;
+        private property <bool> second: Math.mod(i, 2) == 1;
+        data: tool;
+        width: self.alone ? root.width : root.half;
+        x: self.alone ? 0 : (self.second != Dir.rtl ? root.half + 8px : 0);
+        y: Math.floor(i / 2) * 48px;
+    }
+}
+
+export component DetailsBody inherits VerticalLayout {
+    in-out property <bool> show-files: false;
+    private property <string> error-help-task;
+    padding-left: 16px;
+    padding-right: 16px;
+    padding-top: 4px;
+    padding-bottom: 16px;
+    spacing: 0px;
+    alignment: start;
+    Text {
+        overflow: elide;
+        text: Core.details.name;
+        color: Theme.on-surface;
+        font-family: Core.details.nameHan ? "Microsoft YaHei UI" : Theme.font;
+        font-size: 16px;
+        font-weight: 700;
+        letter-spacing: Dir.rtl || Core.details.nameRtl ? 0px : 0.2px;
+        horizontal-alignment: Dir.start;
+        wrap: char-wrap;
+    }
+    Rectangle {
+        height: 8px;
+    }
+    FlexboxLayout {
+        flex-direction: Dir.rtl ? row-reverse : row;
+        flex-wrap: wrap;
+        spacing: 4px;
+        for chip in Core.details.chips: DetailChip {
+            chip: chip;
+        }
+    }
+    if Core.details.hasFiles: Rectangle {
+        height: 6px;
+    }
+    if Core.details.hasFiles: Rectangle {
+        height: 28px;
+        accessible-role: button;
+        accessible-label: Core.details.filesTitle;
+        accessible-checkable: true;
+        accessible-checked: root.show-files;
+        accessible-action-default => { root.show-files = !root.show-files; }
+        files := TouchArea {
+            clicked => { root.show-files = !root.show-files; }
+        }
+        HBox {
+            spacing: 4px;
+            cross-axis-alignment: center;
+            EmojiIcon {
+                glyph: "📁";
+                size: 13px;
+            }
+            T {
+                text: Core.details.filesTitle + (root.show-files ? " ▲" : " ▼");
+                line: 18px;
+                tracking: 0.4px;
+                font-size: 12px;
+                font-weight: 700;
+                color: Theme.primary;
+                horizontal-stretch: 1;
+            }
+        }
+    }
+    if Core.details.hasFiles && root.show-files: Rectangle {
+        height: 4px;
+    }
+    if Core.details.hasFiles && root.show-files: Rectangle {
+        height: 110px;
+        border-radius: 6px;
+        background: Theme.surface-variant.with-alpha(0.4);
+        ListView {
+            x: 4px;
+            y: 4px;
+            width: parent.width - 8px;
+            height: parent.height - 8px;
+            for file in Core.detailFiles: FileRow {
+                data: file;
+            }
+        }
+    }
+    Rectangle {
+        height: 8px;
+    }
+    Rectangle {
+        border-radius: 6px;
+        border-width: 1px;
+        border-color: Theme.outline-variant.with-alpha(0.65);
+        background: Theme.surface-variant.with-alpha(0.22);
+        VerticalLayout {
+            padding: 12px;
+            spacing: 0px;
+            HBox {
+                height: 28px;
+                spacing: 8px;
+                cross-axis-alignment: center;
+                Text {
+                    overflow: elide;
+                    width: min(self.preferred-width, parent.width * 0.48);
+                    height: 28px;
+                    text: Core.details.percent;
+                    color: Theme.on-surface;
+                    font-family: Theme.font;
+                    font-size: 26px;
+                    font-weight: 700;
+                    horizontal-alignment: Dir.start;
+                    vertical-alignment: center;
+                }
+                T {
+                    text: Core.details.statusWord;
+                    line: 18px;
+                    font-size: 12px;
+                    font-weight: 500;
+                    color: Theme.on-surface-variant;
+                    horizontal-alignment: Dir.end;
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                }
+            }
+            Rectangle {
+                height: 4px;
+            }
+            if Core.details.stepLine != "": Rectangle {
+                height: 4px + 24px;
+                Rectangle {
+                    x: Dir.rtl ? parent.width - self.width : 0;
+                    y: 4px;
+                    width: min(parent.width, step.preferred-width);
+                    height: 24px;
+                    border-radius: 6px;
+                    background: Theme.primary-container.with-alpha(0.7);
+                    clip: true;
+                    step := HBox {
+                        padding-start: 8px;
+                        padding-end: 8px;
+                        spacing: 4px;
+                        cross-axis-alignment: center;
+                        EmojiIcon {
+                            glyph: "⚡";
+                            size: 12px;
+                            ink: Theme.on-primary-container;
+                        }
+                        T {
+                            text: Core.details.stepLine;
+                            line: 18px;
+                            font-size: 11px;
+                            font-weight: 700;
+                            color: Theme.on-primary-container;
+                            overflow: elide;
+                        }
+                    }
+                }
+            }
+            Rectangle {
+                height: 6px;
+                border-radius: 3px;
+                background: Theme.surface-variant;
+                clip: true;
+                Rectangle {
+                    x: Dir.rtl ? parent.width - self.width : 0;
+                    width: parent.width * clamp(Core.details.progress, 0, 1);
+                    height: 6px;
+                    border-radius: 3px;
+                    background: Theme.primary;
+                }
+            }
+            if Core.details.postShown: Rectangle {
+                height: 6px;
+            }
+            if Core.details.postShown: HBox {
+                height: 16px;
+                spacing: 4px;
+                cross-axis-alignment: center;
+                EmojiIcon {
+                    glyph: Core.details.postIcon;
+                    size: 12px;
+                    ink: Theme.tertiary;
+                }
+                T {
+                    text: Core.details.postLabel;
+                    line: 18px;
+                    font-size: 11px;
+                    font-weight: 600;
+                    color: Theme.tertiary;
+                    horizontal-stretch: 1;
+                    overflow: elide;
+                }
+                T {
+                    text: Core.details.postRight;
+                    line: 18px;
+                    font-size: 11px;
+                    font-weight: 500;
+                    color: Theme.on-surface-variant;
+                }
+            }
+            if Core.details.postShown: Rectangle {
+                height: 4px;
+            }
+            if Core.details.postShown: LinearProgress {
+                height: 5px;
+                value: Core.details.postProgress;
+                indeterminate: Core.details.postIndeterminate;
+                ink: Theme.tertiary;
+            }
+            Rectangle {
+                height: 8px;
+            }
+            GridLayout {
+                spacing: 10px;
+                DetailStat {
+                    row: 0;
+                    col: Dir.rtl ? 1 : 0;
+                    label: Core.details.statusWord == Tr.detailsStatusCompleted ? Tr.reportSize : Tr.detailsDownloaded;
+                    value: Core.details.downloaded;
+                }
+                DetailStat {
+                    row: 0;
+                    col: Dir.rtl ? 0 : 1;
+                    label: Core.details.speedLabel;
+                    icon: Core.details.speedIcon;
+                    value: Core.details.speedValue;
+                    ink: Theme.tone(Core.details.speedTone);
+                }
+            }
+            Rectangle {
+                height: 10px;
+            }
+            GridLayout {
+                spacing: 10px;
+                DetailStat {
+                    row: 0;
+                    col: Dir.rtl ? 1 : 0;
+                    label: Tr.detailsTimeLeft;
+                    value: Core.details.timeLeft;
+                }
+                DetailStat {
+                    row: 0;
+                    col: Dir.rtl ? 0 : 1;
+                    label: Tr.detailsAdded;
+                    value: Core.details.added;
+                }
+            }
+        }
+    }
+    if Core.details.piecesShown: Rectangle {
+        height: 10px;
+    }
+    if Core.details.piecesShown: PiecesBar { }
+    if Core.details.error != "": Rectangle {
+        height: 6px;
+    }
+    if Core.details.error != "": Text {
+        overflow: elide;
+        text: "⚠ " + Core.details.error;
+        color: Theme.error;
+        font-family: Theme.font;
+        font-size: 12px;
+        font-weight: 500;
+        letter-spacing: Dir.rtl ? 0px : 0.4px;
+        horizontal-alignment: Dir.start;
+        wrap: word-wrap;
+    }
+    if Core.details.errorHelpTitle != "": HorizontalLayout {
+        spacing: 6px;
+        alignment: start;
+        if Core.details.errorActionLabel != "" && Core.details.errorAction != Core.details.primaryAction: OutlinedButton {
+            text: Core.details.errorActionLabel;
+            clicked => { Act.detailsAction(Core.details.errorAction, false); }
+        }
+        IconButton {
+            glyph: "ⓘ";
+            label: Core.details.errorHelpTitle;
+            size: 40px;
+            clicked => {
+                root.error-help-task = root.error-help-task == Core.details.id ? "" : Core.details.id;
+            }
+        }
+    }
+    if Core.details.errorHelp != "" && root.error-help-task == Core.details.id: T {
+        text: Core.details.errorHelpTitle + "\n\n" + Core.details.errorHelp;
+        wrap: word-wrap;
+    }
+    if Core.torrentDetails.shown: Rectangle {
+        height: 10px;
+    }
+    if Core.torrentDetails.shown: TorrentSection { }
+    Rectangle {
+        height: 10px;
+    }
+    T {
+        text: Tr.detailsSavedTo;
+        line: 18px;
+        font-size: 11px;
+        font-weight: 500;
+        color: Theme.on-surface-variant;
+    }
+    Rectangle {
+        height: 3px;
+    }
+    Text {
+        text: Core.details.fullPath;
+        color: Theme.on-surface.with-alpha(0.75);
+        font-family: Theme.font;
+        font-size: 12px;
+        letter-spacing: Dir.rtl || Core.details.fullPathRtl ? 0px : 0.4px;
+        horizontal-alignment: Dir.start;
+        wrap: char-wrap;
+        overflow: elide;
+        max-height: 48px;
+    }
+    for link in Core.details.links: VerticalLayout {
+        spacing: 0px;
+        Rectangle {
+            height: 8px;
+        }
+        HBox {
+            height: 26px;
+            spacing: 0px;
+            cross-axis-alignment: center;
+            T {
+                text: link.label;
+                line: 18px;
+                font-size: 11px;
+                font-weight: 500;
+                color: Theme.on-surface-variant;
+                horizontal-stretch: 1;
+            }
+            Rectangle {
+                visible: link.note == "";
+                width: copy.preferred-width + 12px;
+                height: 26px;
+                border-radius: 4px;
+                accessible-role: button;
+                accessible-label: Tr.copy + " " + link.label;
+                accessible-action-default => { Act.copyText(link.url); }
+                ta := TouchArea {
+                    clicked => { Act.copyText(link.url); }
+                }
+                copy := Text {
+                    overflow: elide;
+                    text: Tr.copy;
+                    color: Theme.primary;
+                    font-family: Theme.font;
+                    font-size: 11px;
+                    font-weight: 600;
+                    letter-spacing: Dir.rtl ? 0px : 0.5px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                Hover {
+                    border-radius: 4px;
+                    ink: Theme.primary;
+                    hovered: ta.has-hover;
+                    pressed: ta.pressed;
+                }
+            }
+        }
+        Rectangle {
+            height: 3px;
+        }
+        Text {
+            text: link.note != "" ? link.note : link.url;
+            color: Theme.on-surface.with-alpha(0.75);
+            font-family: Theme.font;
+            font-size: 12px;
+            letter-spacing: 0.4px;
+            horizontal-alignment: Dir.start;
+            wrap: char-wrap;
+            overflow: elide;
+            max-height: 64px;
+        }
+    }
+    if Core.details.checksumShown: Rectangle {
+        height: 8px;
+    }
+    if Core.details.checksumShown: HBox {
+        height: 16px;
+        spacing: 4px;
+        cross-axis-alignment: center;
+        EmojiIcon {
+            glyph: Core.details.checksumIcon;
+            size: 13px;
+        }
+        T {
+            text: Core.details.checksumText;
+            line: 18px;
+            tracking: 0.4px;
+            font-size: 12px;
+            font-weight: 500;
+            color: Theme.tone(Core.details.checksumTone);
+            horizontal-stretch: 1;
+        }
+    }
+    if Core.details.scanShown: Rectangle {
+        height: 8px;
+    }
+    if Core.details.scanShown: HBox {
+        height: 16px;
+        spacing: 4px;
+        cross-axis-alignment: center;
+        EmojiIcon {
+            glyph: Core.details.scanIcon;
+            size: 13px;
+        }
+        T {
+            text: Core.details.scanText;
+            line: 18px;
+            tracking: 0.4px;
+            font-size: 12px;
+            font-weight: 500;
+            color: Theme.tone(Core.details.scanTone);
+            horizontal-stretch: 1;
+        }
+    }
+    Rectangle {
+        height: 12px;
+    }
+    if Core.details.primaryLabel != "": FilledButton {
+        text: Core.details.primaryLabel;
+        height: 44px;
+        border-radius: 6px;
+        pad: 8px;
+        font-size: 14px;
+        font-weight: 700;
+        clicked => { Act.detailsAction(Core.details.primaryAction, true); }
+    }
+    if Core.details.fileTools.length > 0: Rectangle {
+        height: 8px;
+    }
+    if Core.details.fileTools.length > 0: ToolGrid {
+        tools: Core.details.fileTools;
+    }
+    if Core.details.mediaTools.length > 0: Rectangle {
+        height: 12px;
+        Rectangle {
+            y: 5px;
+            height: 1px;
+            background: Theme.outline-variant.with-alpha(0.5);
+        }
+    }
+    if Core.details.mediaTools.length > 0: ToolGrid {
+        tools: Core.details.mediaTools;
+    }
+    if Core.details.clips.length > 0: Rectangle {
+        height: 12px;
+    }
+    if Core.details.clips.length > 0: T {
+        text: Tr.videoCutClips;
+        line: 20px;
+        tracking: 0.4px;
+        font-size: 12px;
+        font-weight: 700;
+        color: Theme.on-surface-variant;
+    }
+    for clip in Core.details.clips: VerticalLayout {
+        spacing: 0px;
+        Rectangle {
+            height: 6px;
+        }
+        ClipRow {
+            data: clip;
+        }
+    }
+    Rectangle {
+        height: 12px;
+        Rectangle {
+            y: 5px;
+            height: 1px;
+            background: Theme.outline-variant.with-alpha(0.5);
+        }
+    }
+    OutlinedButton {
+        text: Core.details.removeLabel;
+        height: 40px;
+        border-radius: 6px;
+        font-size: 13px;
+        font-weight: 600;
+        ink: Theme.error;
+        line: Theme.error.with-alpha(0.35);
+        clicked => { Act.detailsRemove(); }
+    }
+}

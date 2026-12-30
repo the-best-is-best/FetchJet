@@ -1,0 +1,31 @@
+import { Theme } from "../../../theme.slint";
+
+export component PageChip inherits Rectangle {
+    in property <string> text;
+    in property <string> label;
+    callback clicked();
+    width: max(64px, t.preferred-width + 24px);
+    height: 36px;
+    border-radius: 18px;
+    background: #FFFFFF1F;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+    Rectangle {
+        border-radius: parent.border-radius;
+        background: #FFFFFF.with-alpha(ta.pressed ? 0.10 : ta.has-hover ? 0.08 : 0);
+    }
+    t := Text {
+        overflow: elide;
+        text: root.text;
+        color: #FFFFFF;
+        font-family: Theme.font;
+        font-size: 14px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}

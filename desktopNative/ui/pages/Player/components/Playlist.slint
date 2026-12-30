@@ -1,0 +1,108 @@
+import { Theme } from "../../../theme.slint";
+import { HBox, Hover } from "../../../widgets/Base.slint";
+import { ElideText } from "../../../widgets/ElideText.slint";
+import { ListView } from "../../../widgets/Scroll.slint";
+import { Tr } from "../../../generated/tr.slint";
+import { PlayerUi } from "../State.slint";
+
+component RowTag inherits Rectangle {
+    in property <bool> video;
+    width: tag.preferred-width + 14px;
+    height: 20px;
+    border-radius: 10px;
+    background: Theme.primary.with-alpha(0.16);
+    tag := Text {
+        overflow: elide;
+        text: root.video ? Tr.linkTagVideo : Tr.linkTagAudio;
+        color: Theme.primary;
+        font-family: Theme.font;
+        font-size: 10px;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+export component ListSheet inherits Rectangle {
+    callback dismissed();
+    background: #00000099;
+    TouchArea {
+        clicked => { root.dismissed(); }
+    }
+    Rectangle {
+        y: parent.height - self.height;
+        height: parent.height * 0.6;
+        background: Theme.surface;
+        border-top-left-radius: 20px;
+        border-top-right-radius: 20px;
+        clip: true;
+        TouchArea { }
+        Rectangle {
+            y: 10px;
+            width: 40px;
+            height: 4px;
+            border-radius: 2px;
+            background: Theme.on-surface.with-alpha(0.2);
+        }
+        ListView {
+            y: 24px;
+            height: parent.height - 24px;
+            content-height: PlayerUi.items.length * 56px + 12px;
+            for row[i] in PlayerUi.items: Rectangle {
+                x: 8px;
+                y: i * 56px;
+                width: parent.width - 16px;
+                height: 56px;
+                border-radius: 10px;
+                background: row.active ? Theme.primary.with-alpha(0.16) : transparent;
+                accessible-role: button;
+                accessible-label: row.title;
+                accessible-action-default => {
+                    PlayerUi.pick(i);
+                    root.dismissed();
+                }
+                ta := TouchArea {
+                    clicked => {
+                        PlayerUi.pick(i);
+                        root.dismissed();
+                    }
+                }
+                HBox {
+                    x: 12px;
+                    width: parent.width - 24px;
+                    height: parent.height;
+                    spacing: 12px;
+                    cross-axis-alignment: center;
+                    Text {
+                        overflow: elide;
+                        width: 28px;
+                        text: i + 1;
+                        color: row.active ? Theme.primary : Theme.on-surface-variant;
+                        font-family: Theme.font;
+                        font-size: 13px;
+                        font-weight: row.active ? 700 : 400;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    ElideText {
+                        text: row.title;
+                        font-size: 14px;
+                        font-weight: row.active ? 700 : 400;
+                        ink: row.active ? Theme.primary : Theme.on-surface;
+                        behind: row.active ? Theme.surface : Theme.surface;
+                        tracking: 0.1px;
+                        height: 56px;
+                    }
+                    RowTag {
+                        video: row.video;
+                    }
+                }
+                Hover {
+                    border-radius: parent.border-radius;
+                    hovered: ta.has-hover;
+                    pressed: ta.pressed;
+                }
+            }
+        }
+    }
+}

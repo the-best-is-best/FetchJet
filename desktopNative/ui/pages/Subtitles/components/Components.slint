@@ -1,0 +1,50 @@
+import { Theme } from "../../../theme.slint";
+import { HBox, T, Hover } from "../../../widgets/Base.slint";
+import { CheckBox } from "../../../widgets/CheckBox.slint";
+import { SubtitlePageRowDto } from "../../../generated/dto.slint";
+import { Act } from "../../../generated/actions.slint";
+import { Tr } from "../../../generated/tr.slint";
+
+export component SubtitleLine inherits Rectangle {
+    in property <SubtitlePageRowDto> data;
+    height: 44px;
+    border-radius: 6px;
+    background: root.data.checked && root.data.enabled ? Theme.primary-container.with-alpha(0.4) : transparent;
+    ta := TouchArea {
+        enabled: root.data.enabled;
+        clicked => { Act.subtitlesToggle(root.data.key, !root.data.checked); }
+    }
+    Hover {
+        border-radius: 6px;
+        hovered: ta.has-hover && root.data.enabled;
+        pressed: ta.pressed && root.data.enabled;
+    }
+    HBox {
+        padding-start: 6px;
+        padding-end: 10px;
+        spacing: 6px;
+        cross-axis-alignment: center;
+        Rectangle {
+            width: 40px;
+            height: 40px;
+            CheckBox {
+                checked: root.data.checked;
+                enabled: root.data.enabled;
+                label: root.data.name;
+                toggled(on) => { Act.subtitlesToggle(root.data.key, on); }
+            }
+        }
+        T {
+            text: root.data.name;
+            font-size: 13px;
+            overflow: elide;
+            horizontal-stretch: 1;
+            color: root.data.enabled ? Theme.on-surface : Theme.on-surface-variant;
+        }
+        if root.data.present: T {
+            text: Tr.subtitlesAlreadyThere;
+            font-size: 12px;
+            color: Theme.on-surface-variant;
+        }
+    }
+}

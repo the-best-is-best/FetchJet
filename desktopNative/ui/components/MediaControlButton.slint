@@ -1,0 +1,49 @@
+import { Hover } from "../widgets/Base.slint";
+
+export component PBtn inherits Rectangle {
+    in property <string> commands;
+    in property <bool> filled;
+    in property <bool> enabled: true;
+    in property <length> size: 44px;
+    in property <length> glyph-size: 24px;
+    in property <color> ink: #FFFFFF;
+    in property <color> container: transparent;
+    in property <string> label;
+    callback clicked();
+    width: root.size;
+    height: root.size;
+    border-radius: root.size / 2;
+    background: root.container;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if root.enabled {
+            root.clicked();
+        }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+    Hover {
+        border-radius: root.border-radius;
+        ink: root.ink;
+        hovered: ta.has-hover && root.enabled;
+        pressed: ta.pressed && root.enabled;
+    }
+    Path {
+        x: (parent.width - root.glyph-size) / 2;
+        y: (parent.height - root.glyph-size) / 2;
+        width: root.glyph-size;
+        height: root.glyph-size;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: root.commands;
+        fill: root.filled ? (root.enabled ? root.ink : root.ink.with-alpha(0.35)) : transparent;
+        stroke: root.filled ? transparent : (root.enabled ? root.ink : root.ink.with-alpha(0.35));
+        stroke-width: 2px;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+    }
+}

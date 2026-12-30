@@ -1,0 +1,8 @@
+import { Core } from "../../generated/dto.slint";
+import { ChoiceOverlay } from "components/ClipPicker.slint";
+
+export component ChoiceDialogs inherits Rectangle {
+    for choice in Core.choices: ChoiceOverlay {
+        data: choice;
+    }
+}

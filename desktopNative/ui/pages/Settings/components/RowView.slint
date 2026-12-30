@@ -1,0 +1,387 @@
+import { BrowserUi } from "../../Browser/State.slint";
+import { OutlinedButton } from "../../../widgets/Buttons.slint";
+import { Theme, Dir } from "../../../theme.slint";
+import { T } from "../../../widgets/Base.slint";
+import { FieldIconButton } from "../../../widgets/TextField.slint";
+import { Switch } from "../../../widgets/Kit.slint";
+import { LinearProgress } from "../../../widgets/Progress.slint";
+import { SettingRowDto, SettingKind } from "../../../generated/dto.slint";
+import { Tr } from "../../../generated/tr.slint";
+import { Act } from "../../../generated/actions.slint";
+import { SetButton, StatusLabel, Segmented, FilterChips, Field, TitleRow, MenuRow, WrapChips, StatTiles, SiteBars, MonthCalendar } from "Fields.slint";
+
+export component RowView inherits VerticalLayout {
+    in property <SettingRowDto> data;
+    in property <int> index;
+    private property <length> side-pad: root.data.bare ? 0px : 16px;
+    private property <int> kind: root.data.kind;
+    spacing: 0px;
+    if root.data.first && root.index > 0: Rectangle {
+        height: 24px;
+    }
+    if root.data.caption != "": Rectangle {
+        height: 24px;
+        Text {
+            x: Dir.rtl ? 0 : 4px;
+            y: 0;
+            width: parent.width - 4px;
+            height: 16px;
+            text: root.data.caption;
+            color: Theme.on-surface-variant;
+            font-family: Theme.font;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: Dir.rtl ? 0px : 0.8px;
+            horizontal-alignment: Dir.start;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    Rectangle {
+        clip: !root.data.bare;
+        if !root.data.bare: Rectangle {
+            y: root.data.first ? 0px : -20px;
+            height: parent.height + (root.data.first ? 0px : 20px) + (root.data.last ? 0px : 20px);
+            border-radius: 14px;
+            border-width: 1px;
+            border-color: Theme.outline-variant.with-alpha(0.35);
+            background: Theme.surface;
+        }
+        VerticalLayout {
+            spacing: 0px;
+            if root.data.divider: Rectangle {
+                height: 1px;
+                Rectangle {
+                    x: 16px;
+                    width: parent.width - 32px;
+                    background: Theme.outline-variant.with-alpha(0.3);
+                }
+            }
+            if root.kind == SettingKind.switch || root.kind == SettingKind.info
+                || (root.kind == SettingKind.picker && root.data.title != ""): TitleRow {
+                data: root.data;
+                round-top: root.data.first;
+                round-bottom: root.data.last && root.kind != SettingKind.picker;
+                has-trailing: root.kind == SettingKind.switch || root.data.status != "" || root.data.side != ""
+                    || root.data.buttons.length > 0 || (root.kind == SettingKind.picker && !root.data.below);
+                clicked => {
+                    if root.kind == SettingKind.switch {
+                        Act.settingToggle(root.data.id, !root.data.checked);
+                    } else {
+                        Act.settingClick(root.data.id);
+                    }
+                }
+                if root.kind == SettingKind.switch: Rectangle {
+                    width: 52px;
+                    min-height: 48px;
+                    Switch {
+                        checked: root.data.checked;
+                        label: root.data.title;
+                        enabled: root.data.enabled;
+                        toggled(on) => { Act.settingToggle(root.data.id, on); }
+                    }
+                }
+                if BrowserUi.available && root.data.id == "browserToolStatus": Rectangle {
+                    width: 52px;
+                    min-height: 48px;
+                    Switch {
+                        label: root.data.title;
+                        checked: BrowserUi.enabled;
+                        toggled(value) => { BrowserUi.enable(value); }
+                    }
+                }
+                if BrowserUi.enabled && root.data.id == "browserToolStatus": Rectangle {
+                    width: 96px;
+                    min-height: 48px;
+                    open-browser := OutlinedButton {
+                        text: Tr.open;
+                        pad: 14px;
+                        clicked => { BrowserUi.show(); }
+                    }
+                }
+                if root.data.status != "" && (root.data.id != "browserToolStatus" || !BrowserUi.available || BrowserUi.rejected): Rectangle {
+                    width: status.width;
+                    status := StatusLabel {
+                        text: root.data.status;
+                        ink: Theme.tone(root.data.statusTone);
+                    }
+                }
+                if root.data.side != "": Rectangle {
+                    width: side.preferred-width;
+                    side := Text {
+                        overflow: elide;
+                        text: Dir.rtl && root.data.side == "↗" ? "↖" : Dir.rtl && root.data.side == "›" ? "‹" : root.data.side;
+                        color: Theme.tone(root.data.sideTone);
+                        font-family: Theme.font;
+                        font-size: 16px;
+                        font-weight: root.data.side == "↗" ? 700 : 600;
+                        letter-spacing: Dir.rtl ? 0px : 0.5px;
+                        vertical-alignment: center;
+                    }
+                }
+                for item in root.data.buttons: Rectangle {
+                    width: action.width;
+                    min-height: 48px;
+                    action := SetButton {
+                        data: item;
+                        clicked => { Act.settingClick(item.id); }
+                    }
+                }
+                if root.kind == SettingKind.picker && !root.data.below: Rectangle {
+                    width: choice.width;
+                    choice := Segmented {
+                        options: root.data.options;
+                        pick: root.data.pick;
+                        picked(i) => { Act.settingPick(root.data.id, i); }
+                    }
+                }
+            }
+            if root.kind == SettingKind.menu: MenuRow {
+                data: root.data;
+                round-top: root.data.first;
+                round-bottom: root.data.last;
+            }
+            if root.kind == SettingKind.picker && root.data.below: Rectangle {
+                height: root.data.top * 1px + 44px + root.data.bottom * 1px;
+                clip: true;
+                Segmented {
+                    x: Dir.rtl ? parent.width - 16px - self.width : 16px;
+                    y: root.data.top * 1px;
+                    options: root.data.options;
+                    pick: root.data.pick;
+                    picked(i) => { Act.settingPick(root.data.id, i); }
+                }
+            }
+            if root.kind == SettingKind.chips: VerticalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: root.data.title != "" ? 12px : root.data.top * 1px - 8px;
+                padding-bottom: root.data.title != "" ? 12px : root.data.bottom * 1px - 8px;
+                spacing: 8px;
+                if root.data.title != "": T {
+                    text: root.data.title;
+                    line: 20px;
+                    tracking: 0.2px;
+                    font-weight: 500;
+                    overflow: elide;
+                }
+                if !root.data.large: FilterChips {
+                    options: root.data.options;
+                    pick: root.data.pick;
+                    small: root.data.compact;
+                    picked(i) => { Act.settingPick(root.data.id, i); }
+                }
+                if root.data.large: WrapChips {
+                    options: root.data.options;
+                    pick: root.data.pick;
+                    picked(i) => { Act.settingPick(root.data.id, i); }
+                }
+            }
+            if root.kind == SettingKind.limit-box: Rectangle {
+                height: root.data.top * 1px + 62px + root.data.bottom * 1px;
+                Rectangle {
+                    x: 16px;
+                    y: root.data.top * 1px;
+                    width: parent.width - 32px;
+                    height: 62px;
+                    border-radius: 12px;
+                    border-width: 1px;
+                    border-color: Theme.outline-variant.with-alpha(0.5);
+                    background: Theme.surface-variant.with-alpha(0.35);
+                    Field {
+                        x: Dir.rtl ? parent.width - 142px : 12px;
+                        y: 8px;
+                        width: 130px;
+                        height: 42px;
+                        data: root.data.one;
+                    }
+                    units := Segmented {
+                        x: Dir.rtl ? parent.width - 152px - self.width : 152px;
+                        y: 8px;
+                        units: true;
+                        options: root.data.options;
+                        pick: root.data.pick;
+                        picked(i) => { Act.settingPick(root.data.id, i); }
+                    }
+                    T {
+                        x: Dir.rtl ? 12px : 152px + units.width + 10px;
+                        y: 8px;
+                        width: max(0px, parent.width - 174px - units.width);
+                        text: root.data.hint;
+                        line: 46px;
+                        font-size: 11px;
+                        font-weight: 600;
+                        color: Theme.primary;
+                        overflow: elide;
+                    }
+                }
+            }
+            if root.kind == SettingKind.note: VerticalLayout {
+                padding-left: root.side-pad;
+                padding-right: root.side-pad;
+                padding-top: root.data.top * 1px;
+                padding-bottom: root.data.bottom * 1px;
+                Text {
+                    overflow: elide;
+                    min-height: root.data.large ? 20px : 16px;
+                    text: root.data.title;
+                    color: Theme.tone(root.data.tone);
+                    font-family: Theme.font;
+                    font-size: root.data.large ? 14px : 12px;
+                    letter-spacing: Dir.rtl ? 0px : root.data.large ? 0.2px : 0.4px;
+                    horizontal-alignment: Dir.start;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                }
+            }
+            if root.kind == SettingKind.fields: HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: root.data.top * 1px;
+                padding-bottom: root.data.bottom * 1px;
+                spacing: 10px;
+                if Dir.rtl && root.data.removeId != "": Rectangle {
+                    width: 30px;
+                    FieldIconButton {
+                        y: parent.height - 36px;
+                        glyph: "✕";
+                        label: Tr.remove;
+                        clicked => { Act.settingClick(root.data.removeId); }
+                    }
+                }
+                if Dir.rtl && root.data.two.id != "": Field {
+                    data: root.data.two;
+                }
+                Field {
+                    data: root.data.one;
+                }
+                if !Dir.rtl && root.data.two.id != "": Field {
+                    data: root.data.two;
+                }
+                if !Dir.rtl && root.data.removeId != "": Rectangle {
+                    width: 30px;
+                    FieldIconButton {
+                        y: parent.height - 36px;
+                        glyph: "✕";
+                        label: Tr.remove;
+                        clicked => { Act.settingClick(root.data.removeId); }
+                    }
+                }
+            }
+            if root.kind == SettingKind.preset: VerticalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: root.data.top * 1px;
+                padding-bottom: root.data.bottom * 1px;
+                spacing: 0px;
+                Rectangle {
+                    height: 24px;
+                    T {
+                        x: Dir.rtl ? amount.preferred-width + 8px : 0;
+                        width: parent.width - amount.preferred-width - 8px;
+                        text: root.data.title;
+                        line: 24px;
+                        tracking: 0.2px;
+                        font-size: 16px;
+                        font-weight: 600;
+                        overflow: elide;
+                    }
+                    amount := Text {
+                        overflow: elide;
+                        x: Dir.rtl ? 0 : parent.width - self.preferred-width;
+                        width: self.preferred-width;
+                        text: root.data.side;
+                        color: Theme.tone(root.data.sideTone);
+                        font-family: Theme.font;
+                        font-size: 12px;
+                        font-weight: 700;
+                        letter-spacing: Dir.rtl ? 0px : 0.5px;
+                        vertical-alignment: center;
+                    }
+                }
+                if root.data.one.id != "": Rectangle {
+                    height: 8px + 46px;
+                    Field {
+                        x: Dir.rtl ? parent.width - 130px : 0;
+                        y: 8px;
+                        width: 130px;
+                        height: 42px;
+                        data: root.data.one;
+                    }
+                    Segmented {
+                        x: Dir.rtl ? parent.width - 140px - self.width : 140px;
+                        y: 8px;
+                        units: true;
+                        options: root.data.options;
+                        pick: root.data.pick;
+                        picked(i) => { Act.settingPick(root.data.id, i); }
+                    }
+                }
+            }
+            if root.kind == SettingKind.buttons: Rectangle {
+                height: root.data.top * 1px + 48px + root.data.bottom * 1px;
+                HorizontalLayout {
+                    x: root.side-pad;
+                    y: root.data.top * 1px;
+                    width: parent.width - 2 * root.side-pad;
+                    height: 48px;
+                    alignment: root.data.alignEnd != Dir.rtl ? end : start;
+                    spacing: 8px;
+                    if !Dir.rtl && root.data.status != "": Rectangle {
+                        width: saved.width + 4px;
+                        saved := StatusLabel {
+                            x: 0;
+                            text: root.data.status;
+                            ink: Theme.tone(root.data.statusTone);
+                        }
+                    }
+                    for unused[slot] in root.data.buttons: holder := Rectangle {
+                        property <int> i: Dir.rtl ? root.data.buttons.length - 1 - slot : slot;
+                        width: press.width;
+                        press := SetButton {
+                            data: root.data.buttons[holder.i];
+                            spinner: root.data.bare ? 16px : 14px;
+                            clicked => { Act.settingClick(root.data.buttons[holder.i].id); }
+                        }
+                    }
+                    if Dir.rtl && root.data.status != "": Rectangle {
+                        width: saved-rtl.width + 4px;
+                        saved-rtl := StatusLabel {
+                            x: 4px;
+                            text: root.data.status;
+                            ink: Theme.tone(root.data.statusTone);
+                        }
+                    }
+                }
+            }
+            if root.kind == SettingKind.stats: StatTiles {
+                data: root.data;
+            }
+            if root.kind == SettingKind.bars: SiteBars {
+                data: root.data;
+            }
+            if root.kind == SettingKind.calendar: MonthCalendar {
+                data: root.data;
+            }
+            if root.kind == SettingKind.progress: LinearProgress {
+                value: root.data.progress;
+                indeterminate: root.data.indeterminate;
+            }
+        }
+    }
+    if root.data.footer != "": VerticalLayout {
+        padding-top: 8px;
+        padding-left: 4px;
+        padding-right: 4px;
+        Text {
+            overflow: elide;
+            text: root.data.footer;
+            color: Theme.on-surface-variant;
+            font-family: Theme.font;
+            font-size: 12px;
+            letter-spacing: Dir.rtl ? 0px : 0.4px;
+            horizontal-alignment: Dir.start;
+            wrap: word-wrap;
+        }
+    }
+}

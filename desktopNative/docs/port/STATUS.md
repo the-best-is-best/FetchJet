@@ -65,7 +65,7 @@ app on port 28450 (and exit when it is running) and fetch the media tools at onc
    `actions/UiAction.kt`, state logic in `presenter/` (copied rule by rule from `sharedUI`).
 2. `python desktopNative/tools/gen/gen.py` writes `ui/generated/*.slint`,
    `host/generated/fj_bridge.h`, `core/.../generated/TrTable.kt`, `ui/generated/protocol.json`.
-3. Page in `desktopNative/ui/pages/`, widgets in `ui/widgets/`.
+3. Page in `desktopNative/ui/pages/<Name>/Page.slint`, page-specific components in `components/` beneath the feature; shared components in `ui/components/`, widgets in `ui/widgets/`, shell in `ui/layout/`.
 4. A scenario in `tests/corehost/shots.py`: the real core makes the state, `shot.exe` draws the
    page from it (dark / light, English / Arabic). A check script `tests/corehost/test_*.py`
    covers the logic.
@@ -484,7 +484,7 @@ with the new codec check (needs internet).
 - A row has a `kind` (`SettingKind`: SWITCH, INFO, MENU, PICKER, CHIPS, NOTE, FIELDS, PRESET,
   BUTTONS, PROGRESS), an `id`, and flags `first` / `last` (card corners), `divider`, `bare`
   (outside a card), `caption` / `footer` (group title and note). A new setting = one row in the
-  builder + its id in `SettingsActions.kt`; a new look = a new kind in `ui/pages/Settings.slint`.
+  builder + its id in `SettingsActions.kt`; a new look = a new kind in `ui/pages/Settings/Page.slint`.
 - Actions: `SettingToggle(id, on)`, `SettingPick(id, index)`, `SettingText(id, text)`,
   `SettingClick(id)`, `SetSettingsSection(index)` (-1 = back to the list on a narrow window).
 - Text fields: up to two per row (`one`, `two`), never in a nested list, so typing does not

@@ -1,0 +1,75 @@
+import { Theme } from "../../theme.slint";
+import { ScrollArea } from "../../widgets/Scroll.slint";
+import { Core } from "../../generated/dto.slint";
+import { Act } from "../../generated/actions.slint";
+import { SignInPopup, AddError, AddActions, AddBody, ModelSelection } from "components/DialogContent.slint";
+
+export component AddDialog inherits Rectangle {
+    background: #00000099;
+    init => { keys.focus(); }
+    TouchArea {
+        clicked => { Act.showAddDialog(false); }
+    }
+    keys := FocusScope {
+        key-pressed(e) => {
+            if e.text == Key.Escape {
+                Act.showAddDialog(false);
+                return accept;
+            }
+            reject
+        }
+    }
+    if Core.add.modelScope != "": ModelSelection { width: min(620px, root.width - 32px); height: min(654px, root.height - 24px); }
+    if Core.add.modelScope == "": Rectangle {
+        width: clamp(0.94 * min(660px, root.width), min(340px, root.width), root.width);
+        // A separate bounded error viewport keeps the notice beside the actions,
+        // without scrolling the form or consuming the fixed action row.
+        private property <string> displayed-error: Core.add.error;
+        private property <length> error-height: displayed-error == "" ? 0px : clamp(error-content.preferred-height, 44px, 96px);
+        changed displayed-error => { error-scroll.content-y = 0px; }
+        height: min(body.preferred-height + 60px + error-height, min(696px, root.height - 24px));
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: Theme.outline-variant.with-alpha(0.6);
+        background: Theme.surface;
+        clip: true;
+        TouchArea {
+            clicked => { keys.focus(); }
+        }
+        ScrollArea {
+            x: 1px;
+            y: 1px;
+            width: parent.width - 2px;
+            height: max(0px, parent.height - 60px - parent.error-height);
+            body := AddBody { }
+        }
+        error-scroll := ScrollArea {
+            x: 17px;
+            y: parent.height - 59px - self.height;
+            width: parent.width - 34px;
+            height: parent.error-height;
+            visible: self.height > 0px;
+            clip: true;
+            bar-space: 12px;
+            error-content := AddError { }
+        }
+        Rectangle {
+            x: 1px;
+            y: parent.height - 59px;
+            width: parent.width - 2px;
+            height: 58px;
+            background: Theme.surface;
+            Rectangle {
+                height: 1px;
+                background: Theme.outline-variant.with-alpha(0.5);
+            }
+            AddActions {
+                x: 16px;
+                y: 8px;
+                width: parent.width - 32px;
+                height: 42px;
+            }
+        }
+    }
+    if Core.add.signInOpen: SignInPopup { }
+}

@@ -1,0 +1,530 @@
+import { Theme, Dir } from "../../../theme.slint";
+import { HBox, T } from "../../../widgets/Base.slint";
+import { FilledButton, OutlinedButton, TextButton, IconButton } from "../../../widgets/Buttons.slint";
+import { CheckBox } from "../../../widgets/CheckBox.slint";
+import { LinearProgress } from "../../../widgets/Progress.slint";
+import { OptionsMenu } from "../../../widgets/Menu.slint";
+import { EmojiIcon } from "../../../widgets/Icons.slint";
+import { ChoiceChip, Spinner } from "../../../widgets/Kit.slint";
+import { Core } from "../../../generated/dto.slint";
+import { Act } from "../../../generated/actions.slint";
+import { Tr } from "../../../generated/tr.slint";
+
+component SortMenu inherits OptionsMenu {
+    options: Core.chrome.sortOptions;
+    font-size: 13px;
+    check-first: true;
+    picked(index) => { Act.setSort(index); }
+}
+
+component SortButton inherits TextButton {
+    text: Core.chrome.sortLabel;
+    trail: "▾";
+    height: 34px;
+    pad: 10px;
+    font-size: 12px;
+    font-weight: 600;
+    clicked => { menu.show(); }
+    menu := SortMenu {
+        x: Dir.rtl ? 0 : root.width - self.width;
+        y: root.height;
+    }
+}
+
+component BarButton inherits OutlinedButton {
+    height: 34px;
+    border-radius: 5px;
+    pad: 12px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+component BarFilledButton inherits FilledButton {
+    height: 34px;
+    border-radius: 5px;
+    pad: 12px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+export component ToolsBanner inherits Rectangle {
+    in property <string> text: Core.chrome.toolsBannerText;
+    in property <float> fraction: Core.chrome.toolsBannerFraction;
+    in property <bool> indeterminate: Core.chrome.toolsBannerIndeterminate;
+    height: 46px + 8px;
+    Rectangle {
+        y: 0;
+        height: 46px;
+        border-radius: 12px;
+        background: Theme.primary.with-alpha(0.1);
+        T {
+            x: 14px;
+            y: 10px;
+            width: parent.width - 28px;
+            text: root.text;
+            line: 18px;
+            tracking: 0.4px;
+            font-size: 12px;
+            font-weight: 600;
+            color: Theme.primary;
+            overflow: elide;
+        }
+        LinearProgress {
+            x: 14px;
+            y: 32px;
+            width: parent.width - 28px;
+            value: root.fraction;
+            indeterminate: root.indeterminate;
+        }
+    }
+}
+
+export component WhenDoneBanner inherits Rectangle {
+    height: 48px + 8px;
+    Rectangle {
+        y: 0;
+        height: 48px;
+        border-radius: 12px;
+        background: Theme.tertiary.with-alpha(0.12);
+        HBox {
+            padding-start: 14px;
+            padding-end: 4px;
+            spacing: 0px;
+            cross-axis-alignment: center;
+            T {
+                text: Core.chrome.whenDoneBannerText;
+                line: 18px;
+                tracking: 0.4px;
+                font-size: 12px;
+                font-weight: 600;
+                color: Theme.tertiary;
+                horizontal-stretch: 1;
+                overflow: elide;
+            }
+            TextButton {
+                text: Tr.cancel;
+                clicked => { Act.cancelWhenDone(); }
+            }
+        }
+    }
+}
+
+export component ListToolbar inherits Rectangle {
+    height: 32px + 6px;
+    HBox {
+        y: 0;
+        height: 32px;
+        spacing: 8px;
+        cross-axis-alignment: center;
+        BarButton {
+            height: 32px;
+            pad: 10px;
+            glyph: "⏸";
+            text: Tr.homePauseAll;
+            enabled: Core.chrome.anyPausable;
+            clicked => { Act.pauseAll(); }
+        }
+        BarButton {
+            height: 32px;
+            pad: 10px;
+            glyph: "⬇";
+            text: Tr.homeResumeAll;
+            enabled: Core.chrome.anyResumable;
+            clicked => { Act.resumeAll(); }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+        }
+        SortButton { height: 32px; }
+    }
+}
+
+export component PlaylistBar inherits Rectangle {
+    VerticalLayout {
+        spacing: 6px;
+        padding-bottom: 8px;
+        HBox {
+            height: 34px;
+            spacing: 8px;
+            cross-axis-alignment: center;
+            TextButton {
+                text: (Dir.rtl ? "▶ " : "◀ ") + Tr.playlistBack;
+                height: 34px;
+                pad: 10px;
+                font-size: 12px;
+                font-weight: 600;
+                clicked => { Act.closePlaylist(); }
+            }
+            T {
+                text: Core.chrome.playlistSummary;
+                font-size: 13px;
+                font-weight: 700;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+            SortButton { }
+        }
+        HBox {
+            height: 34px;
+            spacing: 8px;
+            cross-axis-alignment: center;
+            if Core.chrome.playlistCanPlay: BarButton {
+                glyph: "🎬";
+                text: Tr.playerPlayAll;
+                clicked => { Act.playOpenGroup(); }
+            }
+            if !Core.chrome.groupIsFolder && !Core.chrome.hiddenOpen: BarButton {
+                glyph: "🔄";
+                text: Core.chrome.groupIsPage ? Tr.grabCheckNew : Tr.playlistCheckNew;
+                enabled: Core.chrome.playlistCanCheck;
+                clicked => { Act.playlistCheck(); }
+            }
+            if !Core.chrome.hiddenOpen: BarButton {
+                glyph: "📂";
+                text: Tr.rowMenuOpenFolder;
+                clicked => { Act.groupOpenFolderOnDisk(); }
+            }
+            BarButton {
+                glyph: "⏸";
+                text: Tr.homePauseAll;
+                enabled: Core.chrome.playlistCanPause;
+                clicked => { Act.playlistPauseAll(); }
+            }
+            BarButton {
+                glyph: "⬇";
+                text: Tr.homeResumeAll;
+                enabled: Core.chrome.playlistCanResume;
+                clicked => { Act.playlistResumeAll(); }
+            }
+            if Core.chrome.hiddenOpen: BarButton {
+                text: Tr.hiddenUnhide;
+                clicked => { Act.unhideGroup(); }
+            }
+            if !Core.chrome.hiddenOpen: BarButton {
+                glyph: "🗑";
+                text: (Core.chrome.groupIsFolder || Core.chrome.groupIsPage) ? Tr.folderDeleteAll : Tr.playlistDeleteAll;
+                clicked => { Act.playlistRemove(); }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+            }
+        }
+        if Core.chrome.groupIsFolder && !Core.chrome.hiddenOpen: HBox {
+            height: 26px;
+            cross-axis-alignment: center;
+            T {
+                text: "📁 " + Core.chrome.groupFolderPath;
+                font-size: 11px;
+                color: Theme.on-surface-variant;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+        }
+        if !Core.chrome.groupIsFolder && !Core.chrome.groupIsPage && !Core.chrome.hiddenOpen: HBox {
+            height: 30px;
+            spacing: 8px;
+            cross-axis-alignment: center;
+            T {
+                text: "💬 " + Core.chrome.playlistSubtitles;
+                font-size: 12px;
+                overflow: elide;
+            }
+            TextButton {
+                text: "+ " + Tr.playlistAddLanguage;
+                height: 30px;
+                pad: 8px;
+                font-size: 12px;
+                font-weight: 600;
+                enabled: !Core.chrome.playlistLanguagesBusy;
+                clicked => { Act.playlistReadLanguages(); }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+            }
+        }
+        if Core.chrome.playlistLanguagesShown && !Core.chrome.hiddenOpen: HBox {
+            height: 40px;
+            spacing: 6px;
+            cross-axis-alignment: center;
+            if Core.chrome.playlistLanguagesBusy: Spinner {
+                size: 14px;
+            }
+            if Core.chrome.playlistLanguagesNote != "": T {
+                text: Core.chrome.playlistLanguagesNote;
+                font-size: 11px;
+                color: Theme.on-surface-variant;
+                overflow: elide;
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+                height: 40px;
+                clip: true;
+                HBox {
+                    spacing: 6px;
+                    alignment: start;
+                    cross-axis-alignment: center;
+                    for choice in Core.chrome.playlistLanguageChoices: ChoiceChip {
+                        label: "+ " + choice.label;
+                        selected: false;
+                        clicked => { Act.playlistAddLanguage(choice.value); }
+                    }
+                }
+            }
+            TextButton {
+                text: "✕";
+                height: 30px;
+                pad: 8px;
+                font-size: 12px;
+                enabled: !Core.chrome.playlistLanguagesBusy;
+                clicked => { Act.playlistLanguagesClose(); }
+            }
+        }
+    }
+}
+
+component HiddenActions inherits HBox {
+    spacing: 8px;
+    cross-axis-alignment: center;
+    horizontal-stretch: 0;
+    BarButton {
+        text: Tr.hiddenUnhideAll;
+        enabled: !Core.chrome.listEmpty;
+        clicked => { Act.unhideAll(); }
+    }
+    BarButton {
+        text: Core.chrome.hiddenChangeLabel;
+        clicked => { Act.hiddenChangePin(); }
+    }
+    BarButton {
+        text: Core.chrome.hiddenRemoveLabel;
+        clicked => { Act.hiddenRemovePin(); }
+    }
+}
+
+component HiddenRecoveryActions inherits HBox {
+    spacing: 8px;
+    cross-axis-alignment: center;
+    horizontal-stretch: 0;
+    BarButton {
+        text: Tr.hiddenRecoveryTitle;
+        clicked => { Act.hiddenRecoveryCode(); }
+    }
+    BarButton {
+        text: Tr.hiddenRecoveryRestoreTitle;
+        clicked => { Act.hiddenRestore(); }
+    }
+}
+
+export component HiddenBar inherits Rectangle {
+    private property <bool> narrow: root.width < 1000px;
+    VerticalLayout {
+        spacing: 6px;
+        padding-bottom: 8px;
+        HBox {
+            height: 34px;
+            spacing: 8px;
+            cross-axis-alignment: center;
+            T {
+                text: Tr.hiddenTitle;
+                font-size: 13px;
+                font-weight: 700;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+            if !root.narrow: HiddenActions { }
+            if !root.narrow: HiddenRecoveryActions { }
+            BarFilledButton {
+                text: Tr.hiddenLock;
+                clicked => { Act.hiddenLock(); }
+            }
+        }
+        if root.narrow: HBox {
+            height: 34px;
+            cross-axis-alignment: center;
+            HiddenActions { }
+            Rectangle {
+                horizontal-stretch: 1;
+            }
+        }
+        if root.narrow: HBox {
+            height: 34px;
+            cross-axis-alignment: center;
+            HiddenRecoveryActions { }
+            Rectangle {
+                horizontal-stretch: 1;
+            }
+        }
+        HBox {
+            height: 26px;
+            cross-axis-alignment: center;
+            T {
+                text: Core.chrome.hiddenNote;
+                font-size: 11px;
+                color: Theme.on-surface-variant;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+        }
+    }
+}
+
+export component SelectionBar inherits Rectangle {
+    height: 34px + 8px;
+    HBox {
+        y: 0;
+        height: 34px;
+        spacing: 8px;
+        cross-axis-alignment: center;
+        IconButton {
+            size: 34px;
+            glyph: "✕";
+            label: Tr.addClearSelection;
+            glyph-size: 14px;
+            clicked => { Act.clearChecks(); }
+        }
+        T {
+            text: Core.chrome.selectedCountText;
+            font-size: 13px;
+            font-weight: 600;
+            color: Theme.on-background;
+        }
+        TextButton {
+            text: Core.chrome.allChecked ? Tr.selectNone : Tr.selectAll;
+            height: 34px;
+            pad: 10px;
+            font-size: 12px;
+            font-weight: 600;
+            clicked => { Act.checkAll(!Core.chrome.allChecked); }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+        }
+        if !Core.chrome.hiddenOpen: BarButton {
+            text: Tr.hiddenHide;
+            clicked => { Act.hideChecked(); }
+        }
+        if Core.chrome.hiddenOpen: BarButton {
+            text: Tr.hiddenUnhide;
+            clicked => { Act.unhideChecked(); }
+        }
+        if !Core.chrome.hiddenOpen: BarButton {
+            text: Tr.homeExport;
+            clicked => { Act.exportChecked(); }
+        }
+        if Core.chrome.canMerge: BarButton {
+            text: "🎬  " + Tr.mergeVideos;
+            clicked => { Act.mergeChecked(); }
+        }
+        BarFilledButton {
+            text: "🗑  " + Tr.delete;
+            container: Theme.error;
+            ink: Theme.on-error;
+            clicked => { Act.removeChecked(); }
+        }
+    }
+}
+
+export component ColumnsHeader inherits Rectangle {
+    height: 24px + 4px;
+    HBox {
+        y: 0;
+        height: 24px;
+        padding-start: 12px;
+        padding-end: 12px;
+        spacing: 12px;
+        cross-axis-alignment: center;
+        CheckBox {
+            checked: Core.chrome.allChecked;
+            label: Tr.selectAll;
+            indeterminate: Core.chrome.selectionMode && !Core.chrome.allChecked;
+            toggled => { Act.checkAll(!Core.chrome.allChecked); }
+        }
+        Rectangle {
+            width: 30px;
+        }
+        T {
+            text: Tr.homeColumnName;
+            line: 18px;
+            font-size: 11px;
+            font-weight: 700;
+            color: Theme.on-surface-variant;
+            horizontal-stretch: 1;
+        }
+        T {
+            width: 150px;
+            text: Tr.homeColumnSize;
+            line: 18px;
+            font-size: 11px;
+            font-weight: 700;
+            color: Theme.on-surface-variant;
+        }
+        T {
+            width: 94px;
+            text: Tr.homeColumnProgress;
+            line: 18px;
+            font-size: 11px;
+            font-weight: 700;
+            color: Theme.on-surface-variant;
+        }
+        T {
+            width: 84px;
+            text: Tr.homeColumnSpeed;
+            line: 18px;
+            font-size: 11px;
+            font-weight: 700;
+            color: Theme.on-surface-variant;
+        }
+        T {
+            width: 64px;
+            text: Tr.homeColumnLeft;
+            line: 18px;
+            font-size: 11px;
+            font-weight: 700;
+            color: Theme.on-surface-variant;
+        }
+        Rectangle {
+            width: 120px;
+        }
+    }
+}
+
+export component EmptyState inherits Rectangle {
+    VerticalLayout {
+        alignment: center;
+        spacing: 0px;
+        HorizontalLayout {
+            alignment: center;
+            EmojiIcon {
+                glyph: "📥";
+                size: 56px;
+                ink: Theme.on-surface-variant;
+            }
+        }
+        Rectangle {
+            height: 12px;
+        }
+        Text {
+            overflow: elide;
+            height: 24px;
+            text: Core.chrome.emptyTitle;
+            color: Theme.on-surface-variant;
+            font-family: Theme.font;
+            font-size: 16px;
+            font-weight: 500;
+            letter-spacing: Dir.rtl ? 0px : 0.2px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        Text {
+            overflow: elide;
+            height: 16px;
+            text: Core.chrome.emptyHint;
+            color: Theme.on-surface-variant.with-alpha(0.7);
+            font-family: Theme.font;
+            font-size: 12px;
+            letter-spacing: Dir.rtl ? 0px : 0.4px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}
