@@ -136,7 +136,8 @@ data class DownloadTask(
     val modelBytes: Long = -1L,
     val modelRoot: String = "",
     val modelRelative: String = "",
-    val modelBlob: String = ""
+    val modelBlob: String = "",
+    val waitingForWifi: Boolean = false
 ) {
     val clipTimingNotice: String?
         get() = if (status == DownloadStatus.COMPLETED && engineType == EngineType.MEDIA_STREAM &&

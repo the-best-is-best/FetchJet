@@ -37,6 +37,11 @@ object ArabicProvider : AppLocalization {
     override val moreSource = "الشيفرة المصدرية"
     override val morePrivacy = "سياسة الخصوصية"
     override val usageStatisticsSaveFailed = "تعذّر حفظ هذا الإعداد. قد لا يستمر بعد إعادة التشغيل. حاول مرة أخرى."
+    override val netWifiOnlyGroup = "بيانات الهاتف"
+    override val netWifiOnlyTitle = "Wi-Fi فقط"
+    override val netWifiOnlyHint = "تتوقف التنزيلات مؤقتًا حتى يتوفر Wi-Fi. يُسمح بنقاط الاتصال وتُمنع بيانات الهاتف."
+    override val waitingForWifi = "في انتظار Wi-Fi"
+
     override val usageStatisticsSend = "إرسال إحصاءات الاستخدام"
     override val usageStatisticsHint = "يرسل معرّف تثبيت عشوائيًا وإصدار التطبيق والمنصة. أوقفه لمنع إرسال هذه التقارير."
     override val moreStats = "إحصاءات الاستخدام"

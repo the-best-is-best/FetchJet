@@ -3,7 +3,11 @@ package com.michelle.raouf.fetch_jet.feature.queue_manager
 import com.michelle.raouf.fetch_jet.core.filesystem.AppFileSystem
 import com.michelle.raouf.fetch_jet.core.filesystem.PathResolver
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
+import com.michelle.raouf.fetch_jet.core.network.DownloadNetworkMonitor
+import com.michelle.raouf.fetch_jet.core.network.DownloadNetworkPolicy
+import com.michelle.raouf.fetch_jet.core.network.platformDownloadNetworkMonitor
 import com.michelle.raouf.fetch_jet.core.notification.DownloadNotificationManager
+import com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings
 import com.michelle.raouf.fetch_jet.core.util.verifyFileChecksum
 import com.michelle.raouf.fetch_jet.feature.hidden.HiddenFiles
 import com.michelle.raouf.fetch_jet.feature.hidden.HiddenStore
@@ -29,6 +33,8 @@ import com.michelle.raouf.fetch_jet.feature.media_extractor.addSubtitlesToFinish
 import com.michelle.raouf.fetch_jet.feature.torrent_engine.TorrentDownloader
 import com.tbib.kmp_localization.LocalizationManager
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.CoroutineScope
@@ -57,11 +63,27 @@ import kotlinx.coroutines.sync.withLock
 import okio.Path.Companion.toPath
 import kotlin.concurrent.Volatile
 
-class QueueManagerRepository(
-    val pathResolver: PathResolver = PathResolver(),
-    val detectLinkTypeUseCase: DetectLinkTypeUseCase = DetectLinkTypeUseCase(),
-    val notificationManager: DownloadNotificationManager = DownloadNotificationManager()
+class QueueManagerRepository internal constructor(
+    val pathResolver: PathResolver,
+    val detectLinkTypeUseCase: DetectLinkTypeUseCase,
+    val notificationManager: DownloadNotificationManager,
+    private val networkMonitor: DownloadNetworkMonitor,
+    private val wifiOnlyPreference: StateFlow<Boolean>,
+    private val clockMs: () -> Long
 ) {
+
+    constructor(
+        pathResolver: PathResolver = PathResolver(),
+        detectLinkTypeUseCase: DetectLinkTypeUseCase = DetectLinkTypeUseCase(),
+        notificationManager: DownloadNotificationManager = DownloadNotificationManager()
+    ) : this(
+        pathResolver = pathResolver,
+        detectLinkTypeUseCase = detectLinkTypeUseCase,
+        notificationManager = notificationManager,
+        networkMonitor = platformDownloadNetworkMonitor(),
+        wifiOnlyPreference = BehaviorSettings.wifiOnlyDownloads,
+        clockMs = ::nowEpochMs
+    )
 
     companion object {
         private val defaultInstance by lazy { QueueManagerRepository() }
@@ -242,6 +264,8 @@ class QueueManagerRepository(
      * engine until the queue gives them a slot, then they continue from where they stopped.
      */
     private val resumeQueue = MutableStateFlow<Set<String>>(emptySet())
+    private val policyPausedTasks = MutableStateFlow<Set<String>>(emptySet())
+    private val scheduleNowMs = MutableStateFlow(clockMs())
 
     private val pumpLock = Mutex()
     private val actions = Mutex()
@@ -249,12 +273,107 @@ class QueueManagerRepository(
     private var desktopExiting = false
     private val foregroundSchedulingAllowed = MutableStateFlow(true)
 
+    private fun isNetworkTransferAllowed(): Boolean =
+        DownloadNetworkPolicy.allowsTransfer(wifiOnlyPreference.value, networkMonitor.currentSnapshot())
+
+    internal fun enforceNetworkPolicyNow() {
+        scope.launch { applyNetworkPolicy(isNetworkTransferAllowed()) }
+    }
+
+    private fun observeNetworkPolicy() {
+        scope.launch {
+            combine(wifiOnlyPreference, networkMonitor.snapshot) { wifiOnly, snapshot ->
+                DownloadNetworkPolicy.allowsTransfer(wifiOnly, snapshot)
+            }.distinctUntilChanged().conflate().collect { allowed ->
+                applyNetworkPolicy(allowed)
+            }
+        }
+    }
+
+    private fun promoteEligiblePolicyPausedLocked(now: Long): Boolean {
+        val currentIds = policyPausedTasks.value
+        if (currentIds.isEmpty()) return false
+        val engineTasks = getAllCurrentTasks().associateBy { it.id }
+        val manual = manualPauses.value
+        val nextPolicy = mutableSetOf<String>()
+        val toResume = mutableSetOf<String>()
+        for (id in currentIds) {
+            val task = engineTasks[id] ?: continue
+            if (id in manual) continue
+            if (task.status != DownloadStatus.PAUSED && task.status != DownloadStatus.ERROR) continue
+            if (task.scheduledAtMs > now) {
+                nextPolicy.add(id)
+            } else if (task.canResumeInBatch(now)) {
+                toResume.add(id)
+            }
+        }
+        val changed = nextPolicy != currentIds
+        if (changed) policyPausedTasks.value = nextPolicy
+        if (toResume.isNotEmpty()) resumeQueue.update { it + toResume }
+        return changed
+    }
+
+    private suspend fun applyNetworkPolicy(allowed: Boolean) {
+        actions.withLock {
+            val currentlyAllowed = allowed && isNetworkTransferAllowed()
+            if (!currentlyAllowed) {
+                var policyChanged = false
+                val activeIds = pumpLock.withLock {
+                    val queued = resumeQueue.getAndUpdate { emptySet() }
+                        .filter { it !in manualPauses.value }
+                    if (queued.isNotEmpty()) {
+                        policyPausedTasks.update { it + queued }
+                        policyChanged = true
+                    }
+                    getAllCurrentTasks().filter {
+                        it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.CONNECTING ||
+                            it.status == DownloadStatus.QUEUED
+                    }.map { it.id }.distinct()
+                }
+                val pausedIds = coroutineScope {
+                    activeIds.map { id ->
+                        async { id.takeIf { pauseEngine(it).isSuccess } }
+                    }.awaitAll().filterNotNull()
+                }
+                if (pausedIds.isNotEmpty()) {
+                    pumpLock.withLock {
+                        val engineTasks = getAllCurrentTasks().associateBy { it.id }
+                        val manual = manualPauses.value
+                        val confirmed = pausedIds.filter { id ->
+                            val t = engineTasks[id]
+                            t != null && t.status == DownloadStatus.PAUSED && id !in manual
+                        }
+                        if (confirmed.isNotEmpty()) {
+                            policyPausedTasks.update { it + confirmed }
+                            policyChanged = true
+                        }
+                    }
+                }
+                if (policyChanged || policyPausedTasks.value.isNotEmpty()) {
+                    flushTaskCache()
+                }
+            } else {
+                var policyChanged = false
+                var shouldPump = false
+                pumpLock.withLock {
+                    if (!isNetworkTransferAllowed()) return@withLock
+                    policyChanged = promoteEligiblePolicyPausedLocked(clockMs())
+                    shouldPump = pendingTasks.value.isNotEmpty() || resumeQueue.value.isNotEmpty()
+                }
+                if (policyChanged) flushTaskCache()
+                if (shouldPump) pumpQueue()
+            }
+        }
+    }
+
     /** Starts waiting downloads whose time has come, while there are free slots (oldest first). */
     private fun pumpQueue() {
         scope.launch {
+            var policyChanged = false
             pumpLock.withLock {
-                if (desktopExiting || !foregroundSchedulingAllowed.value) return@withLock
-                val now = nowEpochMs()
+                if (desktopExiting || !foregroundSchedulingAllowed.value || !isNetworkTransferAllowed()) return@withLock
+                val now = clockMs()
+                policyChanged = promoteEligiblePolicyPausedLocked(now)
                 val engineTasks = getAllCurrentTasks().associateBy { it.id }
                 val due = (pendingTasks.value.values.filter { it.scheduledAtMs <= now } +
                         resumeQueue.value.mapNotNull { engineTasks[it] })
@@ -263,13 +382,13 @@ class QueueManagerRepository(
                             .thenBy { it.createdAtEpochMs }
                     )
                 for (task in due.distinctBy { it.id }) {
-                    if (!foregroundSchedulingAllowed.value || !hasFreeSlot()) break
+                    if (!foregroundSchedulingAllowed.value || !isNetworkTransferAllowed() || !hasFreeSlot()) break
                     val taken = pendingTasks.getAndUpdate { it - task.id }[task.id]
                     if (taken != null) {
                         startOnEngine(taken)
                     } else if (task.id in resumeQueue.getAndUpdate { it - task.id }) {
                         val current = getAllCurrentTasks().firstOrNull { it.id == task.id } ?: continue
-                        if (current.canResumeInBatch()) resumeOnEngine(current)
+                        if (current.canResumeInBatch(now)) resumeOnEngine(current)
                     }
                 }
                 // Ids whose download is gone or no longer paused leave the line.
@@ -280,6 +399,7 @@ class QueueManagerRepository(
                     }
                 }
             }
+            if (policyChanged) flushTaskCache()
         }
     }
 
@@ -296,9 +416,9 @@ class QueueManagerRepository(
     private val lockedTaskHeaders = MutableStateFlow<Map<String, PersistedTask>>(emptyMap())
     private val manualPauses = MutableStateFlow<Set<String>>(emptySet())
 
-    private fun DownloadTask.canResumeInBatch() =
+    private fun DownloadTask.canResumeInBatch(now: Long = clockMs()) =
         (status == DownloadStatus.PAUSED || status == DownloadStatus.ERROR) &&
-            scheduledAtMs <= nowEpochMs() && id !in manualPauses.value &&
+            scheduledAtMs <= now && id !in manualPauses.value &&
             (engineType != EngineType.MEDIA_STREAM || mediaEngine.sectionRecovery(this) == null)
 
     fun pauseAll() = pauseGroup(null)
@@ -316,7 +436,8 @@ class QueueManagerRepository(
         actions.withLock {
             kotlinx.coroutines.yield()
             val active = pumpLock.withLock {
-                val now = nowEpochMs()
+                val now = clockMs()
+                policyPausedTasks.update { if (selected == null) emptySet() else it - selected }
                 val idsToPause = pendingTasks.value.values.filter { it.scheduledAtMs <= now }.map { it.id } +
                     resumeQueue.value + getAllCurrentTasks().filter {
                         it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.CONNECTING ||
@@ -348,16 +469,32 @@ class QueueManagerRepository(
         scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
             actions.withLock {
                 kotlinx.coroutines.yield()
+                var flushNeeded = false
+                var shouldPump = false
                 pumpLock.withLock {
+                    val now = clockMs()
                     val eligible = getAllCurrentTasks().filter {
-                        (selected == null || it.id in selected) && it.canResumeInBatch() &&
+                        (selected == null || it.id in selected) && it.canResumeInBatch(now) &&
                             (it.status != DownloadStatus.ERROR ||
                                 (DownloadErrorClassifier.classify(it)?.action == DownloadErrorAction.RETRY &&
                                     (it.downloadedBytes == 0L || it.canResume() == true)))
                     }.map { it.id }
-                    resumeQueue.update { it + eligible }
+                    if (!isNetworkTransferAllowed()) {
+                        if (eligible.isNotEmpty()) {
+                            policyPausedTasks.update { it + eligible }
+                            resumeQueue.update { it - eligible.toSet() }
+                            flushNeeded = true
+                        }
+                    } else {
+                        if (eligible.isNotEmpty()) {
+                            policyPausedTasks.update { it - eligible.toSet() }
+                            resumeQueue.update { it + eligible }
+                        }
+                        shouldPump = true
+                    }
                 }
-                pumpQueue()
+                if (flushNeeded) flushTaskCache()
+                if (shouldPump) pumpQueue()
             }
         }
     }
@@ -400,14 +537,18 @@ class QueueManagerRepository(
     private val scanResults = MutableStateFlow<Map<String, String>>(emptyMap())
     private val checksumVerifyingIds = mutableSetOf<String>()
 
-    private val baseTasksFlow: kotlinx.coroutines.flow.Flow<List<DownloadTask>> = combine(
+    private val networkBlockedFlow = combine(wifiOnlyPreference, networkMonitor.snapshot) { wifiOnly, snapshot ->
+        !DownloadNetworkPolicy.allowsTransfer(wifiOnly, snapshot)
+    }.distinctUntilChanged()
+
+    private val rawTasksFlow: kotlinx.coroutines.flow.Flow<List<DownloadTask>> = combine(
         httpEngine.getAllTasksFlow(),
         torrentEngine.getAllTasksFlow(),
         mediaEngine.getAllTasksFlow(),
         pendingTasks,
         resumeQueue
     ) { httpTasks, torrentTasks, mediaTasks, pending, resumeIds ->
-        val now = nowEpochMs()
+        val now = clockMs()
         val inLine = (httpTasks.values + torrentTasks.values + mediaTasks.values).filter {
             it.id in resumeIds && (it.status == DownloadStatus.PAUSED || it.status == DownloadStatus.ERROR)
         }
@@ -435,6 +576,30 @@ class QueueManagerRepository(
         }
         (engineTasks + waiting)
             .sortedByDescending { it.createdAtEpochMs }
+    }
+
+    private val duePendingIdsFlow = combine(pendingTasks, scheduleNowMs) { pending, now ->
+        pending.values.filter { it.scheduledAtMs <= now }.mapTo(mutableSetOf()) { it.id }
+    }.distinctUntilChanged()
+
+    private val baseTasksFlow: kotlinx.coroutines.flow.Flow<List<DownloadTask>> = combine(
+        rawTasksFlow,
+        networkBlockedFlow,
+        policyPausedTasks,
+        duePendingIdsFlow
+    ) { tasks, blocked, policyIds, duePendingIds ->
+        if (!blocked) tasks
+        else {
+            val now = clockMs()
+            tasks.map { task ->
+                val waitingForWifi = when {
+                    task.waitingInQueue -> task.scheduledAtMs <= now || task.id in duePendingIds
+                    task.id in policyIds && (task.status == DownloadStatus.PAUSED || task.status == DownloadStatus.ERROR) -> true
+                    else -> false
+                }
+                if (waitingForWifi) task.copy(waitingForWifi = true) else task
+            }
+        }
     }
 
     private val overlaidTasksFlow = combine(
@@ -563,13 +728,17 @@ class QueueManagerRepository(
         observeArchiveExtraction()
         observeChecksumVerification()
         loadAndRestoreTasks()
+        observeNetworkPolicy()
         observeTasksForPersistence()
         observeHiddenTasks()
         // Starts queued / scheduled downloads when a slot frees up or their time comes.
         scope.launch {
             while (true) {
                 delay(1000)
-                if (pendingTasks.value.isNotEmpty() || resumeQueue.value.isNotEmpty()) pumpQueue()
+                if (pendingTasks.value.isNotEmpty() || resumeQueue.value.isNotEmpty() || policyPausedTasks.value.isNotEmpty()) {
+                    scheduleNowMs.value = clockMs()
+                    pumpQueue()
+                }
             }
         }
         scope.launch {
@@ -1213,7 +1382,7 @@ class QueueManagerRepository(
             clipEnd = clipEnd,
             clipByCutting = cutAfterDownload,
             approximateTotalBytes = initialApproximateBytes,
-            createdAtEpochMs = nowEpochMs(),
+            createdAtEpochMs = clockMs(),
             requestHeaders = requestHeaders.filterKeys { it.isNotBlank() }
                 .filterValues { it.isNotBlank() }
                 .let { sent ->
@@ -1223,7 +1392,7 @@ class QueueManagerRepository(
                 }.let { sent ->
                     if (formatId == HlsDownloader.FORMAT_ID) HlsDownloader.headersFor(trimmedUrl, targetUrl, sent) else sent
                 },
-            scheduledAtMs = scheduledAtMs.takeIf { it > nowEpochMs() } ?: 0L,
+            scheduledAtMs = scheduledAtMs.takeIf { it > clockMs() } ?: 0L,
             maxConnections = maxConnections.coerceIn(0, 32),
             expectedChecksum = expectedChecksum?.takeIf { it.isNotBlank() },
             subtitleTracks = if (engineType == EngineType.MEDIA_STREAM || (subtitlesFromPage && pageUrl.isNotBlank())) subtitleTracks.filter { it.isSelected } else emptyList(),
@@ -1241,7 +1410,9 @@ class QueueManagerRepository(
         // and the start happen under the pump's lock, and a started task is in its engine (counted
         // as running) before the lock opens, so adds made in a tight loop never exceed the limit.
         val result = pumpLock.withLock {
-            if (task.scheduledAtMs > 0L || pendingTasks.value.isNotEmpty() || !hasFreeSlot()) {
+            if (desktopExiting || !foregroundSchedulingAllowed.value || !isNetworkTransferAllowed() ||
+                task.scheduledAtMs > 0L || pendingTasks.value.isNotEmpty() || !hasFreeSlot()
+            ) {
                 pendingTasks.update { it + (task.id to task.copy(status = DownloadStatus.QUEUED)) }
                 pumpQueue()
                 return@withLock Result.success(task)
@@ -1307,6 +1478,7 @@ class QueueManagerRepository(
     suspend fun pauseTask(taskId: String): Result<Unit> = actions.withLock {
         val waiting = pumpLock.withLock {
             manualPauses.update { it + taskId }
+            policyPausedTasks.update { it - taskId }
             pauseWaiting(taskId)
         }
         if (waiting) Result.success(Unit)
@@ -1339,20 +1511,38 @@ class QueueManagerRepository(
         }
     }
 
-    suspend fun resumeTask(taskId: String): Result<Unit> = actions.withLock { resumeOne(taskId) }
+    suspend fun resumeTask(taskId: String): Result<Unit> {
+        var shouldFlush = false
+        val result = actions.withLock {
+            resumeOne(taskId) { shouldFlush = true }
+        }
+        if (shouldFlush) withContext(Dispatchers.IO) { flushTaskCache() }
+        return result
+    }
 
-    private suspend fun resumeOne(taskId: String): Result<Unit> = pumpLock.withLock {
+    private suspend fun resumeOne(taskId: String, onDeferredForWifi: () -> Unit = {}): Result<Unit> = pumpLock.withLock {
         manualPauses.update { it - taskId }
         val waiting = pendingTasks.value[taskId]
         if (waiting != null) {
             pendingTasks.update { tasks ->
                 tasks[taskId]?.let { tasks + (taskId to it.copy(scheduledAtMs = 0L)) } ?: tasks
             }
+            if (!isNetworkTransferAllowed()) {
+                onDeferredForWifi()
+                return@withLock Result.success(Unit)
+            }
         } else {
             val task = getAllCurrentTasks().find { it.id == taskId }
                 ?: return@withLock Result.failure(Exception("Task not found"))
             if (task.status != DownloadStatus.PAUSED && task.status != DownloadStatus.ERROR)
                 return@withLock Result.success(Unit)
+            if (!isNetworkTransferAllowed()) {
+                policyPausedTasks.update { it + taskId }
+                resumeQueue.update { it - taskId }
+                onDeferredForWifi()
+                return@withLock Result.success(Unit)
+            }
+            policyPausedTasks.update { it - taskId }
             if (hasFreeSlot() && resumeQueue.value.isEmpty() && pendingTasks.value.isEmpty())
                 return@withLock resumeOnEngine(task)
             resumeQueue.update { it + taskId }
@@ -1370,6 +1560,7 @@ class QueueManagerRepository(
     private suspend fun removeOne(taskId: String, deleteFile: Boolean): Result<Unit> {
         val waiting = pumpLock.withLock {
             manualPauses.update { it - taskId }
+            policyPausedTasks.update { it - taskId }
             lockedTaskHeaders.update { it - taskId }
             resumeQueue.update { it - taskId }
             pendingTasks.getAndUpdate { it - taskId }.containsKey(taskId)
@@ -1571,6 +1762,7 @@ class QueueManagerRepository(
             for (entry in entries) try {
                 entry.lockedHeaders()?.let { headers -> lockedTaskHeaders.update { it + (entry.id to headers) } }
                 if (entry.manualPause) manualPauses.update { it + entry.id }
+                else if (entry.policyPause) policyPausedTasks.update { it + entry.id }
                 val task = entry.toTask(pathResolver.getDownloadsDirectory())
                 if (task.status == DownloadStatus.QUEUED) {
                     pendingTasks.update { it + (task.id to task) }
@@ -1610,6 +1802,7 @@ class QueueManagerRepository(
                 if (allTasksFlow.value.any { it.id == entry.id }) continue
                 entry.lockedHeaders()?.let { headers -> lockedTaskHeaders.update { it + (entry.id to headers) } }
                 if (entry.manualPause) manualPauses.update { it + entry.id }
+                else if (entry.policyPause) policyPausedTasks.update { it + entry.id }
                 val task = entry.toTask(pathResolver.getDownloadsDirectory(), DownloadStatus.PAUSED)
                 when (task.engineType) {
                     EngineType.HTTP_DIRECT -> httpEngine.enqueueTask(task)
@@ -1638,7 +1831,8 @@ class QueueManagerRepository(
                             postProcessLabel = null,
                             postProcessProgress = -1f,
                             postProcessStartedAtMs = 0L,
-                            queuePosition = 0
+                            queuePosition = 0,
+                            waitingForWifi = false
                         )
                     }
                 }
@@ -1737,7 +1931,8 @@ class QueueManagerRepository(
                 }, locked = lockedSnapshot, onProtectionFailure = {
                     protectionFailed = true
                     protectionWarning.record(true)
-                }, onLockedHeadersRetained = { retainedLocked[it.id] = it })
+                }, onLockedHeadersRetained = { retainedLocked[it.id] = it },
+                    policyPaused = policyPausedTasks.value)
                 if (batch.isNotEmpty()) check(!protectionFailed) { "Secure storage unavailable" }
                 // Atomic: a crash mid-write used to leave a half file and lose every task.
                 val tmp = "$persistencePath.tmp".toPath()

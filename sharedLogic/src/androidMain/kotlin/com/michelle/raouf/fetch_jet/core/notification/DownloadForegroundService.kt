@@ -16,6 +16,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import android.os.PowerManager
 import com.michelle.raouf.fetch_jet.core.i18n.start.start
+import com.michelle.raouf.fetch_jet.core.network.AndroidDownloadNetworkMonitor
+import com.michelle.raouf.fetch_jet.core.network.DownloadNetworkPolicy
+import com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings
 
 class DownloadForegroundService : Service() {
 
@@ -29,6 +32,7 @@ class DownloadForegroundService : Service() {
     override fun onCreate() {
         super.onCreate()
         com.michelle.raouf.fetch_jet.core.filesystem.PathResolver.appContext = applicationContext
+        AndroidDownloadNetworkMonitor.install(applicationContext)
         com.tbib.kmp_localization.LocalizationManager.start()
     }
 
@@ -102,8 +106,15 @@ class DownloadForegroundService : Service() {
         val keepRunning = lifecycle.foregroundPromoted()
         // intent == null: Android restarted the service (START_STICKY) after killing the
         // app; with nothing downloading it would keep the old card up forever.
+        val networkBlocked = !DownloadNetworkPolicy.allowsTransfer(
+            BehaviorSettings.wifiOnlyDownloads.value,
+            AndroidDownloadNetworkMonitor.currentSnapshot()
+        )
+        if (networkBlocked) {
+            QueueManagerRepository.getInstance().enforceNetworkPolicyNow()
+        }
         if (!keepRunning || action == ACTION_STOP ||
-            (intent == null && !DownloadNotificationManager.hasActiveTasks())
+            ((intent == null || networkBlocked) && !DownloadNotificationManager.hasActiveTasks())
         ) {
             stopForegroundService()
             return START_NOT_STICKY

@@ -1480,6 +1480,13 @@ inline void apply_tr(const Tr &tr, const fj::Json &j) {
     tr.set_moreSource(next());
     tr.set_morePrivacy(next());
     tr.set_moreStats(next());
+    tr.set_usageStatisticsSend(next());
+    tr.set_usageStatisticsHint(next());
+    tr.set_usageStatisticsSaveFailed(next());
+    tr.set_netWifiOnlyGroup(next());
+    tr.set_netWifiOnlyTitle(next());
+    tr.set_netWifiOnlyHint(next());
+    tr.set_waitingForWifi(next());
     tr.set_hiddenTitle(next());
     tr.set_browserTitle(next());
     tr.set_browserHint(next());
@@ -1830,6 +1837,13 @@ inline void apply_tr(const Tr &tr, const fj::Json &j) {
     tr.set_inspectingTorrentHint(next());
     tr.set_torrentInspectionFailed(next());
     tr.set_inspectTorrentFiles(next());
+    tr.set_torrentConnectivityGroup(next());
+    tr.set_torrentPortMapping(next());
+    tr.set_torrentPortMappingHint(next());
+    tr.set_torrentDht(next());
+    tr.set_torrentDhtHint(next());
+    tr.set_torrentLocalDiscovery(next());
+    tr.set_torrentLocalDiscoveryHint(next());
     tr.set_disableTorrentUpload(next());
     tr.set_torrentFiles(next());
     tr.set_addDeselectAll(next());
@@ -1842,6 +1856,8 @@ inline void apply_tr(const Tr &tr, const fj::Json &j) {
     tr.set_linkTagTorrent(next());
     tr.set_linkTagFile(next());
     tr.set_linkListMagnet(next());
+    tr.set_galleryAlbumIncomplete(next());
+    tr.set_galleryAlbumUnavailable(next());
     tr.set_qualityForAllVideos(next());
     tr.set_playlistFolder(next());
     tr.set_playlistFolderHint(next());
@@ -1961,6 +1977,8 @@ inline void apply_tr(const Tr &tr, const fj::Json &j) {
     tr.set_desktopTrayCloseApp(next());
     tr.set_sectionGeneral(next());
     tr.set_sectionGeneralBlurb(next());
+    tr.set_secureStorageWarningTitle(next());
+    tr.set_secureStorageWarningBody(next());
     tr.set_sectionDownloads(next());
     tr.set_sectionDownloadsBlurb(next());
     tr.set_sectionFiles(next());

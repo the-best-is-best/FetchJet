@@ -3,7 +3,7 @@ package com.michelle.raouf.fetch_jet.nativeapp.generated
 
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.AppLocalization
 
-internal const val TR_COUNT = 1209
+internal const val TR_COUNT = 1227
 
 internal fun trValues(s: AppLocalization): List<String> = listOf(
     s.languageName,
@@ -41,6 +41,13 @@ internal fun trValues(s: AppLocalization): List<String> = listOf(
     s.moreSource,
     s.morePrivacy,
     s.moreStats,
+    s.usageStatisticsSend,
+    s.usageStatisticsHint,
+    s.usageStatisticsSaveFailed,
+    s.netWifiOnlyGroup,
+    s.netWifiOnlyTitle,
+    s.netWifiOnlyHint,
+    s.waitingForWifi,
     s.hiddenTitle,
     s.browserTitle,
     s.browserHint,
@@ -391,6 +398,13 @@ internal fun trValues(s: AppLocalization): List<String> = listOf(
     s.inspectingTorrentHint,
     s.torrentInspectionFailed,
     s.inspectTorrentFiles,
+    s.torrentConnectivityGroup,
+    s.torrentPortMapping,
+    s.torrentPortMappingHint,
+    s.torrentDht,
+    s.torrentDhtHint,
+    s.torrentLocalDiscovery,
+    s.torrentLocalDiscoveryHint,
     s.disableTorrentUpload,
     s.torrentFiles,
     s.addDeselectAll,
@@ -403,6 +417,8 @@ internal fun trValues(s: AppLocalization): List<String> = listOf(
     s.linkTagTorrent,
     s.linkTagFile,
     s.linkListMagnet,
+    s.galleryAlbumIncomplete,
+    s.galleryAlbumUnavailable,
     s.qualityForAllVideos,
     s.playlistFolder,
     s.playlistFolderHint,
@@ -522,6 +538,8 @@ internal fun trValues(s: AppLocalization): List<String> = listOf(
     s.desktopTrayCloseApp,
     s.sectionGeneral,
     s.sectionGeneralBlurb,
+    s.secureStorageWarningTitle,
+    s.secureStorageWarningBody,
     s.sectionDownloads,
     s.sectionDownloadsBlurb,
     s.sectionFiles,

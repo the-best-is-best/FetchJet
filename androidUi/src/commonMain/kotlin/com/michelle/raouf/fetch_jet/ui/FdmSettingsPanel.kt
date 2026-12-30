@@ -164,6 +164,9 @@ fun FdmSettingsPanel(
         .visibleToDevices.collectAsState()
     val netProxy by NetworkSettings.proxy.collectAsState()
     val netLogins by NetworkSettings.logins.collectAsState()
+    val wifiOnlySupported = com.michelle.raouf.fetch_jet.core.network.platformDownloadNetworkMonitor().supported
+    val wifiOnlyDownloads by com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings
+        .wifiOnlyDownloads.collectAsState()
     val groupByFolder by com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings
         .groupByFolder.collectAsState()
     val videoPreference by com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings
@@ -210,7 +213,7 @@ fun FdmSettingsPanel(
             LocalizationManager.Strings.extractArchives.takeIf { extractArchives }
         ).joinToString(" · ").ifEmpty { LocalizationManager.Strings.organizeGroup + " · " + LocalizationManager.Strings.settingOff } to null
 
-        SettingsSection.NETWORK -> networkSummary(netProxy, netLogins.size) to
+        SettingsSection.NETWORK -> networkSummary(netProxy, netLogins.size, wifiOnlySupported && wifiOnlyDownloads) to
                 (if (netProxy.isOn) StatusCompleted else null)
 
         SettingsSection.MEDIA -> if (!showMediaTools) listOf(LocalizationManager.Strings.videoOriginal, "H.264 + AAC", "AV1 / VP9 + Opus")[videoPreference.ordinal] to null

@@ -341,11 +341,14 @@ internal fun DownloadTaskItem(
                         )
                         Spacer(modifier = Modifier.weight(1f))
                         Text(
-                            text = when (task.status) {
-                                DownloadStatus.COMPLETED -> LocalizationManager.Strings.detailsStatusCompleted
-                                DownloadStatus.PAUSED -> LocalizationManager.Strings.detailsStatusPaused
-                                DownloadStatus.ERROR -> LocalizationManager.Strings.detailsStatusFailed
-                                else -> if (task.waitingInQueue) LocalizationManager.Strings.detailsStatusWaiting else ""
+                            text = when {
+                                task.waitingForWifi && task.scheduledAtMs <= com.michelle.raouf.fetch_jet.core.util.currentEpochMs() ->
+                                    LocalizationManager.Strings.waitingForWifi
+                                task.status == DownloadStatus.COMPLETED -> LocalizationManager.Strings.detailsStatusCompleted
+                                task.status == DownloadStatus.PAUSED -> LocalizationManager.Strings.detailsStatusPaused
+                                task.status == DownloadStatus.ERROR -> LocalizationManager.Strings.detailsStatusFailed
+                                task.waitingInQueue -> LocalizationManager.Strings.detailsStatusWaiting
+                                else -> ""
                             },
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -440,6 +443,8 @@ internal fun DownloadTaskItem(
                             }
                         } else if (task.status == DownloadStatus.CONNECTING) {
                             LocalizationManager.Strings.detailsConnecting
+                        } else if (task.waitingForWifi && task.scheduledAtMs <= com.michelle.raouf.fetch_jet.core.util.currentEpochMs()) {
+                            LocalizationManager.Strings.waitingForWifi
                         } else if (task.waitingInQueue) {
                             if (task.scheduledAtMs > com.michelle.raouf.fetch_jet.core.util.currentEpochMs())
                                 "🕑 ${

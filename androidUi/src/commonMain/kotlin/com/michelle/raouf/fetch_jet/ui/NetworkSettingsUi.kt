@@ -33,13 +33,20 @@ import com.michelle.raouf.fetch_jet.core.network.NetworkSettings
 import com.michelle.raouf.fetch_jet.core.network.ProxyKind
 import com.michelle.raouf.fetch_jet.core.network.ProxySettings
 import com.michelle.raouf.fetch_jet.core.network.SiteLogin
+import com.michelle.raouf.fetch_jet.core.network.platformDownloadNetworkMonitor
+import com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings
 import com.michelle.raouf.fetch_jet.theme.StatusCompleted
 import com.tbib.kmp_localization.LocalizationManager
 
-internal fun networkSummary(p: ProxySettings, n: Int): String {
+internal fun networkSummary(p: ProxySettings, n: Int, wifiOnly: Boolean = false): String {
     val proxy =
         if (p.isOn) "${p.kind.label()} ${p.host}:${p.port}" else LocalizationManager.Strings.netProxyOff
-    return if (n == 0) proxy else proxy + " · " + LocalizationManager.Strings.netLoginsCount(n)
+    val parts = buildList {
+        if (wifiOnly) add(LocalizationManager.Strings.netWifiOnlyTitle)
+        add(proxy)
+        if (n > 0) add(LocalizationManager.Strings.netLoginsCount(n))
+    }
+    return parts.joinToString(" · ")
 }
 
 private fun ProxyKind.label(): String = when (this) {
@@ -48,10 +55,32 @@ private fun ProxyKind.label(): String = when (this) {
     ProxyKind.SOCKS5 -> "SOCKS5"
 }
 
+@Composable
+internal fun WifiOnlySettingsCard(
+    enabled: Boolean,
+    onEnabledChange: (Boolean) -> Unit
+) {
+    SettingsGroup(title = LocalizationManager.Strings.netWifiOnlyGroup) {
+        SettingSwitch(
+            title = LocalizationManager.Strings.netWifiOnlyTitle,
+            subtitle = LocalizationManager.Strings.netWifiOnlyHint,
+            checked = enabled,
+            onChange = onEnabledChange
+        )
+    }
+}
+
 /** Settings > Network: proxy and saved site logins (HTTP basic auth). */
 @Composable
 internal fun NetworkPage(isIos: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        if (platformDownloadNetworkMonitor().supported) {
+            val wifiOnly by BehaviorSettings.wifiOnlyDownloads.collectAsState()
+            WifiOnlySettingsCard(
+                enabled = wifiOnly,
+                onEnabledChange = { BehaviorSettings.setWifiOnlyDownloads(it) }
+            )
+        }
         ProxyCard(isIos)
         SiteLoginsCard()
     }

@@ -51,6 +51,7 @@ internal data class PersistedTask(
     val webSeeds: String = "",
     val scheduledAtMs: Long = 0L,
     val manualPause: Boolean = false,
+    val policyPause: Boolean = false,
     val maxConnections: Int = 0,
     val expectedChecksum: String = "",
     val checksumVerified: String = "",
@@ -93,6 +94,7 @@ internal object TaskCache {
         locked: Map<String, PersistedTask> = emptyMap(),
         onProtectionFailure: () -> Unit = {},
         onLockedHeadersRetained: (PersistedTask) -> Unit = {},
+        policyPaused: Set<String> = emptySet(),
         protect: (String) -> String = ::sealed
     ): String {
         val old by lazy(previous)
@@ -147,7 +149,11 @@ internal object TaskCache {
                 }
                 else -> fresh
             }
-            record.copy(manualPause = task.id in manual && task.status == DownloadStatus.PAUSED)
+            val isManualPause = task.id in manual && task.status == DownloadStatus.PAUSED
+            val isPolicyPause = task.id in policyPaused &&
+                (task.status == DownloadStatus.PAUSED || task.status == DownloadStatus.ERROR) &&
+                task.id !in manual
+            record.copy(manualPause = isManualPause, policyPause = isPolicyPause)
         }
         return json.encodeToString(ListSerializer(PersistedTask.serializer()), records)
     }

@@ -104,6 +104,9 @@ fun taskStateLine(task: DownloadTask, speedUnit: String): String {
         val step = localizeStep(STEP_PREPARING_FILE)
         return if (task.totalBytes > 0L) "$step · ${formatBytes(task.downloadedBytes)} / ${formatBytes(task.totalBytes)}" else step
     }
+    if (task.waitingForWifi && task.scheduledAtMs <= currentEpochMs()) {
+        return LocalizationManager.Strings.waitingForWifi
+    }
     if (task.waitingInQueue) {
         return if (task.scheduledAtMs > currentEpochMs()) LocalizationManager.Strings.homeStartsAt(
             formatLocalSchedule(task.scheduledAtMs)

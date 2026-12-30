@@ -259,6 +259,15 @@ object BehaviorSettings {
         _speedLimitOnlyInUse.value = on; write("speedLimitOnlyInUse", on.toString())
     }
 
+    private val _wifiOnlyDownloads =
+        MutableStateFlow(read("wifiOnlyDownloads")?.toBooleanStrictOrNull() ?: false)
+
+    val wifiOnlyDownloads: StateFlow<Boolean> = _wifiOnlyDownloads.asStateFlow()
+
+    fun setWifiOnlyDownloads(on: Boolean) {
+        _wifiOnlyDownloads.value = on; write("wifiOnlyDownloads", on.toString())
+    }
+
     private val _torrentStopRatio =
         MutableStateFlow(
             read("torrentStopRatio")?.toFloatOrNull()?.takeIf { !it.isNaN() }?.coerceIn(0f, 100f) ?: 0f
@@ -332,6 +341,7 @@ object BehaviorSettings {
         put("trashArchiveAfterExtract", _trashArchiveAfterExtract.value.toString())
         put("scanFiles", _scanFiles.value.toString())
         put("speedLimitOnlyInUse", _speedLimitOnlyInUse.value.toString())
+        put("wifiOnlyDownloads", _wifiOnlyDownloads.value.toString())
         put("connections", _connections.value.toString())
         put("torrentStopRatio", _torrentStopRatio.value.toString())
         for ((category, folder) in _categoryFolders.value) put("folder.$category", folder)
@@ -355,6 +365,7 @@ object BehaviorSettings {
         flag("trashArchiveAfterExtract", this::setTrashArchiveAfterExtract)
         flag("scanFiles", this::setScanFiles)
         flag("speedLimitOnlyInUse", this::setSpeedLimitOnlyInUse)
+        flag("wifiOnlyDownloads", this::setWifiOnlyDownloads)
         values["extractPlace"]?.let { v ->
             com.michelle.raouf.fetch_jet.feature.archive_extract.ExtractPlace.entries.firstOrNull { it.name == v }?.let { setExtractPlace(it) }
         }

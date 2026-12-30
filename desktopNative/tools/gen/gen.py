@@ -278,7 +278,13 @@ def parse_strings():
     body = interface_body(strip_comments(read(os.path.join(I18N, "AppLocalization.kt"))), "AppLocalization")
     names = [m.group(1) for m in re.finditer(r"\bval\s+(\w+)\s*:\s*String\b", body)]
     english = strip_comments(read(os.path.join(I18N, "EnglishProvider.kt")))
+    # Interface getters supply defaults for optional localization keys, unless
+    # the English provider explicitly overrides them.
+    getter_pattern = re.compile(r'\bval\s+(\w+)\s*:\s*String\s+get\(\)\s*=\s*((?:"(?:[^"\\\n]|\\.)*"\s*\+?\s*)+)')
     defaults = {}
+    for name, literal in getter_pattern.findall(body):
+        pieces = re.findall(r'"((?:[^"\\\n]|\\.)*)"', literal)
+        defaults[name] = kotlin_unescape("".join(pieces))
     pattern = re.compile(r'override\s+val\s+(\w+)\s*(?::\s*String\s*)?=\s*((?:"(?:[^"\\\n]|\\.)*"\s*\+?\s*)+)')
     for name, literal in pattern.findall(english):
         pieces = re.findall(r'"((?:[^"\\\n]|\\.)*)"', literal)

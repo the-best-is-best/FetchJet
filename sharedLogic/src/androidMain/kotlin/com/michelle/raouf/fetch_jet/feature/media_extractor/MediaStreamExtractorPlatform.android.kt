@@ -107,6 +107,12 @@ internal fun addAndroidCookies(
 }
 
 fun triggerBackgroundYtDlpUpdate(context: Context) {
+    com.michelle.raouf.fetch_jet.core.network.AndroidDownloadNetworkMonitor.install(context)
+    if (!com.michelle.raouf.fetch_jet.core.network.DownloadNetworkPolicy.allowsTransfer(
+            com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings.wifiOnlyDownloads.value,
+            com.michelle.raouf.fetch_jet.core.network.AndroidDownloadNetworkMonitor.currentSnapshot()
+        )
+    ) return
     if (isUpdatingYtDlp.compareAndSet(false, true)) {
         kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
             try {

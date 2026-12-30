@@ -96,6 +96,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         PathResolver.appContext = applicationContext
+        com.michelle.raouf.fetch_jet.core.network.AndroidDownloadNetworkMonitor.install(applicationContext)
         val app = applicationContext
         ExternalDownloadBridge.openRefreshPage = { url, _ ->
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
