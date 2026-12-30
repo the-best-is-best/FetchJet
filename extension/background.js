@@ -76,8 +76,9 @@ async function getSettings() {
 
 async function saveSettings(patch) {
   const current = await getSettings();
-  settingsCache = { ...current, ...patch };
-  await api.storage.local.set({ settings: settingsCache });
+  const next = { ...current, ...patch };
+  await api.storage.local.set({ settings: next });
+  settingsCache = next;
   return settingsCache;
 }
 
@@ -2391,7 +2392,7 @@ async function downloadItem(item, tab) {
   }
   if (item.kind === "captured") {
     const fileName = `${clean}${item.quality ? " [" + item.quality + "]" : ""}${item.videoOnly ? " (video only)" : ""}.${item.ext || "mp4"}`;
-    return sendToFetchJet({ url: item.url, audioUrl: item.audioUrl || "", referer: "https://www.youtube.com/", fileName, direct: true, from: tab }, "captured");
+    return sendToFetchJet({ url: item.url, audioUrl: item.audioUrl || "", referer: "https://www.youtube.com/", fileName, direct: !item.review, from: tab }, "captured");
   }
   // A captured HLS/DASH playlist: the app merges it into one video; name it after the page
   // (the lecture / video title), not after the playlist's hash.
@@ -2603,18 +2604,25 @@ async function tabGroupName(tabOrId) {
   return host;
 }
 
-async function sendDetectedMedia(tabId) {
-  if (tabId == null) return { ok: false, count: 0 };
+async function eligibleBulkMediaForTab(tabId) {
+  if (tabId == null) return [];
   const canva = await canvaForTab(tabId);
   if (canva) {
-    const files = canva.items.filter(i => i.canva);
-    if (!files.length) { await notify(fjT("notifyNoMedia")); return { ok: false, count: 0 }; }
-    return sendBatchToFetchJet(files.map(i => ({ url: i.url, referer: i.referer, fileName: i.fileName, audioUrl: i.audioUrl || "" })), "", await tabGroupName(tabId), tabId);
+    return canva.items
+      .filter(i => i.canva)
+      .map(i => ({ url: i.url, referer: i.referer, fileName: i.fileName, audioUrl: i.audioUrl || "" }));
   }
-  const all = await sessionGet(MEDIA_KEY);
-  const items = withoutRenditions(Object.values(all[tabId] || {}));
-  if (items.length === 0) { await notify(fjT("notifyNoMedia")); return { ok: false, count: 0 }; }
-  return sendBatchToFetchJet(items.map(i => ({ url: i.url, referer: i.pageUrl, fileName: i.name })), "", await tabGroupName(tabId), tabId);
+  const list = (await itemsForTab(tabId)).items;
+  return list
+    .filter(i => !i.disabled && i.kind === "media" && !i.stream)
+    .map(i => ({ url: i.url, referer: i.referer || "", fileName: i.fileName || "", audioUrl: i.audioUrl || "" }));
+}
+
+async function sendDetectedMedia(tabId) {
+  if (tabId == null) return { ok: false, count: 0 };
+  const files = await eligibleBulkMediaForTab(tabId);
+  if (files.length === 0) { await notify(fjT("notifyNoMedia")); return { ok: false, count: 0 }; }
+  return sendBatchToFetchJet(files, "", await tabGroupName(tabId), tabId);
 }
 
 /**
@@ -2628,10 +2636,8 @@ async function resolveVideo(msg, tab) {
     items.push({ kind: "media", label: fjT("itemVideoFile", { name: baseName((() => { try { return new URL(msg.src).pathname; } catch (_) { return msg.src; } })()) || "video" }), sub: msg.src, url: msg.src, referer: tab && tab.url, fileName: "", ext: extensionOf(msg.src) || "mp4" });
   }
   const udemy = !!tab && UDEMY_COURSE_PAGE.test(msg.page || tab.url || "");
-  if (tab && (udemy || (msg.frame && !msg.page))) {
-    // a player in a frame: what was found for the whole page is what it plays
+  if (tab && udemy) {
     let all = (await itemsForTab(tab.id)).items;
-    // Asked again for the rest: wait while the page is still being read.
     for (let i = 0; msg.full && i < 90 && (await stillResolving(tab.id)); i++) {
       await new Promise(r => setTimeout(r, 1000));
       all = (await itemsForTab(tab.id)).items;
@@ -2640,7 +2646,10 @@ async function resolveVideo(msg, tab) {
     if (found.length) return !msg.full && !udemy && (await stillResolving(tab.id)) ? { items: found, more: true } : { items: found };
     if (msg.poll || udemy) return { pending: true };
   }
-  const page = msg.page || (msg.src && !msg.frame ? "" : (tab && tab.url));
+  if (msg.fromVideo && !msg.page && !msg.src) {
+    return items.length ? { items } : { error: fjT("errCantGet") };
+  }
+  const page = msg.page || (msg.fromVideo || (msg.src && !msg.frame) ? "" : (tab && tab.url));
   if (page && /^https?:/i.test(page)) {
     // What the popup lists for the tab belongs to the page's own video, not to a post in a feed.
     const own = !!tab && !!msg.main && (!!msg.frame || page.split("#")[0] === String(tab.url || "").split("#")[0]);
@@ -2882,9 +2891,11 @@ api.runtime.onMessage.addListener((request, sender, sendResponse) => {
       }
       case "openPageDialog": {
         if (ON_IOS) return { ok: false, reason: "unsupported url" };
-        const caught = await streamInsteadOfPage(request, sender.tab || null);
-        if (caught) return downloadItem({ ...caught, review: true }, sender.tab);
-        let page = request.page || (sender.tab && sender.tab.url) || "";
+        if (!request.fromVideo) {
+          const caught = await streamInsteadOfPage(request, sender.tab || null);
+          if (caught) return downloadItem({ ...caught, review: true }, sender.tab);
+        }
+        let page = request.fromVideo ? (request.page || "") : (request.page || (sender.tab && sender.tab.url) || "");
         try { if (!/^https?:$/.test(new URL(page).protocol)) page = ""; } catch (_) { page = ""; }
         if (!page) return { ok: false, reason: "unsupported url" };
         if (REQUIRED_APP_VERSION) return sendToFetchJet({ url: page, from: sender.tab }, "menu");

@@ -128,18 +128,31 @@ async function checkStatus() {
 
 async function launch() {
   setStatus("busy", fjT("popupStarting"));
-  const r = await send({ action: "launchApp" });
-  if (r && r.online) { online = true; setStatus("online", fjT("popupConnected")); }
-  else { setStatus("", fjT("popupCouldNotStart")); flash(fjT("popupInstalledHint"), true, 5000); }
+  try {
+    const r = await send({ action: "launchApp" });
+    if (r && r.online) { online = true; setStatus("online", fjT("popupConnected")); }
+    else { setStatus("", fjT("popupCouldNotStart")); flash(fjT("popupInstalledHint"), true, 5000); }
+  } catch (_) {
+    setStatus("", fjT("popupCouldNotStart"));
+    flash(fjT("popupInstalledHint"), true, 5000);
+  }
 }
 
 async function sendUrl(url, extra = {}) {
-  if (!url) return;
+  if (!url) return false;
   flash(fjT("popupSending"));
-  const r = await send({ action: "sendToFetchJet", url, referer: currentTab ? currentTab.url : "", ...extra });
-  if (r && r.ok) flash(fjT("popupSent"));
-  else flash(fjT("couldNotSendParen", { reason: fjReason(r && r.reason) }), true, 4000);
-  checkStatus();
+  let ok = false;
+  try {
+    const r = await send({ action: "sendToFetchJet", url, referer: currentTab ? currentTab.url : "", ...extra });
+    ok = !!(r && r.ok);
+    if (ok) flash(fjT("popupSent"));
+    else flash(fjT("couldNotSendParen", { reason: fjReason(r && r.reason) }), true, 4000);
+  } catch (_) {
+    flash(fjT("couldNotSendParen", { reason: fjReason("") }), true, 4000);
+  } finally {
+    checkStatus();
+  }
+  return ok;
 }
 
 function isWebPage(url) {
@@ -159,9 +172,14 @@ function badgeOf(it) {
 
 async function downloadFromPopup(btn, it, extra = {}, okText = "popupSent") {
   btn.disabled = true; flash(fjT(extra.openClip ? "popupOpening" : "popupSending"));
-  const res = await send({ action: "downloadItem", item: { ...it, ...extra }, tabId: currentTab.id });
-  if (res && res.ok) flash(fjT(okText)); else flash(fjT("couldNotSendParen", { reason: fjReason(res && res.reason) }), true, 4000);
-  btn.disabled = false;
+  try {
+    const res = await send({ action: "downloadItem", item: { ...it, ...extra }, tabId: currentTab.id });
+    if (res && res.ok) flash(fjT(okText)); else flash(fjT("couldNotSendParen", { reason: fjReason(res && res.reason) }), true, 4000);
+  } catch (_) {
+    flash(fjT("couldNotSendParen", { reason: fjReason("") }), true, 4000);
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 function mediaRow(it, hero) {
@@ -254,13 +272,31 @@ function renderSite() {
 
 async function turnSiteOn() {
   const site = tabSite();
-  settings = await send({ action: "saveSettings", settings: { hiddenSites: (settings.hiddenSites || []).filter(h => h !== site) } });
-  renderSite();
+  const prev = settings;
+  try {
+    const r = await send({ action: "saveSettings", settings: { hiddenSites: (settings.hiddenSites || []).filter(h => h !== site) } });
+    if (r && r.ok !== false && !r.reason && typeof r.enabled === "boolean") settings = r;
+    else flash(fjT("couldNotSendParen", { reason: fjReason(r && r.reason) }), true, 4000);
+  } catch (_) {
+    settings = prev;
+    flash(fjT("couldNotSendParen", { reason: fjReason("") }), true, 4000);
+  } finally {
+    renderSite();
+  }
 }
 
 async function toggle(key) {
-  settings = await send({ action: "saveSettings", settings: { [key]: !settings[key] } });
-  renderSwitches();
+  const prev = settings;
+  try {
+    const r = await send({ action: "saveSettings", settings: { [key]: !settings[key] } });
+    if (r && r.ok !== false && !r.reason && typeof r.enabled === "boolean") settings = r;
+    else flash(fjT("couldNotSendParen", { reason: fjReason(r && r.reason) }), true, 4000);
+  } catch (_) {
+    settings = prev;
+    flash(fjT("couldNotSendParen", { reason: fjReason("") }), true, 4000);
+  } finally {
+    renderSwitches();
+  }
 }
 
 async function hasSiteAccess() {
@@ -325,14 +361,30 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("status").addEventListener("click", () => online ? checkStatus() : launch());
   $("sendPageBtn").addEventListener("click", () => sendUrl(currentTab.url));
   $("allLinksBtn").addEventListener("click", async () => {
+    const btn = $("allLinksBtn");
+    btn.disabled = true;
     flash(fjT("popupCollecting"));
-    const r = await send({ action: "collectAndSendLinks", tabId: currentTab.id });
-    if (r && r.ok) flash(r.count === 1 ? fjT("popupLinksSentOne") : fjT("popupLinksSent", { n: r.count }));
-    else flash(r && r.reason === "no links" ? fjT("popupNoLinks") : fjT("popupCouldNotSendLinks"), true);
+    try {
+      const r = await send({ action: "collectAndSendLinks", tabId: currentTab.id });
+      if (r && r.ok) flash(r.count === 1 ? fjT("popupLinksSentOne") : fjT("popupLinksSent", { n: r.count }));
+      else flash(r && r.reason === "no links" ? fjT("popupNoLinks") : fjT("popupCouldNotSendLinks"), true);
+    } catch (_) {
+      flash(fjT("popupCouldNotSendLinks"), true);
+    } finally {
+      btn.disabled = false;
+    }
   });
   $("allMediaBtn").addEventListener("click", async () => {
-    const r = await send({ action: "sendDetectedMedia", tabId: currentTab.id });
-    if (r && r.ok) flash(r.count === 1 ? fjT("popupItemsSentOne") : fjT("popupItemsSent", { n: r.count })); else flash(fjT("popupCouldNotSend"), true);
+    const btn = $("allMediaBtn");
+    btn.disabled = true;
+    try {
+      const r = await send({ action: "sendDetectedMedia", tabId: currentTab.id });
+      if (r && r.ok) flash(r.count === 1 ? fjT("popupItemsSentOne") : fjT("popupItemsSent", { n: r.count })); else flash(fjT("popupCouldNotSend"), true);
+    } catch (_) {
+      flash(fjT("popupCouldNotSend"), true);
+    } finally {
+      btn.disabled = false;
+    }
   });
   $("clearMediaBtn").addEventListener("click", async (e) => {
     if (e.shiftKey) {
@@ -348,20 +400,34 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
   $("resolveBtn").addEventListener("click", async () => {
     if (!currentTab || !isWebPage(currentTab.url)) return;
-    $("resolveBtn").textContent = fjT("popupWorking");
-    const r = await send({ action: "resolveTab", tabId: currentTab.id, force: true });
-    $("resolveBtn").textContent = fjT("popupGetQualities");
-    await loadMedia();
-    if (!r || !r.items || !r.items.length) flash(fjT("popupNoVideo"), true);
+    const btn = $("resolveBtn");
+    btn.disabled = true;
+    btn.textContent = fjT("popupWorking");
+    try {
+      const r = await send({ action: "resolveTab", tabId: currentTab.id, force: true });
+      await loadMedia();
+      if (!r || !r.items || !r.items.length) flash(fjT("popupNoVideo"), true);
+    } catch (_) {
+      flash(fjT("popupNoVideo"), true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = fjT("popupGetQualities");
+    }
   });
   // Keep the list live while the page is still being resolved.
   const refresh = setInterval(loadMedia, 2000);
   window.addEventListener("unload", () => clearInterval(refresh));
-  $("sendInputBtn").addEventListener("click", () => {
+  $("sendInputBtn").addEventListener("click", async () => {
+    const btn = $("sendInputBtn");
     const v = $("urlInput").value.trim();
     if (!v) { flash(fjT("popupPasteFirst"), true); return; }
-    sendUrl(v);
-    $("urlInput").value = "";
+    btn.disabled = true;
+    try {
+      const ok = await sendUrl(v);
+      if (ok && $("urlInput").value.trim() === v) $("urlInput").value = "";
+    } finally {
+      btn.disabled = false;
+    }
   });
   $("urlInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("sendInputBtn").click(); });
   $("enabledSwitch").addEventListener("click", () => toggle("enabled"));

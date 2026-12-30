@@ -30,7 +30,23 @@ function renderHidden() {
     const row = document.createElement("div"); row.className = "row";
     const name = document.createElement("label"); name.dir = "ltr"; name.textContent = host;
     const remove = document.createElement("button"); remove.className = "ghost"; remove.textContent = fjT("optRemove");
-    remove.addEventListener("click", () => send({ action: "saveSettings", settings: { hiddenSites: hiddenSites.filter(h => h !== host) } }));
+    remove.addEventListener("click", async () => {
+      remove.disabled = true;
+      try {
+        const next = hiddenSites.filter(h => h !== host);
+        const r = await send({ action: "saveSettings", settings: { hiddenSites: next } });
+        if (r && r.ok !== false && !r.reason) {
+          hiddenSites = r.hiddenSites || next;
+          renderHidden();
+        } else {
+          $("saved").textContent = (r && r.reason) || fjT("errCantGet");
+        }
+      } catch (_) {
+        $("saved").textContent = fjT("errCantGet");
+      } finally {
+        remove.disabled = false;
+      }
+    });
     row.append(name, remove);
     return row;
   }));
@@ -75,9 +91,17 @@ async function save() {
   settings.minSizeKB = Math.max(0, parseInt($("minSizeKB").value, 10) || 0);
   settings.extensions = parseList($("extensions").value);
   settings.excludedHosts = parseList($("excludedHosts").value);
-  await send({ action: "saveSettings", settings });
-  $("saved").textContent = fjT("optSaved");
-  setTimeout(() => { $("saved").textContent = ""; }, 2000);
+  try {
+    const r = await send({ action: "saveSettings", settings });
+    if (!r || r.ok === false || r.reason) {
+      $("saved").textContent = (r && r.reason) || fjT("errCantGet");
+      return;
+    }
+    $("saved").textContent = fjT("optSaved");
+    setTimeout(() => { $("saved").textContent = ""; }, 2000);
+  } catch (_) {
+    $("saved").textContent = fjT("errCantGet");
+  }
 }
 
 function showExtVersion() {

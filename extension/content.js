@@ -758,12 +758,15 @@
     }
     if (bubbles.size) canvaFollow();
   }
-  function hideSite() {
+  async function hideSite() {
     if (!SITE) return;
-    const hiddenSites = [...new Set([...(settings.hiddenSites || []), SITE])];
-    settings = { ...settings, hiddenSites };
-    removeAll();
-    try { api.runtime.sendMessage({ action: "hideSite" }).catch(() => {}); } catch (_) {}
+    try {
+      const r = await api.runtime.sendMessage({ action: "hideSite" });
+      if (!r || r.ok !== true) return;
+      const hiddenSites = [...new Set([...(settings.hiddenSites || []), SITE])];
+      settings = { ...settings, hiddenSites };
+      removeAll();
+    } catch (_) {}
   }
 
   // Where the user dragged the button, per site: [x, y] as parts of the video's width / height.
@@ -940,9 +943,14 @@
   // In feeds (Facebook, Instagram, X...) many videos share a page: the post link next to the video.
   function ownLink(video) {
     let el = video;
-    for (let depth = 0; el && depth < 25; depth++) {
+    for (let depth = 0; el && depth < 12; depth++) {
       const links = el.querySelectorAll ? el.querySelectorAll("a[href]") : [];
-      for (const a of links) if (isVideoPage(a.href)) return a.href.split("#")[0];
+      const found = new Set();
+      for (const a of links) {
+        if (isVideoPage(a.href)) found.add(a.href.split("#")[0]);
+        if (found.size > 1) return "";
+      }
+      if (found.size === 1) return [...found][0];
       if (el.tagName === "ARTICLE") break;
       el = el.parentElement || (el.parentNode && el.parentNode.host) || null;
     }
@@ -1210,8 +1218,13 @@
     renderOne(b, byKind(b.video, "looking"));
     const anchor = b.video.tagName !== "VIDEO";
     const zoom = anchor && b.video === zoomEl ? zoomAudio() : null;
-    const page = zoom ? "" : anchor ? audioPageUrl() : b.link || ownLink(b.video) || (directSrc(b.video) || !TOP ? "" : location.href);
-    const msg = { action: "resolveVideo", page, src: zoom ? (zoom.currentSrc || zoom.src) : anchor ? "" : directSrc(b.video), frame: !TOP, main: !anchor && b.video === biggestVideo() };
+    const page = zoom ? "" : anchor ? audioPageUrl() : (b.link || ownLink(b.video) || (TOP && isVideoPage(location.href) ? location.href : ""));
+    const src = zoom ? (zoom.currentSrc || zoom.src) : anchor ? "" : directSrc(b.video);
+    if (!page && !src && (!TOP || !isVideoPage(location.href))) {
+      b.loading = false;
+      return renderOne(b, fjT("errCantGet"), true);
+    }
+    const msg = { action: "resolveVideo", page, src, frame: !TOP, main: !anchor && b.video === biggestVideo(), fromVideo: true };
     if (tries) msg.poll = true;
     api.runtime.sendMessage(msg).then((res) => {
       if (res && (res.pending || (res.error && !TOP && !res.notRunning && !/not running/i.test(res.error))) && tries < 40) {
@@ -1243,8 +1256,13 @@
 
   function openInApp(b) {
     const anchor = b.video.tagName !== "VIDEO";
-    const page = anchor ? audioPageUrl() : b.link || ownLink(b.video) || (TOP ? linkFor(b.video) : "");
-    sendOne(b, { action: "openPageDialog", page, frame: !TOP, main: !anchor && b.video === biggestVideo() });
+    const page = anchor ? audioPageUrl() : (b.link || ownLink(b.video) || (TOP && isVideoPage(location.href) ? location.href : ""));
+    if (!page) {
+      b.open = true;
+      renderOne(b, fjT("errCantGet"), true);
+      return;
+    }
+    sendOne(b, { action: "openPageDialog", page, frame: !TOP, main: !anchor && b.video === biggestVideo(), fromVideo: true });
   }
 
   function clicked(b) {
@@ -1283,7 +1301,10 @@
       el("div", { class: "body" }, el("div", { class: "t", text: fjT(ON_IOS ? "openPageInApp" : "itemOpenApp") }), el("div", { class: "s", text: fjT(ON_IOS ? "openPageInAppSub" : "itemOpenAppSub") })));
     row.addEventListener("click", () => {
       if (ON_IOS) { try { api.runtime.sendMessage({ action: "openPageInApp", page: TOP ? location.href : "" }).catch(() => {}); } catch (_) {} }
-      else openInApp(b);
+      else {
+        const anchor = b.video.tagName !== "VIDEO";
+        sendOne(b, { action: "openPageDialog", page: TOP ? location.href : "", frame: !TOP, main: !anchor && b.video === biggestVideo() });
+      }
     });
     return row;
   }
@@ -1355,8 +1376,7 @@
       }
       if (!m.disabled && (m.kind === "captured" || m.kind === "hls" || (m.kind === "media" && m.stream))) {
         const go = el("button", { class: "cut", text: "↗", title: fjT("openInApp") });
-        // A stream's arrow sends that stream: the page's own link is often one yt-dlp cannot read.
-        go.addEventListener("click", (e) => { e.stopPropagation(); if (m.kind === "captured") openInApp(b); else download(b, { ...m, review: true }); });
+        go.addEventListener("click", (e) => { e.stopPropagation(); download(b, { ...m, review: true }); });
         row.appendChild(go);
       }
       box.appendChild(row);
