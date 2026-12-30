@@ -955,21 +955,31 @@
   ];
   const isVideoPage = (u) => VIDEO_PAGE.some(r => r.test(u));
   // In feeds (Facebook, Instagram, X...) many videos share a page: the post link next to the video.
-  function ownLink(video) {
+  function ownLinkInfo(video) {
     let el = video;
     for (let depth = 0; el && depth < 12; depth++) {
       const links = el.querySelectorAll ? el.querySelectorAll("a[href]") : [];
       const found = new Set();
       for (const a of links) {
         if (isVideoPage(a.href)) found.add(a.href.split("#")[0]);
-        if (found.size > 1) return "";
+        if (found.size > 1) return { url: "", ambiguous: true };
       }
-      if (found.size === 1) return [...found][0];
+      if (found.size === 1) return { url: [...found][0], ambiguous: false };
       if (el.tagName === "ARTICLE") break;
       el = el.parentElement || (el.parentNode && el.parentNode.host) || null;
     }
-    if (!TOP && isVideoPage(location.href)) return location.href;
-    return "";
+    if (!TOP && isVideoPage(location.href)) return { url: location.href, ambiguous: false };
+    return { url: "", ambiguous: false };
+  }
+  const ownLink = (video) => ownLinkInfo(video).url;
+  function videoPageTarget(b) {
+    if (b.link) return b.link;
+    const info = ownLinkInfo(b.video);
+    if (info.url) return info.url;
+    if (info.ambiguous || !TOP) return "";
+    if (isVideoPage(location.href)) return location.href;
+    const vids = allVideos().filter((v) => v.tagName === "VIDEO");
+    return vids.length === 1 && vids[0] === b.video ? location.href : "";
   }
   const linkFor = (video) => isVideoPage(location.href) ? location.href : (ownLink(video) || location.href);
 
@@ -1232,9 +1242,9 @@
     renderOne(b, byKind(b.video, "looking"));
     const anchor = b.video.tagName !== "VIDEO";
     const zoom = anchor && b.video === zoomEl ? zoomAudio() : null;
-    const page = zoom ? "" : anchor ? audioPageUrl() : (b.link || ownLink(b.video) || (TOP && isVideoPage(location.href) ? location.href : ""));
+    const page = zoom ? "" : anchor ? audioPageUrl() : videoPageTarget(b);
     const src = zoom ? (zoom.currentSrc || zoom.src) : anchor ? "" : directSrc(b.video);
-    if (!page && !src && (!TOP || !isVideoPage(location.href))) {
+    if (!page && !src) {
       b.loading = false;
       return renderOne(b, fjT("errCantGet"), true);
     }
@@ -1270,7 +1280,7 @@
 
   function openInApp(b) {
     const anchor = b.video.tagName !== "VIDEO";
-    const page = anchor ? audioPageUrl() : (b.link || ownLink(b.video) || (TOP && isVideoPage(location.href) ? location.href : ""));
+    const page = anchor ? audioPageUrl() : videoPageTarget(b);
     if (!page) {
       b.open = true;
       renderOne(b, fjT("errCantGet"), true);

@@ -3,7 +3,6 @@ import SharedLogic
 
 struct SettingsGeneralPage: View {
     @EnvironmentObject var store: FJStore
-    @State private var browserMode = BehaviorSettings.shared.currentLinkOpenBrowserMode()
     @State private var usageEnabled = UsageStatisticsSettings.shared.currentEnabled()
     @State private var usageSaveFailed = UsageStatisticsSettings.shared.lastSaveFailed()
 
@@ -29,19 +28,6 @@ struct SettingsGeneralPage: View {
                     isOn: st.clipboardVideoPages,
                     enabled: st.monitorClipboard
                 ) { store.send(DashboardUiEventOnClipboardVideoPagesChanged(on: $0)) }
-            }
-            SettingsGroupBox(title: s.browserTitle) {
-                SettingsRow(title: s.linkBrowserSetting, subtitle: s.linkBrowserSettingHint) {
-                    Picker(s.linkBrowserSetting, selection: $browserMode) {
-                        Text(s.linkBrowserAsk).tag(LinkOpenBrowserMode.ask)
-                        Text(s.linkBrowserDefault).tag(LinkOpenBrowserMode.system)
-                        Text(s.linkBrowserInApp).tag(LinkOpenBrowserMode.inApp)
-                    }
-                    .labelsHidden()
-                    .onChange(of: browserMode) { mode in
-                        BehaviorSettings.shared.setLinkOpenBrowserMode(mode: mode)
-                    }
-                }
             }
             SettingsGroupBox(title: s.moreStats) {
                 SettingsSwitchRow(title: s.usageStatisticsSend,

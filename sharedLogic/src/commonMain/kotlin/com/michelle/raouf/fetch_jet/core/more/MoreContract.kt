@@ -30,7 +30,6 @@ sealed interface MoreUiEvent {
     data object CheckForUpdates : MoreUiEvent
     data object OpenUpdateDetails : MoreUiEvent
     data object OpenSettings : MoreUiEvent
-    data object OpenBrowser : MoreUiEvent
     data object OpenHidden : MoreUiEvent
     data object ExportBackup : MoreUiEvent
     data object RestoreBackup : MoreUiEvent

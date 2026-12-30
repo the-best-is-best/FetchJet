@@ -10,5 +10,5 @@ internal actual val desktopToolAssets = DesktopToolAssets(
     ffmpegBinarySha256 = "4c3c9a9905fae6e76cb4de93891dc8b328f92dc5ef9115c112f7b2bd486c9322",
     ffmpegMinMajor = 9,
     ffmpegMinMinor = 1,
-    denoZip = "deno-x86_64-unknown-linux-gnu.zip",
+    denoArchive = PinnedDenoArchive.LINUX_X64,
 )

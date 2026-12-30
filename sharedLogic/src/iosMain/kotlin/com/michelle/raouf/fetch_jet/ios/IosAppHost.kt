@@ -7,6 +7,7 @@ import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
 import com.michelle.raouf.fetch_jet.core.i18n.start.AppLanguage
 import com.michelle.raouf.fetch_jet.core.i18n.start.appLanguages
 import com.michelle.raouf.fetch_jet.core.i18n.start.start
+import com.michelle.raouf.fetch_jet.core.network.BridgePairing
 import com.michelle.raouf.fetch_jet.core.network.BrowserRequests
 import com.michelle.raouf.fetch_jet.core.network.ExternalDownloadBridge
 import com.michelle.raouf.fetch_jet.core.settings.ClipboardLinks
@@ -27,6 +28,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -95,6 +97,19 @@ class IosAppHost {
         }
         return JobCancelable(listOf(job))
     }
+
+    fun watchBrowserConnections(onChange: (List<String>, List<String>) -> Unit): IosCancelable {
+        val job = scope.launch(Dispatchers.Main, start = CoroutineStart.UNDISPATCHED) {
+            combine(BridgePairing.legacyAllowed, BridgePairing.blocked) { allowed, blocked ->
+                allowed.sorted() to blocked.sorted()
+            }.collect { (allowed, blocked) -> onChange(allowed, blocked) }
+        }
+        return JobCancelable(listOf(job))
+    }
+
+    fun revokeBrowserOrigin(origin: String) = BridgePairing.revokeAllowed(origin)
+
+    fun unblockBrowserOrigin(origin: String) = BridgePairing.unblock(origin)
 
     fun strings(): AppLocalization = LocalizationManager.Strings
 

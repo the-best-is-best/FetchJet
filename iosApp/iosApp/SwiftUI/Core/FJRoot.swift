@@ -134,31 +134,107 @@ struct FJListPage: View {
 struct FJAddButton: View {
     @EnvironmentObject var store: FJStore
     var action: (() -> Void)? = nil
-    @State private var choosingSource = false
 
     var body: some View {
-        Button(action: action ?? { choosingSource = true }) {
-            Image(systemName: "plus")
-                .font(.fj(24, .bold))
-                .foregroundStyle(FJTheme.color.onPrimary)
-                .frame(width: 56, height: 56)
-                .background(FJTheme.color.primary, in: RoundedRectangle(cornerRadius: 18))
-                .shadow(color: .black.opacity(0.25), radius: 6, y: 3)
+        if let action {
+            // Hidden uses its own authorized Add action, not browser navigation.
+            Button(action: action) { FJAddButtonFace() }
+                .accessibilityLabel(store.strings.homeAddDownload)
+        } else {
+            FJAddSourceMenu(
+                strings: store.strings,
+                addLink: { store.send(DashboardUiEventOnToggleAddDialog(show: true)) },
+                openBrowser: { FJPageBrowser.shared.page = URL(string: "about:blank") }
+            )
         }
-        .accessibilityLabel(store.strings.homeAddDownload)
-        .confirmationDialog(store.strings.addDialogTitle, isPresented: $choosingSource, titleVisibility: .visible) {
-            Button(store.strings.addLinkLabel, action: openAddDialog)
-            Button(store.strings.browserTitle) {
-                FJPageBrowser.shared.page = URL(string: "about:blank")
-            }
-            Button(store.strings.cancel, role: .cancel) {}
-        }
-    }
-
-    private func openAddDialog() {
-        store.send(DashboardUiEventOnToggleAddDialog(show: true))
     }
 }
+
+private struct FJAddButtonFace: View {
+    var body: some View {
+        Image(systemName: "plus")
+            .font(.fj(24, .bold))
+            .foregroundStyle(FJTheme.color.onPrimary)
+            .frame(width: 56, height: 56)
+            .background(FJTheme.color.primary, in: RoundedRectangle(cornerRadius: 18))
+            .shadow(color: .black.opacity(0.25), radius: 6, y: 3)
+    }
+}
+
+private struct FJAddSourceChoices: View {
+    let strings: AppLocalization
+    let addLink: () -> Void
+    let openBrowser: () -> Void
+
+    var body: some View {
+        Button(action: addLink) {
+            Label(strings.addSourceAddLink, systemImage: "link")
+        }
+        Button(action: openBrowser) {
+            Label(strings.addSourceOpenBrowser, systemImage: "safari")
+        }
+    }
+}
+
+private struct FJAddSourceMenu: View {
+    let strings: AppLocalization
+    let addLink: () -> Void
+    let openBrowser: () -> Void
+
+    var body: some View {
+        // SwiftUI Menu presents a compact native menu anchored to this button,
+        // rather than a bottom action sheet or an independently owned modal.
+        Menu {
+            FJAddSourceChoices(strings: strings, addLink: addLink, openBrowser: openBrowser)
+        } label: {
+            FJAddButtonFace()
+        }
+        .accessibilityLabel(strings.homeAddDownload)
+    }
+}
+
+#if DEBUG
+private struct FJAddSourcePreview: View {
+    let strings: AppLocalization
+
+    var body: some View {
+        ZStack(alignment: .bottomTrailing) {
+            FJTheme.color.background.ignoresSafeArea()
+            VStack(alignment: .trailing, spacing: 12) {
+                // Show the actual choice labels as well as the interactive menu.
+                // No store, hosts, WebView, downloads, or persistent state.
+                VStack(alignment: .leading, spacing: 12) {
+                    FJAddSourceChoices(strings: strings, addLink: {}, openBrowser: {})
+                }
+                .padding(14)
+                .background(FJTheme.color.surface, in: RoundedRectangle(cornerRadius: 12))
+                FJAddSourceMenu(strings: strings, addLink: {}, openBrowser: {})
+            }
+            .padding(16)
+        }
+        .tint(FJTheme.color.primary)
+    }
+}
+
+@available(iOS 17.0, *)
+#Preview("Add source • Light") {
+    FJAddSourcePreview(strings: EnglishProvider.shared)
+        .preferredColorScheme(.light)
+}
+
+@available(iOS 17.0, *)
+#Preview("Add source • Dark") {
+    FJAddSourcePreview(strings: EnglishProvider.shared)
+        .preferredColorScheme(.dark)
+}
+
+@available(iOS 17.0, *)
+#Preview("Add source • RTL") {
+    FJAddSourcePreview(strings: ArabicProvider.shared)
+        .environment(\.layoutDirection, .rightToLeft)
+        .preferredColorScheme(.light)
+}
+#endif
 
 struct FJPhoneShell: View {
     @EnvironmentObject var store: FJStore

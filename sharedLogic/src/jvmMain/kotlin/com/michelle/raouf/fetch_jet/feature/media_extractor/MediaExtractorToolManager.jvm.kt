@@ -448,35 +448,33 @@ private fun installFfmpeg(toolsDir: File, onProgress: (ToolDownloadProgress) -> 
 
 private fun installDeno(toolsDir: File, onProgress: (ToolDownloadProgress) -> Unit) {
     if (isArm32 || isX86_32) throw IllegalStateException("deno has no build for $osArch")
-    val asset = when {
-        isWin && isArm -> "deno-aarch64-pc-windows-msvc.zip"
-        isWin -> "deno-x86_64-pc-windows-msvc.zip"
-        isMac && isArm -> "deno-aarch64-apple-darwin.zip"
-        isMac -> "deno-x86_64-apple-darwin.zip"
-        isArm -> "deno-aarch64-unknown-linux-gnu.zip"
-        else -> "deno-x86_64-unknown-linux-gnu.zip"
+    val archive = when {
+        isWin && isArm -> PinnedDenoArchive.WINDOWS_ARM64
+        isWin -> PinnedDenoArchive.WINDOWS_X64
+        isMac && isArm -> PinnedDenoArchive.MAC_ARM64
+        isMac -> PinnedDenoArchive.MAC_X64
+        isArm -> PinnedDenoArchive.LINUX_ARM64
+        else -> PinnedDenoArchive.LINUX_X64
     }
-    val base = "https://github.com/denoland/deno/releases/latest/download/$asset"
-    val expected = try {
-        Regex("\\b[0-9a-fA-F]{64}\\b").find(readText("$base.sha256sum"))?.value?.lowercase()
-    } catch (_: Exception) {
-        null
-    } ?: throw IllegalStateException("deno checksum not available, try again later")
-    val zipFile = File(toolsDir, "deno.zip")
+    val stage = Files.createTempDirectory(toolsDir.toPath(), "deno-stage-").toFile()
     try {
-        val actual = downloadTo(base, zipFile) { onProgress(ToolDownloadProgress("deno", it)) }
-        if (expected != actual) {
-            throw IllegalStateException("deno checksum mismatch (expected $expected, got $actual)")
-        }
+        val zipFile = File(stage, archive.fileName)
+        val actual = downloadTo(archive.url, zipFile) { onProgress(ToolDownloadProgress("deno", it)) }
+        check(actual == archive.sha256) { "deno checksum mismatch" }
         val name = if (isWin) "deno.exe" else "deno"
-        if (!unzipOne(
-                zipFile,
-                name,
-                toolsDir
-            )
-        ) throw IllegalStateException("$asset did not contain $name")
+        check(unzipOne(zipFile, name, stage)) { "${archive.fileName} did not contain $name" }
+        val candidate = File(stage, name)
+        check(matchesPinnedDenoVersion(installedVersion(candidate, timeoutSec = 180))) {
+            "the new deno did not report the pinned version"
+        }
+        Files.move(
+            candidate.toPath(),
+            File(toolsDir, name).toPath(),
+            StandardCopyOption.REPLACE_EXISTING,
+            StandardCopyOption.ATOMIC_MOVE
+        )
     } finally {
-        zipFile.delete()
+        stage.deleteRecursively()
     }
 }
 
@@ -514,7 +512,6 @@ actual suspend fun autoUpdateMediaTools(onProgress: (ToolDownloadProgress) -> Un
         }
 
         val ytDlpTag = latestGitHubReleaseTag("yt-dlp/yt-dlp")
-        val denoTag = latestGitHubReleaseTag("denoland/deno")
         step("yt-dlp", {
             val bin = getExistingYtDlpBinary()
             // A one-file yt-dlp from before is replaced by the unpacked build once.
@@ -531,7 +528,7 @@ actual suspend fun autoUpdateMediaTools(onProgress: (ToolDownloadProgress) -> Un
         }
         step("deno", {
             val bin = getExistingDenoBinary()
-            bin == null || !sameVersion(installedVersion(bin), denoTag)
+            bin == null || !sameVersion(installedVersion(bin), DENO_RELEASE_TAG)
         }) { installDeno(toolsDir, onProgress) }
         changed
     }

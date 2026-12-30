@@ -428,7 +428,8 @@ internal fun FjTopBar(
     speedPresetFastBytes: Long = 3L * 1024 * 1024,
     onPickDownloadLimit: (Long) -> Unit = {},
     onThemeToggled: () -> Unit,
-    onAdd: () -> Unit
+    onAdd: () -> Unit,
+    addAnchorOverlay: @Composable () -> Unit = {}
 ) {
     val searchField: @Composable (Modifier) -> Unit = { m ->
         com.michelle.raouf.fetch_jet.ui.FetchJetTextField(
@@ -495,17 +496,20 @@ internal fun FjTopBar(
                         fontSize = 18.sp
                     )
                 }
-                Button(
-                    onClick = onAdd,
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    modifier = Modifier.height(44.dp)
-                ) {
-                    Text(
-                        "+  ${LocalizationManager.Strings.homeAdd}",
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1
-                    )
+                Box {
+                    Button(
+                        onClick = onAdd,
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        modifier = Modifier.height(44.dp)
+                    ) {
+                        Text(
+                            "+  ${LocalizationManager.Strings.homeAdd}",
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
+                    addAnchorOverlay()
                 }
             }
             if (showSearch) {
@@ -562,13 +566,16 @@ internal fun FjTopBar(
         IconButton(onClick = onThemeToggled) {
             Text(if (isDarkMode) "☀" else "☾", fontSize = 18.sp)
         }
-        Button(
-            onClick = onAdd,
-            shape = RoundedCornerShape(12.dp),
-            contentPadding = PaddingValues(horizontal = 18.dp),
-            modifier = Modifier.height(44.dp)
-        ) {
-            Text("+  ${LocalizationManager.Strings.homeAddDownload}", fontWeight = FontWeight.Bold)
+        Box {
+            Button(
+                onClick = onAdd,
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 18.dp),
+                modifier = Modifier.height(44.dp)
+            ) {
+                Text("+  ${LocalizationManager.Strings.homeAddDownload}", fontWeight = FontWeight.Bold)
+            }
+            addAnchorOverlay()
         }
     }
 }

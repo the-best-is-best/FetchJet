@@ -18,7 +18,7 @@ private val windowsToolAssets: DesktopToolAssets by lazy {
         ffmpegBinarySha256 = if (WinApp.isLegacy) null else "ed63b393b7d55bb74469759ab64a1a51daf94b3ca064c71d6ebef228f4641b8e",
         ffmpegMinMajor = if (WinApp.isLegacy) 6 else 9,
         ffmpegMinMinor = if (WinApp.isLegacy) 0 else 1,
-        denoZip = "deno-x86_64-pc-windows-msvc.zip",
+        denoArchive = PinnedDenoArchive.WINDOWS_X64,
         bundledQuickJs = if (WinApp.isLegacy && WinApp.exeDir.isNotEmpty()) "${WinApp.exeDir}\\qjs.exe" else null,
         legacyPlayer = WinApp.isLegacy,
         ytDlpRepo = if (WinApp.isLegacy) LEGACY_YT_DLP_REPO else UPSTREAM_YT_DLP_REPO,

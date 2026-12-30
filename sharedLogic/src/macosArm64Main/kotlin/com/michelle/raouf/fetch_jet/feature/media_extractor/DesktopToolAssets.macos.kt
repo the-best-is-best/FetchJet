@@ -10,5 +10,5 @@ internal actual val desktopToolAssets = DesktopToolAssets(
     ffmpegBinarySha256 = "0cf60f656ef09d3e28afe5d25fac0455840fed06e7fff7241089eee191336108",
     ffmpegMinMajor = 9,
     ffmpegMinMinor = 1,
-    denoZip = "deno-aarch64-apple-darwin.zip",
+    denoArchive = PinnedDenoArchive.MAC_ARM64,
 )

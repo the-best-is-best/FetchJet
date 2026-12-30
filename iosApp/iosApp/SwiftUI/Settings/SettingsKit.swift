@@ -8,8 +8,6 @@ final class SettingsLive: ObservableObject {
     @Published private(set) var proxy: ProxySettings = ProxySettings(kind: .none, host: "", port: 0, user: "", password: "")
     @Published private(set) var logins: [SiteLogin] = []
     @Published private(set) var sessions: [SiteCookie] = []
-    @Published private(set) var allowedOrigins: [String] = []
-    @Published private(set) var blockedOrigins: [String] = []
     @Published private(set) var update: UpdateState?
     @Published private(set) var scheduleOn = false
     @Published private(set) var scheduleWindows: [SpeedWindow] = []
@@ -36,10 +34,6 @@ final class SettingsLive: ObservableObject {
         if l.map({ "\($0.site)|\($0.user)" }) != logins.map({ "\($0.site)|\($0.user)" }) { logins = l }
         let c = (NetworkSettings.shared.cookies.value as? [SiteCookie]) ?? []
         if c.map({ $0.site }) != sessions.map({ $0.site }) { sessions = c }
-        let a = Self.origins(BridgePairing.shared.legacyAllowed.value)
-        if a != allowedOrigins { allowedOrigins = a }
-        let b = Self.origins(BridgePairing.shared.blocked.value)
-        if b != blockedOrigins { blockedOrigins = b }
         if let u = UpdateManager.shared.state.value as? UpdateState, !(update?.isEqual(u) ?? false) { update = u }
         let on = (SpeedSchedule.shared.enabled.value as? KotlinBoolean)?.boolValue ?? false
         if on != scheduleOn { scheduleOn = on }
@@ -47,13 +41,6 @@ final class SettingsLive: ObservableObject {
         if !w.elementsEqual(scheduleWindows, by: { $0.isEqual($1) }) { scheduleWindows = w }
         let active = SpeedSchedule.shared.activeCap.value != nil
         if active != scheduleActive { scheduleActive = active }
-    }
-
-    private static func origins(_ value: Any?) -> [String] {
-        if let s = value as? Set<String> { return s.sorted() }
-        if let s = value as? NSSet { return s.compactMap { $0 as? String }.sorted() }
-        if let s = value as? [String] { return s.sorted() }
-        return []
     }
 }
 

@@ -45,7 +45,6 @@ import com.tbib.kmp_localization.LocalizationManager
 internal fun MorePage(
     onOpenSettings: () -> Unit,
     onOpenHidden: () -> Unit,
-    onOpenBrowser: () -> Unit,
     onBackup: () -> Unit,
     onRestore: () -> Unit,
     onToast: (String) -> Unit
@@ -63,7 +62,6 @@ internal fun MorePage(
                 MoreUiEvent.CheckForUpdates -> UpdateManager.checkNow()
                 MoreUiEvent.OpenUpdateDetails -> UpdateManager.showDialog()
                 MoreUiEvent.OpenSettings -> onOpenSettings()
-                MoreUiEvent.OpenBrowser -> onOpenBrowser()
                 MoreUiEvent.OpenHidden -> onOpenHidden()
                 MoreUiEvent.ExportBackup -> onBackup()
                 MoreUiEvent.RestoreBackup -> onRestore()
@@ -148,12 +146,6 @@ internal fun MoreScreenContent(
                 }
 
                 SettingsGroup {
-                    SettingRow(
-                        title = s.browserTitle,
-                        subtitle = s.browserAddressHint,
-                        onClick = { onEvent(MoreUiEvent.OpenBrowser) }
-                    ) { MoreChevron() }
-                    SettingDivider()
                     SettingRow(
                         title = s.hiddenTitle,
                         onClick = { onEvent(MoreUiEvent.OpenHidden) }

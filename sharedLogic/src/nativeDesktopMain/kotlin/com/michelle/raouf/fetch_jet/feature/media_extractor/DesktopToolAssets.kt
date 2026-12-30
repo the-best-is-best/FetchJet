@@ -6,7 +6,7 @@ internal class DesktopToolAssets(
     val ffmpegUrl: String,
     val ffmpegSha256: String,
     val ffmpegGzipped: Boolean,
-    val denoZip: String,
+    val denoArchive: PinnedDenoArchive,
     val bundledQuickJs: String? = null,
     val legacyPlayer: Boolean = false,
     val ytDlpRepo: String = UPSTREAM_YT_DLP_REPO,

@@ -56,7 +56,6 @@ private const val CONNECT_TIMEOUT_MS = 15_000L
 private const val READ_TIMEOUT_MS = 60_000L
 private const val MAX_TOOL_BYTES = 400L * 1024 * 1024
 private val YT_DLP_ASSET: String get() = desktopToolAssets.ytDlpZip
-private val DENO_ASSET: String get() = desktopToolAssets.denoZip
 
 private suspend fun readText(url: String): String =
     AppHttp.client.prepareGet(url) {
@@ -157,18 +156,6 @@ private suspend fun fetchPublishedYtDlpSha256(assetName: String, tag: String): S
     throw e
 } catch (_: Exception) {
     null
-}
-
-private fun unzipOne(zipFile: String, fileName: String, toolsDir: String): Boolean {
-    val tmp = DesktopOs.join(toolsDir, "$fileName.tmp")
-    val found = DesktopZip.unzipEntryTo(zipFile, tmp) { it.name.substringAfterLast('/') == fileName }
-    if (!found) return false
-    DesktopOs.makeExecutable(tmp)
-    if (!DesktopOs.move(tmp, DesktopOs.join(toolsDir, fileName), replace = true)) {
-        DesktopOs.deleteFile(tmp)
-        throw IllegalStateException("cannot replace $fileName (is it running?)")
-    }
-    return true
 }
 
 private suspend fun installedVersion(binary: String, timeoutSec: Long = 30): String? = try {
@@ -282,23 +269,25 @@ private suspend fun ffmpegNeedsInstall(): Boolean {
 }
 
 private suspend fun installDeno(toolsDir: String, onProgress: (ToolDownloadProgress) -> Unit) {
-    val base = "https://github.com/denoland/deno/releases/latest/download/$DENO_ASSET"
-    val expected = try {
-        Regex("\\b[0-9a-fA-F]{64}\\b").find(readText("$base.sha256sum"))?.value?.lowercase()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        null
-    } ?: throw IllegalStateException("deno checksum not available, try again later")
-    val zip = DesktopOs.join(toolsDir, "deno.zip")
+    val archive = desktopToolAssets.denoArchive
+    val stage = DesktopOs.join(toolsDir, "deno-stage-" + kotlin.random.Random.nextLong().toString())
+    check(!DesktopOs.exists(stage) && DesktopOs.createDirectories(stage)) { "cannot create private deno staging directory" }
     try {
-        val actual = downloadTo(base, zip) { onProgress(ToolDownloadProgress("deno", it)) }
-        if (expected != actual) {
-            throw IllegalStateException("deno checksum mismatch (expected $expected, got $actual)")
+        val zip = DesktopOs.join(stage, archive.fileName)
+        val actual = downloadTo(archive.url, zip) { onProgress(ToolDownloadProgress("deno", it)) }
+        check(actual == archive.sha256) { "deno checksum mismatch" }
+        val name = programName("deno")
+        val candidate = DesktopOs.join(stage, name)
+        check(DesktopZip.unzipEntryTo(zip, candidate) { it.name == name }) {
+            "${archive.fileName} did not contain $name"
         }
-        if (!unzipOne(zip, programName("deno"), toolsDir)) throw IllegalStateException("$DENO_ASSET did not contain ${programName("deno")}")
+        DesktopOs.makeExecutable(candidate)
+        check(matchesPinnedDenoVersion(installedVersion(candidate, timeoutSec = 180))) {
+            "the new deno did not report the pinned version"
+        }
+        AppFileSystem.atomicMove(candidate.toPath(), DesktopOs.join(toolsDir, name).toPath())
     } finally {
-        DesktopOs.deleteFile(zip)
+        DesktopOs.deleteRecursively(stage)
     }
 }
 
@@ -348,7 +337,6 @@ actual suspend fun autoUpdateMediaTools(onProgress: (ToolDownloadProgress) -> Un
 
         val bundledQuickJs = desktopToolAssets.bundledQuickJs != null
         val ytDlpTag = latestGitHubReleaseTag(YT_DLP_REPO)
-        val denoTag = if (!bundledQuickJs) latestGitHubReleaseTag("denoland/deno") else null
         step("yt-dlp", {
             val bin = getExistingYtDlpBinary()
             when {
@@ -362,7 +350,7 @@ actual suspend fun autoUpdateMediaTools(onProgress: (ToolDownloadProgress) -> Un
         }
         if (!bundledQuickJs) step("deno", {
             val bin = getExistingDenoBinary()
-            bin == null || !sameVersion(installedVersion(bin), denoTag)
+            bin == null || !sameVersion(installedVersion(bin), DENO_RELEASE_TAG)
         }) { installDeno(toolsDir, onProgress) }
         changed
     }

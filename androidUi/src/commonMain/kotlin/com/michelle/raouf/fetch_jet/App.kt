@@ -130,7 +130,17 @@ fun App(
     val clipboardVideoPages = state.clipboardVideoPages
     // At app start what is already in the clipboard is ignored; when the user turns the switch
     // on (or changes "video pages") the current clipboard is looked at right away.
-    var choosingSource by remember { mutableStateOf(false) }
+    var addSourceState by remember { mutableStateOf(com.michelle.raouf.fetch_jet.ui.AddSourcePopoverState()) }
+    val onSelectAddSource: (com.michelle.raouf.fetch_jet.ui.AddSourceOption) -> Unit = { option ->
+        val (next, chosen) = addSourceState.select(option)
+        addSourceState = next
+        when (chosen) {
+            com.michelle.raouf.fetch_jet.ui.AddSourceOption.ADD_LINK ->
+                viewModel.onEvent(DashboardUiEvent.OnToggleAddDialog(true))
+            com.michelle.raouf.fetch_jet.ui.AddSourceOption.OPEN_BROWSER ->
+                com.michelle.raouf.fetch_jet.core.network.BrowserRequests.open("")
+        }
+    }
     var clipboardFirstRun by remember { mutableStateOf(true) }
     LaunchedEffect(watchClipboard, clipboardVideoPages) {
         if (!watchClipboard) {
@@ -357,7 +367,7 @@ fun App(
                                 MoreContentView(state = state, viewModel = viewModel, pathResolver = pathResolver, snackbarHostState = snackbarHostState, nav = moreNav)
                             } else {
                                 TaskListArea(
-                                    onAddRequest = { choosingSource = true },
+                                    onAddRequest = { addSourceState = addSourceState.open() },
                                     tasks = state.filteredTasks,
                                     viewModel = viewModel,
                                     speedDisplayUnit = state.speedDisplayUnit,
@@ -370,10 +380,17 @@ fun App(
                                     onListSearchChange = { searchQuery = it }
                                 )
                                 // Floating "add" button (the header has no room for it).
-                                com.michelle.raouf.fetch_jet.ui.AddFab(
-                                    onClick = { choosingSource = true },
-                                    modifier = Modifier.align(Alignment.BottomEnd)
-                                )
+                                Box(modifier = Modifier.align(Alignment.BottomEnd)) {
+                                    com.michelle.raouf.fetch_jet.ui.AddFab(
+                                        onClick = { addSourceState = addSourceState.open() }
+                                    )
+                                    com.michelle.raouf.fetch_jet.ui.AddSourceAnchoredPopup(
+                                        expanded = addSourceState.expanded && !state.isAddDialogVisible,
+                                        aboveAnchor = true,
+                                        onDismiss = { addSourceState = addSourceState.dismiss() },
+                                        onSelect = onSelectAddSource
+                                    )
+                                }
                             }
                         }
 
@@ -467,7 +484,15 @@ fun App(
                                         )
                                     },
                                     onThemeToggled = { viewModel.onEvent(DashboardUiEvent.OnThemeModeChanged(if (darkMode) "light" else "dark")) },
-                                    onAdd = { choosingSource = true }
+                                    onAdd = { addSourceState = addSourceState.open() },
+                                    addAnchorOverlay = {
+                                        com.michelle.raouf.fetch_jet.ui.AddSourceAnchoredPopup(
+                                            expanded = addSourceState.expanded && !state.isAddDialogVisible,
+                                            aboveAnchor = false,
+                                            onDismiss = { addSourceState = addSourceState.dismiss() },
+                                            onSelect = onSelectAddSource
+                                        )
+                                    }
                                 )
 
                                 if (state.selectedTab == DashboardTab.SETTINGS) {
@@ -475,7 +500,7 @@ fun App(
                                 } else {
                                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                                         TaskListArea(
-                                            onAddRequest = { choosingSource = true },
+                                            onAddRequest = { addSourceState = addSourceState.open() },
                                             tasks = state.filteredTasks.filter {
                                                 sideFilter.matches(
                                                     it
@@ -652,38 +677,11 @@ fun App(
                 }
             }
 
-            LaunchedEffect(state.isAddDialogVisible) {
-                if (state.isAddDialogVisible) choosingSource = false
+            LaunchedEffect(state.selectedTab) {
+                addSourceState = addSourceState.dismiss()
             }
-            if (choosingSource && !state.isAddDialogVisible) {
-                val labels = LocalizationManager.Strings
-                androidx.compose.material3.AlertDialog(
-                    onDismissRequest = { choosingSource = false },
-                    title = { Text(labels.addDialogTitle) },
-                    text = {
-                        Column {
-                            androidx.compose.material3.Button(
-                                modifier = Modifier.fillMaxWidth(),
-                                onClick = {
-                                    choosingSource = false
-                                    viewModel.onEvent(DashboardUiEvent.OnToggleAddDialog(true))
-                                }
-                            ) { Text(labels.addLinkLabel) }
-                            androidx.compose.material3.OutlinedButton(
-                                modifier = Modifier.fillMaxWidth(),
-                                onClick = {
-                                    choosingSource = false
-                                    com.michelle.raouf.fetch_jet.core.network.BrowserRequests.open("")
-                                }
-                            ) { Text(labels.browserTitle) }
-                        }
-                    },
-                    confirmButton = {
-                        androidx.compose.material3.TextButton(onClick = { choosingSource = false }) {
-                            Text(labels.cancel)
-                        }
-                    }
-                )
+            LaunchedEffect(state.isAddDialogVisible) {
+                addSourceState = addSourceState.onAddDialogVisibleChanged(state.isAddDialogVisible)
             }
 
             // Modal Add Download Dialog

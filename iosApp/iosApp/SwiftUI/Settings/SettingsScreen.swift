@@ -2,7 +2,7 @@ import SwiftUI
 import SharedLogic
 
 enum SettingsSection: String, CaseIterable, Hashable {
-    case general, downloads, speed, files, browser, devices, network, media, torrent, report, updates
+    case general, downloads, speed, files, devices, network, media, torrent, report, updates
 
     var icon: String {
         switch self {
@@ -10,7 +10,6 @@ enum SettingsSection: String, CaseIterable, Hashable {
         case .downloads: return "arrow.down"
         case .speed: return "speedometer"
         case .files: return "folder"
-        case .browser: return "safari"
         case .devices: return "arrow.left.arrow.right"
         case .network: return "network"
         case .media: return "play.rectangle"
@@ -26,7 +25,6 @@ enum SettingsSection: String, CaseIterable, Hashable {
         case .downloads: return s.sectionDownloads
         case .speed: return s.sectionSpeed
         case .files: return s.sectionFiles
-        case .browser: return s.sectionBrowser
         case .devices: return s.sectionDevices
         case .network: return s.sectionNetwork
         case .media: return s.sectionMedia
@@ -42,7 +40,6 @@ enum SettingsSection: String, CaseIterable, Hashable {
         case .downloads: return s.sectionDownloadsBlurb
         case .speed: return s.sectionSpeedBlurb
         case .files: return s.sectionFilesBlurb
-        case .browser: return s.sectionBrowserBlurb
         case .devices: return s.sectionDevicesBlurb
         case .network: return s.sectionNetworkBlurb
         case .media: return s.sectionMediaBlurb
@@ -206,8 +203,6 @@ struct SettingsScreen: View {
             return (st.disableTorrentUpload ? s.summaryUploadingOff : s.summaryUploadingOn, nil)
         case .report:
             return (s.sectionReportBlurb, nil)
-        case .browser:
-            return ("Safari", nil)
         case .devices:
             let base = live.visibleToDevices ? s.summaryVisible : s.summaryHidden
             let n = st.pairedDevices.count
@@ -254,7 +249,6 @@ struct SettingsPageScreen: View {
         case .downloads: SettingsDownloadsPage(live: live)
         case .speed: SettingsSpeedPage(live: live)
         case .files: SettingsFilesPage()
-        case .browser: SettingsBrowserPage(live: live)
         case .devices: SettingsDevicesPage(live: live)
         case .network: SettingsNetworkPage(live: live)
         case .media: SettingsMediaPage()

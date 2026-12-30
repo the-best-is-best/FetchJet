@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -114,26 +115,6 @@ internal fun GeneralPage(
                         shape = RoundedCornerShape(10.dp)
                     ) { Text(LocalizationManager.Strings.save) }
                 }
-            }
-        }
-        val linkBrowserMode by com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings.linkOpenBrowserMode.collectAsState()
-        SettingsGroup(title = LocalizationManager.Strings.browserTitle) {
-            SettingRow(
-                LocalizationManager.Strings.linkBrowserSetting,
-                LocalizationManager.Strings.linkBrowserSettingHint
-            ) {
-                SegmentedPicker(
-                    options = com.michelle.raouf.fetch_jet.core.settings.LinkOpenBrowserMode.entries,
-                    selected = linkBrowserMode,
-                    label = {
-                        when (it) {
-                            com.michelle.raouf.fetch_jet.core.settings.LinkOpenBrowserMode.ASK -> LocalizationManager.Strings.linkBrowserAsk
-                            com.michelle.raouf.fetch_jet.core.settings.LinkOpenBrowserMode.SYSTEM -> LocalizationManager.Strings.linkBrowserDefault
-                            com.michelle.raouf.fetch_jet.core.settings.LinkOpenBrowserMode.IN_APP -> LocalizationManager.Strings.linkBrowserInApp
-                        }
-                    },
-                    onSelect = { com.michelle.raouf.fetch_jet.core.settings.BehaviorSettings.setLinkOpenBrowserMode(it) }
-                )
             }
         }
         SettingsGroup(title = LocalizationManager.Strings.appearanceGroup) {

@@ -9,6 +9,7 @@ struct FJBrowserSettings: View {
     @State private var unavailable = false
     @State private var confirm = false
     @State private var failed = false
+    @State private var browserMode = BehaviorSettings.shared.currentLinkOpenBrowserMode()
 
     private var value: BrowserSettings { model.tabs.settings }
     private var liveURL: String { model.webView.url?.absoluteString ?? "" }
@@ -125,8 +126,25 @@ struct FJBrowserSettings: View {
                         }
                     }
                 }
+                Section {
+                    Picker(s.linkBrowserSetting, selection: $browserMode) {
+                        Text(s.linkBrowserAsk).tag(LinkOpenBrowserMode.ask)
+                        Text(s.linkBrowserDefault).tag(LinkOpenBrowserMode.system)
+                        Text(s.linkBrowserInApp).tag(LinkOpenBrowserMode.inApp)
+                    }
+                    .onChange(of: browserMode) { mode in
+                        BehaviorSettings.shared.setLinkOpenBrowserMode(mode: mode)
+                    }
+                } footer: {
+                    Text(s.linkBrowserSettingHint)
+                }
                 privacySection(labels: labels, privacy: privacy)
                 FJBrowserPermissions(model: model, labels: labels.permissions, cancel: s.cancel)
+                // Keep the existing extension connection/revocation controls,
+                // now reached exclusively from browser settings.
+                Section {
+                    BrowserConnectionsSettings()
+                }
                 Section {
                     Toggle(labels.attachments, isOn: Binding(get: { value.reviewAttachments }, set: { save(attachments: $0) }))
                     Toggle(labels.restore, isOn: Binding(get: { value.restoreTabs }, set: { save(restore: $0) }))

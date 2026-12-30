@@ -21,6 +21,13 @@ private data class ReportSelection(
     val isCustomPickerOpen: Boolean = false
 )
 
+private data class ReportCalendar(val today: DayKey, val utcOffsetMs: Long)
+
+private data class ReportInputs(
+    val selection: ReportSelection,
+    val calendar: ReportCalendar
+)
+
 private fun reduceReportSelection(
     current: ReportSelection,
     event: ReportUiEvent,
@@ -99,38 +106,46 @@ internal fun buildReportUiState(
 
 class ReportViewModel(
     private val tasksFlow: StateFlow<List<DownloadTask>>,
-    todayProvider: () -> DayKey = { DayKey.of(currentEpochMs(), localUtcOffsetMs()) },
+    private val todayProvider: () -> DayKey = { DayKey.of(currentEpochMs(), localUtcOffsetMs()) },
     private val utcOffsetMsProvider: () -> Long = { localUtcOffsetMs() },
     dispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
-    private val today: DayKey = todayProvider()
-    private val _selection = MutableStateFlow(ReportSelection())
+    private fun readCalendar() = ReportCalendar(todayProvider(), utcOffsetMsProvider())
 
-    private val _uiState = MutableStateFlow(computeState(tasksFlow.value, _selection.value))
+    private val _inputs = MutableStateFlow(ReportInputs(ReportSelection(), readCalendar()))
+
+    private val _uiState = MutableStateFlow(computeState(tasksFlow.value, _inputs.value))
     val uiState: StateFlow<ReportUiState> = _uiState.asStateFlow()
 
     init {
         viewModelScope.launch(dispatcher) {
-            combine(tasksFlow, _selection) { tasks, selection ->
-                computeState(tasks, selection)
+            combine(tasksFlow, _inputs) { tasks, inputs ->
+                computeState(tasks, inputs)
             }.collect { state ->
                 _uiState.value = state
             }
         }
     }
 
-    fun onEvent(event: ReportUiEvent) {
-        _selection.update { current -> reduceReportSelection(current, event, today) }
+    fun refreshCalendar() {
+        _inputs.update { current -> current.copy(calendar = readCalendar()) }
     }
 
-    private fun computeState(tasks: List<DownloadTask>, selection: ReportSelection): ReportUiState =
+    fun onEvent(event: ReportUiEvent) {
+        _inputs.update { current ->
+            val calendar = readCalendar()
+            ReportInputs(reduceReportSelection(current.selection, event, calendar.today), calendar)
+        }
+    }
+
+    private fun computeState(tasks: List<DownloadTask>, inputs: ReportInputs): ReportUiState =
         buildReportUiState(
             tasks = tasks,
-            period = selection.period,
-            today = today,
-            customFrom = selection.customFrom,
-            customTo = selection.customTo,
-            utcOffsetMs = utcOffsetMsProvider(),
-            isCustomPickerOpen = selection.isCustomPickerOpen
+            period = inputs.selection.period,
+            today = inputs.calendar.today,
+            customFrom = inputs.selection.customFrom,
+            customTo = inputs.selection.customTo,
+            utcOffsetMs = inputs.calendar.utcOffsetMs,
+            isCustomPickerOpen = inputs.selection.isCustomPickerOpen
         )
 }

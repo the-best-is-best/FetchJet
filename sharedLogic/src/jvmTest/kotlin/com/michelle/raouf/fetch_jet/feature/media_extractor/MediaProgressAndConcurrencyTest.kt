@@ -65,7 +65,7 @@ class MediaProgressAndConcurrencyTest {
     @Test
     fun postProcessTrackerClearsAfterBlockFinishes() = runBlocking {
         val events = mutableListOf<Pair<String, Float>>()
-        val tracker = PostProcessTracker(destinationDir = "")
+        val tracker = PostProcessTracker(workDir = null)
         tracker.onLine("[Merger] Merging formats into \"out.mp4\"")
         trackPostProcessing(tracker, { label, frac -> events.add(label to frac) }) {
             delay(650)

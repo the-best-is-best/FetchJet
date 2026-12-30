@@ -206,9 +206,11 @@ struct SettingsTrafficLimit: View {
     }
 }
 
-struct SettingsBrowserPage: View {
+struct BrowserConnectionsSettings: View {
     @EnvironmentObject var store: FJStore
-    @ObservedObject var live: SettingsLive
+    @State private var allowedOrigins: [String] = []
+    @State private var blockedOrigins: [String] = []
+    @State private var watcher: IosCancelable?
 
     var body: some View {
         let s = store.strings
@@ -222,24 +224,35 @@ struct SettingsBrowserPage: View {
                     .foregroundStyle(FJTheme.color.onSurfaceVariant)
             }
             .padding(.horizontal, 4)
-            if !live.allowedOrigins.isEmpty || !live.blockedOrigins.isEmpty {
+            if !allowedOrigins.isEmpty || !blockedOrigins.isEmpty {
                 SettingsGroupBox(title: s.extConnectionsGroup, footer: s.extConnectionsFooter) {
-                    ForEach(Array(live.allowedOrigins.enumerated()), id: \.element) { i, origin in
+                    ForEach(Array(allowedOrigins.enumerated()), id: \.element) { i, origin in
                         if i > 0 { SettingsDivider() }
                         SettingsRow(title: origin, subtitle: s.extAllowedLabel) {
-                            Button(s.extRevoke) { BridgePairing.shared.revokeAllowed(origin: origin); live.refresh() }
+                            Button(s.extRevoke) { store.host.revokeBrowserOrigin(origin: origin) }
                                 .buttonStyle(SettingsButtonStyle())
                         }
                     }
-                    ForEach(Array(live.blockedOrigins.enumerated()), id: \.element) { i, origin in
-                        if i > 0 || !live.allowedOrigins.isEmpty { SettingsDivider() }
+                    ForEach(Array(blockedOrigins.enumerated()), id: \.element) { i, origin in
+                        if i > 0 || !allowedOrigins.isEmpty { SettingsDivider() }
                         SettingsRow(title: origin, subtitle: s.extBlockedLabel) {
-                            Button(s.extUnblock) { BridgePairing.shared.unblock(origin: origin); live.refresh() }
+                            Button(s.extUnblock) { store.host.unblockBrowserOrigin(origin: origin) }
                                 .buttonStyle(SettingsButtonStyle())
                         }
                     }
                 }
             }
+        }
+        .onAppear {
+            guard watcher == nil else { return }
+            watcher = store.host.watchBrowserConnections { allowed, blocked in
+                allowedOrigins = allowed
+                blockedOrigins = blocked
+            }
+        }
+        .onDisappear {
+            watcher?.cancel()
+            watcher = nil
         }
     }
 }

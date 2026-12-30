@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,7 +36,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
 import com.michelle.raouf.fetch_jet.feature.queue_manager.QueueManagerRepository
@@ -46,6 +50,8 @@ import com.michelle.raouf.fetch_jet.feature.report.ReportUiState
 import com.michelle.raouf.fetch_jet.feature.report.ReportViewModel
 import com.michelle.raouf.fetch_jet.utils.formatBytes
 import com.tbib.kmp_localization.LocalizationManager
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 
 private const val DAY_MS = 86_400_000L
 
@@ -71,6 +77,15 @@ internal fun reportDayText(day: DayKey): String {
 internal fun ReportPage() {
     val viewModel: ReportViewModel = viewModel {
         ReportViewModel(QueueManagerRepository.getInstance().visibleTasksFlow)
+    }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(viewModel, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (isActive) {
+                viewModel.refreshCalendar()
+                delay(30_000L)
+            }
+        }
     }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     ReportScreenContent(state = state, onEvent = viewModel::onEvent)

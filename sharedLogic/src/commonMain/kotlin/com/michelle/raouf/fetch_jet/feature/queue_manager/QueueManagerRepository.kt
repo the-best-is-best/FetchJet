@@ -452,17 +452,20 @@ class QueueManagerRepository internal constructor(
         val selected = ids?.toSet()
         actions.withLock {
             kotlinx.coroutines.yield()
+            var pausedWaiting = false
             val active = pumpLock.withLock {
                 val now = clockMs()
                 val visiblePending = pendingTasks.value.values.filter {
-                    it.scheduledAtMs <= now && (selected != null || includeHidden || it.isVisibleForGlobalBatch())
+                    (selected != null || it.scheduledAtMs <= now) &&
+                        (selected != null || includeHidden || it.isVisibleForGlobalBatch())
                 }
                 val engineMap = getAllCurrentTasks().associateBy { it.id }
                 val allowedResumeIds = resumeQueue.value.filter { id ->
                     selected != null || includeHidden || engineMap[id]?.isVisibleForGlobalBatch() == true
                 }
                 val activeEngineIds = engineMap.values.filter {
-                    it.isPausableInBatch(now) && (selected != null || includeHidden || it.isVisibleForGlobalBatch())
+                    (it.isPausableInBatch(now) || (selected != null && it.status == DownloadStatus.QUEUED)) &&
+                        (selected != null || includeHidden || it.isVisibleForGlobalBatch())
                 }.map { it.id }
                 val targetPolicyIds = if (selected != null) selected
                 else if (includeHidden) null
@@ -472,11 +475,16 @@ class QueueManagerRepository internal constructor(
                     if (targetPolicyIds == null) emptySet() else current - targetPolicyIds
                 }
                 val idsToPause = visiblePending.map { it.id } + allowedResumeIds + activeEngineIds
-                idsToPause.distinct().filter { (selected == null || it in selected) && !pauseWaiting(it) }
+                idsToPause.distinct().filter { id ->
+                    if (selected != null && id !in selected) return@filter false
+                    val waited = pauseWaiting(id)
+                    if (waited) pausedWaiting = true
+                    !waited
+                }
             }
             if (parallel) coroutineScope { active.forEach { id -> launch { pauseEngine(id) } } }
             else active.forEach { pauseEngine(it) }
-            if (active.isNotEmpty() && !parallel) flushTaskCache()
+            if ((active.isNotEmpty() || pausedWaiting) && !parallel) flushTaskCache()
         }
     }
 
