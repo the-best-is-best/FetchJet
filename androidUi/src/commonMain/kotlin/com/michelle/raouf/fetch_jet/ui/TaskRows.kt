@@ -55,6 +55,7 @@ import com.michelle.raouf.fetch_jet.domain.model.isPreparingFile
 import com.michelle.raouf.fetch_jet.utils.decodeUnicodeText
 import com.michelle.raouf.fetch_jet.utils.formatBytes
 import com.michelle.raouf.fetch_jet.utils.formatSpeed
+import com.michelle.raouf.fetch_jet.utils.formatTaskRowSize
 import com.tbib.kmp_localization.LocalizationManager
 
 /**
@@ -98,8 +99,9 @@ private fun etaText(seconds: Long): String = when {
 fun rowProgress(task: DownloadTask): Float =
     if (task.postProcessLabel != null && task.postProcessProgress >= 0f) task.postProcessProgress else task.progress
 
-fun taskStateLine(task: DownloadTask, speedUnit: String): String {
+fun taskStateLine(task: DownloadTask, speedUnit: String, includeSize: Boolean = true): String {
     val pct = (task.progress.coerceIn(0f, 1f) * 100).toInt()
+    val size = if (includeSize) formatTaskRowSize(task).takeIf { it.isNotEmpty() && it != "—" } else null
     if (task.isPreparingFile()) {
         val step = localizeStep(STEP_PREPARING_FILE)
         return if (task.totalBytes > 0L) "$step · ${formatBytes(task.downloadedBytes)} / ${formatBytes(task.totalBytes)}" else step
@@ -121,7 +123,11 @@ fun taskStateLine(task: DownloadTask, speedUnit: String): String {
         task.status == DownloadStatus.QUEUED -> LocalizationManager.Strings.homeStarting
         task.status == DownloadStatus.DOWNLOADING -> buildString {
             append("$pct%")
-            task.currentStepText?.takeIf { it.startsWith("Step") }
+            if (size != null) append(" · ").append(size)
+            task.currentStepText?.takeIf {
+                it.startsWith("Step") || it.startsWith("Merging") ||
+                    it.startsWith("Clipping") || it.startsWith("Downloading ")
+            }
                 ?.let { append(" · ").append(localizeStep(it.substringBefore(" ("))) }
             if (task.downloadSpeedBytesPerSec > 0) append(" · ").append(
                 formatSpeed(
@@ -135,29 +141,23 @@ fun taskStateLine(task: DownloadTask, speedUnit: String): String {
 
         task.status == DownloadStatus.PAUSED && task.retainedSection != null ->
             if (task.retainedSection == RetainedSectionState.BOUNDED) LocalizationManager.Strings.clipTimingBound else LocalizationManager.Strings.clipCheckSaved
-        task.status == DownloadStatus.PAUSED ->
-            LocalizationManager.Strings.homePausedState(pct, task.canResume() == false)
+        task.status == DownloadStatus.PAUSED -> {
+            val base = LocalizationManager.Strings.homePausedState(pct, task.canResume() == false)
+            if (size != null) "$base · $size" else base
+        }
 
         task.status == DownloadStatus.ERROR -> {
             val classified = com.michelle.raouf.fetch_jet.domain.model.DownloadErrorClassifier.classify(task)?.listSummary
             LocalizationManager.Strings.homeFailedState(classified)
         }
         task.status == DownloadStatus.COMPLETED ->
-            task.clipTimingNotice ?: LocalizationManager.Strings.homeCompletedState(if (task.totalBytes > 0) formatBytes(task.totalBytes) else null)
+            task.clipTimingNotice ?: LocalizationManager.Strings.homeCompletedState(if (includeSize && task.totalBytes > 0) formatBytes(task.totalBytes) else null)
 
         else -> task.status.name.lowercase().replaceFirstChar { it.uppercase() }
     }
 }
 
-private fun sizeText(task: DownloadTask): String = when {
-    // "~" while yt-dlp only estimates the size (fragmented video)
-    task.totalBytes > 0 && task.status == DownloadStatus.DOWNLOADING &&
-            task.approximateTotalBytes == task.totalBytes -> "~" + formatBytes(task.totalBytes)
-
-    task.totalBytes > 0 -> formatBytes(task.totalBytes)
-    task.downloadedBytes > 0 -> formatBytes(task.downloadedBytes)
-    else -> "—"
-}
+private fun sizeText(task: DownloadTask): String = formatTaskRowSize(task).ifEmpty { "—" }
 
 /** What the round button on a row does, and its label. */
 enum class RowAction { PAUSE, RESUME, START_NOW, OPEN, NONE }
@@ -403,8 +403,6 @@ fun TaskRow(
     val container = if (selected) accent.copy(alpha = 0.09f) else MaterialTheme.colorScheme.surface
     val border = if (selected) BorderStroke(1.dp, accent.copy(alpha = 0.45f))
     else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-    val stateLine = if (fileMissing) com.michelle.raouf.fetch_jet.presentation.dashboard.missingFileLine()
-    else taskStateLine(task, speedDisplayUnit)
     val stateColor = when {
         fileMissing || task.status == DownloadStatus.ERROR -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.onSurfaceVariant
@@ -412,6 +410,8 @@ fun TaskRow(
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val wide = maxWidth >= 720.dp
+        val stateLine = if (fileMissing) com.michelle.raouf.fetch_jet.presentation.dashboard.missingFileLine()
+        else taskStateLine(task, speedDisplayUnit, includeSize = !wide)
         Surface(
             shape = shape,
             color = container,

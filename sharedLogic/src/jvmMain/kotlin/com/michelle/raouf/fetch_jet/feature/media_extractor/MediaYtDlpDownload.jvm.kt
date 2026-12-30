@@ -327,16 +327,16 @@ actual suspend fun downloadMediaWithPlatformTool(
                             )
                         }
                     }
-                    if (!isClipping && (currentLine.contains("[Merger]") || currentLine.contains("Merging formats") || currentLine.contains(
+                    if (currentLine.contains("[Merger]") || currentLine.contains("Merging formats") || currentLine.contains(
                             "[ffmpeg] Merging"
-                        ))
+                        )
                     ) {
                         progressHolder.isMerging = true
-                        progressHolder.phase = "Merging Audio & Video (Step 3 of 3)"
+                        progressHolder.phase = if (isClipping) "Merging Audio & Video" else "Merging Audio & Video (Step 3 of 3)"
                         if (!isCancelled.get()) {
                             onProgress(
-                                1.0f,
-                                progressHolder.totalBytes,
+                                0.99f,
+                                progressHolder.downloadedBytes,
                                 progressHolder.totalBytes,
                                 0L,
                                 progressHolder.phase

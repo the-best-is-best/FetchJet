@@ -53,21 +53,21 @@ object DirectMediaResolver {
             com.michelle.raouf.fetch_jet.core.log.AppLog.d { "DirectMediaResolver: yt-dlp gave no JSON for -f $sel" }
             return null
         }
-        val parsed = parse(json)
+        val outcome = parseOutcome(json)
+        val parsed = outcome.media
         if (parsed != null && parsed.hlsUrl == null) return parsed
         if (!audioOnly && !formatId.isNullOrBlank()) return parsed
         val hlsOnly = parsed
-        com.michelle.raouf.fetch_jet.core.log.AppLog.d { "DirectMediaResolver: not a plain stream (-f $sel): $lastReject" }
-        // The chosen format is an HLS/DASH manifest (Android's yt-dlp often picks the iOS
-        // client's m3u8 itags): ask for the same picture size as plain https files instead.
-        val h = lastRejectHeight
-        if (lastReject.contains("protocol=") || lastReject.contains("playlist")) {
+        com.michelle.raouf.fetch_jet.core.log.AppLog.d { "DirectMediaResolver: not a plain stream (-f $sel): ${outcome.reject}" }
+        val h = outcome.rejectHeight
+        if (outcome.reject.contains("protocol=") || outcome.reject.contains("playlist")) {
             val httpsSel = httpsFallbackSelector(h, audioOnly)
             val json2 = runYtDlpJson(url, httpsSel, headers) ?: return hlsOnly
-            val parsed2 = parse(json2)?.takeIf { it.hlsUrl == null }
+            val outcome2 = parseOutcome(json2)
+            val parsed2 = outcome2.media?.takeIf { it.hlsUrl == null }
             com.michelle.raouf.fetch_jet.core.log.AppLog.d {
                 if (parsed2 != null) "DirectMediaResolver: https formats found with -f $httpsSel"
-                else "DirectMediaResolver: still no plain stream (-f $httpsSel): $lastReject"
+                else "DirectMediaResolver: still no plain stream (-f $httpsSel): ${outcome2.reject}"
             }
             return parsed2 ?: hlsOnly
         }
@@ -91,12 +91,16 @@ object DirectMediaResolver {
         }
         .joinToString("; ")
 
-    /** Why the last [parse] said no (for the log), and the rejected format's height. */
-    private var lastReject: String = ""
-    private var lastRejectHeight: Int = 0
+    private data class ParseOutcome(
+        val media: ResolvedMedia?,
+        val reject: String = "",
+        val rejectHeight: Int = 0
+    )
+
+    fun parse(output: String): ResolvedMedia? = parseOutcome(output).media
 
     @Suppress("UNCHECKED_CAST")
-    fun parse(output: String): ResolvedMedia? {
+    private fun parseOutcome(output: String): ParseOutcome {
         val line = output.lineSequence().map { it.trim() }
             .firstOrNull { it.startsWith("{") && it.endsWith("}") }
             ?: output.trim()
@@ -104,7 +108,7 @@ object DirectMediaResolver {
             MiniJson.parse(line) as? Map<String, Any?>
         } catch (_: Exception) {
             null
-        } ?: run { lastReject = "bad json (${line.take(60)})"; return null }
+        } ?: return ParseOutcome(null, reject = "bad json (${line.take(60)})")
         val title = root.getString("title")
         val duration = root.getLong("duration") ?: 0L
         val chosen: List<Map<String, Any?>> = root.getObjectArray("requested_formats")
@@ -115,25 +119,27 @@ object DirectMediaResolver {
             val protocol = (f.getString("protocol") ?: "").lowercase()
             val u = f.getString("url")
             if (protocol.startsWith("m3u8") && u != null && u.startsWith("http")) {
-                lastReject = "protocol=$protocol format=${f.getString("format_id")}"
-                lastRejectHeight = (f["height"] as? Number)?.toInt() ?: 0
                 val hdrs = (f["http_headers"] as? Map<String, Any?>)
                     ?.mapNotNull { (k, v) -> (v as? String)?.let { k to it } }?.toMap()
                     ?: emptyMap()
-                return ResolvedMedia(title, emptyList(), duration, hlsUrl = u, hlsHeaders = hdrs)
+                return ParseOutcome(
+                    ResolvedMedia(title, emptyList(), duration, hlsUrl = u, hlsHeaders = hdrs),
+                    reject = "protocol=$protocol format=${f.getString("format_id")}",
+                    rejectHeight = (f["height"] as? Number)?.toInt() ?: 0
+                )
             }
         }
-        val streams = chosen.map { f ->
+        val streams = ArrayList<ResolvedStream>(chosen.size)
+        for (f in chosen) {
             val protocol = (f.getString("protocol") ?: "https").lowercase()
-            lastRejectHeight = (f["height"] as? Number)?.toInt() ?: 0
+            val height = (f["height"] as? Number)?.toInt() ?: 0
             if (protocol != "https" && protocol != "http") {
-                lastReject = "protocol=$protocol format=${f.getString("format_id")}"; return null
+                return ParseOutcome(null, reject = "protocol=$protocol format=${f.getString("format_id")}", rejectHeight = height)
             }
-            val u = f.getString("url")?.takeIf { it.startsWith("http") } ?: run {
-                lastReject = "no url for format=${f.getString("format_id")}"; return null
-            }
+            val u = f.getString("url")?.takeIf { it.startsWith("http") }
+                ?: return ParseOutcome(null, reject = "no url for format=${f.getString("format_id")}", rejectHeight = height)
             if (u.contains(".m3u8", true) || u.contains(".mpd", true)) {
-                lastReject = "playlist url format=${f.getString("format_id")}"; return null
+                return ParseOutcome(null, reject = "playlist url format=${f.getString("format_id")}", rejectHeight = height)
             }
             val vcodec = f.getString("vcodec") ?: "none"
             val acodec = f.getString("acodec") ?: "none"
@@ -141,21 +147,23 @@ object DirectMediaResolver {
                 ?.mapNotNull { (k, v) -> (v as? String)?.let { k to it } }?.toMap() ?: emptyMap()
             val cookie = cookieHeader(f.getString("cookies"))
                 .takeIf { it.isNotEmpty() && hdrs.keys.none { name -> name.equals("Cookie", true) } }
-            ResolvedStream(
-                url = u,
-                ext = f.getString("ext") ?: "mp4",
-                size = f.getLong("filesize") ?: f.getLong("filesize_approx") ?: -1L,
-                sizeExact = f.getLong("filesize") != null,
-                hasVideo = !vcodec.equals("none", true),
-                hasAudio = !acodec.equals("none", true),
-                headers = if (cookie == null) hdrs else hdrs + ("Cookie" to cookie),
-                height = (f["height"] as? Number)?.toInt() ?: 0
+            streams.add(
+                ResolvedStream(
+                    url = u,
+                    ext = f.getString("ext") ?: "mp4",
+                    size = f.getLong("filesize") ?: f.getLong("filesize_approx") ?: -1L,
+                    sizeExact = f.getLong("filesize") != null,
+                    hasVideo = !vcodec.equals("none", true),
+                    hasAudio = !acodec.equals("none", true),
+                    headers = if (cookie == null) hdrs else hdrs + ("Cookie" to cookie),
+                    height = height
+                )
             )
         }
         if (streams.isEmpty() || streams.size > 2) {
-            lastReject = "${streams.size} streams"; return null
+            return ParseOutcome(null, reject = "${streams.size} streams")
         }
-        return ResolvedMedia(title, streams, duration)
+        return ParseOutcome(ResolvedMedia(title, streams, duration))
     }
 }
 

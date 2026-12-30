@@ -278,8 +278,8 @@ actual suspend fun downloadMediaWithPlatformTool(
             progressHolder.phase = if (isClipping) "Merging Audio & Video" else "Merging Audio & Video (Step 3 of 3)"
             if (!cancelled()) {
                 onProgress(
-                    1.0f,
-                    progressHolder.totalBytes,
+                    0.99f,
+                    progressHolder.downloadedBytes,
                     progressHolder.totalBytes,
                     0L,
                     progressHolder.phase

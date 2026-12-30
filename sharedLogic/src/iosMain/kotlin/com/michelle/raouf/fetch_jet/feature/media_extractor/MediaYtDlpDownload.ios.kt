@@ -209,6 +209,7 @@ actual suspend fun downloadMediaWithPlatformTool(
     var hasExactTotalBytes = false
     var downloadedBytes = 0L
     var lastSpeedBytesPerSec = 0L
+    var isMerging = false
 
     var currentPhase = if (isClipping) {
         if (clipDurationSec > 0.0) "Clipping Video (00:00:00 / ${
@@ -297,18 +298,17 @@ actual suspend fun downloadMediaWithPlatformTool(
                 )
             }
 
-            if ((currentLine.contains("[Merger] Merging formats into") || currentLine.contains(
-                    "[FixupM3u8] Fixup"
-                ) || currentLine.contains(
-                    "[VideoConvertor] Converting video"
-                ))
+            if (currentLine.contains("[Merger]") || currentLine.contains("Merging formats") ||
+                currentLine.contains("[ffmpeg] Merging") ||
+                currentLine.contains("[FixupM3u8] Fixup") ||
+                currentLine.contains("[VideoConvertor] Converting video")
             ) {
+                isMerging = true
                 currentPhase = if (isClipping) "Merging Audio and Video" else "Merging Audio and Video (Step 3 of 3)"
-                val finalTotal = if (recordedTotalBytes > 0) recordedTotalBytes else downloadedBytes
-                onProgress(0.99f, finalTotal, finalTotal, 0L, currentPhase)
+                onProgress(0.99f, downloadedBytes, recordedTotalBytes, 0L, currentPhase)
             }
 
-            val fm = ffmpegProgressRegex.find(currentLine)
+            val fm = if (!isMerging) ffmpegProgressRegex.find(currentLine) else null
             if (fm != null) {
                 val sizeNum = fm.groupValues[1].toDoubleOrNull() ?: 0.0
                 val sizeUnit = fm.groupValues[2].lowercase()

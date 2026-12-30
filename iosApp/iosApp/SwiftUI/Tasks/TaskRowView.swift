@@ -77,7 +77,10 @@ enum TaskUi {
         case .queued: return s.homeStarting
         case .downloading:
             var out = "\(percent(task))%"
-            if let step = task.currentStepText, step.hasPrefix("Step") {
+            let size = FormattersKt.formatTaskRowSize(task: task)
+            if !size.isEmpty && size != "—" { out += " · " + size }
+            if let step = task.currentStepText,
+               step.hasPrefix("Step") || step.hasPrefix("Merging") || step.hasPrefix("Clipping") || step.hasPrefix("Downloading ") {
                 let head = step.components(separatedBy: " (").first ?? step
                 out += " · " + host.localizeStep(text: head)
             }
@@ -90,7 +93,9 @@ enum TaskUi {
             if let retained = task.retainedSection {
                 return retained == .bounded ? s.clipTimingBound : s.clipCheckSaved
             }
-            return s.homePausedState(percent: percent(task), restartsOnResume: task.canResume()?.boolValue == false)
+            let base = s.homePausedState(percent: percent(task), restartsOnResume: task.canResume()?.boolValue == false)
+            let size = FormattersKt.formatTaskRowSize(task: task)
+            return (!size.isEmpty && size != "—") ? "\(base) · \(size)" : base
         case .error:
             let classified = DownloadErrorClassifier.shared.classify(task: task)?.listSummary
             return s.homeFailedState(message: classified)

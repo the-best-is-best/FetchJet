@@ -10,6 +10,44 @@ fun ltr(text: String): String = if (text.isEmpty()) text else "\u2066$text\u2069
  */
 fun formatBytes(bytes: Long): String = ltr(formatBytesPlain(bytes))
 
+fun isEstimatedTaskTotal(task: com.michelle.raouf.fetch_jet.domain.model.DownloadTask): Boolean =
+    task.totalBytes > 0L && task.status != com.michelle.raouf.fetch_jet.domain.model.DownloadStatus.COMPLETED &&
+        ((task.approximateTotalBytes > 0L && task.approximateTotalBytes == task.totalBytes) ||
+            (task.engineType == com.michelle.raouf.fetch_jet.domain.model.EngineType.MEDIA_STREAM &&
+                !task.clipByCutting &&
+                (!task.clipStart.isNullOrBlank() || !task.clipEnd.isNullOrBlank())))
+
+fun formatTaskRowSize(task: com.michelle.raouf.fetch_jet.domain.model.DownloadTask): String {
+    if (task.status == com.michelle.raouf.fetch_jet.domain.model.DownloadStatus.COMPLETED) {
+        return when {
+            task.totalBytes > 0L -> formatBytes(task.totalBytes)
+            task.downloadedBytes > 0L -> formatBytes(task.downloadedBytes)
+            else -> ""
+        }
+    }
+    if (task.totalBytes <= 0L && task.downloadedBytes <= 0L) return "—"
+    val total = if (task.totalBytes > 0L) {
+        (if (isEstimatedTaskTotal(task)) "~" else "") + formatBytes(task.totalBytes)
+    } else "—"
+    return ltr(formatBytesPlain(task.downloadedBytes) + " / " + total.removeSurrounding("\u2066", "\u2069"))
+}
+
+fun formatTaskDetailsBytes(
+    task: com.michelle.raouf.fetch_jet.domain.model.DownloadTask,
+    unknownLabel: String
+): String {
+    val estimated = isEstimatedTaskTotal(task)
+    if (task.status == com.michelle.raouf.fetch_jet.domain.model.DownloadStatus.COMPLETED ||
+        (task.totalBytes > 0L && task.downloadedBytes == task.totalBytes && !estimated)
+    ) {
+        return formatBytes(if (task.totalBytes > 0L) task.totalBytes else task.downloadedBytes)
+    }
+    val total = if (task.totalBytes > 0L) {
+        (if (estimated) "~" else "") + formatBytes(task.totalBytes)
+    } else unknownLabel
+    return "${formatBytes(task.downloadedBytes)} / $total"
+}
+
 private fun formatBytesPlain(bytes: Long): String {
     if (bytes <= 0L) return "0 B"
     val units = arrayOf("B", "KB", "MB", "GB", "TB")

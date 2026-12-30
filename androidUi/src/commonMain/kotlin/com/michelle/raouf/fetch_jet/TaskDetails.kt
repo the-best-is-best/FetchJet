@@ -402,14 +402,9 @@ internal fun DownloadTaskItem(
 
                     // Task Progress & Speed Details
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        // "~" while the total is still an estimate (video downloading, audio size not known yet)
-                        val totalIsEstimate = task.status == DownloadStatus.DOWNLOADING &&
-                                task.approximateTotalBytes > 0L && task.approximateTotalBytes == task.totalBytes
-                        val bytesText = "${formatBytes(task.downloadedBytes)} / ${
-                            if (task.totalBytes > 0) (if (totalIsEstimate) "~" else "") + formatBytes(
-                                task.totalBytes
-                            ) else LocalizationManager.Strings.detailsUnknownSize
-                        }"
+                        val bytesText = com.michelle.raouf.fetch_jet.utils.formatTaskDetailsBytes(
+                            task, LocalizationManager.Strings.detailsUnknownSize
+                        )
 
                         val speedText = if (task.status == DownloadStatus.DOWNLOADING) {
                             if (task.postProcessLabel != null) {

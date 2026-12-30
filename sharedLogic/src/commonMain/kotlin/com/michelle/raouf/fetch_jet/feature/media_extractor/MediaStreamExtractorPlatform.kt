@@ -96,21 +96,26 @@ expect suspend fun inspectPlatformQualities(
  * download can say *why* instead of "the media tool reported a failure".
  */
 object MediaToolErrors {
-    // Replaced as a whole on every write (no common-code lock needed; a lost line between two
-    // tasks failing in the same instant is harmless).
-    @Volatile
-    private var byDir: Map<String, String> = emptyMap()
+    private val byDir = kotlinx.coroutines.flow.MutableStateFlow<Map<String, String>>(emptyMap())
     fun clear(dir: String) {
-        byDir = byDir - dir
+        while (true) {
+            val prev = byDir.value
+            if (byDir.compareAndSet(prev, prev - dir)) break
+        }
     }
 
     fun record(dir: String, line: String) {
         val t = line.trim()
-        if (t.startsWith("ERROR", ignoreCase = true) || t.contains(": error:")) byDir =
-            byDir + (dir to t.take(300))
+        if (t.startsWith("ERROR", ignoreCase = true) || t.contains(": error:")) {
+            val value = t.take(300)
+            while (true) {
+                val prev = byDir.value
+                if (byDir.compareAndSet(prev, prev + (dir to value))) break
+            }
+        }
     }
 
-    fun last(dir: String): String? = byDir[dir]
+    fun last(dir: String): String? = byDir.value[dir]
 }
 
 expect suspend fun downloadMediaWithPlatformTool(

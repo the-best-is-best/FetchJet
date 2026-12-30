@@ -187,18 +187,18 @@ suspend fun <T> trackPostProcessing(
 ): T {
     if (onPostProcess == null) return block()
     return coroutineScope {
+        val shown = kotlinx.coroutines.flow.MutableStateFlow(false)
         val watcher = launch(Dispatchers.Default) {
-            var shown = false
             while (isActive) {
                 delay(500)
                 val label = tracker.label
                 try {
                     if (label != null) {
                         onPostProcess(label, tracker.fraction())
-                        shown = true
-                    } else if (shown) {
-                        onPostProcess("", POST_PROCESS_CLEAR) // step over, downloading again
-                        shown = false
+                        shown.value = true
+                    } else if (shown.value) {
+                        onPostProcess("", POST_PROCESS_CLEAR)
+                        shown.value = false
                     }
                 } catch (_: Throwable) {
                 }
@@ -208,6 +208,11 @@ suspend fun <T> trackPostProcessing(
             block()
         } finally {
             watcher.cancel()
+            if (shown.value) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                    runCatching { onPostProcess("", POST_PROCESS_CLEAR) }
+                }
+            }
         }
     }
 }

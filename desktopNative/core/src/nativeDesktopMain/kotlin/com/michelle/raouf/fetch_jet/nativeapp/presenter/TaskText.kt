@@ -67,7 +67,10 @@ internal fun taskStateLine(task: DownloadTask): String {
         task.status == DownloadStatus.CONNECTING -> strings.homeConnecting
         task.status == DownloadStatus.QUEUED -> strings.homeStarting
         task.status == DownloadStatus.DOWNLOADING -> task.currentStepText
-            ?.takeIf { it.startsWith("Step") || it.startsWith("Merging") }
+            ?.takeIf {
+                it.startsWith("Step") || it.startsWith("Merging") ||
+                    it.startsWith("Clipping") || it.startsWith("Downloading ")
+            }
             ?.let { localizeStep(it.substringBefore(" (")) } ?: strings.homeFilterDownloading
 
         task.status == DownloadStatus.PAUSED && task.retainedSection != null ->
@@ -84,18 +87,11 @@ internal fun taskStateLine(task: DownloadTask): String {
     }
 }
 
-internal fun rowSize(task: DownloadTask): String {
-    if (task.status == DownloadStatus.COMPLETED) return sizeText(task)
-    if (task.totalBytes <= 0 && task.downloadedBytes <= 0) return "—"
-    val total = if (task.totalBytes > 0) sizeText(task) else "—"
-    return ltr(formatBytes(task.downloadedBytes) + " / " + total)
-}
+internal fun rowSize(task: DownloadTask): String =
+    com.michelle.raouf.fetch_jet.utils.formatTaskRowSize(task)
 
 internal fun isEstimatedSize(task: DownloadTask): Boolean =
-    task.totalBytes > 0 && task.status != DownloadStatus.COMPLETED &&
-        ((task.status == DownloadStatus.DOWNLOADING && task.approximateTotalBytes == task.totalBytes) ||
-            (task.engineType == EngineType.MEDIA_STREAM && !task.clipByCutting &&
-                (!task.clipStart.isNullOrBlank() || !task.clipEnd.isNullOrBlank())))
+    com.michelle.raouf.fetch_jet.utils.isEstimatedTaskTotal(task)
 
 internal fun sizeText(task: DownloadTask): String = when {
     isEstimatedSize(task) -> "~" + formatBytes(task.totalBytes)

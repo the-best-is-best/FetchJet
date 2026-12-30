@@ -205,12 +205,7 @@ private fun Presenter.publishDetails(task: DownloadTask, unit: String, clips: Li
         postRight = (if (task.postProcessProgress >= 0f) "${(task.postProcessProgress * 100).toInt()}% · " else "") + elapsedText
     }
 
-    val totalIsEstimate = isEstimatedSize(task)
-    val bytesText = if (task.totalBytes > 0 && task.downloadedBytes == task.totalBytes && !totalIsEstimate)
-        formatBytes(task.downloadedBytes)
-    else "${formatBytes(task.downloadedBytes)} / ${
-        if (task.totalBytes > 0) (if (totalIsEstimate) "~" else "") + formatBytes(task.totalBytes) else strings.detailsUnknownSize
-    }"
+    val bytesText = com.michelle.raouf.fetch_jet.utils.formatTaskDetailsBytes(task, strings.detailsUnknownSize)
 
     var speedIcon = ""
     val speedText = if (task.status == DownloadStatus.DOWNLOADING) {

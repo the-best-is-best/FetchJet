@@ -59,17 +59,17 @@ class MediaStreamDownloader(
     internal val speedLimitProvider: (String) -> Long = { 0L }
 
 ) : DownloadEngine {
-    /** Why the last HLS (own engine) step failed, for the task's error line. */
+    @kotlin.concurrent.Volatile
     internal var lastHlsError: String? = null
 
-    /** Subtitle tracks the last [inspectMediaQualities] found (yt-dlp sites), for the Add dialog. */
+    @kotlin.concurrent.Volatile
     internal var lastSubtitles: List<SubtitleTrack> = emptyList()
 
-    /** The last [inspectMediaQualities] found a DRM-protected stream (nothing can be downloaded). */
+    @kotlin.concurrent.Volatile
     var lastInspectDrm: Boolean = false
         internal set
 
-    /** The last [inspectMediaQualities] found nothing because the downloader refuses this site for good. */
+    @kotlin.concurrent.Volatile
     var lastInspectRefused: Boolean = false
         internal set
 

@@ -370,13 +370,7 @@ private struct TaskDetailsContent: View {
     }
 
     private var bytesText: String {
-        let s = store.strings, host = store.host
-        let estimate = task.status == .downloading && task.approximateTotalBytes > 0 && task.approximateTotalBytes == task.totalBytes
-        let sectionClip = task.status == .downloading && !task.clipByCutting &&
-            (!(task.clipStart ?? "").isEmpty || !(task.clipEnd ?? "").isEmpty)
-        if sectionClip { return host.formatBytes(bytes: task.downloadedBytes) }
-        let total = task.totalBytes > 0 ? (estimate ? "~" : "") + host.formatBytes(bytes: task.totalBytes) : s.detailsUnknownSize
-        return "\(host.formatBytes(bytes: task.downloadedBytes)) / \(total)"
+        FormattersKt.formatTaskDetailsBytes(task: task, unknownLabel: store.strings.detailsUnknownSize)
     }
 
     private var speedText: String {

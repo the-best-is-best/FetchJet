@@ -33,7 +33,7 @@ actual suspend fun downloadMediaWithPlatformTool(
     if (!outDir.exists()) outDir.mkdirs()
 
     val request = YTDLRequest(url)
-    val processId = "dl_${UUID.randomUUID()}"
+    var activeKillableId: String? = null
 
     val cleanName = fileName.replace(Regex("""\.[^.]+$"""), "").ifBlank { "download" }
     val isClipping = (!clipStart.isNullOrBlank() || !clipEnd.isNullOrBlank()) && !clipByCutting
@@ -169,6 +169,7 @@ actual suspend fun downloadMediaWithPlatformTool(
         // on the same files. runKillable kills the process when the coroutine is cancelled.
         val response = trackPostProcessing(postProcess, onPostProcess) {
             RuntimeManager.getInstance().runKillable { killableId ->
+                activeKillableId = killableId
                 RuntimeManager.getInstance().execute(
                     request = request,
                     processId = killableId,
@@ -272,7 +273,7 @@ actual suspend fun downloadMediaWithPlatformTool(
                     ) {
                         isMerging = true
                         currentPhase = if (isClipping) "Merging Audio & Video" else "Merging Audio & Video (Step 3 of 3)"
-                        onProgress(1.0f, recordedTotalBytes, recordedTotalBytes, 0L, currentPhase)
+                        onProgress(0.99f, downloadedBytes, recordedTotalBytes, 0L, currentPhase)
                     }
 
                     if (!isMerging) {
@@ -466,7 +467,7 @@ actual suspend fun downloadMediaWithPlatformTool(
         }
         response.exitCode == 0
     } catch (e: kotlinx.coroutines.CancellationException) {
-        RuntimeManager.getInstance().destroyProcessById(processId)
+        activeKillableId?.let { RuntimeManager.getInstance().destroyProcessById(it) }
         throw e
     } catch (e: Exception) {
         false
