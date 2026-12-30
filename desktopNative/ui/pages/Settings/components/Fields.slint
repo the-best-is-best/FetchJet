@@ -1,4 +1,3 @@
-import { BrowserUi } from "../../Browser/State.slint";
 import { Theme, Dir } from "../../../theme.slint";
 import { Hover } from "../../../widgets/Base.slint";
 import { TextField } from "../../../widgets/TextField.slint";
@@ -342,9 +341,7 @@ export component TitleRow inherits Rectangle {
                     overflow: elide;
                     width: parent.width;
                     height: parent.height;
-                    text: BrowserUi.available && root.data.id == "browserToolStatus" ?
-                        Tr.linkBrowserInApp + " · HTTPS · WebView2 Evergreen" :
-                        (root.data.subtitleEmoji != "" ? "  " : "") + root.data.subtitle;
+                    text: (root.data.subtitleEmoji != "" ? "  " : "") + root.data.subtitle;
                     color: Theme.on-surface-variant.with-alpha(root.fade);
                     font-family: Theme.font;
                     font-size: 12px;

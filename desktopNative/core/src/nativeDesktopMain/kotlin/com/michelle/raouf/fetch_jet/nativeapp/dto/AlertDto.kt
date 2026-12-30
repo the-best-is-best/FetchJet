@@ -20,6 +20,7 @@ enum class AlertKind {
     HIDDEN_PIN,
     HIDDEN_NOTICE,
     HIDDEN_RECOVERY,
+    BROWSER_TOOL,
 }
 
 @Serializable

@@ -108,6 +108,41 @@ private fun browserAlert(dialog: BrowserDialog): AlertDto {
             confirmLabel = strings.close,
             round = true,
         )
+        BrowserDialog.ToolDownload -> AlertDto(
+            kind = AlertKind.BROWSER_TOOL.ordinal,
+            title = strings.downloadBrowser(strings.browserTitle),
+            text = strings.browserNotInstalled,
+            confirmLabel = strings.downloadBrowser(strings.browserTitle),
+            dismissLabel = strings.cancel,
+            round = true,
+        )
+
+        is BrowserDialog.ToolDownloading -> AlertDto(
+            kind = AlertKind.BROWSER_TOOL.ordinal,
+            title = strings.browserTitle,
+            text = strings.sysDownloadingAsset(strings.browserTitle),
+            dismissLabel = strings.cancel,
+            round = true,
+        )
+
+        is BrowserDialog.ToolReady -> AlertDto(
+            kind = AlertKind.BROWSER_TOOL.ordinal,
+            title = strings.browserTitle,
+            text = strings.browserToolInstallerReady,
+            mono = dialog.installer,
+            confirmLabel = strings.detailsOpenFolder,
+            dismissLabel = strings.close,
+            round = true,
+        )
+
+        BrowserDialog.ToolFailed -> AlertDto(
+            kind = AlertKind.BROWSER_TOOL.ordinal,
+            title = strings.browserTitle,
+            text = strings.browserToolDownloadFailed,
+            confirmLabel = strings.retry,
+            dismissLabel = strings.cancel,
+            round = true,
+        )
     }
 }
 
@@ -290,6 +325,8 @@ internal fun Presenter.alertConfirm(kind: Int, checked: Boolean) {
         AlertKind.EXTENSION_MISSING, AlertKind.EXTENSION_STEPS, AlertKind.EXTENSION_FROM_FILE, AlertKind.EXTENSION_FAILED ->
             browserDialogConfirm()
 
+        AlertKind.BROWSER_TOOL -> browserDialogConfirm()
+
         AlertKind.ARCHIVE_PASSWORD -> {
             val ask = vm.uiState.value.archivePassword ?: return
             val typed = alertTyped.remove(kind).orEmpty()
@@ -317,6 +354,8 @@ internal fun Presenter.alertDismiss(kind: Int, fromScrim: Boolean) {
         AlertKind.RESTART_PAUSE -> local.update { it.copy(restartPauseTaskId = null) }
         AlertKind.EXTENSION_MISSING, AlertKind.EXTENSION_STEPS, AlertKind.EXTENSION_FROM_FILE, AlertKind.EXTENSION_FAILED ->
             showBrowserDialog(null)
+
+        AlertKind.BROWSER_TOOL -> cancelBrowserToolDownload()
 
         AlertKind.ARCHIVE_PASSWORD -> {
             alertTyped.remove(kind)

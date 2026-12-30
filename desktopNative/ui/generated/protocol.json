@@ -307,7 +307,8 @@
    "ARCHIVE_PASSWORD",
    "HIDDEN_PIN",
    "HIDDEN_NOTICE",
-   "HIDDEN_RECOVERY"
+   "HIDDEN_RECOVERY",
+   "BROWSER_TOOL"
   ],
   "ChannelKind": [
    "STRINGS",
@@ -4642,6 +4643,11 @@
   "waitingForWifi",
   "hiddenTitle",
   "browserTitle",
+  "addSourceAddLink",
+  "addSourceOpenBrowser",
+  "browserToolUnavailable",
+  "browserToolInstallerReady",
+  "browserToolDownloadFailed",
   "browserHint",
   "browserAddressHint",
   "browserSendPage",

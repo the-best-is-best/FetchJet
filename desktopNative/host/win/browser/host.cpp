@@ -226,15 +226,17 @@ void close() {
 void wire() {
     if (core_call("browser.bytes.v1", "").empty()) return;
     panel().set_available(true);
-    panel().on_enable([](bool value) {
-        close();
-        Package package;
-        bool enabled = value && package.verify();
-        panel().set_enabled(enabled);
-        panel().set_rejected(value && !enabled);
-    });
     panel().on_show([] {
-        if (!panel().get_enabled() || panel().get_open() || ui().global<Core>().get_add().visible) return;
+        if (panel().get_open() || ui().global<Core>().get_add().visible) return;
+        // Recheck the exact approved installed package at every direct entry.
+        // No installer/download capability exists until an approved release is provisioned.
+        Package package;
+        if (!package.verify()) {
+            panel().set_enabled(false);
+            ui().global<Act>().invoke_settingClick(slint::SharedString("browserToolUnavailable"));
+            return;
+        }
+        panel().set_enabled(true);
         reset();
         panel().set_message(tr().get_linkBrowserInApp());
         panel().set_open(true);

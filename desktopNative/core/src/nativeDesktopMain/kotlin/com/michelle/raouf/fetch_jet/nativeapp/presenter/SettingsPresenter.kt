@@ -117,6 +117,10 @@ internal sealed interface BrowserDialog {
     data class Steps(val browser: BrowserInfo, val folder: String, val page: String) : BrowserDialog
     data class FromFile(val browser: BrowserInfo, val fileName: String) : BrowserDialog
     data class Failure(val reason: String) : BrowserDialog
+    data object ToolDownload : BrowserDialog
+    class ToolDownloading : BrowserDialog
+    data class ToolReady(val installer: String) : BrowserDialog
+    data object ToolFailed : BrowserDialog
 }
 
 internal data class SettingsPage(

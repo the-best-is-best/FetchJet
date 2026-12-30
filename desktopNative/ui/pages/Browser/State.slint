@@ -1,14 +1,12 @@
 export global BrowserUi {
     in property <bool> available;
     in property <bool> enabled;
-    in property <bool> rejected;
     in property <bool> open;
     in property <bool> busy;
     in property <bool> offered;
     in property <string> address;
     in property <string> message;
     in property <int> revision;
-    callback enable(bool);
     callback show();
     callback close();
     callback visit(string);

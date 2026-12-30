@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
@@ -110,6 +111,7 @@ internal class Presenter(notifier: ChangeNotifier, val headless: Boolean) {
     val settingsRows = ListChannel(Channels.SETTINGS_ROWS.id, Channels.SETTINGS_ROWS.name, SettingRowDto.serializer(), notifier)
     val moreRows = ListChannel(Channels.MORE_ROWS.id, Channels.MORE_ROWS.name, SettingRowDto.serializer(), notifier)
     val settingsLocal = MutableStateFlow(SettingsLocal())
+    var browserToolDownloadJob: Job? = null
     val settingsEcho = EchoFields()
     val updateDialog = StructChannel(Channels.UPDATE_DIALOG.id, Channels.UPDATE_DIALOG.name, UpdateDialogDto.serializer(), notifier)
     val debugUpdate = MutableStateFlow<UpdateState?>(null)

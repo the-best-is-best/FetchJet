@@ -1,4 +1,3 @@
-import { BrowserUi } from "../../Browser/State.slint";
 import { OutlinedButton } from "../../../widgets/Buttons.slint";
 import { Theme, Dir } from "../../../theme.slint";
 import { T } from "../../../widgets/Base.slint";
@@ -81,25 +80,7 @@ export component RowView inherits VerticalLayout {
                         toggled(on) => { Act.settingToggle(root.data.id, on); }
                     }
                 }
-                if BrowserUi.available && root.data.id == "browserToolStatus": Rectangle {
-                    width: 52px;
-                    min-height: 48px;
-                    Switch {
-                        label: root.data.title;
-                        checked: BrowserUi.enabled;
-                        toggled(value) => { BrowserUi.enable(value); }
-                    }
-                }
-                if BrowserUi.enabled && root.data.id == "browserToolStatus": Rectangle {
-                    width: 96px;
-                    min-height: 48px;
-                    open-browser := OutlinedButton {
-                        text: Tr.open;
-                        pad: 14px;
-                        clicked => { BrowserUi.show(); }
-                    }
-                }
-                if root.data.status != "" && (root.data.id != "browserToolStatus" || !BrowserUi.available || BrowserUi.rejected): Rectangle {
+                if root.data.status != "": Rectangle {
                     width: status.width;
                     status := StatusLabel {
                         text: root.data.status;

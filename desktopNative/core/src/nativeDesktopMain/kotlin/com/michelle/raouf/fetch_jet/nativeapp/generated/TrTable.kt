@@ -3,7 +3,7 @@ package com.michelle.raouf.fetch_jet.nativeapp.generated
 
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.AppLocalization
 
-internal const val TR_COUNT = 1227
+internal const val TR_COUNT = 1232
 
 internal fun trValues(s: AppLocalization): List<String> = listOf(
     s.languageName,
@@ -50,6 +50,11 @@ internal fun trValues(s: AppLocalization): List<String> = listOf(
     s.waitingForWifi,
     s.hiddenTitle,
     s.browserTitle,
+    s.addSourceAddLink,
+    s.addSourceOpenBrowser,
+    s.browserToolUnavailable,
+    s.browserToolInstallerReady,
+    s.browserToolDownloadFailed,
     s.browserHint,
     s.browserAddressHint,
     s.browserSendPage,

@@ -8,6 +8,9 @@ import com.michelle.raouf.fetch_jet.core.browser.EDGE_EXTENSION_ID
 import com.michelle.raouf.fetch_jet.core.browser.ExtensionStore
 import com.michelle.raouf.fetch_jet.core.browser.FIREFOX_ADDON_URL
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
+import com.michelle.raouf.fetch_jet.core.update.browserInstallerAvailable
+import com.michelle.raouf.fetch_jet.core.update.downloadBrowserInstaller
+import com.michelle.raouf.fetch_jet.core.update.verifyDownloadedBrowserInstaller
 import com.michelle.raouf.fetch_jet.core.i18n.start.AppLanguage
 import com.michelle.raouf.fetch_jet.core.network.BridgePairing
 import com.michelle.raouf.fetch_jet.core.network.NetworkSettings
@@ -28,7 +31,10 @@ import com.michelle.raouf.fetch_jet.presentation.dashboard.DashboardUiEvent
 import com.michelle.raouf.fetch_jet.presentation.dashboard.SpeedPreset
 import com.tbib.kmp_localization.LocalizationManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -498,8 +504,61 @@ internal fun Presenter.browserDialogConfirm() {
 
         is BrowserDialog.Steps -> if (!headless) DesktopOs.setClipboardText(dialog.folder)
         is BrowserDialog.Failure -> showBrowserDialog(null)
+        BrowserDialog.ToolDownload -> startBrowserToolDownload()
+        is BrowserDialog.ToolDownloading -> Unit
+        is BrowserDialog.ToolReady -> {
+            showBrowserDialog(null)
+            if (!headless) scope.launch(Dispatchers.IO) {
+                if (verifyDownloadedBrowserInstaller(dialog.installer)) {
+                    if (!DesktopOs.revealInFileManager(dialog.installer)) {
+                        showToast(LocalizationManager.Strings.detailsSavedTo + ": " + dialog.installer)
+                    }
+                } else showBrowserDialog(BrowserDialog.ToolFailed)
+            }
+        }
+        BrowserDialog.ToolFailed -> startBrowserToolDownload()
         null -> Unit
     }
+}
+
+private fun Presenter.startBrowserToolDownload() {
+    if (headless || !browserInstallerAvailable()) {
+        showBrowserDialog(null)
+        showToast(LocalizationManager.Strings.browserToolUnavailable)
+        return
+    }
+    if (browserToolDownloadJob?.isActive == true) return
+    val pending = BrowserDialog.ToolDownloading()
+    showBrowserDialog(pending)
+    val job = scope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
+        try {
+            val installer = downloadBrowserInstaller()
+            var published = false
+            while (true) {
+                val current = settingsLocal.value
+                if (current.browserDialog !== pending) break
+                if (settingsLocal.compareAndSet(current, current.copy(browserDialog = BrowserDialog.ToolReady(installer)))) {
+                    published = true
+                    break
+                }
+            }
+            if (!published) DesktopOs.deleteFile(installer)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            settingsLocal.update { current ->
+                if (current.browserDialog === pending) current.copy(browserDialog = BrowserDialog.ToolFailed)
+                else current
+            }
+        }
+    }
+    browserToolDownloadJob = job
+    job.start()
+}
+
+internal fun Presenter.cancelBrowserToolDownload() {
+    val dismissed = settingsLocal.getAndUpdate { it.copy(browserDialog = null) }.browserDialog
+    if (dismissed is BrowserDialog.ToolDownloading) browserToolDownloadJob?.cancel()
 }
 
 internal fun Presenter.browserDialogExtra() {
@@ -508,7 +567,14 @@ internal fun Presenter.browserDialogExtra() {
 }
 
 internal fun Presenter.settingClick(id: String) {
-    if (id == "browserToolStatus") return openSettingsSection(SettingsSection.MEDIA)
+    if (id == "browserToolUnavailable") {
+        if (!browserInstallerAvailable()) {
+            showToast(LocalizationManager.Strings.browserToolUnavailable)
+        } else if (settingsLocal.value.browserDialog == null && browserToolDownloadJob?.isActive != true) {
+            showBrowserDialog(BrowserDialog.ToolDownload)
+        }
+        return
+    }
     if (reportClick(id)) return
     if (moreClick(id)) return
     when {

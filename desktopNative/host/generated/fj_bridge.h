@@ -96,6 +96,7 @@ namespace AlertKind {
     inline constexpr int HiddenPin = 14;
     inline constexpr int HiddenNotice = 15;
     inline constexpr int HiddenRecovery = 16;
+    inline constexpr int BrowserTool = 17;
 }
 
 namespace ToneCode {
@@ -1489,6 +1490,11 @@ inline void apply_tr(const Tr &tr, const fj::Json &j) {
     tr.set_waitingForWifi(next());
     tr.set_hiddenTitle(next());
     tr.set_browserTitle(next());
+    tr.set_addSourceAddLink(next());
+    tr.set_addSourceOpenBrowser(next());
+    tr.set_browserToolUnavailable(next());
+    tr.set_browserToolInstallerReady(next());
+    tr.set_browserToolDownloadFailed(next());
     tr.set_browserHint(next());
     tr.set_browserAddressHint(next());
     tr.set_browserSendPage(next());

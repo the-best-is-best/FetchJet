@@ -291,15 +291,7 @@ private fun generalRows(rows: Rows, v: SettingsSlice, page: SettingsPage) {
                 clickable = true,
                 side = currentName,
                 options = codes.map { code ->
-                    if (code == AppLanguage.SYSTEM) s.systemLanguage
-                    else {
-                        val name = appLanguages.first { it.localeCode == code }.languageName
-                        val regions = com.michelle.raouf.fetch_jet.core.i18n.start.LanguageCatalog
-                            .countriesWithEnabledLanguages()
-                            .filter { code in it.languageCodes }
-                            .joinToString(", ") { it.code }
-                        if (regions.isEmpty()) name else "$name ($regions)"
-                    }
+                    if (code == AppLanguage.SYSTEM) s.systemLanguage else appLanguages.first { it.localeCode == code }.languageName
                 },
                 pick = codes.indexOf(choice) + 1,
                 hanOption = codes.indexOf("zh") + 1,
@@ -934,10 +926,6 @@ private fun Presenter.networkRows(rows: Rows, page: SettingsPage) {
 
 private fun mediaRows(rows: Rows, v: SettingsSlice) {
     val s = LocalizationManager.Strings
-    rows.group(title = "FetchJet") {
-        rows.add(infoRow(title = s.browserTitle, subtitle = browserToolNotice(s.localeCode),
-            id = "browserToolStatus", status = s.playlistNotAvailable, statusTone = ToneCode.MUTED))
-    }
     val ready = v.toolsReady
     rows.group(title = s.mediaToolsGroup) {
         rows.add(

@@ -49,6 +49,11 @@ interface AppLocalization : LocalizationProvider {
 
     val hiddenTitle: String
     val browserTitle: String
+    val addSourceAddLink: String get() = "Add link"
+    val addSourceOpenBrowser: String get() = openBrowser(browserTitle)
+    val browserToolUnavailable: String
+    val browserToolInstallerReady: String
+    val browserToolDownloadFailed: String
     val browserHint: String
     val browserAddressHint: String
     val browserSendPage: String

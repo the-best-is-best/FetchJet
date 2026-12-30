@@ -295,11 +295,8 @@ def run():
         print("media tools")
         open_page(core, MEDIA)
         listed = rows(core)
-        browser = row(core, "browserToolStatus")
-        core.check("optional browser has no install action", browser.get("title") == strings["browserTitle"]
-                   and browser.get("status") == strings["playlistNotAvailable"] and not browser.get("clickable")
-                   and not browser.get("buttons"), browser)
-        listed = [r for r in listed if r.get("id") != "browserToolStatus"]
+        core.check("browser is not a media tool",
+                   all(r.get("id") != "browserToolStatus" and r.get("title") != strings["browserTitle"] for r in listed), listed)
         core.check("yt-dlp ready, FFmpeg missing", listed[0].get("title") == "yt-dlp" and listed[0].get("status") == strings["settingsReady"] and
                    listed[0].get("statusTone") == TONE["COMPLETED"] and listed[1].get("status") == strings["ffmpegMissing"], listed[:2])
         tools = button(core, "tools")
