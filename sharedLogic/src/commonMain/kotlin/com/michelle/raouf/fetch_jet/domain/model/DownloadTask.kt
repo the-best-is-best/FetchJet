@@ -207,3 +207,18 @@ fun DownloadTask.displayChunks(): List<DownloadChunk> {
     val sorted = chunks.sortedBy { it.startByte }
     return if (running) sorted else sorted.map { it.copy(isActive = false, speedBytesPerSec = 0L, note = null) }
 }
+
+fun DownloadTask.isPausableInBatch(nowMs: Long): Boolean =
+    status == DownloadStatus.DOWNLOADING ||
+        status == DownloadStatus.CONNECTING ||
+        (status == DownloadStatus.QUEUED && scheduledAtMs <= nowMs)
+
+fun DownloadTask.isResumableInBatch(nowMs: Long): Boolean {
+    if (scheduledAtMs > nowMs) return false
+    if (status == DownloadStatus.PAUSED) return retainedSection == null
+    if (status == DownloadStatus.ERROR) {
+        return DownloadErrorClassifier.classify(this)?.action == DownloadErrorAction.RETRY &&
+            (downloadedBytes == 0L || canResume() == true)
+    }
+    return false
+}

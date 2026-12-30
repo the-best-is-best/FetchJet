@@ -203,13 +203,15 @@ internal fun taskStateGroups(tasks: List<DownloadTask>): List<TaskStateGroup> {
     ).filter { it.tasks.isNotEmpty() }
 }
 
-internal fun anyPausable(tasks: List<DownloadTask>) = tasks.any {
-    it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.CONNECTING ||
-        it.status == DownloadStatus.QUEUED
+internal fun anyPausable(tasks: List<DownloadTask>): Boolean {
+    val queue = com.michelle.raouf.fetch_jet.feature.queue_manager.QueueManagerRepository.getInstance()
+    return tasks.any { queue.canPauseInBatch(it) }
 }
 
-internal fun anyResumable(tasks: List<DownloadTask>) =
-    tasks.any { it.status == DownloadStatus.PAUSED || it.status == DownloadStatus.ERROR }
+internal fun anyResumable(tasks: List<DownloadTask>): Boolean {
+    val queue = com.michelle.raouf.fetch_jet.feature.queue_manager.QueueManagerRepository.getInstance()
+    return tasks.any { queue.canResumeInBatch(it) }
+}
 
 internal fun taskFilePath(task: DownloadTask): String {
     val dest = task.destinationPath.trimEnd('/', '\\')

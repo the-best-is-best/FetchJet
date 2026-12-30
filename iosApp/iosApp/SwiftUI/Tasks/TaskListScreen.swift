@@ -750,8 +750,9 @@ struct TaskListHeader: View {
         let s = store.strings
         let st = store.state
         let unfinished = st.allTasks.filter { $0.status != .completed }
-        let canPause = unfinished.contains { $0.status == .downloading || $0.status == .connecting || $0.status == .queued }
-        let canResume = unfinished.contains { $0.status == .paused || $0.status == .error }
+        let queue = QueueManagerRepository.companion.getInstance()
+        let canPause = unfinished.contains { queue.canPauseInBatch(task: $0) }
+        let canResume = unfinished.contains { queue.canResumeInBatch(task: $0) }
         let dark = store.host.isDark(themeMode: st.themeMode, systemDark: colorScheme == .dark)
         HStack(spacing: 6) {
             Text(s.homeDownloads)

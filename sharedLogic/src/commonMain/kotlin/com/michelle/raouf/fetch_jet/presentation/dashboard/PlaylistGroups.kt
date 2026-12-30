@@ -2,6 +2,8 @@ package com.michelle.raouf.fetch_jet.presentation.dashboard
 
 import com.michelle.raouf.fetch_jet.domain.model.DownloadStatus
 import com.michelle.raouf.fetch_jet.domain.model.DownloadTask
+import com.michelle.raouf.fetch_jet.domain.model.isPausableInBatch
+import com.michelle.raouf.fetch_jet.domain.model.isResumableInBatch
 import com.michelle.raouf.fetch_jet.feature.playlist_group.PlaylistRecord
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
 import com.michelle.raouf.fetch_jet.core.util.currentEpochMs
@@ -39,14 +41,14 @@ interface TaskGroupStats {
     val canPause: Boolean
         get() {
             val now = currentEpochMs()
-            return tasks.any {
-                it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.CONNECTING ||
-                    (it.status == DownloadStatus.QUEUED && it.scheduledAtMs <= now)
-            }
+            return tasks.any { it.isPausableInBatch(now) }
         }
 
     val canResume: Boolean
-        get() = tasks.any { it.status == DownloadStatus.PAUSED || it.status == DownloadStatus.ERROR }
+        get() {
+            val now = currentEpochMs()
+            return tasks.any { it.isResumableInBatch(now) }
+        }
 
     /** "12 of 41 done · 2 failed" */
     val doneText: String

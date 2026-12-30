@@ -19,6 +19,8 @@ import com.michelle.raouf.fetch_jet.domain.model.DownloadStatus
 import com.michelle.raouf.fetch_jet.domain.model.DownloadTask
 import com.michelle.raouf.fetch_jet.domain.model.EngineType
 import com.michelle.raouf.fetch_jet.domain.model.canResume
+import com.michelle.raouf.fetch_jet.domain.model.isPausableInBatch
+import com.michelle.raouf.fetch_jet.domain.model.isResumableInBatch
 import com.michelle.raouf.fetch_jet.feature.http_downloader.HttpDownloadEngine
 import com.michelle.raouf.fetch_jet.feature.http_downloader.HttpChunkDownloader
 import com.michelle.raouf.fetch_jet.feature.http_downloader.HttpLinkReplacement
@@ -388,7 +390,9 @@ class QueueManagerRepository internal constructor(
                         startOnEngine(taken)
                     } else if (task.id in resumeQueue.getAndUpdate { it - task.id }) {
                         val current = getAllCurrentTasks().firstOrNull { it.id == task.id } ?: continue
-                        if (current.canResumeInBatch(now)) resumeOnEngine(current)
+                        if (canResumeInBatchAt(current, now)) {
+                            resumeOnEngine(current).onFailure { e -> markStartFailure(current, e) }
+                        }
                     }
                 }
                 // Ids whose download is gone or no longer paused leave the line.
@@ -416,10 +420,19 @@ class QueueManagerRepository internal constructor(
     private val lockedTaskHeaders = MutableStateFlow<Map<String, PersistedTask>>(emptyMap())
     private val manualPauses = MutableStateFlow<Set<String>>(emptySet())
 
-    private fun DownloadTask.canResumeInBatch(now: Long = clockMs()) =
-        (status == DownloadStatus.PAUSED || status == DownloadStatus.ERROR) &&
-            scheduledAtMs <= now && id !in manualPauses.value &&
-            (engineType != EngineType.MEDIA_STREAM || mediaEngine.sectionRecovery(this) == null)
+    private fun DownloadTask.isVisibleForGlobalBatch(): Boolean =
+        !hidden && !HiddenStore.state.value.hides(this)
+
+    fun canPauseInBatch(task: DownloadTask): Boolean = task.isPausableInBatch(clockMs())
+
+    fun canResumeInBatch(task: DownloadTask): Boolean = canResumeInBatchAt(task, clockMs())
+
+    private fun canResumeInBatchAt(task: DownloadTask, now: Long): Boolean =
+        task.id !in manualPauses.value &&
+            task.isResumableInBatch(now) &&
+            (task.engineType != EngineType.MEDIA_STREAM || mediaEngine.sectionRecovery(task) == null)
+
+    private fun DownloadTask.canResumeInBatch(now: Long = clockMs()) = canResumeInBatchAt(this, now)
 
     fun pauseAll() = pauseGroup(null)
 
@@ -431,22 +444,39 @@ class QueueManagerRepository internal constructor(
         }
     }
 
-    private suspend fun pauseGroupNow(ids: Collection<String>?, parallel: Boolean = false) {
+    private suspend fun pauseGroupNow(
+        ids: Collection<String>?,
+        parallel: Boolean = false,
+        includeHidden: Boolean = false
+    ) {
         val selected = ids?.toSet()
         actions.withLock {
             kotlinx.coroutines.yield()
             val active = pumpLock.withLock {
                 val now = clockMs()
-                policyPausedTasks.update { if (selected == null) emptySet() else it - selected }
-                val idsToPause = pendingTasks.value.values.filter { it.scheduledAtMs <= now }.map { it.id } +
-                    resumeQueue.value + getAllCurrentTasks().filter {
-                        it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.CONNECTING ||
-                            it.status == DownloadStatus.QUEUED
-                    }.map { it.id }
+                val visiblePending = pendingTasks.value.values.filter {
+                    it.scheduledAtMs <= now && (selected != null || includeHidden || it.isVisibleForGlobalBatch())
+                }
+                val engineMap = getAllCurrentTasks().associateBy { it.id }
+                val allowedResumeIds = resumeQueue.value.filter { id ->
+                    selected != null || includeHidden || engineMap[id]?.isVisibleForGlobalBatch() == true
+                }
+                val activeEngineIds = engineMap.values.filter {
+                    it.isPausableInBatch(now) && (selected != null || includeHidden || it.isVisibleForGlobalBatch())
+                }.map { it.id }
+                val targetPolicyIds = if (selected != null) selected
+                else if (includeHidden) null
+                else (engineMap.values.filter { it.isVisibleForGlobalBatch() }.map { it.id } +
+                    visiblePending.map { it.id }).toSet()
+                policyPausedTasks.update { current ->
+                    if (targetPolicyIds == null) emptySet() else current - targetPolicyIds
+                }
+                val idsToPause = visiblePending.map { it.id } + allowedResumeIds + activeEngineIds
                 idsToPause.distinct().filter { (selected == null || it in selected) && !pauseWaiting(it) }
             }
             if (parallel) coroutineScope { active.forEach { id -> launch { pauseEngine(id) } } }
             else active.forEach { pauseEngine(it) }
+            if (active.isNotEmpty() && !parallel) flushTaskCache()
         }
     }
 
@@ -461,7 +491,7 @@ class QueueManagerRepository internal constructor(
 
     /** Await actual pause and persist resumable data, not just a launched pause operation. */
     suspend fun pauseAndFlushForForegroundTimeout() {
-        try { pauseGroupNow(null, parallel = true) } finally { flushTaskCache() }
+        try { pauseGroupNow(null, parallel = true, includeHidden = true) } finally { flushTaskCache() }
     }
 
     internal fun resumeGroup(ids: Collection<String>?) {
@@ -474,10 +504,8 @@ class QueueManagerRepository internal constructor(
                 pumpLock.withLock {
                     val now = clockMs()
                     val eligible = getAllCurrentTasks().filter {
-                        (selected == null || it.id in selected) && it.canResumeInBatch(now) &&
-                            (it.status != DownloadStatus.ERROR ||
-                                (DownloadErrorClassifier.classify(it)?.action == DownloadErrorAction.RETRY &&
-                                    (it.downloadedBytes == 0L || it.canResume() == true)))
+                        (selected == null && it.isVisibleForGlobalBatch() || (selected != null && it.id in selected)) &&
+                            canResumeInBatchAt(it, now)
                     }.map { it.id }
                     if (!isNetworkTransferAllowed()) {
                         if (eligible.isNotEmpty()) {
@@ -499,6 +527,18 @@ class QueueManagerRepository internal constructor(
         }
     }
 
+    private fun markStartFailure(task: DownloadTask, e: Throwable) {
+        val failed = task.copy(
+            status = DownloadStatus.ERROR,
+            errorMessage = e.message ?: LocalizationManager.Strings.sysCouldNotStart
+        )
+        when (task.engineType) {
+            EngineType.HTTP_DIRECT -> httpEngine.enqueueTask(failed)
+            EngineType.BITTORRENT -> torrentEngine.enqueueTask(failed)
+            EngineType.MEDIA_STREAM -> mediaEngine.enqueueTask(failed)
+        }
+    }
+
     private suspend fun startOnEngine(task: DownloadTask) {
         val fresh = task.copy(
             status = DownloadStatus.QUEUED,
@@ -515,18 +555,7 @@ class QueueManagerRepository internal constructor(
         } catch (e: Exception) {
             Result.failure(e)
         }
-        result.onFailure { e ->
-            // Keep it visible with the reason instead of losing it.
-            val failed = fresh.copy(
-                status = DownloadStatus.ERROR,
-                errorMessage = e.message ?: LocalizationManager.Strings.sysCouldNotStart
-            )
-            when (fresh.engineType) {
-                EngineType.HTTP_DIRECT -> httpEngine.enqueueTask(failed)
-                EngineType.BITTORRENT -> torrentEngine.enqueueTask(failed)
-                EngineType.MEDIA_STREAM -> mediaEngine.enqueueTask(failed)
-            }
-        }
+        result.onFailure { e -> markStartFailure(fresh, e) }
     }
 
     /** Checksum verdicts overlaid onto the engine tasks (true = match, false = mismatch). */
