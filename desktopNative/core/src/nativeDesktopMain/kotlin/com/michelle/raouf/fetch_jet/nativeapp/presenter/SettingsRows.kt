@@ -291,7 +291,15 @@ private fun generalRows(rows: Rows, v: SettingsSlice, page: SettingsPage) {
                 clickable = true,
                 side = currentName,
                 options = codes.map { code ->
-                    if (code == AppLanguage.SYSTEM) s.systemLanguage else appLanguages.first { it.localeCode == code }.languageName
+                    if (code == AppLanguage.SYSTEM) s.systemLanguage
+                    else {
+                        val name = appLanguages.first { it.localeCode == code }.languageName
+                        val regions = com.michelle.raouf.fetch_jet.core.i18n.start.LanguageCatalog
+                            .countriesWithEnabledLanguages()
+                            .filter { code in it.languageCodes }
+                            .joinToString(", ") { it.code }
+                        if (regions.isEmpty()) name else "$name ($regions)"
+                    }
                 },
                 pick = codes.indexOf(choice) + 1,
                 hanOption = codes.indexOf("zh") + 1,

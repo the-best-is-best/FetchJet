@@ -848,6 +848,83 @@ private fun BrowserConnectionsGroup() {
 }
 
 @Composable
+internal fun LanguagePickerContent(
+    current: String,
+    systemLabel: String,
+    currentLanguageName: String,
+    allLanguagesLabel: String,
+    countryLabel: String,
+    searchHint: String,
+    backLabel: String,
+    onSelect: (String) -> Unit
+) {
+    val catalog = com.michelle.raouf.fetch_jet.core.i18n.start.LanguageCatalog
+    val systemCode = com.michelle.raouf.fetch_jet.core.i18n.start.AppLanguage.SYSTEM
+    var showAll by remember { mutableStateOf(false) }
+    var selectedCountry by remember { mutableStateOf<String?>(null) }
+    var query by remember { mutableStateOf("") }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        FetchJetTextField(
+            value = query,
+            onValueChange = { query = it },
+            placeholder = searchHint,
+            modifier = Modifier.fillMaxWidth()
+        )
+        SegmentedPicker(
+            options = listOf(false, true),
+            selected = showAll,
+            label = { if (it) allLanguagesLabel else countryLabel },
+            onSelect = { showAll = it; selectedCountry = null }
+        )
+        SettingRow(
+            title = if (current == systemCode) "$systemLabel ($currentLanguageName)" else systemLabel,
+            onClick = { onSelect(systemCode) }
+        ) {
+            if (current == systemCode) Text("✓", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        }
+        SettingDivider()
+        if (showAll) {
+            catalog.searchEnabledLocales(query).forEach { desc ->
+                SettingRow(
+                    title = desc.autonym,
+                    subtitle = desc.englishName,
+                    onClick = { onSelect(desc.code) }
+                ) {
+                    if (desc.code == current) Text("✓", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                }
+            }
+        } else if (selectedCountry != null) {
+            val countryCode = selectedCountry!!
+            val country = catalog.countries.firstOrNull { it.code == countryCode }
+            SettingRow(title = "← $backLabel · ${country?.name ?: countryCode}", onClick = { selectedCountry = null })
+            SettingDivider()
+            catalog.enabledLanguagesForCountry(countryCode).forEach { desc ->
+                SettingRow(
+                    title = desc.autonym,
+                    subtitle = desc.englishName,
+                    onClick = { onSelect(desc.code) }
+                ) {
+                    if (desc.code == current) Text("✓", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                }
+            }
+        } else {
+            catalog.searchCountries(query).forEach { country ->
+                val langs = country.languageCodes.mapNotNull { catalog.descriptorFor(it)?.autonym }.joinToString(" · ")
+                SettingRow(
+                    title = country.name,
+                    subtitle = langs,
+                    onClick = {
+                        if (country.languageCodes.size == 1) onSelect(country.languageCodes.first())
+                        else selectedCountry = country.code
+                    }
+                ) { Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+        }
+    }
+}
+
+@Composable
 private fun LanguageSettingsCard(onLanguageChanged: (String) -> Unit) {
     val i18n = com.michelle.raouf.fetch_jet.core.i18n.start.AppLanguage
     val s = LocalizationManager.Strings
@@ -858,36 +935,36 @@ private fun LanguageSettingsCard(onLanguageChanged: (String) -> Unit) {
         ?: current
     SettingsGroup(title = s.language) {
         SettingRow(s.language, s.languageHint, onClick = { open = true }) {
-            Box {
-                androidx.compose.material3.TextButton(onClick = { open = true }) {
-                    Text("$currentName  ▾", fontWeight = FontWeight.SemiBold)
-                }
-                androidx.compose.material3.DropdownMenu(
-                    expanded = open,
-                    onDismissRequest = { open = false }) {
-                    val options =
-                        listOf(i18n.SYSTEM) + com.michelle.raouf.fetch_jet.core.i18n.start.appLanguages.map { it.localeCode }
-                    options.forEach { code ->
-                        val name = if (code == i18n.SYSTEM) s.systemLanguage
-                        else com.michelle.raouf.fetch_jet.core.i18n.start.appLanguages.first { it.localeCode == code }.languageName
-                        androidx.compose.material3.DropdownMenuItem(
-                            text = {
-                                Text(
-                                    name,
-                                    fontWeight = if (code == current) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (code == current) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurface
-                                )
-                            },
-                            onClick = {
-                                open = false
-                                if (code != current) onLanguageChanged(code)
-                            }
-                        )
-                    }
-                }
+            androidx.compose.material3.TextButton(onClick = { open = true }) {
+                Text("$currentName  ▾", fontWeight = FontWeight.SemiBold)
             }
         }
+    }
+    if (open) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text(s.language) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    LanguagePickerContent(
+                        current = current,
+                        systemLabel = s.systemLanguage,
+                        currentLanguageName = s.languageName,
+                        allLanguagesLabel = s.homeFilterAllDownloads,
+                        countryLabel = s.language,
+                        searchHint = s.language,
+                        backLabel = s.back,
+                        onSelect = { code ->
+                            open = false
+                            if (code != current) onLanguageChanged(code)
+                        }
+                    )
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { open = false }) { Text(s.close) }
+            }
+        )
     }
 }
 

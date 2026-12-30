@@ -79,8 +79,10 @@ struct SettingsGeneralPage: View {
 
     private func languageMenu(_ s: AppLocalization) -> some View {
         let app = AppLanguage.shared
+        let catalog = LanguageCatalog.shared
         let current = app.choice
         let langs = store.host.languages()
+        let countries = catalog.countriesWithEnabledLanguages()
         let currentName = current == app.SYSTEM
             ? "\(s.systemLanguage) (\(s.languageName))"
             : (langs.first { $0.localeCode == current }?.languageName ?? current)
@@ -90,6 +92,30 @@ struct SettingsGeneralPage: View {
             } label: {
                 if current == app.SYSTEM { Label(s.systemLanguage, systemImage: "checkmark") } else { Text(s.systemLanguage) }
             }
+            Menu(s.language) {
+                ForEach(countries, id: \.code) { country in
+                    let options = catalog.enabledLanguagesForCountry(countryCode: country.code)
+                    if options.count == 1, let single = options.first {
+                        Button {
+                            if single.code != current { store.send(DashboardUiEventOnLanguageChanged(choice: single.code)) }
+                        } label: {
+                            let label = "\(country.name) — \(single.autonym)"
+                            if single.code == current { Label(label, systemImage: "checkmark") } else { Text(label) }
+                        }
+                    } else if options.count > 1 {
+                        Menu(country.name) {
+                            ForEach(options, id: \.code) { desc in
+                                Button {
+                                    if desc.code != current { store.send(DashboardUiEventOnLanguageChanged(choice: desc.code)) }
+                                } label: {
+                                    if desc.code == current { Label(desc.autonym, systemImage: "checkmark") } else { Text(desc.autonym) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Divider()
             ForEach(langs, id: \.localeCode) { lang in
                 Button {
                     if lang.localeCode != current { store.send(DashboardUiEventOnLanguageChanged(choice: lang.localeCode)) }

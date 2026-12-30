@@ -12,9 +12,15 @@ if (typeof globalThis.fjT !== "function") (() => {
     "pairing required": "errNeedsPairing"
   };
   const extApi = typeof browser !== "undefined" ? browser : (typeof chrome !== "undefined" ? chrome : null);
+  const DIALECT_FALLBACK = { arz: "ar", apc: "ar" };
   const pick = (code) => {
-    const c = String(code || "").toLowerCase().split(/[-_]/)[0];
-    return KNOWN.includes(c) ? c : null;
+    const norm = String(code || "").toLowerCase().replace(/_/g, "-");
+    if (!norm) return null;
+    if (KNOWN.includes(norm)) return norm;
+    const base = norm.split("-")[0];
+    if (KNOWN.includes(base)) return base;
+    const mapped = DIALECT_FALLBACK[base];
+    return mapped && KNOWN.includes(mapped) ? mapped : null;
   };
   let lang = pick(typeof navigator !== "undefined" && navigator.language) || "en";
   const listeners = [];
@@ -28,7 +34,7 @@ if (typeof globalThis.fjT !== "function") (() => {
     if (!reason) return fjT("reasonUnknown");
     return REASONS[reason] ? fjT(REASONS[reason]) : String(reason);
   };
-  globalThis.fjIsRtl = () => lang === "ar" || lang === "fa";
+  globalThis.fjIsRtl = () => lang === "ar" || lang === "fa" || lang === "ur" || lang === "he";
   globalThis.fjLanguage = () => lang;
   globalThis.fjOnLanguage = (cb) => { listeners.push(cb); };
   globalThis.fjUseLanguage = (code) => {

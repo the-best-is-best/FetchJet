@@ -70,7 +70,8 @@ object AppLanguage {
     val isRtl: Boolean get() = _current.value.substringBefore('-') in rtl
 
     fun change(choice: String) {
-        this.choice = if (appLanguages.any { it.localeCode == choice }) choice else SYSTEM
+        this.choice = if (choice == SYSTEM) SYSTEM
+        else LanguageCatalog.resolveSupportedLocale(choice) ?: SYSTEM
         LocalizationManager.changeLanguage(if (this.choice == SYSTEM) getSystemFullLocale() else this.choice)
         _current.value = LocalizationManager.getCurrentLanguage()
     }
