@@ -554,7 +554,7 @@ private fun BrowserTabView(tabs: BrowserTabs, initial: String, onClose: () -> Un
                             value = address,
                             onValueChange = { address = it },
                             placeholder = s.browserAddressHint,
-                            shape = RoundedCornerShape(24.dp),
+                            shape = RoundedCornerShape(16.dp),
                             leading = { BrowserConnectionMark(verified = access != null && !lost) },
                             ltr = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),

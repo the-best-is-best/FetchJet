@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,12 +22,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextDirection
 import com.michelle.raouf.fetch_jet.theme.FetchJetTheme
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 internal data class BrowserTabCard(val id: Int, val domain: String)
 
@@ -67,7 +68,7 @@ internal fun BrowserConnectionMark(verified: Boolean) {
 @Composable
 internal fun BrowserTabCount(count: Int, title: String, onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.size(48.dp).semantics { contentDescription = "$title ($count)" }) {
-        Surface(shape = RoundedCornerShape(5.dp), border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.onSurfaceVariant),
+        Surface(shape = RoundedCornerShape(4.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurfaceVariant),
             color = MaterialTheme.colorScheme.surface) {
             Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
                 Text(count.toString(), style = MaterialTheme.typography.labelMedium, maxLines = 1)
@@ -85,59 +86,83 @@ internal fun BrowserTabsOverview(
     val colors = MaterialTheme.colorScheme
     Surface(Modifier.fillMaxSize(), color = colors.background) {
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("$title (${cards.size})", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                Text(cards.size.toString(), style = MaterialTheme.typography.labelLarge,
+                    color = colors.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
                 TextButton(onClick = onDone, modifier = Modifier.heightIn(min = 48.dp)) { Text(doneLabel) }
             }
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(152.dp),
+                columns = GridCells.Adaptive(260.dp),
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(vertical = 8.dp)
             ) {
                 itemsIndexed(cards, key = { _, card -> card.id }) { index, card ->
                     val chosen = card.id == active
                     Surface(
-                        color = if (chosen) colors.secondaryContainer else colors.surfaceVariant,
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(if (chosen) 2.dp else 1.dp,
-                            if (chosen) colors.primary else colors.outlineVariant)
+                        color = if (chosen) colors.surfaceVariant else colors.surface,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, colors.outlineVariant)
                     ) {
-                        Column {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("${index + 1}", Modifier.weight(1f).padding(start = 12.dp),
-                                    style = MaterialTheme.typography.labelLarge)
-                                IconButton(onClick = { onClose(card.id) },
-                                    modifier = Modifier.size(48.dp).semantics { contentDescription = "$closeLabel ${index + 1}" }) {
-                                    val tint = LocalContentColor.current
-                                    Canvas(Modifier.size(16.dp)) {
-                                        drawLine(tint, Offset.Zero, Offset(size.width,size.height), 2.dp.toPx(), StrokeCap.Round)
-                                        drawLine(tint, Offset(0f,size.height), Offset(size.width,0f), 2.dp.toPx(), StrokeCap.Round)
-                                    }
-                                }
-                            }
-                            Column(
-                                Modifier.fillMaxWidth().heightIn(min = 112.dp).semantics { selected = chosen }
-                                    .clickable { onSelect(card.id) }.padding(horizontal = 12.dp, vertical = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                Modifier.weight(1f).heightIn(min = 64.dp)
+                                    .semantics { selected = chosen }
+                                    .clickable { onSelect(card.id) }
+                                    .padding(start = 12.dp, top = 12.dp, bottom = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Surface(shape = RoundedCornerShape(10.dp),
-                                    color = colors.surface) {
-                                    Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                                        Text(card.domain.removePrefix("www.").firstOrNull()?.uppercase() ?: "·", style = MaterialTheme.typography.titleLarge)
+                                Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+                                    if (chosen) {
+                                        val tint = colors.primary
+                                        Canvas(Modifier.size(16.dp)) {
+                                            drawLine(tint, Offset(2.dp.toPx(), 8.dp.toPx()),
+                                                Offset(6.dp.toPx(), 12.dp.toPx()), 1.5.dp.toPx(), StrokeCap.Round)
+                                            drawLine(tint, Offset(6.dp.toPx(), 12.dp.toPx()),
+                                                Offset(14.dp.toPx(), 4.dp.toPx()), 1.5.dp.toPx(), StrokeCap.Round)
+                                        }
+                                    } else {
+                                        Text((index + 1).toString(), color = colors.onSurfaceVariant,
+                                            style = MaterialTheme.typography.labelMedium)
                                     }
                                 }
-                                Text(card.domain, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.ContentOrLtr))
+                                Text(card.domain, modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        textDirection = TextDirection.ContentOrLtr,
+                                        letterSpacing = 0.sp
+                                    ))
+                            }
+                            IconButton(onClick = { onClose(card.id) },
+                                modifier = Modifier.size(48.dp).semantics { contentDescription = "$closeLabel ${index + 1}" }) {
+                                val tint = colors.onSurfaceVariant
+                                Canvas(Modifier.size(16.dp)) {
+                                    val inset = 3.dp.toPx()
+                                    drawLine(tint, Offset(inset,inset), Offset(size.width-inset,size.height-inset),
+                                        1.5.dp.toPx(), StrokeCap.Round)
+                                    drawLine(tint, Offset(inset,size.height-inset), Offset(size.width-inset,inset),
+                                        1.5.dp.toPx(), StrokeCap.Round)
+                                }
                             }
                         }
                     }
                 }
-            }
-            Button(onClick = onNew, enabled = canCreate,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp).heightIn(min = 48.dp)) {
-                Text("+  $newLabel")
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Button(onClick = onNew, enabled = canCreate,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) {
+                        val color = LocalContentColor.current
+                        Canvas(Modifier.size(16.dp)) {
+                            val pen = 1.5.dp.toPx()
+                            drawLine(color, Offset(2.dp.toPx(), center.y), Offset(size.width-2.dp.toPx(), center.y), pen, StrokeCap.Round)
+                            drawLine(color, Offset(center.x, 2.dp.toPx()), Offset(center.x, size.height-2.dp.toPx()), pen, StrokeCap.Round)
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Text(newLabel)
+                    }
+                }
             }
         }
     }
