@@ -63,7 +63,15 @@ class BrowserTabs {
         return true
     }
 
-    fun createFromToolbar() = createTab(settings.newTabUrl)
+    private val openers = mutableMapOf<Int, Int>()
+    private val home get() = if (locked) "" else settings.newTabUrl
+
+    fun createFromToolbar() {
+        if (!canCreate) return
+        val opener = active
+        createTab(home)
+        openers[active] = opener
+    }
 
     fun clearTabs(): Boolean {
         val blank = session.copy(active = next, tabs = listOf(Tab(next)))
@@ -72,6 +80,7 @@ class BrowserTabs {
         lease++
         historySnapshot = Any()
         popupToken = null
+        openers.clear()
         session = blank
         BrowserRequests.forgetPage()
         return true
@@ -217,7 +226,7 @@ class BrowserTabs {
 
     fun enter(request: String): String {
         if ((request.isEmpty() || request == "about:blank") && address.isEmpty() && !locked)
-            return settings.copy(searchHome = true).newTabUrl
+            return settings.newTabUrl
         if (request.isBlank() || request == "about:blank" || request == address || !validPage(request)) return resumeUrl
         if (address.isNotEmpty() && canCreate) create()
         return request
@@ -244,8 +253,14 @@ class BrowserTabs {
         val index = session.tabs.indexOfFirst { it.id == id }
         if (index < 0) return
         if (id == active) lease++
-        val rest = session.tabs.filterNot { it.id == id }.ifEmpty { listOf(Tab(next++)) }
-        session = session.copy(active = if (id == active) rest[minOf(index, rest.lastIndex)].id else active, tabs = rest)
+        val rest = session.tabs.filterNot { it.id == id }.ifEmpty { listOf(Tab(next++, pages = listOf(Page(home)))) }
+        val opener = openers.remove(id)
+        val selected = when {
+            id != active -> active
+            opener != null && rest.any { it.id == opener } -> opener
+            else -> rest[minOf(index, rest.lastIndex)].id
+        }
+        session = session.copy(active = selected, tabs = rest)
         save()
     }
 

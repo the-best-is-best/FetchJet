@@ -46,12 +46,46 @@ class BrowserSettingsTest {
         assertFalse(next.canBack)
     }
 
-    @Test fun emptyBrowserEntryUsesEngineWithoutChangingToolbarOrResumePolicy() {
+    @Test fun blankHomeSurvivesReloadAndLastClose() {
+        assertTrue(BrowserTabs().updateSettings(BrowserSettings(searchHome = false)))
+        val restored = BrowserTabs()
+        restored.close(restored.active)
+        assertEquals("", restored.resumeUrl)
+        restored.createFromToolbar()
+        assertEquals("", restored.resumeUrl)
+    }
+
+    @Test fun closingNewTabReturnsToOpenerEvenWhenNotLast() {
+        val tabs = BrowserTabs()
+        val first = tabs.active
+        tabs.createFromToolbar()
+        tabs.select(first)
+        tabs.createFromToolbar()
+        tabs.close(tabs.active)
+        assertEquals(first, tabs.active)
+    }
+
+    @Test fun toolbarAndLastCloseUseDefaultHomeWithoutLosingExistingTab() {
+        val tabs = BrowserTabs()
+        tabs.commit(tabs.active, page)
+        val original = tabs.active
+        tabs.createFromToolbar()
+        assertEquals("https://www.google.com/", tabs.resumeUrl)
+        assertFalse(tabs.canBack)
+        tabs.close(tabs.active)
+        assertEquals(original, tabs.active)
+        assertEquals(page, tabs.resumeUrl)
+        tabs.close(original)
+        assertEquals("https://www.google.com/", tabs.resumeUrl)
+        assertFalse(tabs.canBack)
+    }
+
+    @Test fun emptyBrowserEntryAndToolbarRespectExplicitBlankAndResumePolicy() {
         val tabs = BrowserTabs()
         assertEquals("https://www.google.com/", tabs.enter(""))
         assertEquals("https://www.google.com/", tabs.enter("about:blank"))
         assertTrue(tabs.updateSettings(BrowserSettings(engine = "DuckDuckGo", searchHome = false)))
-        assertEquals("https://duckduckgo.com/", tabs.enter(""))
+        assertEquals("", tabs.enter(""))
         tabs.createFromToolbar()
         assertEquals("", tabs.resumeUrl)
         tabs.commit(tabs.active, page)
@@ -110,7 +144,7 @@ class BrowserSettingsTest {
         tabs.commit(tabs.active, page)
         assertTrue(tabs.bookmarks().save(null, "Example", page))
         assertTrue(tabs.desktopChoice(page)!!.toggle(page))
-        assertTrue(tabs.updateSettings(BrowserSettings(engine = "Bing")))
+        assertTrue(tabs.updateSettings(BrowserSettings(engine = "Bing", searchHome = false)))
         tabs.createFromToolbar()
         tabs.commit(tabs.active, page)
         tabs.commit(tabs.active, page + "b")

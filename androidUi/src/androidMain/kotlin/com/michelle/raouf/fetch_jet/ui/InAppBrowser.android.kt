@@ -38,7 +38,13 @@ import com.michelle.raouf.fetch_jet.core.more.MoreLinks
 import com.michelle.raouf.fetch_jet.core.network.BrowserPageLink
 import com.michelle.raouf.fetch_jet.core.network.PageLinkLabels
 import android.webkit.RenderProcessGoneDetail
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.FocusRequester
@@ -117,6 +123,24 @@ import androidx.compose.ui.window.DialogProperties
 import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
 import com.michelle.raouf.fetch_jet.core.network.BrowserRequests
 import com.tbib.kmp_localization.LocalizationManager
+
+private fun browserTabLabels(locale: String) = when (locale.take(2).lowercase()) {
+    "ar" -> "علامة تبويب جديدة" to "إغلاق علامة التبويب"
+    "de" -> "Neuer Tab" to "Tab schließen"
+    "es" -> "Nueva pestaña" to "Cerrar pestaña"
+    "fa" -> "برگه جدید" to "بستن برگه"
+    "fr" -> "Nouvel onglet" to "Fermer l’onglet"
+    "hi" -> "नया टैब" to "टैब बंद करें"
+    "id" -> "Tab baru" to "Tutup tab"
+    "it" -> "Nuova scheda" to "Chiudi scheda"
+    "ja" -> "新しいタブ" to "タブを閉じる"
+    "ko" -> "새 탭" to "탭 닫기"
+    "pt" -> "Nova aba" to "Fechar aba"
+    "ru" -> "Новая вкладка" to "Закрыть вкладку"
+    "tr" -> "Yeni sekme" to "Sekmeyi kapat"
+    "zh" -> "新建标签页" to "关闭标签页"
+    else -> "New tab" to "Close tab"
+}
 
 private enum class BrowserGlyph { BACK, FORWARD, RELOAD, DOWNLOAD }
 
@@ -493,10 +517,47 @@ private fun BrowserTabView(tabs: BrowserTabs, initial: String, onClose: () -> Un
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(modifier = Modifier.fillMaxSize()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
-                        tabs.ids.forEachIndexed { index, item ->
-                            TextButton(enabled = item != tabId, onClick = { switch { tabs.select(item) } }) {
-                                Text((index + 1).toString() + " " + tabs.label(item).take(26), maxLines = 1)
+                    val tabLabels = remember(s.localeCode) { browserTabLabels(s.localeCode) }
+                    val ids = tabs.ids
+                    val strip = rememberLazyListState(initialFirstVisibleItemIndex = ids.indexOf(tabId).coerceAtLeast(0))
+                    LazyRow(
+                        Modifier.weight(1f).padding(horizontal = 4.dp), state = strip,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        itemsIndexed(ids, key = { _, id -> id }) { index, item ->
+                            val active = item == tabId
+                            val colors = MaterialTheme.colorScheme
+                            Surface(
+                                color = if (active) colors.secondaryContainer else colors.surfaceVariant,
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        Modifier.widthIn(min = 48.dp, max = 112.dp).height(48.dp)
+                                            .semantics { selected = active }
+                                            .clickable(enabled = !active) { switch { tabs.select(item) } }
+                                            .padding(horizontal = 8.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            "${index + 1}  " + tabs.label(item).ifBlank { tabLabels.first },
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                            style = MaterialTheme.typography.labelLarge
+                                        )
+                                    }
+                                    if (active) IconButton(
+                                        onClick = { if (tabId == tabs.active) switch { tabs.close(tabId) } },
+                                        modifier = Modifier.size(48.dp).semantics {
+                                            contentDescription = "${tabLabels.second} ${index + 1}"
+                                        }
+                                    ) {
+                                        val tint = colors.onSecondaryContainer
+                                        Canvas(Modifier.size(16.dp)) {
+                                            drawLine(tint, Offset.Zero, Offset(size.width, size.height), 2.dp.toPx(), StrokeCap.Round)
+                                            drawLine(tint, Offset(0f, size.height), Offset(size.width, 0f), 2.dp.toPx(), StrokeCap.Round)
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -531,8 +592,17 @@ private fun BrowserTabView(tabs: BrowserTabs, initial: String, onClose: () -> Un
                             drawPath(outline, tint, style = Stroke(2.dp.toPx(), join = StrokeJoin.Round))
                         }
                     }
-                    TextButton(enabled = tabs.canCreate, onClick = { switch { tabs.createFromToolbar() } }) { Text("+") }
-                    TextButton(onClick = { switch { tabs.close(tabId) } }) { Text("×") }
+                    FilledIconButton(
+                        enabled = tabs.canCreate,
+                        onClick = { switch { tabs.createFromToolbar() } },
+                        modifier = Modifier.size(48.dp).semantics { contentDescription = tabLabels.first }
+                    ) {
+                        val tint = androidx.compose.material3.LocalContentColor.current
+                        Canvas(Modifier.size(20.dp)) {
+                            drawLine(tint, Offset(0f, center.y), Offset(size.width, center.y), 2.dp.toPx(), StrokeCap.Round)
+                            drawLine(tint, Offset(center.x, 0f), Offset(center.x, size.height), 2.dp.toPx(), StrokeCap.Round)
+                        }
+                    }
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),

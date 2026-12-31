@@ -17,7 +17,7 @@ private val providers = mapOf(
 @Serializable
 data class BrowserSettings(
     val engine: String = "Google",
-    val searchHome: Boolean = false,
+    val searchHome: Boolean = true,
     val zoom: Int = 100,
     val restoreTabs: Boolean = true,
     val blockPopups: Boolean = false,

@@ -37,7 +37,8 @@ class BrowserTabsTest {
         tabs.close(first)
         assertEquals(321,tabs.scroll)
         tabs.close(second)
-        assertEquals("",BrowserTabs().address)
+        assertEquals("https://www.google.com/", BrowserTabs().address)
+        assertEquals(0, BrowserTabs().scroll)
         assertNull(BrowserRequests.url.value)
     }
 
