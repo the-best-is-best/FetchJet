@@ -8,6 +8,7 @@ import com.michelle.raouf.fetch_jet.core.browser.BrowserIntegration
 import com.michelle.raouf.fetch_jet.core.i18n.start.start
 import com.michelle.raouf.fetch_jet.core.log.AppLog
 import com.michelle.raouf.fetch_jet.core.log.DiagnosticsLog
+import com.michelle.raouf.fetch_jet.core.network.BrowserTabs
 import com.michelle.raouf.fetch_jet.core.network.ExternalDownloadBridge
 import com.michelle.raouf.fetch_jet.core.notification.SystemNotice
 import com.michelle.raouf.fetch_jet.core.power.WhenDone
@@ -262,6 +263,7 @@ internal object NativeApp {
             name == "version" -> APP_VERSION
             name == "home" -> DesktopApp.appHome
             name == "browser.bytes.v1" -> browserPackageBytes()
+            name == "browser.home.v1" -> BrowserTabs().enter("")
             name == "browser.verify.v1" -> if (verifyBrowserPackage(args)) "verified" else ""
             name == "openUrl" -> openExternal(args)
             name.startsWith("player.") -> com.michelle.raouf.fetch_jet.nativeapp.presenter.playerCall(name.removePrefix("player."), args)

@@ -27,7 +27,7 @@ class BrowserSettingsTest {
     @Test fun appAndAddDownloadEnterWithExistingSession() {
         BrowserRequests.open("")
         val tabs = BrowserTabs()
-        assertEquals("", tabs.enter(BrowserRequests.url.value!!))
+        assertEquals("https://www.google.com/", tabs.enter(BrowserRequests.url.value!!))
         assertEquals(BrowserSettings(), tabs.settings)
         tabs.commit(tabs.active, page)
         val value = BrowserSettings("DuckDuckGo", searchHome = true, zoom = 130, blockPopups = true,
@@ -44,6 +44,19 @@ class BrowserSettingsTest {
         next.createFromToolbar()
         assertEquals("https://duckduckgo.com/", next.resumeUrl)
         assertFalse(next.canBack)
+    }
+
+    @Test fun emptyBrowserEntryUsesEngineWithoutChangingToolbarOrResumePolicy() {
+        val tabs = BrowserTabs()
+        assertEquals("https://www.google.com/", tabs.enter(""))
+        assertEquals("https://www.google.com/", tabs.enter("about:blank"))
+        assertTrue(tabs.updateSettings(BrowserSettings(engine = "DuckDuckGo", searchHome = false)))
+        assertEquals("https://duckduckgo.com/", tabs.enter(""))
+        tabs.createFromToolbar()
+        assertEquals("", tabs.resumeUrl)
+        tabs.commit(tabs.active, page)
+        assertEquals(page, tabs.enter(""))
+        assertEquals("https://other.invalid/", tabs.enter("https://other.invalid/"))
     }
 
     @Test fun addressOrSearch() {

@@ -9,6 +9,7 @@ def run():
     try:
         c.pump(.6)
         assert not c.call("browser.bytes.v1")
+        assert c.call("browser.home.v1") == "https://www.google.com/"
         # No approved Browser or installer: the direct entry must never present an install offer.
         assert not c.call("browser.verify.v1", str(Path(c.home, "FetchJetBrowser.exe")))
         notices = set()

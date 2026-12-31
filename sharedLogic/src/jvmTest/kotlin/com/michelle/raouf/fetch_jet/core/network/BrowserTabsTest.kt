@@ -45,7 +45,7 @@ class BrowserTabsTest {
         BrowserRequests.open("")
         try {
             val tabs = BrowserTabs()
-            assertEquals("", tabs.enter(BrowserRequests.url.value!!))
+            assertEquals("https://www.google.com/", tabs.enter(BrowserRequests.url.value!!))
             repeat(10) { index ->
                 if (index > 0) tabs.create()
                 tabs.commit(tabs.active, "$url/$index")

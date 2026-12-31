@@ -73,6 +73,8 @@ void wire() {
         panel().set_enabled(true);
         panel().set_message(tr().get_linkBrowserInApp());
         panel().set_open(true);
+        const auto home = core_call("browser.home.v1", "");
+        if (!home.empty()) panel().invoke_visit(slint::SharedString(home));
     });
     panel().on_close([] { close(); });
     panel().on_visit([](slint::SharedString input) {

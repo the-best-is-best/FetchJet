@@ -216,6 +216,8 @@ class BrowserTabs {
         ?.takeIf { it.isNotEmpty() }?.let { Url(it).host }.orEmpty()
 
     fun enter(request: String): String {
+        if ((request.isEmpty() || request == "about:blank") && address.isEmpty() && !locked)
+            return settings.copy(searchHome = true).newTabUrl
         if (request.isBlank() || request == "about:blank" || request == address || !validPage(request)) return resumeUrl
         if (address.isNotEmpty() && canCreate) create()
         return request
