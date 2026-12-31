@@ -227,10 +227,12 @@ private fun restoreScroll(view: WebView, y: Int, attempt: Int, valid: () -> Bool
 @Composable
 internal actual fun InAppBrowser(startUrl: String, onClose: () -> Unit) {
     val tabs = remember { BrowserTabs() }
+    val snapshots = remember(startUrl) { BrowserTabSnapshots<TabSnapshot>() }
+    DisposableEffect(snapshots) { onDispose { snapshots.clear() } }
     var initial by remember(startUrl) { mutableStateOf(tabs.enter(startUrl)) }
     var epoch by remember { mutableStateOf(tabs.generation) }
     key(epoch, startUrl) {
-        BrowserTabView(tabs, initial, onClose) {
+        BrowserTabView(tabs, snapshots, initial, onClose) {
             initial = tabs.resumeUrl
             epoch = tabs.generation
         }
@@ -239,7 +241,10 @@ internal actual fun InAppBrowser(startUrl: String, onClose: () -> Unit) {
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun BrowserTabView(tabs: BrowserTabs, initial: String, onClose: () -> Unit, refresh: () -> Unit) {
+private fun BrowserTabView(
+    tabs: BrowserTabs, snapshots: BrowserTabSnapshots<TabSnapshot>, initial: String,
+    onClose: () -> Unit, refresh: () -> Unit
+) {
     val lease = remember { tabs.generation }
     val video = remember { FullscreenVideo(tabs) }
     val tabId = remember { tabs.active }
@@ -252,6 +257,13 @@ private fun BrowserTabView(tabs: BrowserTabs, initial: String, onClose: () -> Un
     val filterState = remember { AtomicReference(BrowserFilterState(null)) }
     var bypass by remember { mutableStateOf(false) }
     var settingsSite by remember { mutableStateOf<String?>(null) }
+    var visibleDocument by remember { mutableStateOf<String?>(null) }
+
+    fun invalidateSnapshot() {
+        if (lease != tabs.generation) return
+        visibleDocument = null
+        snapshots.remove(tabId)
+    }
 
     fun releaseRenderer(view: WebView, gone: Boolean = false, defer: Boolean = false) {
         if (released[0]) return
@@ -309,6 +321,7 @@ private fun BrowserTabView(tabs: BrowserTabs, initial: String, onClose: () -> Un
 
     fun loadPage(view: WebView, target: String) {
         if (holder[0] !== view || lease != tabs.generation) return
+        invalidateSnapshot()
         pendingPopup[0]?.invoke()
         desktopChoice = null
         prepareSite(view, target)
@@ -425,6 +438,26 @@ private fun BrowserTabView(tabs: BrowserTabs, initial: String, onClose: () -> Un
     var restoring by remember { mutableStateOf(initial.isNotEmpty() && initial == tabs.resumeUrl) }
     var lost by remember { mutableStateOf(false) }
 
+    fun captureTab() {
+        if (lease != tabs.generation || tabs.active != tabId) return
+        val view = holder[0] ?: return snapshots.remove(tabId)
+        val live = view.url.orEmpty()
+        fun ready() = holder[0] === view && lease == tabs.generation && tabs.active == tabId &&
+            !lost && !restoring && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
+            view.isAttachedToWindow && view.isShown && view.width > 0 && view.height > 0 &&
+            view.progress == 100 && filterState.get().pending == null && visibleDocument == live &&
+            live == view.url && live == tabs.address && view.certificate != null && access?.available(live) == true
+        snapshots.capture(tabId, ready(), view.protectsContent(), privateTab = view.isPrivateBrowsingEnabled) {
+            val image = view.tabSnapshot()
+            if (!ready()) return@capture null
+            if (view.protectsContent() || view.isPrivateBrowsingEnabled) {
+                snapshots.clear()
+                return@capture null
+            }
+            image
+        }
+    }
+
     fun checkpoint() {
         if (lease != tabs.generation || lost || restoring) return
         holder[0]?.let { tabs.record(tabId, it.url.orEmpty(), it.scrollY) }
@@ -466,6 +499,7 @@ private fun BrowserTabView(tabs: BrowserTabs, initial: String, onClose: () -> Un
         val view = holder[0] ?: return
         view.settings.setGeolocationEnabled(false)
         if (previous.used) {
+            invalidateSnapshot()
             settingsOpen = false
             pendingPopup[0]?.invoke()
             video.release()
@@ -487,6 +521,7 @@ private fun BrowserTabView(tabs: BrowserTabs, initial: String, onClose: () -> Un
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE) {
+                snapshots.clear()
                 pendingPopup[0]?.invoke()
                 if (scanning) {
                     generation[0]++
@@ -575,6 +610,7 @@ private fun BrowserTabView(tabs: BrowserTabs, initial: String, onClose: () -> Un
                             visibleIds.size, tabOverviewTitle,
                             onClick = {
                                 closeFind()
+                                captureTab()
                                 visibleIds = tabs.ids
                                 overviewOpen = true
                             }
@@ -593,7 +629,7 @@ private fun BrowserTabView(tabs: BrowserTabs, initial: String, onClose: () -> Un
                                 DropdownMenuItem(
                                     text = { Text(tabLabels.first) },
                                     enabled = tabs.canCreate,
-                                    onClick = { menuOpen = false; switch { tabs.createFromToolbar() } }
+                                    onClick = { menuOpen = false; captureTab(); switch { tabs.createFromToolbar() } }
                                 )
                                 DropdownMenuItem(
                                     text = { Text(historyTitle) },
@@ -641,6 +677,7 @@ private fun BrowserTabView(tabs: BrowserTabs, initial: String, onClose: () -> Un
                             bypass = next.bypass
                         },
                         onSaved = { value ->
+                            if (value != preferences) snapshots.clear()
                             preferences = value
                             filtering.set(value.filterRequests)
                             holder[0]?.let {
@@ -671,7 +708,7 @@ private fun BrowserTabView(tabs: BrowserTabs, initial: String, onClose: () -> Un
                                 revoke = { if (access === page) endAccess(renew = true) }
                             )
                         },
-                        onCleared = refresh
+                        onCleared = { snapshots.clear(); refresh() }
                     )
                     if (finding) TextButton(onClick = ::closeFind) { Text(s.close) }
                 }
@@ -688,6 +725,7 @@ private fun BrowserTabView(tabs: BrowserTabs, initial: String, onClose: () -> Un
                         BrowserGlyphButton(BrowserGlyph.BACK, canBack, Modifier.weight(1f)) { switch { tabs.move(-1) } }
                         BrowserGlyphButton(BrowserGlyph.FORWARD, canForward, Modifier.weight(1f)) { switch { tabs.move(1) } }
                         BrowserGlyphButton(BrowserGlyph.RELOAD, !lost, Modifier.weight(1f)) {
+                            invalidateSnapshot()
                             restoring = false
                             val view = holder[0]
                             if (view?.url.isNullOrBlank()) tabs.address.takeIf { it.isNotEmpty() }?.let { link -> view?.let { loadPage(it, link) } }
@@ -815,6 +853,7 @@ private fun BrowserTabView(tabs: BrowserTabs, initial: String, onClose: () -> Un
 
                                 override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                                     if (holder[0] === view) {
+                                        invalidateSnapshot()
                                         access?.revoke()
                                         access = null
                                         settingsOpen = false
@@ -840,6 +879,7 @@ private fun BrowserTabView(tabs: BrowserTabs, initial: String, onClose: () -> Un
 
                                 override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
                                     if (lease != tabs.generation || holder[0] !== view) return
+                                    invalidateSnapshot()
                                     filterState.updateAndGet { it.navigate(url) }
                                     syncFilterUi()
                                     endAccess(renew = false)
@@ -862,12 +902,18 @@ private fun BrowserTabView(tabs: BrowserTabs, initial: String, onClose: () -> Un
 
                                 override fun onPageCommitVisible(view: WebView, url: String) {
                                     if (lease != tabs.generation || holder[0] !== view || view.url != url) return
+                                    visibleDocument = url
                                     filterState.updateAndGet { it.commit(url) }
                                     syncFilterUi()
                                 }
 
+                                override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+                                    if (holder[0] === view && visibleDocument != url) invalidateSnapshot()
+                                }
+
                                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                                     if (lease != tabs.generation || holder[0] !== view || !request.isForMainFrame) return
+                                    invalidateSnapshot()
                                     filterState.updateAndGet { it.abort() }
                                     syncFilterUi()
                                 }
@@ -1091,7 +1137,7 @@ private fun BrowserTabView(tabs: BrowserTabs, initial: String, onClose: () -> Un
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = true)
         ) {
             BrowserTabsOverview(
-                cards = visibleIds.map { BrowserTabCard(it, tabs.label(it).ifBlank { tabLabels.first }) },
+                cards = snapshots.cards(visibleIds) { tabs.label(it).ifBlank { tabLabels.first } },
                 active = tabId,
                 title = tabOverviewTitle,
                 newLabel = tabLabels.first,
@@ -1105,6 +1151,7 @@ private fun BrowserTabView(tabs: BrowserTabs, initial: String, onClose: () -> Un
                     if (item != tabId) switch { tabs.select(item) }
                 },
                 onClose = { item ->
+                    snapshots.remove(item)
                     if (item == tabId) {
                         overviewOpen = false
                         switch { tabs.close(item) }

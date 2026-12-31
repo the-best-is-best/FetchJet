@@ -6,22 +6,36 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.view.WindowManager
 import android.webkit.WebView
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 internal class BrowserTabSnapshots<T : Any> {
-    private val pages = linkedMapOf<Int, T>()
+    private var pages by mutableStateOf<Map<Int, T>>(emptyMap())
+    private var revision = 0L
 
     operator fun get(id: Int) = pages[id]
 
-    fun capture(id: Int, verified: Boolean, secureWindow: Boolean, read: () -> T?) {
+    fun capture(id: Int, verified: Boolean, secureWindow: Boolean, privateTab: Boolean = false, read: () -> T?) {
+        if (secureWindow || privateTab) return clear()
         remove(id)
-        if (!verified || secureWindow) return
+        if (!verified) return
+        val ticket = revision
         val snapshot = read() ?: return
+        if (revision != ticket) return
         if (pages.size >= 12) remove(pages.keys.first())
-        pages[id] = snapshot
+        pages = pages + (id to snapshot)
     }
 
-    fun remove(id: Int) { pages.remove(id) }
-    fun clear() = pages.clear()
+    fun remove(id: Int) {
+        revision++
+        if (id in pages) pages = pages - id
+    }
+
+    fun clear() {
+        revision++
+        pages = emptyMap()
+    }
 }
 
 internal data class TabSnapshot(val title: String, val favicon: Bitmap?, val page: Bitmap?)

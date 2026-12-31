@@ -5,7 +5,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,7 +33,12 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-internal data class BrowserTabCard(val id: Int, val domain: String)
+internal data class BrowserTabCard(val id: Int, val domain: String, val snapshot: TabSnapshot? = null) {
+    val label get() = snapshot?.title?.takeIf { it.isNotBlank() } ?: domain
+}
+
+internal fun BrowserTabSnapshots<TabSnapshot>.cards(ids: List<Int>, label: (Int) -> String) =
+    ids.map { id -> BrowserTabCard(id, label(id), this[id]) }
 
 internal fun browserTabsTitle(locale: String) = when (locale.take(2).lowercase()) {
     "ar" -> "علامات التبويب"
@@ -93,7 +102,7 @@ internal fun BrowserTabsOverview(
                 TextButton(onClick = onDone, modifier = Modifier.heightIn(min = 48.dp)) { Text(doneLabel) }
             }
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(260.dp),
+                columns = GridCells.Fixed(2),
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -102,67 +111,71 @@ internal fun BrowserTabsOverview(
                 itemsIndexed(cards, key = { _, card -> card.id }) { index, card ->
                     val chosen = card.id == active
                     Surface(
-                        color = if (chosen) colors.surfaceVariant else colors.surface,
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, colors.outlineVariant)
+                        color = if (chosen) colors.primaryContainer else colors.surfaceVariant,
+                        contentColor = if (chosen) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                        shape = RoundedCornerShape(16.dp),
+                        border = if (chosen) BorderStroke(2.dp, colors.primary) else BorderStroke(1.dp, colors.outlineVariant)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Row(
-                                Modifier.weight(1f).heightIn(min = 64.dp)
-                                    .semantics { selected = chosen }
-                                    .clickable { onSelect(card.id) }
-                                    .padding(start = 12.dp, top = 12.dp, bottom = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        Box {
+                            Column(
+                                Modifier.fillMaxWidth().semantics { selected = chosen }
+                                    .clickable(role = Role.Button) { onSelect(card.id) }
                             ) {
-                                Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
-                                    if (chosen) {
-                                        val tint = colors.primary
-                                        Canvas(Modifier.size(16.dp)) {
-                                            drawLine(tint, Offset(2.dp.toPx(), 8.dp.toPx()),
-                                                Offset(6.dp.toPx(), 12.dp.toPx()), 1.5.dp.toPx(), StrokeCap.Round)
-                                            drawLine(tint, Offset(6.dp.toPx(), 12.dp.toPx()),
-                                                Offset(14.dp.toPx(), 4.dp.toPx()), 1.5.dp.toPx(), StrokeCap.Round)
-                                        }
+                                Row(
+                                    Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 10.dp, end = 48.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    card.snapshot?.favicon?.let {
+                                        Image(it.asImageBitmap(), null, Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                    }
+                                    Text(card.label, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            textDirection = TextDirection.ContentOrLtr, letterSpacing = 0.sp))
+                                }
+                                Surface(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 6.dp)
+                                    .aspectRatio(1.6f), shape = RoundedCornerShape(10.dp), color = colors.surface) {
+                                    val page = card.snapshot?.page
+                                    if (page != null) {
+                                        Image(page.asImageBitmap(), null, Modifier.fillMaxSize(),
+                                            alignment = Alignment.TopCenter, contentScale = ContentScale.Crop)
                                     } else {
-                                        Text((index + 1).toString(), color = colors.onSurfaceVariant,
-                                            style = MaterialTheme.typography.labelMedium)
+                                        Box(Modifier.padding(8.dp), contentAlignment = Alignment.Center) {
+                                            Text(if (card.label == card.domain) (index + 1).toString() else card.domain,
+                                                maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                                style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.ContentOrLtr))
+                                        }
                                     }
                                 }
-                                Text(card.domain, modifier = Modifier.weight(1f),
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        textDirection = TextDirection.ContentOrLtr,
-                                        letterSpacing = 0.sp
-                                    ))
                             }
                             IconButton(onClick = { onClose(card.id) },
-                                modifier = Modifier.size(48.dp).semantics { contentDescription = "$closeLabel ${index + 1}" }) {
-                                val tint = colors.onSurfaceVariant
+                                modifier = Modifier.align(Alignment.TopEnd).size(48.dp).semantics {
+                                    contentDescription = "$closeLabel ${index + 1} · \u2068${card.label}\u2069"
+                                }) {
+                                val tint = LocalContentColor.current
                                 Canvas(Modifier.size(16.dp)) {
                                     val inset = 3.dp.toPx()
-                                    drawLine(tint, Offset(inset,inset), Offset(size.width-inset,size.height-inset),
+                                    drawLine(tint, Offset(inset, inset), Offset(size.width - inset, size.height - inset),
                                         1.5.dp.toPx(), StrokeCap.Round)
-                                    drawLine(tint, Offset(inset,size.height-inset), Offset(size.width-inset,inset),
+                                    drawLine(tint, Offset(inset, size.height - inset), Offset(size.width - inset, inset),
                                         1.5.dp.toPx(), StrokeCap.Round)
                                 }
                             }
                         }
                     }
                 }
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Button(onClick = onNew, enabled = canCreate,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) {
-                        val color = LocalContentColor.current
-                        Canvas(Modifier.size(16.dp)) {
-                            val pen = 1.5.dp.toPx()
-                            drawLine(color, Offset(2.dp.toPx(), center.y), Offset(size.width-2.dp.toPx(), center.y), pen, StrokeCap.Round)
-                            drawLine(color, Offset(center.x, 2.dp.toPx()), Offset(center.x, size.height-2.dp.toPx()), pen, StrokeCap.Round)
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Text(newLabel)
-                    }
+            }
+            Button(onClick = onNew, enabled = canCreate,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).heightIn(min = 48.dp)) {
+                val color = LocalContentColor.current
+                Canvas(Modifier.size(16.dp)) {
+                    val pen = 1.5.dp.toPx()
+                    drawLine(color, Offset(2.dp.toPx(), center.y), Offset(size.width-2.dp.toPx(), center.y), pen, StrokeCap.Round)
+                    drawLine(color, Offset(center.x, 2.dp.toPx()), Offset(center.x, size.height-2.dp.toPx()), pen, StrokeCap.Round)
                 }
+                Spacer(Modifier.width(8.dp))
+                Text(newLabel)
             }
         }
     }
