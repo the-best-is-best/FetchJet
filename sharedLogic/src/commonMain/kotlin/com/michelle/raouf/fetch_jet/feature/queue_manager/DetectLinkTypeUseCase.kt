@@ -14,7 +14,8 @@ class DetectLinkTypeUseCase {
         return when {
             com.michelle.raouf.fetch_jet.feature.http_downloader.isFtpLink(trimmed) -> EngineType.HTTP_DIRECT
             trimmed.startsWith("magnet:") || trimmed.contains("xt=urn:btih:") || trimmed.endsWith(".torrent") -> EngineType.BITTORRENT
-            isMediaSource(trimmed) -> EngineType.MEDIA_STREAM
+            com.michelle.raouf.fetch_jet.feature.media_extractor.isPublicCccEvent(url) ||
+                isMediaSource(trimmed) -> EngineType.MEDIA_STREAM
             else -> EngineType.HTTP_DIRECT
         }
     }

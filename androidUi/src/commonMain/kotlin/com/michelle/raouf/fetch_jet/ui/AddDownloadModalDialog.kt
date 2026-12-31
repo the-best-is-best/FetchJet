@@ -265,7 +265,8 @@ fun AddDownloadModalDialog(
                     }
                 }
                 EngineType.MEDIA_STREAM -> {
-                    if (inspectedMediaQualities.isEmpty() && inspectedPlaylist == null && !isInspectingMedia && inspectMediaError == null && isYtDlpInstalled) {
+                    if (inspectedMediaQualities.isEmpty() && inspectedPlaylist == null && !isInspectingMedia && inspectMediaError == null && (isYtDlpInstalled ||
+                            com.michelle.raouf.fetch_jet.feature.media_extractor.isPublicCccEvent(inputUrl))) {
                         onInspectMedia()
                     }
                 }
@@ -435,7 +436,8 @@ fun AddDownloadModalDialog(
                     inspectedMediaQualities = inspectedMediaQualities,
                     inspectMediaError = inspectMediaError,
                     inspectMediaSignInSite = inspectMediaSignInSite,
-                    isYtDlpInstalled = isYtDlpInstalled,
+                    isYtDlpInstalled = isYtDlpInstalled ||
+                        com.michelle.raouf.fetch_jet.feature.media_extractor.isPublicCccEvent(inputUrl),
                     ytDlpStatus = ytDlpStatus,
                     isDownloadingYtDlp = isDownloadingYtDlp,
                     onDownloadYtDlp = onDownloadYtDlp,

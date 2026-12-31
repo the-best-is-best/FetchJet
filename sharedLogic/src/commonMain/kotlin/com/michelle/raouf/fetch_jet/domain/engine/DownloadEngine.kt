@@ -1,4 +1,4 @@
-﻿package com.michelle.raouf.fetch_jet.domain.engine
+package com.michelle.raouf.fetch_jet.domain.engine
 
 import com.michelle.raouf.fetch_jet.domain.model.DownloadTask
 import com.michelle.raouf.fetch_jet.domain.model.EngineType
@@ -12,3 +12,6 @@ interface DownloadEngine {
     suspend fun resume(taskId: String): Result<Unit>
     suspend fun cancel(taskId: String): Result<Unit>
 }
+
+/** The previous transfer is still closing its resources. It has not resumed yet. */
+internal class ResumeDeferredException : Exception("Previous transfer is still stopping.")

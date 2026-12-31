@@ -13,6 +13,7 @@ import com.michelle.raouf.fetch_jet.feature.hidden.HiddenFiles
 import com.michelle.raouf.fetch_jet.feature.hidden.HiddenStore
 import com.michelle.raouf.fetch_jet.feature.hidden.logName
 import com.michelle.raouf.fetch_jet.feature.hidden.shownName
+import com.michelle.raouf.fetch_jet.domain.engine.ResumeDeferredException
 import com.michelle.raouf.fetch_jet.domain.model.DownloadErrorAction
 import com.michelle.raouf.fetch_jet.domain.model.DownloadErrorClassifier
 import com.michelle.raouf.fetch_jet.domain.model.DownloadStatus
@@ -253,7 +254,10 @@ class QueueManagerRepository internal constructor(
     /** Downloads the engines are running (or starting) now. */
     private fun runningCount(): Int = getAllCurrentTasks().count {
         it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.CONNECTING ||
-                it.status == DownloadStatus.QUEUED
+            it.status == DownloadStatus.QUEUED ||
+            (it.engineType == EngineType.MEDIA_STREAM &&
+                (it.status == DownloadStatus.PAUSED || it.status == DownloadStatus.ERROR) &&
+                mediaEngine.hasUnfinishedWorker(it.id))
     }
 
     private fun hasFreeSlot(): Boolean {
@@ -377,29 +381,44 @@ class QueueManagerRepository internal constructor(
                 val now = clockMs()
                 policyChanged = promoteEligiblePolicyPausedLocked(now)
                 val engineTasks = getAllCurrentTasks().associateBy { it.id }
-                val due = (pendingTasks.value.values.filter { it.scheduledAtMs <= now } +
-                        resumeQueue.value.mapNotNull { engineTasks[it] })
-                    .sortedWith(
-                        compareByDescending<DownloadTask> { it.priority }
-                            .thenBy { it.createdAtEpochMs }
-                    )
-                for (task in due.distinctBy { it.id }) {
+                val due = dueQueueOrder(
+                    pendingTasks.value.values, resumeQueue.value.mapNotNull { engineTasks[it] }, now
+                )
+                for (task in due) {
                     if (!foregroundSchedulingAllowed.value || !isNetworkTransferAllowed() || !hasFreeSlot()) break
                     val taken = pendingTasks.getAndUpdate { it - task.id }[task.id]
                     if (taken != null) {
                         startOnEngine(taken)
-                    } else if (task.id in resumeQueue.getAndUpdate { it - task.id }) {
-                        val current = getAllCurrentTasks().firstOrNull { it.id == task.id } ?: continue
-                        if (canResumeInBatchAt(current, now)) {
-                            resumeOnEngine(current).onFailure { e -> markStartFailure(current, e) }
+                    } else if (task.id in resumeQueue.value) {
+                        val current = getAllCurrentTasks().firstOrNull { it.id == task.id }
+                        if (current == null || !canResumeInBatchAt(current, now)) {
+                            resumeQueue.update { it - task.id }
+                            continue
                         }
+                        val resumed = resumeOnEngine(current)
+                        if (resumed.isFailure) {
+                            val error = checkNotNull(resumed.exceptionOrNull())
+                            if (error is ResumeDeferredException) break
+                            resumeQueue.update { it - task.id }
+                            markStartFailure(current, error)
+                            continue
+                        }
+                        // Some engines can acknowledge a Resume while their previous
+                        // worker is still releasing resources. Keep this task in line
+                        // until its status acknowledges dispatch; later tasks must not
+                        // overtake it or spend the same dispatch slot.
+                        val latest = getAllCurrentTasks().firstOrNull { it.id == task.id }
+                        if (latest != null && latest.status == DownloadStatus.PAUSED) break
+                        resumeQueue.update { it - task.id }
                     }
                 }
-                // Ids whose download is gone or no longer paused leave the line.
+                // Use the latest snapshot, not the one from before committing starts.
+                val latestTasks = getAllCurrentTasks().associateBy { it.id }
                 resumeQueue.update { ids ->
                     ids.filterTo(mutableSetOf()) { id ->
-                        val t = engineTasks[id]
-                        t != null && (t.status == DownloadStatus.PAUSED || t.status == DownloadStatus.ERROR)
+                        val t = latestTasks[id]
+                        t != null && id !in manualPauses.value &&
+                            (t.status == DownloadStatus.PAUSED || t.status == DownloadStatus.ERROR)
                     }
                 }
             }
@@ -413,6 +432,8 @@ class QueueManagerRepository internal constructor(
             EngineType.BITTORRENT -> torrentEngine.resume(task.id)
             EngineType.MEDIA_STREAM -> mediaEngine.resume(task.id)
         }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
     } catch (e: Exception) {
         Result.failure(e)
     }
@@ -536,7 +557,11 @@ class QueueManagerRepository internal constructor(
     }
 
     private fun markStartFailure(task: DownloadTask, e: Throwable) {
-        val failed = task.copy(
+        // A failed start must preserve the latest known progress, not an older
+        // queue snapshot. Do not overwrite a download that finished meanwhile.
+        val current = getAllCurrentTasks().firstOrNull { it.id == task.id } ?: task
+        if (current.status == DownloadStatus.COMPLETED) return
+        val failed = current.copy(
             status = DownloadStatus.ERROR,
             errorMessage = e.message ?: LocalizationManager.Strings.sysCouldNotStart
         )
@@ -589,11 +614,7 @@ class QueueManagerRepository internal constructor(
         val inLine = (httpTasks.values + torrentTasks.values + mediaTasks.values).filter {
             it.id in resumeIds && (it.status == DownloadStatus.PAUSED || it.status == DownloadStatus.ERROR)
         }
-        val dueOrder = (pending.values.filter { it.scheduledAtMs <= now } + inLine)
-            .sortedWith(
-                compareByDescending<DownloadTask> { it.priority }
-                    .thenBy { it.createdAtEpochMs }
-            )
+        val dueOrder = dueQueueOrder(pending.values, inLine, now)
             .mapIndexed { i, t -> t.id to i + 1 }.toMap()
         val waiting = pending.values.map {
             it.copy(
@@ -1076,7 +1097,7 @@ class QueueManagerRepository internal constructor(
             com.michelle.raouf.fetch_jet.core.log.AppLog.d {
                 "Inspect: end in ${started.elapsedNow().inWholeMilliseconds}ms, ${list.size} qualities"
             }
-            if (list.isNotEmpty() && list.any { it.directUrl != url.trim() }) LearnedMediaHosts.learn(url)
+            if (!com.michelle.raouf.fetch_jet.feature.media_extractor.isPublicCccEvent(url) && list.isNotEmpty() && list.any { it.directUrl != url.trim() }) LearnedMediaHosts.learn(url)
         }
     }
 
@@ -1580,8 +1601,11 @@ class QueueManagerRepository internal constructor(
                 return@withLock Result.success(Unit)
             }
             policyPausedTasks.update { it - taskId }
-            if (hasFreeSlot() && resumeQueue.value.isEmpty() && pendingTasks.value.isEmpty())
-                return@withLock resumeOnEngine(task)
+            if (hasFreeSlot() && resumeQueue.value.isEmpty() && pendingTasks.value.isEmpty()) {
+                val resumed = resumeOnEngine(task)
+                if (resumed.exceptionOrNull() !is ResumeDeferredException)
+                    return@withLock resumed
+            }
             resumeQueue.update { it + taskId }
         }
         pumpQueue()

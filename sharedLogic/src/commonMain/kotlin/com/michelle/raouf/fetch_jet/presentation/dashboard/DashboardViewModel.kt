@@ -1350,7 +1350,12 @@ class DashboardViewModel(
 
                     val wanted = pendingSelectedFormatId
                     val match = wanted?.let { com.michelle.raouf.fetch_jet.feature.media_extractor.askedQuality(qualities, it, pendingSelectedVariant) }
-                    val picked = if (match != null) qualities.map { q -> q.copy(isSelected = q === match) } else qualities
+                    val picked = when {
+                        match != null -> qualities.map { q -> q.copy(isSelected = q === match) }
+                        wanted != null && com.michelle.raouf.fetch_jet.feature.media_extractor.isPublicCccEvent(url) ->
+                            qualities.map { it.copy(isSelected = false) }
+                        else -> qualities
+                    }
                     pendingSelectedFormatId = null
                     pendingSelectedVariant = ""
                     _uiState.update {

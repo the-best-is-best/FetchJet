@@ -6,6 +6,7 @@ import com.michelle.raouf.fetch_jet.core.i18n.data_provider.Strings
 import com.michelle.raouf.fetch_jet.core.network.NetworkClient
 import com.michelle.raouf.fetch_jet.core.network.useNetworkSettings
 import com.michelle.raouf.fetch_jet.domain.engine.DownloadEngine
+import com.michelle.raouf.fetch_jet.domain.engine.ResumeDeferredException
 import com.michelle.raouf.fetch_jet.feature.http_downloader.ServerBusyException
 import com.michelle.raouf.fetch_jet.domain.model.DownloadStatus
 import com.michelle.raouf.fetch_jet.domain.model.DownloadTask
@@ -520,10 +521,20 @@ class MediaStreamDownloader(
         Result.success(Unit)
     }
 
+    /** Cancellation may precede the actual close of the previous native worker. */
+    internal fun hasUnfinishedWorker(taskId: String): Boolean =
+        activeJobs.value[taskId]?.isCompleted == false
+
     override suspend fun resume(taskId: String): Result<Unit> = lock(taskId).withLock {
         val currentTask =
             tasksState.value[taskId] ?: return@withLock Result.failure(Exception("Task not found"))
         if (currentTask.status == DownloadStatus.COMPLETED) return@withLock Result.success(Unit)
+        if ((currentTask.status == DownloadStatus.PAUSED || currentTask.status == DownloadStatus.ERROR) &&
+            hasUnfinishedWorker(taskId)) {
+            // Do not report success without starting, or block the queue waiting for a
+            // native process to release its files. The scheduler keeps the resume intent.
+            return@withLock Result.failure(ResumeDeferredException())
+        }
         startLocked(currentTask)
     }
 
@@ -559,7 +570,9 @@ class MediaStreamDownloader(
         }
 
         val effectiveUrl = resolveEffectiveMediaUrl(initialTask.url)
-        val downloadSourceUrl = resolveEffectiveMediaUrl(initialTask.originalUrl ?: initialTask.url)
+        val cccSelection = isCccRecordingId(initialTask.formatId)
+        val downloadSourceUrl = if (cccSelection) initialTask.url
+            else resolveEffectiveMediaUrl(initialTask.originalUrl ?: initialTask.url)
         // Sites where the browser cookie made things worse (see inspectMediaQualities) get none.
         initialTask = initialTask.copy(
             requestHeaders = com.michelle.raouf.fetch_jet.core.network.SiteCookieJar.effective(
@@ -588,13 +601,20 @@ class MediaStreamDownloader(
         var tailRepair: ClipTailRepair? = null
 
         try {
+            val cccRecording = cccDirectRecording(initialTask)
+            if (cccSelection && cccRecording == null) throw CccRecordingUnavailable()
             val isClipping = isClipTask(initialTask) && !initialTask.clipByCutting
+            val toolInstalled = isMediaExtractorToolInstalled()
+            if (cccSelection && isClipping && !toolInstalled)
+                throw MediaToolMissingException("Media tool is required to download only a clip.")
+            // The section tool gets the exact selected direct URL and no internal CCC format ID.
+            val toolTask = if (cccRecording != null) initialTask.copy(formatId = null) else initialTask
             val useOwnHls = initialTask.formatId == HlsDownloader.FORMAT_ID ||
                 (HlsDownloader.isHlsUrl(downloadSourceUrl) && initialTask.formatId.isNullOrBlank())
             val sectionVideo = isClipping && !useOwnHls && !VideoCut.isAudioName(fileName)
             if (isClipping) validateClipRange(initialTask)
             if (sectionVideo) initialTask.clipFormat()
-            if (isMediaExtractorToolInstalled() || (useOwnHls && isClipping)) {
+            if (toolInstalled || (useOwnHls && isClipping) || cccRecording != null) {
                 val currentLimit = speedLimitProvider(taskId)
                 // The platform layer names the real steps as soon as yt-dlp has chosen the formats.
                 val initialStep = if (isClipping) "Clipping Video..." else "Preparing download..."
@@ -622,6 +642,9 @@ class MediaStreamDownloader(
                         if (tasksState.value[taskId]?.status == DownloadStatus.PAUSED) return
                         throw e
                     } catch (e: Exception) {
+                        // Do not switch the selected recording or retry a refused CDN through
+                        // another extractor. Resume/retry remains on the selected recording.
+                        if (cccRecording != null) throw e
                         if (e is com.michelle.raouf.fetch_jet.feature.http_downloader.LocalWriteFailure) throw e
                         if (e is HlsSegmentFailure) {
                             val savedBytes = tasksState.value[taskId]?.downloadedBytes ?: 0L
@@ -654,6 +677,7 @@ class MediaStreamDownloader(
                         false
                     }
                     if (tasksState.value[taskId]?.status == DownloadStatus.PAUSED) return
+                    if (cccRecording != null && !directDone) throw CccRecordingUnavailable()
                 }
 
                 val firstFrame = if (sectionVideo) {
@@ -679,7 +703,7 @@ class MediaStreamDownloader(
                             "MediaStream: yt-dlp download started"
                         }
                         downloadWithYtDlp(
-                            taskId, initialTask, downloadSourceUrl, cacheDir, fileName,
+                            taskId, toolTask, downloadSourceUrl, cacheDir, fileName,
                             isClipping, currentLimit, streams
                         )
                     }
@@ -780,6 +804,7 @@ class MediaStreamDownloader(
 
             if (!downloadedRealFile) {
                 if (isClipTask(initialTask)) throw sectionFailure(initialTask)
+                if (cccSelection) throw CccRecordingUnavailable()
                 downloadedRealFile = downloadWithHttpFallback(
                     taskId, initialTask, effectiveUrl, cacheDir, cacheTargetPath, finalTargetPath
                 )
@@ -1030,6 +1055,21 @@ class MediaStreamDownloader(
         if (MediaDrm.looksLikeDash(url) && MediaDrm.isProtected(client, url.trim(), requestHeaders)) {
             lastInspectDrm = true
             return emptyList()
+        }
+        // CCC public events first: no platform tool, cookies, page scraper or second retry.
+        // Authenticated/captured requests keep the existing route.
+        if (useCccPrimary(url, requestHeaders)) {
+            MediaSubtitleStore.clear(url)
+            val qualities = inspectCccOrFallback(url, requestHeaders, ::fetchCccMetadata) {
+                MediaToolsLock.awaitIdle()
+                if (!isMediaExtractorToolInstalled()) throw MediaToolMissingException(
+                    "Media tool is required for fallback. Open Settings > Media tools."
+                )
+                val found = inspectPlatformQualities(url.trim(), requestHeaders)
+                lastSubtitles = MediaSubtitleStore.last(url)
+                found
+            }
+            return checkNotNull(qualities)
         }
         // A playlist link (.m3u8): FetchJet's own HLS engine reads the renditions itself. The
         // CDNs that block yt-dlp / ffmpeg (Cloudflare on Udemy...) let this client through.

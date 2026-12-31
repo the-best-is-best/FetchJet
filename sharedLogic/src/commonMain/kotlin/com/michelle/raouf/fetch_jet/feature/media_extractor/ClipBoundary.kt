@@ -51,7 +51,10 @@ internal suspend fun MediaStreamDownloader.probeClipStart(
     val format = task.clipFormat()
     if (format != "webm" && format != "mp4") return null
     val start = clipTimeMs(task.clipStart) ?: 0L
-    val id = task.formatId?.takeIf { it.matches(Regex("[0-9A-Za-z_-]{1,64}")) && "best" !in it } ?: return null
+    val cccRecording = cccDirectRecording(task)
+    // For an exact CCC direct file, the generic media tool has only that file to inspect.
+    val id = if (cccRecording != null) null else
+        task.formatId?.takeIf { it.matches(Regex("[0-9A-Za-z_-]{1,64}")) && "best" !in it } ?: return null
     val unavailable = LocalizationManager.Strings.clipStartUnavailable
     val end = start + 10120L
     val dir = cache / "boundary-${Random.nextLong()}"

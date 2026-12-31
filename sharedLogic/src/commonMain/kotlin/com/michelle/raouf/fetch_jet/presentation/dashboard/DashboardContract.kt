@@ -300,6 +300,11 @@ data class DashboardUiState(
     val audioExtracting: Set<String> = emptySet(),
     val secureStorageWarning: Boolean = false
 ) {
+    /** Some public recording pages can be inspected without yt-dlp; the actual
+     * inspector still checks that no browser credentials are attached. */
+    val mediaInspectionAvailable: Boolean
+        get() = isYtDlpInstalled || com.michelle.raouf.fetch_jet.feature.media_extractor.isPublicCccEvent(inputUrl)
+
     /** The link box holds one web page address (not a file, video or magnet): the link is worth probing for "Find files on this page". */
     val grabShape: Boolean
         get() = isAddDialogVisible && publicModelId(inputUrl) == null && linkList.all { it.folder.isNotBlank() } && inspectedPlaylist == null &&

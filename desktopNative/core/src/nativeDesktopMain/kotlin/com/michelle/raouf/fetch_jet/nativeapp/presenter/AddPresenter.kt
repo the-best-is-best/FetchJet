@@ -258,7 +258,7 @@ internal fun Presenter.startAdd() {
 
                 EngineType.MEDIA_STREAM ->
                     if (state.inspectedMediaQualities.isEmpty() && state.inspectedPlaylist == null &&
-                        !state.isInspectingMedia && state.inspectMediaError == null && state.isYtDlpInstalled
+                        !state.isInspectingMedia && state.inspectMediaError == null && state.mediaInspectionAvailable
                     ) {
                         vm.onEvent(DashboardUiEvent.OnInspectMediaClicked)
                     }

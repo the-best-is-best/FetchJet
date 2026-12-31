@@ -44,6 +44,11 @@ internal fun DashboardViewModel.addDownload(
             _uiState.update { it.copy(errorMessage = LocalizationManager.Strings.sysCannotStartVideoInspectionFailed) }
             return
         }
+        if (com.michelle.raouf.fetch_jet.feature.media_extractor.isPublicCccEvent(url) &&
+            currentState.inspectedMediaQualities.none { it.isSelected }) {
+            _uiState.update { it.copy(errorMessage = LocalizationManager.Strings.inspectVideoQuality) }
+            return
+        }
     }
 
     if (currentState.fileNameHasExtension) return

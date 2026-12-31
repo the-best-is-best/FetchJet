@@ -19,7 +19,7 @@ internal suspend fun MediaStreamDownloader.resolveMediaFileName(
     initialTask: DownloadTask,
     effectiveUrl: String
 ): String {
-    val resolvedTitle = try {
+    val resolvedTitle = if (isCccRecordingId(initialTask.formatId)) null else try {
         if (isYouTubeUrl(effectiveUrl)) fetchYouTubeTitle(effectiveUrl) else fetchGenericMediaTitle(
             effectiveUrl
         )

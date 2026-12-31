@@ -20,7 +20,7 @@ struct AddMediaSection: View {
                 AddFailureCard(title: strings.videoInspectionFailed, message: err, signInSite: s.inspectMediaSignInSite, showRetry: RefusedSites.shared.reasonFor(url: s.inputUrl) == nil, retryLabel: "🔄 \(strings.addRetryInspection)") {
                     store.send(DashboardUiEventOnInspectMediaClicked.shared)
                 }
-            } else if !s.isYtDlpInstalled {
+            } else if !s.mediaInspectionAvailable {
                 engineNotReady(s, strings)
             } else if let playlist = s.inspectedPlaylist {
                 AddPlaylistCard(playlist: playlist)

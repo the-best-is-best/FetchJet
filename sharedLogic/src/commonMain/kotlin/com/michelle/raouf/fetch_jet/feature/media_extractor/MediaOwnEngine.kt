@@ -47,7 +47,10 @@ internal suspend fun MediaStreamDownloader.downloadWithOwnEngine(
     }
     var headersUsed = task.requestHeaders
     val pairedAudio = task.pairedAudioUrl
-    val resolved = if (pairedAudio != null) {
+    val cccRecording = cccDirectRecording(task)
+    val resolved = if (cccRecording != null) {
+        cccRecording
+    } else if (pairedAudio != null) {
         ResolvedMedia(
             title = null,
             streams = listOf(
@@ -108,7 +111,7 @@ internal suspend fun MediaStreamDownloader.downloadWithOwnEngine(
         files.add(out)
         fetcher.download(
             urlProvider = { refresh ->
-                if (!refresh || pairedAudio != null) stream.url
+                if (!refresh || pairedAudio != null || cccRecording != null) stream.url
                 else DirectMediaResolver.resolve(
                     sourceUrl,
                     task.formatId,
@@ -156,7 +159,7 @@ internal suspend fun MediaStreamDownloader.downloadWithOwnEngine(
     } catch (e: Exception) {
         // Some sites refuse their plain file links at once (HTTP 410) while their HLS stream of
         // the same size plays: download that instead of failing.
-        if (doneBytes.sum() > 0L || pairedAudio != null || audioTarget ||
+        if (cccRecording != null || doneBytes.sum() > 0L || pairedAudio != null || audioTarget ||
             tasksState.value[taskId]?.status == DownloadStatus.PAUSED
         ) throw e
         val height = chosenHeight(
@@ -236,7 +239,7 @@ internal suspend fun MediaStreamDownloader.downloadWithOwnEngine(
                     "+faststart",
                     target
                 )
-            ) || (task.selectedClipFormat.isEmpty() &&
+            ) || (cccRecording == null && task.selectedClipFormat.isEmpty() &&
                     try {
                         AppFileSystem.atomicMove(files[0].toPath(), target.toPath()); true
                     } catch (_: Exception) {

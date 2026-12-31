@@ -130,7 +130,7 @@ private fun DashboardUiState.mediaSlice() = MediaSlice(
     embedSubtitles = embedSubtitles,
     subtitleVtt = subtitleFormat == "vtt",
     error = inspectMediaError,
-    ytDlpInstalled = isYtDlpInstalled,
+    ytDlpInstalled = mediaInspectionAvailable,
     ytDlpStatus = ytDlpStatus,
     downloadingTools = isDownloadingYtDlp,
     clipStart = clipStartTime,

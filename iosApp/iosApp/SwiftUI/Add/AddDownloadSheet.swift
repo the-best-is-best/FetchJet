@@ -76,7 +76,7 @@ struct AddDownloadSheet: View {
             }
         } else if s.detectedEngine == .mediaStream {
             if s.inspectedMediaQualities.isEmpty && s.inspectedPlaylist == nil && !s.isInspectingMedia
-                && s.inspectMediaError == nil && s.isYtDlpInstalled {
+                && s.inspectMediaError == nil && s.mediaInspectionAvailable {
                 store.send(DashboardUiEventOnInspectMediaClicked.shared)
             }
         }
