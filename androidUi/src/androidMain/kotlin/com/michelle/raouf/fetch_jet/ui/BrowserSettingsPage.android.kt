@@ -33,6 +33,7 @@ internal fun BrowserSettingsEntry(
     enabled: Boolean,
     open: Boolean,
     onOpen: () -> Unit,
+    showTrigger: Boolean = true,
     onClose: () -> Unit,
     liveUrl: () -> String,
     blocked: Int,
@@ -44,7 +45,7 @@ internal fun BrowserSettingsEntry(
     onCleared: () -> Unit
 ) {
     val labels = remember(strings.localeCode) { BrowserSettingsLabels(strings.localeCode) }
-    IconButton(
+    if (showTrigger) IconButton(
         onClick = onOpen,
         enabled = enabled,
         modifier = Modifier.semantics { contentDescription = labels.title }

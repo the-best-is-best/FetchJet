@@ -55,6 +55,20 @@ class BrowserSettingsTest {
         assertEquals("", restored.resumeUrl)
     }
 
+    @Test fun closingInactiveCardPreservesActivePageAndGeneration() {
+        val tabs = BrowserTabs()
+        val first = tabs.active
+        tabs.commit(first, page)
+        tabs.createFromToolbar()
+        val current = tabs.active
+        val generation = tabs.generation
+        tabs.close(first)
+        assertEquals(current, tabs.active)
+        assertEquals(generation, tabs.generation)
+        assertEquals(listOf(current), tabs.ids)
+        assertEquals("https://www.google.com/", tabs.resumeUrl)
+    }
+
     @Test fun closingNewTabReturnsToOpenerEvenWhenNotLast() {
         val tabs = BrowserTabs()
         val first = tabs.active

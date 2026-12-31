@@ -38,13 +38,9 @@ import com.michelle.raouf.fetch_jet.core.more.MoreLinks
 import com.michelle.raouf.fetch_jet.core.network.BrowserPageLink
 import com.michelle.raouf.fetch_jet.core.network.PageLinkLabels
 import android.webkit.RenderProcessGoneDetail
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.FocusRequester
@@ -326,6 +322,11 @@ private fun BrowserTabView(tabs: BrowserTabs, initial: String, onClose: () -> Un
     val labels = remember(s.localeCode) { BookmarkLabels(s.localeCode) }
     var bookmarksOpen by remember { mutableStateOf(false) }
     var historyOpen by remember { mutableStateOf(false) }
+    var overviewOpen by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var visibleIds by remember { mutableStateOf(tabs.ids) }
+    val tabLabels = remember(s.localeCode) { browserTabLabels(s.localeCode) }
+    val tabOverviewTitle = remember(s.localeCode) { browserTabsTitle(s.localeCode) }
     val historyTitle = tabs.historyTitle(s.localeCode)
     var canBack by remember { mutableStateOf(tabs.canBack) }
     var canForward by remember { mutableStateOf(tabs.canForward) }
@@ -507,103 +508,15 @@ private fun BrowserTabView(tabs: BrowserTabs, initial: String, onClose: () -> Un
 
     BackHandler {
         if (video.exitCurrent()) return@BackHandler
-        if (finding) closeFind() else if (canBack) switch { tabs.move(-1) } else onClose()
+        if (overviewOpen) overviewOpen = false else if (menuOpen) menuOpen = false else if (finding) closeFind() else if (canBack) switch { tabs.move(-1) } else onClose()
     }
 
     Dialog(
-        onDismissRequest = { if (!video.exitCurrent()) { if (finding) closeFind() else onClose() } },
+        onDismissRequest = { if (!video.exitCurrent()) { if (overviewOpen) overviewOpen = false else if (menuOpen) menuOpen = false else if (finding) closeFind() else onClose() } },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = true)
     ) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(modifier = Modifier.fillMaxSize()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val tabLabels = remember(s.localeCode) { browserTabLabels(s.localeCode) }
-                    val ids = tabs.ids
-                    val strip = rememberLazyListState(initialFirstVisibleItemIndex = ids.indexOf(tabId).coerceAtLeast(0))
-                    LazyRow(
-                        Modifier.weight(1f).padding(horizontal = 4.dp), state = strip,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        itemsIndexed(ids, key = { _, id -> id }) { index, item ->
-                            val active = item == tabId
-                            val colors = MaterialTheme.colorScheme
-                            Surface(
-                                color = if (active) colors.secondaryContainer else colors.surfaceVariant,
-                                shape = RoundedCornerShape(14.dp)
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
-                                        Modifier.widthIn(min = 48.dp, max = 112.dp).height(48.dp)
-                                            .semantics { selected = active }
-                                            .clickable(enabled = !active) { switch { tabs.select(item) } }
-                                            .padding(horizontal = 8.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            "${index + 1}  " + tabs.label(item).ifBlank { tabLabels.first },
-                                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                            style = MaterialTheme.typography.labelLarge
-                                        )
-                                    }
-                                    if (active) IconButton(
-                                        onClick = { if (tabId == tabs.active) switch { tabs.close(tabId) } },
-                                        modifier = Modifier.size(48.dp).semantics {
-                                            contentDescription = "${tabLabels.second} ${index + 1}"
-                                        }
-                                    ) {
-                                        val tint = colors.onSecondaryContainer
-                                        Canvas(Modifier.size(16.dp)) {
-                                            drawLine(tint, Offset.Zero, Offset(size.width, size.height), 2.dp.toPx(), StrokeCap.Round)
-                                            drawLine(tint, Offset(0f, size.height), Offset(size.width, 0f), 2.dp.toPx(), StrokeCap.Round)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    IconButton(
-                        onClick = { closeFind(); historyOpen = true },
-                        enabled = entries.isNotEmpty() && !busy && !lost && picker == null,
-                        modifier = Modifier.semantics { contentDescription = historyTitle }
-                    ) {
-                        val tint = androidx.compose.material3.LocalContentColor.current
-                        Canvas(Modifier.size(24.dp)) {
-                            val stroke = 2.dp.toPx()
-                            drawCircle(tint, radius = 9.dp.toPx(), style = Stroke(stroke))
-                            drawLine(tint, center, center - Offset(0f, 5.dp.toPx()), stroke)
-                            drawLine(tint, center, center + Offset(4.dp.toPx(), 2.dp.toPx()), stroke)
-                        }
-                    }
-                    IconButton(
-                        onClick = { closeFind(); bookmarksOpen = true },
-                        enabled = !busy && !lost && picker == null,
-                        modifier = Modifier.semantics { contentDescription = labels.title }
-                    ) {
-                        val tint = androidx.compose.material3.LocalContentColor.current
-                        Canvas(Modifier.size(24.dp)) {
-                            val outline = Path().apply {
-                                moveTo(5.dp.toPx(), 3.dp.toPx())
-                                lineTo(19.dp.toPx(), 3.dp.toPx())
-                                lineTo(19.dp.toPx(), 21.dp.toPx())
-                                lineTo(12.dp.toPx(), 16.dp.toPx())
-                                lineTo(5.dp.toPx(), 21.dp.toPx())
-                                close()
-                            }
-                            drawPath(outline, tint, style = Stroke(2.dp.toPx(), join = StrokeJoin.Round))
-                        }
-                    }
-                    FilledIconButton(
-                        enabled = tabs.canCreate,
-                        onClick = { switch { tabs.createFromToolbar() } },
-                        modifier = Modifier.size(48.dp).semantics { contentDescription = tabLabels.first }
-                    ) {
-                        val tint = androidx.compose.material3.LocalContentColor.current
-                        Canvas(Modifier.size(20.dp)) {
-                            drawLine(tint, Offset(0f, center.y), Offset(size.width, center.y), 2.dp.toPx(), StrokeCap.Round)
-                            drawLine(tint, Offset(center.x, 0f), Offset(center.x, size.height), 2.dp.toPx(), StrokeCap.Round)
-                        }
-                    }
-                }
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -641,6 +554,8 @@ private fun BrowserTabView(tabs: BrowserTabs, initial: String, onClose: () -> Un
                             value = address,
                             onValueChange = { address = it },
                             placeholder = s.browserAddressHint,
+                            shape = RoundedCornerShape(24.dp),
+                            leading = { BrowserConnectionMark(verified = access != null && !lost) },
                             ltr = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
                             keyboardActions = KeyboardActions(onGo = {
@@ -655,19 +570,65 @@ private fun BrowserTabView(tabs: BrowserTabs, initial: String, onClose: () -> Un
                             }
                         )
                     }
+                    if (!finding) {
+                        BrowserTabCount(
+                            visibleIds.size, tabOverviewTitle,
+                            onClick = {
+                                closeFind()
+                                visibleIds = tabs.ids
+                                overviewOpen = true
+                            }
+                        )
+                        Box {
+                            IconButton(
+                                onClick = { menuOpen = true },
+                                modifier = Modifier.size(48.dp).semantics { contentDescription = s.moreTitle }
+                            ) {
+                                val tint = androidx.compose.material3.LocalContentColor.current
+                                Canvas(Modifier.size(24.dp)) {
+                                    for (step in -1..1) drawCircle(tint, 2.dp.toPx(), Offset(center.x, center.y + step * 6.dp.toPx()))
+                                }
+                            }
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(tabLabels.first) },
+                                    enabled = tabs.canCreate,
+                                    onClick = { menuOpen = false; switch { tabs.createFromToolbar() } }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(historyTitle) },
+                                    enabled = entries.isNotEmpty() && !busy && !lost && picker == null,
+                                    onClick = { menuOpen = false; closeFind(); historyOpen = true }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(labels.title) },
+                                    enabled = !busy && !lost && picker == null,
+                                    onClick = { menuOpen = false; closeFind(); bookmarksOpen = true }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(com.michelle.raouf.fetch_jet.core.network.BrowserSettingsLabels(s.localeCode).title) },
+                                    enabled = !busy && !lost && picker == null,
+                                    onClick = {
+                                        menuOpen = false
+                                        pendingPopup[0]?.invoke()
+                                        checkpoint()
+                                        val current = filterState.get()
+                                        settingsSite = if (current.pending == null) current.site else null
+                                        bypass = current.bypass
+                                        settingsOpen = true
+                                    }
+                                )
+                                DropdownMenuItem(text = { Text(s.close) }, onClick = { menuOpen = false; onClose() })
+                            }
+                        }
+                    }
                     if (!finding) BrowserSettingsEntry(
                         strings = s,
                         tabs = tabs,
                         enabled = !busy && !lost && picker == null,
                         open = settingsOpen,
-                        onOpen = {
-                            pendingPopup[0]?.invoke()
-                            checkpoint()
-                            val current = filterState.get()
-                            settingsSite = if (current.pending == null) current.site else null
-                            bypass = current.bypass
-                            settingsOpen = true
-                        },
+                        onOpen = {},
+                        showTrigger = false,
                         onClose = { settingsOpen = false; settingsSite = null },
                         liveUrl = { holder[0]?.url.orEmpty() },
                         blocked = blocked.toInt(),
@@ -712,7 +673,7 @@ private fun BrowserTabView(tabs: BrowserTabs, initial: String, onClose: () -> Un
                         },
                         onCleared = refresh
                     )
-                    TextButton(onClick = { if (finding) closeFind() else onClose() }) { Text(s.close) }
+                    if (finding) TextButton(onClick = ::closeFind) { Text(s.close) }
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
@@ -1123,6 +1084,37 @@ private fun BrowserTabView(tabs: BrowserTabs, initial: String, onClose: () -> Un
             text = { Text(issue) },
             confirmButton = { TextButton(onClick = { linkIssue = null }) { Text(s.close) } }
         )
+    }
+    if (overviewOpen) {
+        Dialog(
+            onDismissRequest = { overviewOpen = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = true)
+        ) {
+            BrowserTabsOverview(
+                cards = visibleIds.map { BrowserTabCard(it, tabs.label(it).ifBlank { tabLabels.first }) },
+                active = tabId,
+                title = tabOverviewTitle,
+                newLabel = tabLabels.first,
+                closeLabel = tabLabels.second,
+                doneLabel = s.done,
+                canCreate = tabs.canCreate,
+                onDone = { overviewOpen = false },
+                onNew = { overviewOpen = false; switch { tabs.createFromToolbar() } },
+                onSelect = { item ->
+                    overviewOpen = false
+                    if (item != tabId) switch { tabs.select(item) }
+                },
+                onClose = { item ->
+                    if (item == tabId) {
+                        overviewOpen = false
+                        switch { tabs.close(item) }
+                    } else {
+                        tabs.close(item)
+                        visibleIds = tabs.ids
+                    }
+                }
+            )
+        }
     }
     if (bookmarksOpen && picker == null && !lost && !busy) {
         BookmarkDialog(tabs, labels, { bookmarksOpen = false }) { target ->
