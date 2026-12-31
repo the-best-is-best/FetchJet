@@ -22,6 +22,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextDirection
+import com.michelle.raouf.fetch_jet.theme.FetchJetTheme
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -123,11 +125,11 @@ internal fun BrowserTabsOverview(
                                 Surface(shape = RoundedCornerShape(10.dp),
                                     color = colors.surface) {
                                     Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                                        Text(card.domain.firstOrNull()?.uppercase() ?: "·", style = MaterialTheme.typography.titleLarge)
+                                        Text(card.domain.removePrefix("www.").firstOrNull()?.uppercase() ?: "·", style = MaterialTheme.typography.titleLarge)
                                     }
                                 }
-                                Text(card.domain, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.bodyMedium)
+                                Text(card.domain, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.ContentOrLtr))
                             }
                         }
                     }
@@ -144,7 +146,7 @@ internal fun BrowserTabsOverview(
 @Preview(showBackground = true, widthDp = 393, heightDp = 800)
 @Composable
 private fun BrowserTabsOverviewPreview() {
-    MaterialTheme {
+    FetchJetTheme(isDarkMode = false) {
         BrowserTabsOverview(listOf(BrowserTabCard(1, "www.google.com"), BrowserTabCard(2, "developer.android.com")),
             1, "Tabs", "New tab", "Close tab", "Done", true, {}, {}, {}, {})
     }
@@ -154,7 +156,7 @@ private fun BrowserTabsOverviewPreview() {
 @Composable
 private fun BrowserTabsOverviewArabicPreview() {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        MaterialTheme(colorScheme = darkColorScheme()) {
+        FetchJetTheme(isDarkMode = true) {
             BrowserTabsOverview(listOf(BrowserTabCard(1, "www.google.com"), BrowserTabCard(2, "developer.android.com")),
                 1, "علامات التبويب", "علامة تبويب جديدة", "إغلاق علامة التبويب", "تم", true, {}, {}, {}, {})
         }
